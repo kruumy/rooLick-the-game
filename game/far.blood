@@ -1,6 +1,6 @@
 /// What lies beyond the home islands: islands without an end. The first ones are only strange to each other. Farther out the
 /// world forgets how it goes, and repeats what it remembers of home, wrongly.
-namespace panda
+namespace rooLickthegame
 
 /// Home is within this many blocks of the middle, and nothing else is.
 pub const HOME: f32 = 262.0

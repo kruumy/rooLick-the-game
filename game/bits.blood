@@ -1,5 +1,5 @@
 /// Bits of voxels that fly about: what is left of dumplings, dust, steam and sparks.
-namespace panda
+namespace rooLickthegame
 
 @derive(Copy) pub struct Bit {
     pub at: math.Vec3

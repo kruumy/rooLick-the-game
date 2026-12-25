@@ -1,5 +1,5 @@
 /// All that is to be heard. Every sound is made here, from sines and noise, when the game starts.
-namespace panda
+namespace rooLickthegame
 
 priv const TAU: f32 = 6.2831855
 

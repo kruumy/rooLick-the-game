@@ -11,7 +11,7 @@
 /// - Jumping again in the air spins the stick, to float.
 ///
 /// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
-namespace panda
+namespace rooLickthegame
 
 pub const DT: f32 = 1.0 / 120.0
 

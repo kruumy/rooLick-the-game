@@ -1,5 +1,5 @@
 /// The numbers that make the panda feel as it does. They are in `data/tuning.json`, and a change there counts at once.
-namespace panda
+namespace rooLickthegame
 
 /// Lengths are in blocks, and times in seconds.
 @derive(Copy, std.Json) pub struct Tuning {

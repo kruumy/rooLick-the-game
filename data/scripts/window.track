@@ -1,4 +1,4 @@
-// In the real window, for ten seconds: ./out/bamboozle.exe watch data/scripts/window.track
+// In the real window, for ten seconds: ./rooLickthegame watch data/scripts/window.track
 0 !tell bot meadow
 400 !shot meadow
 +300 !tell go 700 60 -40 -1.57

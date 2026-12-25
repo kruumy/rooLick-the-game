@@ -1,5 +1,5 @@
 /// The ground: what of it is there, and what is drawn. Home is always there; the rest is made around the panda as it goes.
-namespace panda
+namespace rooLickthegame
 
 /// How many chunks around the panda are made.
 priv const VIEW: i32 = 7

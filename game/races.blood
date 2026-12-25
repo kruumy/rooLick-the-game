@@ -1,5 +1,5 @@
 /// Races against the clock: a flag starts one, and rings lead to its end.
-namespace panda
+namespace rooLickthegame
 
 pub struct Race {
     pub name: str

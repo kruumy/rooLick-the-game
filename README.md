@@ -1,4 +1,4 @@
-# Bamboozle
+# rooLick, the game!
 
 A panda, a stick, and no plan: an open-world 3D platformer in [Blood](https://github.com/anomalyco/blood), on the
 [Bloody Voxel Engine](https://github.com/kruumy/bloody-voxel-engine), which it is developed together with.
@@ -8,9 +8,12 @@ A panda, a stick, and no plan: an open-world 3D platformer in [Blood](https://gi
 ```sh
 git clone --recursive https://github.com/kruumy/panda-3d-platformer-demo
 cd panda-3d-platformer-demo
-blood build panda.main -o out/bamboozle.exe
-./out/bamboozle.exe        # from this folder: it reads data/
+blood build rooLickthegame.main
+./rooLickthegame
 ```
+
+The program reads `data/` beside itself. The game is saved in a folder of your own: `%APPDATA%/rooLick the game` on Windows,
+`~/.config/rooLick the game` elsewhere.
 
 | | Pad | Keys and mouse |
 |---|---|---|
@@ -56,3 +59,10 @@ islands there are more, without an end. They get worse.
 In the window F8 stops the game to write down what is wrong with it: click on it, type, and press Enter. The report goes to
 `reports/`, with a picture, the state, and a script that plays up to that moment again. F5 stops, F6 steps, F7 slows, and F9
 shows the numbers.
+
+## Give it to players
+
+```sh
+./rooLickthegame pack out/pack             # a folder with the program and the files it reads
+./rooLickthegame pack out/single --single  # the same with the files inside the program
+```

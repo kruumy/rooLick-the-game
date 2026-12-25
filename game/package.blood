@@ -1,9 +1,9 @@
 /// The game: a panda with a bamboo stick.
 Package {
-    name: "panda"
-    entry: "panda.main"
+    name: "rooLickthegame"
+    entry: "rooLickthegame.main"
     deps: [
-        Dep { name: "bve.app", allow_ffi: true, caps: [.Stdio, .Env, .Fs, .Clock, .Scheduler] }
+        Dep { name: "bve.app", allow_ffi: true, caps: [.Stdio, .Env, .Fs, .Process, .Clock, .Scheduler] }
         Dep { name: "bve.ecs" }
         Dep { name: "bve.input" }
         Dep { name: "bve.motion", allow_ffi: true, caps: [.Env] }
@@ -16,6 +16,6 @@ Package {
         Dep { name: "math", source: .Blood }
         Dep { name: "noise", source: .Blood }
     ]
-    caps: [.Stdio, .Env, .Fs, .Clock, .Scheduler]
+    caps: [.Stdio, .Env, .Fs, .Process, .Clock, .Scheduler]
     ffi: Ffi {}
 }

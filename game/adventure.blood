@@ -1,5 +1,5 @@
 /// The game as a whole.
-namespace panda
+namespace rooLickthegame
 
 const ACTIONS: [str; 11] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause"]
 priv const MOVE_X: u64 = 0

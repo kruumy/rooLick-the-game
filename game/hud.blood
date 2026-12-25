@@ -1,5 +1,5 @@
 /// What is written over the picture.
-namespace panda
+namespace rooLickthegame
 
 priv const WHITE: math.Vec4 = math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }
 priv const GOLD: math.Vec4 = math.Vec4 { x: 1.0, y: 0.76, z: 0.25, w: 1.0 }
@@ -52,7 +52,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
     let p = g.panda
     if g.is_paused {
         s.ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 })
-        centered(mut s.ui, w * 0.5, h * 0.12, k * 3.0, GOLD, "BAMBOOZLE")
+        centered(mut s.ui, w * 0.5, h * 0.12, k * 3.0, GOLD, "rooLick, the game!")
         let y = h * 0.28
         for (name, what) in [("move", "run"), ("look", "look around"), ("jump", "jump, and copter in the air"), ("stick", "vault, stride, whirl, spear"), ("tuck", "roll, dive"), ("surf", "ride the bamboo"), ("center", "look ahead"), ("again", "back to the start"), ("pause", "go on")] {
             let b = button(name, g.is_pad)
@@ -66,7 +66,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
     // The title goes as soon as the panda does.
     if g.title > 0.0 {
         let a = (g.title * 1.2).min(1.0)
-        centered(mut s.ui, w * 0.5, h * 0.2, k * 5.0, fainter(GOLD, a), "BAMBOOZLE")
+        centered(mut s.ui, w * 0.5, h * 0.2, k * 4.0, fainter(GOLD, a), "rooLick, the game!")
         centered(mut s.ui, w * 0.5, h * 0.2 + 48.0 * k, k, fainter(WHITE, a), "a panda, a stick, and no plan")
     }
     let edge = 10.0 * k

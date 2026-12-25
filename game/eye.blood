@@ -1,5 +1,5 @@
 /// The camera. It stays behind the panda without being asked, and out of the way of whoever turns it.
-namespace panda
+namespace rooLickthegame
 
 pub struct Eye {
     pub yaw: f32 = 0.0

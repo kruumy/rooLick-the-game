@@ -1,6 +1,6 @@
 /// A player that is not very clever: it runs along a way, vaults over what is not there, and hooks what it can. It is there to
 /// find out whether the land can be played, after each change to it.
-namespace panda
+namespace rooLickthegame
 
 pub struct Bot { pub path: Vec<math.Vec3> = [], pub next: u64 = 0, pub time: f32 = 0.0, pub is_on: bool = false, pub is_race: bool = false, priv was: Wish = Wish {}, priv stuck: f32 = 0.0, priv best: f32 = 9999.0 }
 

@@ -1,6 +1,6 @@
 /// How the panda moves its body. Nothing here is recorded: each part goes after what it should do on a spring, late and past
 /// it, which is what makes a goof of it.
-namespace panda
+namespace rooLickthegame
 
 // The parts of `data/models/panda.vox`, by number.
 priv const BODY_PART: u64 = 0

@@ -1,5 +1,5 @@
 /// All that is in the world besides the land and the panda, as entities.
-namespace panda
+namespace rooLickthegame
 
 /// Where something is. Everything that is drawn or touched has one.
 @derive(Copy) pub struct Place { pub at: math.Vec3, pub before: math.Vec3, pub yaw: f32 = 0.0 }
