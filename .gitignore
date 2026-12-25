@@ -1,7 +1,6 @@
 .reference_art
 .blood/
 out/
-reports/
 *.exe
 *.dll
 *.pdb

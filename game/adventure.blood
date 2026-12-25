@@ -397,11 +397,6 @@ impl bve.app.Game for Adventure {
         f.vector("eye", g.eye.now.eye)
     }
 
-    fn point(g: Adventure, eye: math.Vec3, way: math.Vec3) -> str {
-        let .Some(h) = g.world.land.grid.cast(g.world.land.palette, eye, way, 300.0) else { return "nothing" }
-        "ground of voxel ${h.voxel} at ${h.cell[0]} ${h.cell[1]} ${h.cell[2]}"
-    }
-
     fn wishes(mut g: Adventure) -> bve.app.Wishes { 
         let shake = g.shake
         let text: Option<str> = if g.is_changed { .Some(g.save()) } else { .None }

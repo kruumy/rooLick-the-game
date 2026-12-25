@@ -56,9 +56,7 @@ islands there are more, without an end. They get worse.
 ./races.sh                 # a bot plays all races, to see that the land can still be played
 ```
 
-In the window F8 stops the game to write down what is wrong with it: click on it, type, and press Enter. The report goes to
-`reports/`, with a picture, the state, and a script that plays up to that moment again. F5 stops, F6 steps, F7 slows, and F9
-shows the numbers.
+In the window F5 stops the time, F6 steps, F7 slows, and F9 shows the numbers.
 
 ## Give it to players
 
