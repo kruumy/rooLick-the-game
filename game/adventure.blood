@@ -1,7 +1,8 @@
 /// The game as a whole.
 namespace rooLickthegame
 
-const ACTIONS: [str; 18] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause", "menu.x", "menu.y", "choose", "back", "point.x", "point.y", "press"]
+/// Those of the menu are at the end.
+const ACTIONS: [str; 18] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause", "menu.x", "menu.y", "menu.choose", "menu.back", "menu.at.x", "menu.at.y", "menu.press"]
 priv const MOVE_X: u64 = 0
 priv const MOVE_Y: u64 = 1
 priv const LOOK_X: u64 = 2
@@ -13,13 +14,8 @@ priv const SURF: u64 = 7
 priv const CENTER: u64 = 8
 priv const AGAIN: u64 = 9
 const PAUSE: u64 = 10
-const MENU_X: u64 = 11
-const MENU_Y: u64 = 12
 const CHOOSE: u64 = 13
 const BACK: u64 = 14
-const POINT_X: u64 = 15
-const POINT_Y: u64 = 16
-const PRESS: u64 = 17
 
 pub struct Adventure {
     tuning: Option<Tuning> = .None
@@ -34,6 +30,7 @@ pub struct Adventure {
     eye: bve.motion.Follow = bve.motion.Follow.new()
     /// What the panda is after, or what is after the panda.
     quarry: Option<math.Vec3> = .None
+    looks: Map<str, bve.render.Look> = Map.new()
     /// Models as they were read, until they can be drawn.
     models: Map<str, Model> = Map.new()
     panda_rig: bve.motion.Rig = bve.motion.Rig {}
@@ -56,12 +53,12 @@ pub struct Adventure {
     camp: math.Vec3 = math.Vec3.ZERO, camp_of: Option<bve.ecs.Entity> = .None
     /// The hearts of the step before, and how long ago one was lost or won: these fall from 1 to 0, as does the dark.
     hearts_were: u32 = HEARTS, heart_lost: f32 = 0.0, heart_won: f32 = 0.0, opening: f32 = 0.0
-    is_paused: bool = false
-    menu: Menu = Menu {}
-    settings: Settings = Settings {}
+    /// The game waits while it is open.
+    menu: bve.ui.Menu = bve.ui.Menu.new()
+    /// What is set, and what was when the menu was opened.
+    settings: Settings = Settings {}, settings_were: Settings = Settings {}
     /// The menu was asked to go back to the start, or to end the game.
     is_again: bool = false, is_over: bool = false
-    is_pad: bool = true
     clock: f32 = 0.0
     /// The world holds its breath for a moment when something is hit, or only breathes slowly.
     tempo: bve.input.Tempo = bve.input.Tempo.new()
@@ -120,6 +117,8 @@ fn Adventure.shards_found(g: Adventure) -> u64 {
     for x in g.things.shards.items { if x.is_taken { n += 1 } }
     n
 }
+
+fn Adventure.look(g: Adventure, name: str) -> bve.render.Look { g.looks.lookup_str(name) ?? bve.render.Look {} }
 
 /// What the shards that were found do for the panda.
 fn Tuning.with(t: Tuning, shards: u64, all: u64) -> Tuning {
@@ -201,6 +200,11 @@ impl bve.app.Game for Adventure {
                 .Ok(t) => g.tuning = .Some(t),
                 .Err(e) => return "$e",
             }
+        } else if path == "data/looks.json" {
+            match try bve.render.read_looks(text) {
+                .Ok(all) => g.looks = all,
+                .Err(e) => return e.text(),
+            }
         } else if path == "data/island.sculpt" {
             try { g.settle(text)? } catch { e => return e.text() }
         }
@@ -251,18 +255,17 @@ impl bve.app.Game for Adventure {
         ""
     }
 
-    fn step(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) {
+    fn step(mut g: Adventure, mut a: bve.input.Actions, mut m: bve.sound.Mixer) {
         let .Some(plain) = g.tuning else { return }
         if !g.sounds.is_ready { g.sounds.prepare(mut m) }
-        g.is_pad = a.is_pad
         m.set_loudness(bve.sound.EFFECTS, g.settings.sound)
         m.set_loudness(bve.sound.MUSIC, g.settings.music)
         m.listen(g.panda.at, g.eye.now.way)
         // What closes the menu is not for the panda.
-        let is_still = g.is_paused || a.is_pressed(PAUSE)
-        if g.is_paused { g.attend(a, mut m) } else if a.is_pressed(PAUSE) {
-            g.is_paused = true
-            g.menu = Menu.open(a, g.settings)
+        let is_still = g.menu.is_open() || a.is_pressed(PAUSE)
+        if g.menu.is_open() { g.attend(mut a, mut m) } else if a.is_pressed(PAUSE) {
+            g.menu = bve.ui.Menu.open(a, "main")
+            g.settings_were = g.settings
         }
         g.sounds.music(mut m, g.panda.flow, g.wrong, g.fear())
         if is_still {
@@ -382,7 +385,7 @@ impl bve.app.Game for Adventure {
         g.world.follow(mut g.things, g.panda.at, g.panda.mode is .Rail)
     }
 
-    fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, between: f32) {
+    fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, a: bve.input.Actions, between: f32) {
         if g.models.len() > 0 {
             if g.models.remove("data/models/panda.vox") is .Some(m) {
                 g.panda_rig.free(mut meshes)
@@ -407,6 +410,10 @@ impl bve.app.Game for Adventure {
         }
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
+        s.look = g.look("day").lerp(g.look("wrong"), g.wrong)
+        g.dim(mut s.look)
+        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
+        s.look.flash = g.flash
         g.world.draw_tufts(mut s, g.small_rig, g.small, g.panda, g.bits.ripples, g.hill, g.emperor)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 })
         let at = g.panda.before.lerp(g.panda.at, part)
@@ -431,7 +438,7 @@ impl bve.app.Game for Adventure {
             let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }
             g.panda_rig.draw_part(mut s, HEAD, bve.motion.placed(p.add(v(0.0, 1.0, 0.0)), s.time * 5.0, SMALL), ghost)
         }
-        g.bits.draw(mut s, if g.is_paused { 1.0 } else { between })
+        g.bits.draw(mut s, if g.menu.is_open() { 1.0 } else { between })
         g.lay_table(mut s, part)
         for i in 0..g.things.vents.len() {
             // Steam that shows where it goes up.
@@ -444,13 +451,7 @@ impl bve.app.Game for Adventure {
                 s.cube(bve.motion.placed(foot.add(v(a.cos() * 1.3, u * g.things.vents.items[i].high * 0.75, a.sin() * 1.3)), a, size), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.3 })
             }
         }
-        s.look = bve.render.Look {
-            rush: ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25), flash: g.flash, glitch: g.wrong, saturation: 1.0 - g.wrong * 0.45,
-            air: 0.0018 + g.wrong * 0.004, sky_high: v(0.10, 0.33, 0.86).lerp(v(0.12, 0.10, 0.20), g.wrong), sky_low: v(0.55, 0.80, 0.98).lerp(v(0.55, 0.50, 0.58), g.wrong),
-            mist: v(0.70, 0.84, 0.97).lerp(v(0.48, 0.44, 0.52), g.wrong), vignette: 0.35 + g.wrong * 0.4,
-        }
-        g.dim(mut s.look)
-        if g.eye.fixed is .None { g.show(mut s) }
+        if g.eye.fixed is .None { g.show(mut s, a) }
     }
 
     fn swap_terrain(mut g: Adventure, mut t: bve.terrain.Terrain) { std.mem.swap(mut g.world.land.terrain, mut t) }
@@ -493,8 +494,8 @@ impl bve.app.Game for Adventure {
         f.word("reel", "${g.reel}")
         f.number("reel.time", g.reel_time)
         f.vector("eye", g.eye.now.eye)
-        f.word("menu", if g.is_paused { "${g.menu.page}" } else { "closed" })
-        f.word("menu.row", "${g.menu.row()}")
+        f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
+        f.number("menu.row", g.menu.at().to_f32())
         f.number("music", g.settings.music)
         f.number("sound", g.settings.sound)
         f.number("look", g.settings.look)
@@ -502,34 +503,16 @@ impl bve.app.Game for Adventure {
     }
 
     fn wishes(mut g: Adventure) -> bve.app.Wishes {
-        let shake = if g.is_paused { 0.0 } else { g.shake }
+        let shake = if g.menu.is_open() { 0.0 } else { g.shake }
         let text: Option<str> = if g.is_changed { .Some(g.save()) } else { .None }
         g.is_changed = false
-        // The end can wait until all is saved. The mouse moves the pointer of the menu too.
-        bve.app.Wishes { mouse: true, is_over: g.is_over && text is .None, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.is_paused { 0.12 } else { 0.0 }, save: move text }
+        // The end can wait until all is saved.
+        bve.app.Wishes { mouse: !g.menu.is_open(), is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), is_over: g.is_over && text is .None, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 }, save: move text }
     }
 }
 
 /// How far everything is from the step before to the last one. A slow step takes three times as long, and is seen all the way.
-fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.is_paused { 1.0 } else { g.tempo.between(between) } }
-
-/// Lets the menu go on, and does what is chosen in it.
-fn Adventure.attend(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) {
-    let (menu, settings) = (g.menu, g.settings)
-    let chosen = g.menu.step(a, mut g.settings)
-    if g.settings != settings {
-        g.sounds.play(mut m, "hook", 0.5)
-    } else if g.menu.page != menu.page || chosen is .Some(_) { g.sounds.play(mut m, "plant", 0.5) } else if g.menu.at != menu.at { g.sounds.play(mut m, "plant", 0.25, 1.5) }
-    let .Some(row) = chosen else { return }
-    g.is_paused = false
-    // Once, and not for each step of a slider.
-    if g.settings != g.menu.before { g.is_changed = true }
-    if row is .Again { g.is_again = true }
-    if row is .Quit {
-        g.is_over = true
-        g.is_changed = true
-    }
-}
+fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.menu.is_open() { 1.0 } else { g.tempo.between(between) } }
 
 /// Clouds are soft: they throw back whoever falls on them.
 priv fn Adventure.soften(mut g: Adventure, mut m: bve.sound.Mixer, t: Tuning, way: math.Vec3) {

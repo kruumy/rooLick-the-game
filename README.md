@@ -24,10 +24,10 @@ The program reads `data/` beside itself. The game is saved in a folder of your o
 | Surf on the bamboo | Y or RB | E or right click |
 | Look ahead, start over, pause | LB, Back, Start | Q, R, Esc |
 
-The pause menu has the volume of the music and of the sounds, how fast the camera looks around, and the way out. What is set there
-is kept with the saved game.
+The pause menu has the volume of the music and of the sounds, how fast the camera looks around, fullscreen and other things about the
+picture, and all the buttons, which can be changed there. What is set is kept beside the saved game.
 
-`data/bindings.json` has all the buttons, and can be changed while the game runs, as can everything else in `data/`.
+`data/bindings.json` has the buttons that the game comes with, and can be changed while it runs, as can everything else in `data/`.
 
 ## The bamboo is a spring
 
@@ -67,6 +67,8 @@ islands there are more, without an end. They get worse.
 | `data/island.sculpt` | the home islands, and all that is on them |
 | `data/models/*.vox` | the panda, the bamboo, the Emperor and all small things, for [MagicaVoxel](https://ephtracy.github.io): each part is a named group |
 | `data/tuning.json` | every number of how the panda moves |
+| `data/looks.json` | light, sky and air: by day, far out, near the Emperor and inside of it |
+| `data/look.wgsl` | how the world comes apart far out |
 | `game/panda.blood` | what the panda can do |
 | `game/emperor.blood` | Emperor Bao, and how it fights |
 | `game/face.blood` | its face, whose parts wander when nobody looks |
@@ -77,7 +79,7 @@ islands there are more, without an end. They get worse.
 | `game/bossbar.blood` | how much of it is left: a dumpling, bite by bite |
 | `game/hearts.blood` | hearts, lanterns, and coming to again |
 | `game/beacon.blood` | the eye that shows the way to the hill |
-| `game/bits.blood`, `game/pops.blood`, `game/life.blood` | crumbs, rings and grass; words that pop up; petals, butterflies and birds |
+| `game/bits.blood`, `game/pops.blood`, `game/life.blood` | dust, sparks and crumbs; words that pop up; grass, petals, butterflies and birds |
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
 | `game/menu.blood` | the pause menu |
 | `game/far.blood` | the endless part, and how it goes wrong |

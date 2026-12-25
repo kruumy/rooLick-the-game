@@ -464,23 +464,9 @@ priv fn Adventure.is_far_out(g: Adventure) -> bool { g.reel is .Eaten && g.reel_
 /// Darkens the light where it should be dark.
 fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
     // Nothing is dark. Only the color goes, and the wind.
-    let d = g.dread * (1.0 - g.inside)
-    look.sky_high = look.sky_high.lerp(v(0.46, 0.50, 0.47), d)
-    look.sky_low = look.sky_low.lerp(v(0.86, 0.83, 0.70), d)
-    look.mist = look.mist.lerp(v(0.84, 0.81, 0.69), d)
-    look.sun_color = look.sun_color.lerp(v(0.92, 0.86, 0.70), d)
-    look.ambient = look.ambient.lerp(0.95, d)
-    look.saturation = look.saturation * (1.0 - 0.36 * d)
-    look.vignette = look.vignette.lerp(0.62, d)
-    look.air = look.air.lerp(0.0062, d)
+    look = look.lerp(g.look("dread"), g.dread * (1.0 - g.inside))
     // Light that has come through dough. Each side that falls open lets some of the day in.
-    let i = g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0)
-    look.sky_high = look.sky_high.lerp(v(0.52, 0.30, 0.20), i)
-    look.sky_low = look.sky_low.lerp(v(0.86, 0.52, 0.34), i)
-    look.mist = look.mist.lerp(v(0.80, 0.48, 0.34), i)
-    look.sun_color = look.sun_color.lerp(v(0.86, 0.48, 0.29), i)
-    look.ambient = look.ambient.lerp(0.74, i)
-    look.vignette = look.vignette.lerp(0.95, i)
+    look = look.lerp(g.look("inside"), g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0))
     // And when it opens its mouth, there is nothing else.
     let f = g.focus
     look.sun_color = look.sun_color.scale(1.0 - 0.62 * f)
@@ -554,7 +540,7 @@ fn Adventure.curtain(g: Adventure) -> f32 {
 }
 
 /// What is written over it.
-fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, w: f32, h: f32, k: f32) {
+fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let e = g.emperor
     if !(g.reel is .Met) { g.bar.show(mut s.ui, e, w, k, g.clock) }
     if e.act is .Fed {
@@ -571,7 +557,7 @@ fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, w: f32, h: f32, k
         }
         s.ui.rect(0.0, 0.0, w, h * 0.5 * u, dark)
         s.ui.rect(0.0, h - h * 0.5 * u, w, h * 0.5 * u + 1.0, dark)
-        if e.time > 0.9 { centered(mut s.ui, w * 0.5, h * 0.46, k * 3.0, fainter(math.Vec4 { x: 0.8, y: 0.1, z: 0.08, w: 1.0 }, ((e.time - 0.9) * 3.0).min(1.0)), "delicious") }
+        if e.time > 0.9 { s.ui.centered(w * 0.5, h * 0.46, k * 3.0, bve.render.fainter(math.Vec4 { x: 0.8, y: 0.1, z: 0.08, w: 1.0 }, ((e.time - 0.9) * 3.0).min(1.0)), "delicious") }
     }
     if g.reel is .None | .Fainted { return }
     let t = g.reel_time
@@ -580,15 +566,15 @@ fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, w: f32, h: f32, k
     let black = math.Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
     s.ui.rect(0.0, 0.0, w, bar, black)
     s.ui.rect(0.0, h - bar, w, bar + 1.0, black)
-    if g.reel is .Woken && t > 0.8 { centered(mut s.ui, w * 0.5, h * 0.93, k, WHITE, "Three shards. The hill can smell them.") }
+    if g.reel is .Woken && t > 0.8 { s.ui.centered(w * 0.5, h * 0.93, k, WHITE, "Three shards. The hill can smell them.") }
     if !(g.reel is .Eaten) || t < CUT { return }
     s.ui.rect(0.0, 0.0, w, h, black)
     if t < NAMES {
-        if t > CUT + 0.7 { centered(mut s.ui, w * 0.5, h * 0.46, k * 3.0, WHITE, "to be eaten") }
+        if t > CUT + 0.7 { s.ui.centered(w * 0.5, h * 0.46, k * 3.0, WHITE, "to be eaten") }
         return
     }
-    centered(mut s.ui, w * 0.5, h * 0.16, k * 4.0, GOLD, "rooLick, the game!")
-    centered(mut s.ui, w * 0.5, h * 0.16 + 42.0 * k, k, WHITE, "a panda, a stick, and somebody's lunch")
+    s.ui.centered(w * 0.5, h * 0.16, k * 4.0, GOLD, "rooLick, the game!")
+    s.ui.centered(w * 0.5, h * 0.16 + 42.0 * k, k, WHITE, "a panda, a stick, and somebody's lunch")
     let lines: Vec<(str, str)> = [
         ("the Emperor, eaten in", "${clock_text(g.emperor.clock)}"), ("your best", "${clock_text(g.fastest)}"), ("shards", "${g.shards_found()} of ${g.things.shards.len()}"), ("leaves", "${g.leaves}"),
         ("longest chain", "${g.panda.chain_best}"),
@@ -596,12 +582,12 @@ fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, w: f32, h: f32, k
     for i in 0..lines.len() {
         if t < NAMES + 0.5 + i.to_f32() * 0.35 { break }
         let y = h * 0.45 + i.to_f32() * 15.0 * k
-        s.ui.label(w * 0.5 - bve.render.text_width(k, lines[i].0) - 8.0 * k, y, k, fainter(WHITE, 0.7), lines[i].0)
+        s.ui.label(w * 0.5 - bve.render.text_width(k, lines[i].0) - 8.0 * k, y, k, bve.render.fainter(WHITE, 0.7), lines[i].0)
         s.ui.label(w * 0.5 + 8.0 * k, y, k, GOLD, lines[i].1)
     }
     if t > NAMES + 2.6 {
-        centered(mut s.ui, w * 0.5, h * 0.78, k, WHITE, if g.shards_found() < g.things.shards.len() { "There is more to find, and the Emperor is never full." } else { "The Emperor is never full." })
-        centered(mut s.ui, w * 0.5, h * 0.86, k, fainter(WHITE, 0.5 + 0.4 * (t * 3.0).sin()), "${button("jump", g.is_pad)}  play on")
+        s.ui.centered(w * 0.5, h * 0.78, k, WHITE, if g.shards_found() < g.things.shards.len() { "There is more to find, and the Emperor is never full." } else { "The Emperor is never full." })
+        s.ui.centered(w * 0.5, h * 0.86, k, bve.render.fainter(WHITE, 0.5 + 0.4 * (t * 3.0).sin()), "${a.button("jump")}  play on")
     }
 }
 priv const GUM: math.Vec4 = math.Vec4 { x: 0.02, y: 0.004, z: 0.006, w: 1.0 }

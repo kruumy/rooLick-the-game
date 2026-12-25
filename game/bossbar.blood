@@ -80,7 +80,7 @@ pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, w: f32, k: f32, clock
             let high = b.profile(u) * THICK * swell * k
             if far < -0.4 && b.much < 0.995 {
                 // Where it was.
-                if layer == 0 { ui.rect(middle + (x - COLUMN * 0.5) * k, foot - 3.0 * k, COLUMN * k + 0.5, 3.0 * k, fainter(ink, 0.45 * b.is_in)) }
+                if layer == 0 { ui.rect(middle + (x - COLUMN * 0.5) * k, foot - 3.0 * k, COLUMN * k + 0.5, 3.0 * k, bve.render.fainter(ink, 0.45 * b.is_in)) }
                 continue
             }
             let bitten = if b.much < 0.995 && far < 1.0 { (1.0 - far.max(0.0)) * THICK * 0.34 * k * (1.0 + 0.3 * (x * 1.9).sin()) } else { 0.0 }
@@ -148,7 +148,7 @@ pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, w: f32, k: f32, clock
         ui.rect(middle + c.x * k, foot + (c.y - THICK) * k, size, size, if c.is_dark { math.Vec4 { x: 0.62, y: 0.25, z: 0.15, w: 1.0 } } else { math.Vec4 { x: 0.95, y: 0.88, z: 0.76, w: 1.0 } })
     }
     // How shut the wrapper is.
-    if e.is_wrapper() { centered(mut ui, w * 0.5, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
-        centered(mut ui, w * 0.5, foot + 5.0 * k, k, fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
+    if e.is_wrapper() { ui.centered(w * 0.5, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { bve.render.fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
+        ui.centered(w * 0.5, foot + 5.0 * k, k, bve.render.fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
     }
 }

@@ -6,15 +6,15 @@
   "jump": ["pad.a", "key.space"],
   "stick": ["pad.x", "pad.rt", "mouse.left", "key.j"],
   "tuck": ["pad.b", "pad.lt", "key.shift", "key.k"],
-  "surf": ["pad.y", "pad.rb", "mouse.right", "key.e", "key.l"],
+  "surf": ["pad.y", "pad.rb", "key.e", "mouse.right", "key.l"],
   "center": ["pad.lb", "key.q"],
   "again": ["pad.back", "key.r"],
   "pause": ["pad.start", "key.escape"],
   "menu.x": ["pad.left.x", "+pad.right", "-pad.left", "+key.right", "-key.left", "+key.d", "-key.a"],
   "menu.y": ["pad.left.y", "+pad.up", "-pad.down", "+key.up", "-key.down", "+key.w", "-key.s"],
-  "choose": ["pad.a", "key.enter", "key.space"],
-  "back": ["pad.b", "key.escape", "key.backspace"],
-  "point.x": ["mouse.x"],
-  "point.y": ["mouse.y"],
-  "press": ["mouse.left"]
+  "menu.choose": ["pad.a", "key.enter", "key.space"],
+  "menu.back": ["pad.b", "pad.start", "key.escape", "key.backspace"],
+  "menu.at.x": ["mouse.at.x"],
+  "menu.at.y": ["mouse.at.y"],
+  "menu.press": ["mouse.left"]
 }

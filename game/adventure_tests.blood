@@ -53,33 +53,32 @@ test "the game is saved before it ends" {
     assert first.save is .Some(_) && !first.is_over && g.wishes().is_over
 }
 
+/// Presses something for one step in the menu.
+priv fn press(mut g: Adventure, mut a: bve.input.Actions, name: str, value: f32) {
+    for x in [0.0f32, value] {
+        let values: Vec<f32> = Vec.filled(ACTIONS.len(), 0.0)
+        values[a.find(name) ?? 0] = x
+        a.step_to(values)
+        g.attend(mut a, mut bve.sound.Mixer.new())
+    }
+}
+
 test "settings are saved once, when the menu is closed" {
     let g = Adventure.new()
     let a = bve.input.Actions.new(ACTIONS.to_vec())
-    let m = bve.sound.Mixer.new()
-    g.is_paused = true
-    g.menu = Menu.open(a, g.settings)
+    g.menu = bve.ui.Menu.open(a, "main")
     // Down to the music, a step quieter, and out.
-    for (action, value) in [(MENU_Y, -1.0f32), (MENU_X, -1.0), (BACK, 1.0)] {
-        assert !g.is_changed
-        let values: Vec<f32> = Vec.filled(ACTIONS.len(), 0.0)
-        a.step_to(values)
-        g.attend(a, mut m)
-        values[action] = value
-        a.step_to(values)
-        g.attend(a, mut m)
-    }
-    assert g.settings.music == 0.95 && !g.is_paused && g.is_changed
+    press(mut g, mut a, "menu.y", -1.0)
+    press(mut g, mut a, "menu.x", -1.0)
+    assert !g.is_changed && g.menu.is_open()
+    press(mut g, mut a, "menu.back", 1.0)
+    assert g.settings.music == 0.95 && !g.menu.is_open() && g.is_changed
     // Nothing was set this time.
     g.is_changed = false
-    g.is_paused = true
-    g.menu = Menu.open(a, g.settings)
-    let values: Vec<f32> = Vec.filled(ACTIONS.len(), 0.0)
-    a.step_to(values)
-    values[BACK] = 1.0
-    a.step_to(values)
-    g.attend(a, mut m)
-    assert !g.is_paused && !g.is_changed
+    g.menu = bve.ui.Menu.open(a, "main")
+    g.settings_were = g.settings
+    press(mut g, mut a, "menu.back", 1.0)
+    assert !g.menu.is_open() && !g.is_changed
 }
 
 priv const FIELD: str = "

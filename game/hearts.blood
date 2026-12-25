@@ -112,7 +112,7 @@ fn Adventure.show_dark(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
     if g.reel is .Fainted {
         let t = g.reel_time
         iris(mut ui, w, h, if t < MOVED { (t / 0.42).min(1.0) } else { 1.0 - ((t - 1.0) / 0.5).clamp(0.0, 1.0) })
-        if t > 0.42 && t < 1.05 { centered(mut ui, w * 0.5, h * 0.47, k * 2.0, math.Vec4 { x: 1.0, y: 0.45, z: 0.4, w: 1.0 }, "back to the light") }
+        if t > 0.42 && t < 1.05 { ui.centered(w * 0.5, h * 0.47, k * 2.0, math.Vec4 { x: 1.0, y: 0.45, z: 0.4, w: 1.0 }, "back to the light") }
     } else if g.opening > 0.0 { iris(mut ui, w, h, g.opening * g.opening) }
 }
 
@@ -130,7 +130,7 @@ fn Adventure.show_hearts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k:
             draw_heart(mut ui, at - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 3.0, dot, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { red }, 0.0)
         } else if i == n && g.heart_lost > 0.0 {
             let u = 1.0 - g.heart_lost
-            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, fainter(if u < 0.12 { WHITE } else { red }, 1.0 - u * u), u * 9.0 * k)
+            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, bve.render.fainter(if u < 0.12 { WHITE } else { red }, 1.0 - u * u), u * 9.0 * k)
         }
     }
 }

@@ -1,175 +1,79 @@
 /// The menu that the game waits behind: what can be set, what the buttons do, and the way out.
-///
-/// Places in it are from the middle of the picture, right and down, in heights of the picture. So a step can tell what the pointer
-/// is on, whatever the size of the window.
 namespace rooLickthegame
 
 /// What whoever plays has set. It is kept with the rest of what is saved.
-@derive(Copy, Eq, std.Json) pub struct Settings { pub music: f32 = 1.0, pub sound: f32 = 1.0, pub look: f32 = 1.0 }
+@derive(Copy, Eq, std.Json) pub struct Settings { pub music: f32 = 1.0, pub sound: f32 = 1.0, pub look: f32 = 1.0, pub is_full: bool = false, pub is_synced: bool = true, pub shadows: u64 = 1, pub detail: f32 = 1.0 }
+fn Settings.quality(s: Settings) -> bve.render.Quality { bve.render.Quality { shadows: [1024u32, 2048, 4096][std.num.min(s.shadows, 2)], scale: s.detail.clamp(0.25, 1.0) } }
 
-@derive(Copy, Eq, Show) enum Page { Main, Controls }
-@derive(Copy, Eq, Show) enum Row { GoOn, Music, Sound, Look, Controls, Again, Quit, Back }
+/// What can be done, and with what.
+priv const DEEDS: [(str, str); 10] = [
+    ("+move.y", "Run ahead"), ("-move.y", "Run back"), ("-move.x", "Run left"), ("+move.x", "Run right"), ("jump", "Jump and copter"), ("stick", "Vault and spear"),
+    ("tuck", "Roll and dive"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
+]
 
-/// From what to what a row can be set, if it can.
-fn Row.range(r: Row) -> Option<(f32, f32)> {
-    match r { .Music | .Sound => .Some((0.0, 1.0)), .Look => .Some((0.25, 2.0)), _ => .None }
-}
-fn Settings.value(s: Settings, r: Row) -> f32 { match r { .Music => s.music, .Sound => s.sound, _ => s.look } }
-/// Sets it to the nearest step within its range.
-fn Settings.change(mut s: Settings, r: Row, to: f32) {
-    let .Some((least, most)) = r.range() else { return }
-    let x = ((to / STEP).round() * STEP).clamp(least, most)
-    match r { .Music => s.music = x, .Sound => s.sound = x, _ => s.look = x }
-}
-priv const STEP: f32 = 0.05
-
-fn Page.rows(p: Page) -> Vec<Row> { match p { .Main => [.GoOn, .Music, .Sound, .Look, .Controls, .Again, .Quit], .Controls => [.Back] } }
-/// The middle of a row.
-priv fn Page.down_to(p: Page, i: u64) -> f32 { match p { .Main => -0.17 + i.to_f32() * TALL, .Controls => 0.22 } }
-priv const TALL: f32 = 0.065
-priv const WIDE: f32 = 0.72
-/// Where the sliders begin, and how long they are.
-priv const SLIDER: f32 = -0.01
-priv const LONG: f32 = 0.24
-/// How far the pointer goes for a pixel of the mouse.
-priv const POINTER: f32 = 0.0011
-
-/// A direction that is held counts at once, and after a while again and again.
-@derive(Copy, Eq) priv struct Held { way: i32 = 0, left: f32 = 0.0 }
-priv fn way_in(x: f32) -> i32 { if x > 0.5 { 1 } else if x < -0.5 { -1 } else { 0 } }
-priv fn Held.step(mut h: Held, x: f32) -> i32 {
-    let way = way_in(x)
-    if way != h.way {
-        h = Held { way, left: 0.35 }
-        return way
+fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
+    let s = g.settings
+    if g.menu.page() == "controls" {
+        let all: Vec<bve.ui.Row> = []
+        // A stick is for running, whatever else is bound.
+        for (action, name) in DEEDS { if !a.is_pad || !action.ends_with(".x") && !action.ends_with(".y") { all.push(bve.ui.control(action, name, a)) } }
+        all.push(bve.ui.button("forget", "As they were"))
+        all.push(bve.ui.back("Back"))
+        return all
     }
-    h.left -= DT
-    if h.left > 0.0 { return 0 }
-    h.left = 0.07
-    way
-}
-
-@derive(Copy) struct Menu {
-    page: Page = .Main
-    /// What was set when it was opened.
-    before: Settings = Settings {}
-    at: u64 = 0
-    /// The row of the main page that led to this one.
-    priv came_from: u64 = 0
-    priv across: Held = Held {}
-    priv up: Held = Held {}
-    /// The pointer, which begins beside the rows.
-    priv x: f32 = 0.42
-    priv y: f32 = 0.0
-    priv is_dragging: bool = false
-    /// How long it has been open, and this page of it.
-    priv time: f32 = 0.0
-    priv since: f32 = 0.0
-    /// Where the light is between the rows, and how new the row under it is, from 1 to 0.
-    priv light: f32 = 0.0
-    priv beat: f32 = 0.0
-}
-
-/// A direction that the panda was running in has to be let go before it counts.
-fn Menu.open(a: bve.input.Actions, before: Settings) -> Menu { Menu { before, across: Held { way: way_in(a.value(MENU_X)), left: std.f32.INFINITY }, up: Held { way: way_in(a.value(MENU_Y)), left: std.f32.INFINITY } } }
-fn Menu.row(m: Menu) -> Row { m.page.rows()[m.at] }
-
-fn Menu.leave_page(mut m: Menu) {
-    m.page = .Main
-    m.at = m.came_from
-}
-
-/// Goes one step on, and answers what the game is to do, if anything.
-fn Menu.step(mut m: Menu, a: bve.input.Actions, mut s: Settings) -> Option<Row> {
-    let was = m
-    let out = m.answer(a, mut s)
-    m.time += DT
-    m.since = if m.page == was.page { m.since + DT } else { 0.0 }
-    m.beat = if m.page == was.page && m.at == was.at { bve.motion.ease(m.beat, 0.0, 9.0, DT) } else { 1.0 }
-    m.light = if m.page == was.page { bve.motion.ease(m.light, m.at.to_f32(), 24.0, DT) } else { m.at.to_f32() }
-    out
-}
-priv fn Menu.answer(mut m: Menu, a: bve.input.Actions, mut s: Settings) -> Option<Row> {
-    if a.is_pressed(PAUSE) || a.is_pressed(BACK) {
-        if m.page is .Main { return .Some(.GoOn) }
-        m.leave_page()
-        return .None
+    if g.menu.page() == "picture" {
+        return [
+            bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced), bve.ui.choice("shadows", "Shadows", s.shadows, ["soft", "sharp", "sharpest"]),
+            bve.ui.slider("detail", "Detail", s.detail, 0.5, 1.0, 0.1), bve.ui.back("Back"),
+        ]
     }
-    let rows = m.page.rows()
-    // A stick is never quite straight.
-    let (x, y) = (a.value(MENU_X), a.value(MENU_Y))
-    let (across, up) = (m.across.step(if x.abs() > y.abs() { x } else { 0.0 }), m.up.step(if y.abs() >= x.abs() { y } else { 0.0 }))
-    if up > 0 { m.at = (m.at + rows.len() - 1) % rows.len() }
-    if up < 0 { m.at = (m.at + 1) % rows.len() }
-    if across != 0 { s.change(m.row(), s.value(m.row()) + across.to_f32() * STEP) }
+    [
+        bve.ui.back("Go on"), bve.ui.slider("music", "Music", s.music), bve.ui.slider("sound", "Sounds", s.sound), bve.ui.slider("look", "Look speed", s.look, 0.25, 2.0), bve.ui.page("picture", "Picture"),
+        bve.ui.page("controls", "Controls"), bve.ui.button("again", if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }), bve.ui.button("quit", "Quit the game"),
+    ]
+}
 
-    let (dx, dy) = (a.value(POINT_X) * POINTER, a.value(POINT_Y) * POINTER)
-    m.x = (m.x + dx).clamp(-0.85, 0.85)
-    m.y = (m.y + dy).clamp(-0.49, 0.49)
-    if !a.is_down(PRESS) { m.is_dragging = false }
-    let is_chosen = a.is_pressed(CHOOSE)
-    if !m.is_dragging { if m.under_pointer() is .Some(i) {
-        if dx != 0.0 || dy != 0.0 || a.is_pressed(PRESS) { m.at = i }
-        if a.is_pressed(PRESS) { if m.row().range() is .Some(_) { m.is_dragging = true } else { is_chosen = true } }
-    } }
-    if m.is_dragging { if m.row().range() is .Some((least, most)) { s.change(m.row(), least + (m.x - SLIDER) / LONG * (most - least)) } }
-
-    if !is_chosen { return .None }
-    match m.row() {
-        .Controls => {
-            m.came_from = m.at
-            m.page = .Controls
-            m.at = 0
+/// Lets the menu go on, and does what is chosen in it.
+fn Adventure.attend(mut g: Adventure, mut a: bve.input.Actions, mut m: bve.sound.Mixer) {
+    let rows = g.rows(a)
+    match g.menu.step(rows, mut a, DT) {
+        .Nothing => return,
+        .Moved => {
+            g.sounds.play(mut m, "plant", 0.25, 1.5)
+            return
         }
-        .Back => m.leave_page(),
-        .GoOn => return .Some(.GoOn), .Again => return .Some(.Again), .Quit => return .Some(.Quit),
-        _ => (),
+        .Turned => {
+            g.sounds.play(mut m, "plant", 0.5)
+            return
+        }
+        .Set(id, x) => {
+            match id {
+                "music" => g.settings.music = x, "sound" => g.settings.sound = x, "look" => g.settings.look = x, "full" => g.settings.is_full = x > 0.5, "sync" => g.settings.is_synced = x > 0.5,
+                "shadows" => g.settings.shadows = x.to_u64(), _ => g.settings.detail = x,
+            }
+            g.sounds.play(mut m, "hook", 0.5)
+            return
+        }
+        .Chosen("forget") => {
+            a.forget_own()
+            g.sounds.play(mut m, "hook", 0.5)
+            return
+        }
+        .Chosen("again") => g.is_again = true,
+        .Chosen(_) => g.is_over = true,
+        .Left => (),
     }
-    .None
-}
-priv fn Menu.under_pointer(m: Menu) -> Option<u64> {
-    if m.x.abs() > WIDE * 0.5 { return .None }
-    for i in 0..m.page.rows().len() { if (m.y - m.page.down_to(i)).abs() <= TALL * 0.5 { return .Some(i) } }
-    .None
+    g.sounds.play(mut m, "plant", 0.5)
+    g.menu.close()
+    // Once, and not for each step of a slider.
+    if g.settings != g.settings_were || g.is_over { g.is_changed = true }
 }
 
-fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
-    let m = g.menu
-    ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 * (m.time * 8.0).min(1.0) })
-    banner(mut ui, w * 0.5, h * 0.12, k * 3.0, 1.0, h * 0.3, m.time)
-    let rows = m.page.rows()
-    // Both pages end with the same row.
-    let top = Page.Main.down_to(0) - TALL * 0.7
-    ui.rect(w * 0.5 - WIDE * 0.5 * h, h * (0.5 + top), WIDE * h, h * (Page.Controls.down_to(0) + TALL * 0.7 - top), DARK, 6.0 * k)
-    if m.page is .Controls {
-        let (x, y) = (w * 0.5 - 0.125 * h, h * 0.3)
-        for (name, what) in [("move", "run"), ("look", "look around"), ("jump", "jump, and copter in the air"), ("stick", "vault, stride, whirl, spear"), ("tuck", "roll, dive"), ("surf", "ride the bamboo"), ("center", "look ahead"), ("again", "back to the start"), ("pause", "pause")] {
-            let b = button(name, g.is_pad)
-            ui.label(x - (b.len().to_f32() * 6.0 + 4.0) * k, y, k, GOLD, b)
-            ui.label(x + 4.0 * k, y, k, WHITE, what)
-            y += 15.0 * k
-        }
-    }
-    let lit = h * (0.5 + m.page.down_to(0) + m.light * TALL)
-    ui.rect(w * 0.5 - WIDE * 0.48 * h, lit - h * TALL * 0.45, WIDE * 0.96 * h, h * TALL * 0.9, fainter(GOLD, 0.16 + 0.2 * m.beat), 4.0 * k)
-    for i in 0..rows.len() {
-        let (r, y) = (rows[i], h * (0.5 + m.page.down_to(i)))
-        let c = if i == m.at { GOLD } else { WHITE }
-        let name = match r {
-            .GoOn => "Go on", .Music => "Music", .Sound => "Sounds", .Look => "Look speed", .Controls => "Controls",
-            .Again => if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }, .Quit => "Quit the game", .Back => "Back",
-        }
-        // They come in one after the other, and the one that is meant steps forward.
-        let left = w * 0.5 - WIDE * 0.44 * h - bve.motion.settling(m.since - i.to_f32() * 0.025) * 26.0 * k + if i == m.at { (6.0 + 5.0 * m.beat) * k } else { 0.0 }
-        ui.label(left, y - 6.0 * k, k * 1.5, c, name)
-        if r.range() is .Some((least, most)) {
-            let (x, much) = (w * 0.5 + SLIDER * h, (g.settings.value(r) - least) / (most - least))
-            bamboo(mut ui, x, y - 2.5 * k, LONG * h, k, 10, much, if i == m.at { GOLD } else { GREEN })
-            ui.rect(x + much * LONG * h - 2.0 * k, y - 6.0 * k, 4.0 * k, 12.0 * k, WHITE, 1.5 * k)
-            ui.label(x + (LONG + 0.02) * h, y - 4.0 * k, k, c, "${(g.settings.value(r) * 100.0).round().to_u64()}%")
-        }
-    }
-    centered(mut ui, w * 0.5, h * 0.88, k, WHITE, "shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}")
-    centered(mut ui, w * 0.5, h * 0.93, k, fainter(WHITE, 0.7), "${button("choose", g.is_pad)} choose   ${button("back", g.is_pad)} back")
-    if !g.is_pad { ui.label(w * 0.5 + m.x * h - 5.0 * k, h * (0.5 + m.y) - 7.0 * k, k * 2.0, WHITE, "+") }
+fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let rows = g.rows(a)
+    g.menu.draw(mut ui, rows, w, h, k)
+    banner(mut ui, w * 0.5, h * 0.12, k * 3.0, 1.0, h * 0.3, g.menu.time)
+    ui.centered(w * 0.5, h * 0.9, k, WHITE, "shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}")
+    let how = if a.is_listening() { "press a button for it, or ${if a.is_pad { "START" } else { "ESC" }} to leave it" } else { "${a.button("menu.choose")} choose   ${a.button("menu.back")} back" }
+    ui.centered(w * 0.5, h * 0.94, k, bve.render.fainter(WHITE, 0.7), how)
 }

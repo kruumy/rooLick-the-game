@@ -40,8 +40,8 @@ fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32
         // Too large at first, and then right.
         let big = k * x.size * 1.6 * (1.0 + 0.9 * (-x.time * 16.0).exp() * (x.time * 40.0).cos())
         let faint = ((1.0 - u) * 4.0).min(1.0)
-        for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] { centered(mut s.ui, q.x + dx * k, q.y + dy * k, big, fainter(math.Vec4 { x: 0.10, y: 0.05, z: 0.08, w: 1.0 }, faint), x.text) }
-        centered(mut s.ui, q.x, q.y, big, fainter(x.color, faint), x.text)
+        for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] { s.ui.centered(q.x + dx * k, q.y + dy * k, big, bve.render.fainter(math.Vec4 { x: 0.10, y: 0.05, z: 0.08, w: 1.0 }, faint), x.text) }
+        s.ui.centered(q.x, q.y, big, bve.render.fainter(x.color, faint), x.text)
     }
     for f in p.flights {
         let .Some(q) = camera.project(f.from, w, h) else { continue }
@@ -52,7 +52,7 @@ fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32
         let (x, y) = (q.x.clamp(0.0, w).lerp(tx, e) + (u * 3.1415927).sin() * 40.0 * k, q.y.clamp(0.0, h).lerp(ty, e) + (u * 3.1415927).sin() * 26.0 * k)
         let size = (if f.is_shard { 9.0f32 } else { 5.0 }) * k * (1.3 - u * 0.6)
         let c = if f.is_shard { GOLD } else { GREEN }
-        for i in 1..4u64 { s.ui.rect(x - (tx - q.x) * 0.012 * i.to_f32() - size * 0.3, y - (ty - q.y) * 0.012 * i.to_f32() - size * 0.3, size * 0.6, size * 0.6, fainter(c, 0.3), size * 0.2) }
+        for i in 1..4u64 { s.ui.rect(x - (tx - q.x) * 0.012 * i.to_f32() - size * 0.3, y - (ty - q.y) * 0.012 * i.to_f32() - size * 0.3, size * 0.6, size * 0.6, bve.render.fainter(c, 0.3), size * 0.2) }
         s.ui.rect(x - size * 0.5, y - size * 0.5, size, size, c, size * 0.25)
     }
 }
