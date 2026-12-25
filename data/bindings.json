@@ -9,5 +9,12 @@
   "surf": ["pad.y", "pad.rb", "mouse.right", "key.e", "key.l"],
   "center": ["pad.lb", "key.q"],
   "again": ["pad.back", "key.r"],
-  "pause": ["pad.start", "key.escape"]
+  "pause": ["pad.start", "key.escape"],
+  "menu.x": ["pad.left.x", "+pad.right", "-pad.left", "+key.right", "-key.left", "+key.d", "-key.a"],
+  "menu.y": ["pad.left.y", "+pad.up", "-pad.down", "+key.up", "-key.down", "+key.w", "-key.s"],
+  "choose": ["pad.a", "key.enter", "key.space"],
+  "back": ["pad.b", "key.escape", "key.backspace"],
+  "point.x": ["mouse.x"],
+  "point.y": ["mouse.y"],
+  "press": ["mouse.left"]
 }

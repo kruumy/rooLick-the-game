@@ -16,10 +16,11 @@ test "what was saved comes back, even if the island was built anew" {
     g.races.all[0].best = 1.5
     g.races.all[0].ghost = [v(1.0, 2.0, 3.25)]
     g.leaves = 7
+    g.settings.music = 0.35
     let text = g.save()
     let h = Adventure.new()
     assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.take("save", std.bytes.of_str(text)) == ""
-    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7
+    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7 && h.settings == g.settings
     assert h.races.all[0].best == 1.5 && h.races.all[0].ghost == [v(1.0, 2.0, 3.25)]
     // Changing the island while it is played keeps it too.
     assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.shards_found() == 1
@@ -35,4 +36,47 @@ test "the far world is the same each time, and leaves home alone" {
         }
     }
     assert n > 100 && isle(9, 2, .Grown) is .Some(_)
+}
+
+test "what was saved before there were settings is still read" {
+    let g = Adventure.new()
+    assert g.take("save", std.bytes.of_str(r#"{"shards":[],"races":[],"bests":[],"ghosts":[],"chain":3,"farthest":0,"leaves":7}"#)) == ""
+    assert g.leaves == 7 && g.settings == Settings {}
+}
+
+test "the game is saved before it ends" {
+    let g = Adventure.new()
+    g.is_over = true
+    g.is_changed = true
+    let first = g.wishes()
+    assert first.save is .Some(_) && !first.is_over && g.wishes().is_over
+}
+
+test "settings are saved once, when the menu is closed" {
+    let g = Adventure.new()
+    let a = bve.input.Actions.new(ACTIONS.to_vec())
+    let m = bve.sound.Mixer.new()
+    g.is_paused = true
+    g.menu = Menu.open(a, g.settings)
+    // Down to the music, a step quieter, and out.
+    for (action, value) in [(MENU_Y, -1.0f32), (MENU_X, -1.0), (BACK, 1.0)] {
+        assert !g.is_changed
+        let values: Vec<f32> = Vec.filled(ACTIONS.len(), 0.0)
+        a.step_to(values)
+        g.attend(a, mut m)
+        values[action] = value
+        a.step_to(values)
+        g.attend(a, mut m)
+    }
+    assert g.settings.music == 0.95 && !g.is_paused && g.is_changed
+    // Nothing was set this time.
+    g.is_changed = false
+    g.is_paused = true
+    g.menu = Menu.open(a, g.settings)
+    let values: Vec<f32> = Vec.filled(ACTIONS.len(), 0.0)
+    a.step_to(values)
+    values[BACK] = 1.0
+    a.step_to(values)
+    g.attend(a, mut m)
+    assert !g.is_paused && !g.is_changed
 }

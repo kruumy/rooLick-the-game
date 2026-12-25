@@ -24,7 +24,10 @@ The program reads `data/` beside itself. The game is saved in a folder of your o
 | Surf on the bamboo | Y or RB | E or right click |
 | Look ahead, start over, pause | LB, Back, Start | Q, R, Esc |
 
-`data/bindings.json` has them all, and can be changed while the game runs, as can everything else in `data/`.
+The pause menu has the volume of the music and of the sounds, how fast the camera looks around, and the way out. What is set there
+is kept with the saved game.
+
+`data/bindings.json` has all the buttons, and can be changed while the game runs, as can everything else in `data/`.
 
 ## The bamboo is a spring
 
@@ -49,6 +52,7 @@ islands there are more, without an end. They get worse.
 | `data/tuning.json` | every number of how the panda moves |
 | `game/panda.blood` | what the panda can do |
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
+| `game/menu.blood` | the pause menu |
 | `game/far.blood` | the endless part, and how it goes wrong |
 
 ```sh

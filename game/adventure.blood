@@ -1,7 +1,7 @@
 /// The game as a whole.
 namespace rooLickthegame
 
-const ACTIONS: [str; 11] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause"]
+const ACTIONS: [str; 18] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause", "menu.x", "menu.y", "choose", "back", "point.x", "point.y", "press"]
 priv const MOVE_X: u64 = 0
 priv const MOVE_Y: u64 = 1
 priv const LOOK_X: u64 = 2
@@ -12,7 +12,14 @@ priv const TUCK: u64 = 6
 priv const SURF: u64 = 7
 priv const CENTER: u64 = 8
 priv const AGAIN: u64 = 9
-priv const PAUSE: u64 = 10
+const PAUSE: u64 = 10
+const MENU_X: u64 = 11
+const MENU_Y: u64 = 12
+const CHOOSE: u64 = 13
+const BACK: u64 = 14
+const POINT_X: u64 = 15
+const POINT_Y: u64 = 16
+const PRESS: u64 = 17
 
 pub struct Adventure {
     tuning: Option<Tuning> = .None
@@ -32,6 +39,10 @@ pub struct Adventure {
     small_rig: bve.motion.Rig = bve.motion.Rig {}
     small: Models = Models {}
     is_paused: bool = false
+    menu: Menu = Menu {}
+    settings: Settings = Settings {}
+    /// The menu was asked to go back to the start, or to end the game.
+    is_again: bool = false, is_over: bool = false
     is_pad: bool = true
     clock: f32 = 0.0
     /// The world holds its breath for a moment when something is hit.
@@ -53,10 +64,10 @@ pub struct Adventure {
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
 
 /// What is kept from one time to the next.
-@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64 }
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {} }
 
 fn Adventure.save(g: Adventure) -> str {
-    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves }
+    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings }
     for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_names[x.number].clone()) } }
     for r in g.races.all {
         s.races.push(r.name.clone())
@@ -79,6 +90,8 @@ priv fn Adventure.remember(mut g: Adventure) {
     g.panda.chain_best = s.chain
     g.farthest = s.farthest
     g.leaves = s.leaves
+    g.settings = s.settings
+    g.sounds.heed(g.settings)
 }
 
 fn Adventure.shards_found(g: Adventure) -> u64 {
@@ -205,10 +218,17 @@ impl bve.app.Game for Adventure {
         let .Some(plain) = g.tuning else { return }
         if !g.sounds.is_ready { g.sounds.prepare(mut m) }
         g.is_pad = a.is_pad
-        if a.is_pressed(PAUSE) { g.is_paused = !g.is_paused }
-        m.gain = if g.is_paused { 0.25 } else { 0.8 }
+        // What closes the menu is not for the panda.
+        let is_still = g.is_paused || a.is_pressed(PAUSE)
+        if g.is_paused { g.attend(a, mut m) } else if a.is_pressed(PAUSE) {
+            g.is_paused = true
+            g.menu = Menu.open(a, g.settings)
+        }
         g.sounds.music(mut m, g.panda.flow, g.wrong)
-        if g.is_paused { return }
+        if is_still {
+            g.sounds.hush(mut m)
+            return
+        }
         g.clock += DT
         g.told_left = (g.told_left - DT).max(0.0)
         g.hint_left = (g.hint_left - DT).max(0.0)
@@ -221,6 +241,9 @@ impl bve.app.Game for Adventure {
             g.panda.before = g.panda.at
             return
         }
+        let again = a.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false)
+        // In a race it only gives up.
+        let to_start = again && g.races.now is .None
         let t = plain.with(g.shards_found(), g.things.shards.len())
         let ahead = way_of(g.eye.yaw)
         let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
@@ -267,14 +290,14 @@ impl bve.app.Game for Adventure {
         g.chain_was = g.panda.chain
         g.bits.follow(g.panda, g.world.land, g.clock)
         g.sounds.follow(mut m, g.panda)
-        g.race(a.is_pressed(AGAIN), mut m)
+        g.race(again, mut m)
         for i in 0..g.things.hints.len() {
             if g.things.at(g.things.hints.entity_at(i)).distance(g.panda.at) < 6.0 {
                 g.hint = g.things.hints.items[i].name.clone()
                 g.hint_left = 0.6
             }
         }
-        g.eye.step(g.panda, a.value(LOOK_X), a.value(LOOK_Y), a.is_down(CENTER), g.world.land)
+        g.eye.step(g.panda, a.value(LOOK_X) * g.settings.look, a.value(LOOK_Y) * g.settings.look, a.is_down(CENTER), g.world.land)
         // Far away it is all a little off.
         g.wrong = wrongness(g.panda.at.x, g.panda.at.z)
         g.panda.weight = 1.0 - g.wrong * 0.28
@@ -284,9 +307,9 @@ impl bve.app.Game for Adventure {
         if away > g.farthest && away > HOME { g.farthest = away }
         // Whoever falls past everything need not wait for the end of it.
         let is_lost = g.panda.speed.y < -28.0 && g.panda.at.y < g.panda.safe.y - 12.0 && g.world.land.grid.ground(g.world.land.palette, g.panda.at, 0.0, 90.0) is .None && !g.world.is_near_rail(g.panda.at)
-        if g.panda.at.y < -60.0 || is_lost || (a.is_pressed(AGAIN) && g.races.now is .None) {
-            if !a.is_pressed(AGAIN) { g.sounds.play(mut m, "lost", 0.6) }
-            let to = if a.is_pressed(AGAIN) { g.start } else { g.panda.safe }
+        if g.panda.at.y < -60.0 || is_lost || to_start {
+            if !to_start { g.sounds.play(mut m, "lost", 0.6) }
+            let to = if to_start { g.start } else { g.panda.safe }
             g.panda.return_to(to.add(math.Vec3.new(0.0, 3.0, 0.0)))
             g.eye.jump_to(g.panda.yaw)
             g.is_changed = true
@@ -309,12 +332,14 @@ impl bve.app.Game for Adventure {
                 g.small_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
             }
         }
-        s.camera = g.eye.camera(between)
+        // While it is paused nothing is on its way.
+        let part = if g.is_paused { 1.0 } else { between }
+        s.camera = g.eye.camera(part)
         let cube = g.small_rig.bones[g.small.cube].mesh
         g.world.draw(mut meshes, mut s)
         g.world.draw_tufts(mut s, g.small_rig, g.small)
-        let at = g.panda.before.lerp(g.panda.at, between)
-        let stick = g.pose.stick_before.between(g.pose.stick, between)
+        let at = g.panda.before.lerp(g.panda.at, part)
+        let stick = g.pose.stick_before.between(g.pose.stick, part)
         let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
         g.panda_rig.draw(mut s, g.pose.places(g.panda_rig, at, g.panda.yaw, stick), bve.render.Paint { outline: 1.0 })
@@ -325,7 +350,7 @@ impl bve.app.Game for Adventure {
                 draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
             }
         }
-        g.things.draw(mut s, g.small_rig, g.small, s.time, between)
+        g.things.draw(mut s, g.small_rig, g.small, s.time, part)
         g.races.draw(mut s, g.small_rig, g.small, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
@@ -377,14 +402,40 @@ impl bve.app.Game for Adventure {
         f.number("chunks", g.world.land.grid.chunk_count().to_f32())
         for r in g.races.all { f.number("best.${r.name}", r.best) }
         f.vector("eye", g.eye.now.eye)
+        f.word("menu", if g.is_paused { "${g.menu.page}" } else { "closed" })
+        f.word("menu.row", "${g.menu.row()}")
+        f.number("music", g.settings.music)
+        f.number("sound", g.settings.sound)
+        f.number("look", g.settings.look)
+        f.whether("is_over", g.is_over)
     }
 
-    fn wishes(mut g: Adventure) -> bve.app.Wishes { 
-        let shake = g.shake
+    fn wishes(mut g: Adventure) -> bve.app.Wishes {
+        let shake = if g.is_paused { 0.0 } else { g.shake }
         let text: Option<str> = if g.is_changed { .Some(g.save()) } else { .None }
         g.is_changed = false
-        bve.app.Wishes { mouse: !g.is_paused, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail { 0.12 } else { 0.0 }, save: move text }
-     }
+        // The end can wait until all is saved. The mouse moves the pointer of the menu too.
+        bve.app.Wishes { mouse: true, is_over: g.is_over && text is .None, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.is_paused { 0.12 } else { 0.0 }, save: move text }
+    }
+}
+
+/// Lets the menu go on, and does what is chosen in it.
+fn Adventure.attend(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) {
+    let (menu, settings) = (g.menu, g.settings)
+    let chosen = g.menu.step(a, mut g.settings)
+    if g.settings != settings {
+        g.sounds.heed(g.settings)
+        g.sounds.play(mut m, "hook", 0.5)
+    } else if g.menu.page != menu.page || chosen is .Some(_) { g.sounds.play(mut m, "plant", 0.5) } else if g.menu.at != menu.at { g.sounds.play(mut m, "plant", 0.25, 1.5) }
+    let .Some(row) = chosen else { return }
+    g.is_paused = false
+    // Once, and not for each step of a slider.
+    if g.settings != g.menu.before { g.is_changed = true }
+    if row is .Again { g.is_again = true }
+    if row is .Quit {
+        g.is_over = true
+        g.is_changed = true
+    }
 }
 
 /// Clouds are soft: they throw back whoever falls on them.

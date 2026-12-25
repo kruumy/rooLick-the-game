@@ -1,14 +1,14 @@
 /// What is written over the picture.
 namespace rooLickthegame
 
-priv const WHITE: math.Vec4 = math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }
-priv const GOLD: math.Vec4 = math.Vec4 { x: 1.0, y: 0.76, z: 0.25, w: 1.0 }
-priv const GREEN: math.Vec4 = math.Vec4 { x: 0.45, y: 0.85, z: 0.3, w: 1.0 }
-priv const DARK: math.Vec4 = math.Vec4 { x: 0.03, y: 0.03, z: 0.06, w: 0.55 }
-priv fn fainter(c: math.Vec4, a: f32) -> math.Vec4 { math.Vec4 { w: c.w * a, ..c } }
+const WHITE: math.Vec4 = math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }
+const GOLD: math.Vec4 = math.Vec4 { x: 1.0, y: 0.76, z: 0.25, w: 1.0 }
+const GREEN: math.Vec4 = math.Vec4 { x: 0.45, y: 0.85, z: 0.3, w: 1.0 }
+const DARK: math.Vec4 = math.Vec4 { x: 0.03, y: 0.03, z: 0.06, w: 0.55 }
+fn fainter(c: math.Vec4, a: f32) -> math.Vec4 { math.Vec4 { w: c.w * a, ..c } }
 
 /// The button of an action, as whoever plays has it.
-priv fn button(name: str, is_pad: bool) -> str {
+fn button(name: str, is_pad: bool) -> str {
     match name {
         "jump" => if is_pad { "A" } else { "SPACE" },
         "stick" => if is_pad { "X" } else { "LEFT CLICK" },
@@ -18,6 +18,8 @@ priv fn button(name: str, is_pad: bool) -> str {
         "look" => if is_pad { "RIGHT STICK" } else { "MOUSE" },
         "center" => if is_pad { "LB" } else { "Q" },
         "again" => if is_pad { "BACK" } else { "R" },
+        "choose" => if is_pad { "A" } else { "ENTER" },
+        "back" => if is_pad { "B" } else { "ESC" },
         _ => if is_pad { "START" } else { "ESC" },
     }
 }
@@ -43,7 +45,17 @@ priv fn filled(text: str, is_pad: bool) -> str {
 }
 
 /// In the middle of a line.
-priv fn centered(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, text: str) { ui.label(x - text.len().to_f32() * 6.0 * dot * 0.5, y, dot, c, text) }
+fn centered(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, text: str) { ui.label(x - text.len().to_f32() * 6.0 * dot * 0.5, y, dot, c, text) }
+
+/// A stick of bamboo that grows with how much there is of something.
+fn bamboo(mut ui: bve.render.Ui, x: f32, y: f32, long: f32, k: f32, joints: u64, much: f32, c: math.Vec4) {
+    ui.rect(x - 2.0 * k, y - 2.0 * k, long + 4.0 * k, 9.0 * k, DARK, 4.0 * k)
+    let joint = long / joints.to_f32()
+    for i in 0..joints {
+        let u = (much * joints.to_f32() - i.to_f32()).clamp(0.0, 1.0)
+        if u > 0.0 { ui.rect(x + i.to_f32() * joint, y, (joint - k) * u, 5.0 * k, c, 1.5 * k) }
+    }
+}
 
 fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
     let (w, h) = (s.width, s.height)
@@ -51,16 +63,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
     let k = (h / 360.0).floor().max(1.0)
     let p = g.panda
     if g.is_paused {
-        s.ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 })
-        centered(mut s.ui, w * 0.5, h * 0.12, k * 3.0, GOLD, "rooLick, the game!")
-        let y = h * 0.28
-        for (name, what) in [("move", "run"), ("look", "look around"), ("jump", "jump, and copter in the air"), ("stick", "vault, stride, whirl, spear"), ("tuck", "roll, dive"), ("surf", "ride the bamboo"), ("center", "look ahead"), ("again", "back to the start"), ("pause", "go on")] {
-            let b = button(name, g.is_pad)
-            s.ui.label(w * 0.5 - (b.len().to_f32() * 6.0 + 8.0) * k * 1.0 - 4.0 * k, y, k, GOLD, b)
-            s.ui.label(w * 0.5 + 4.0 * k, y, k, WHITE, what)
-            y += 15.0 * k
-        }
-        centered(mut s.ui, w * 0.5, h * 0.88, k, WHITE, "shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${p.chain_best}   farthest ${g.farthest.to_u64()}")
+        g.show_menu(mut s.ui, w, h, k)
         return
     }
     // The title goes as soon as the panda does.
@@ -76,17 +79,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
         let c = if g.things.shards.items[i].is_taken { GOLD } else { math.Vec4 { x: 0.1, y: 0.1, z: 0.15, w: 0.45 } }
         s.ui.rect(edge + i.to_f32() * 7.0 * k, edge + 18.0 * k, 4.0 * k, 9.0 * k, c, 1.5 * k)
     }
-    // The flow is a stick of bamboo that grows.
-    if p.flow > 0.02 {
-        let long = 130.0 * k
-        let (x, y) = (w * 0.5 - long * 0.5, h - 22.0 * k)
-        s.ui.rect(x - 2.0 * k, y - 2.0 * k, long + 4.0 * k, 9.0 * k, DARK, 4.0 * k)
-        let c = if p.flow > 0.8 { GOLD } else { GREEN }
-        for i in 0..8u64 {
-            let u = (p.flow * 8.0 - i.to_f32()).clamp(0.0, 1.0)
-            if u > 0.0 { s.ui.rect(x + i.to_f32() * long / 8.0, y, (long / 8.0 - k) * u, 5.0 * k, c, 1.5 * k) }
-        }
-    }
+    if p.flow > 0.02 { bamboo(mut s.ui, w * 0.5 - 65.0 * k, h - 22.0 * k, 130.0 * k, k, 8, p.flow, if p.flow > 0.8 { GOLD } else { GREEN }) }
     if p.chain > 1 {
         let big = 1.0 + g.chain_beat
         centered(mut s.ui, w * 0.5, h - (44.0 + 8.0 * big) * k, k * (1.0 + (p.chain.to_f32() * 0.06).min(1.0)) * big, if p.flow > 0.8 { GOLD } else { WHITE }, "x${p.chain}")
