@@ -175,30 +175,28 @@ impl bve.app.Game for Adventure {
         ""
     }
 
+    /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT"] }
     fn tell(mut g: Adventure, words: [str]) -> str {
         match words[0] {
-            // `go X Y Z [YAW]`
             "go" => {
                 g.panda = Panda.new(math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)), number_at(words, 4))
                 g.eye.jump_to(number_at(words, 4))
             }
-            // `look YAW PITCH`, against the way the panda looks.
             "look" => {
                 g.eye.yaw = g.panda.yaw + number_at(words, 1)
                 g.eye.pitch = number_at(words, 2)
             }
-            // `view X Y Z YAW PITCH` looks from there, and `view` alone goes back.
             "view" => {
                 let (yaw, pitch) = (number_at(words, 4), number_at(words, 5))
                 g.eye.fixed = if words.len() < 2 { .None } else {
                     .Some(bve.render.Camera { eye: math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)), way: way_of(yaw).scale(pitch.cos()).add(v(0.0, pitch.sin(), 0.0)) })
                 }
             }
-            // `push X Y Z`
             "push" => g.panda.speed = math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)),
             "flow" => g.panda.flow = number_at(words, 1),
             "shards" => for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < number_at(words, 1) },
-            _ => return "it knows go, look, view, push, flow and shards, not `${words[0]}`",
+            _ => (),
         }
         ""
     }
