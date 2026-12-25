@@ -268,3 +268,50 @@ test "a lantern is lit by whoever comes by, heals, and is where the panda comes 
     }
     assert steps < 600 && g.panda.hearts == HEARTS && bve.motion.flat_length(g.panda.at.sub(v(12.0, 1.0, 14.0))) < 0.1
 }
+
+test "a pound throws up the dumplings that its ring runs over, each once, and leaves come out of the ground" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    let far = g.things.at(g.things.buns.entity_at(0))
+    g.things.stashes.set(g.things.put(far.add(v(-3.0, 0.0, 0.0))), Stash { count: 4 })
+    let near = g.things.put(far.add(v(-4.0, 0.0, 0.0)))
+    g.things.buns.set(near, Bun { kind: .Gyoza, home: far })
+    let out_of_reach = g.things.put(far.add(v(-4.0, 6.0, 0.0)))
+    g.things.buns.set(out_of_reach, Bun { kind: .Bao, home: far })
+    let leaves = g.things.leaves.len()
+    g.panda.at = far.add(v(-6.0, 0.0, 0.0))
+    g.panda.events.push(.Pound { power: 0.0 })
+    g.quake(mut m)
+    g.panda.events.clear()
+    let tossed: u64 = 0
+    while !g.quakes.is_empty() {
+        g.quake(mut m)
+        if g.things.buns.get(near) is .Some(b) && b.mood is .Tossed {
+            assert b.speed.y > 10.0
+            tossed += 1
+        }
+    }
+    // The other one is farther away than such a weak one gets, or higher.
+    assert tossed > 1 && !(g.things.buns.items[0].mood is .Tossed)
+    assert g.things.buns.get(out_of_reach) is .Some(b) && b.mood is .Idle
+    assert g.things.leaves.len() == leaves + 4 && g.things.stashes.len() == 0
+}
+
+test "a pound opens a gap in a red wave, and only there" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    g.rouse(1)
+    let middle = g.emperor.middle
+    g.emperor.waves = [Wave { at: middle, far: 6.0, most: 20.0 }]
+    g.panda.at = middle.add(v(9.0, 0.0, 0.0))
+    g.panda.is_down = true
+    g.panda.events.push(.Pound { power: 0.5 })
+    let heard: Vec<Dread> = []
+    for _ in 0..90 {
+        g.quake(mut m)
+        g.panda.events.clear()
+        g.emperor.run_waves(mut g.panda, mut heard)
+    }
+    assert g.panda.hearts == HEARTS && g.emperor.waves[0].far > 15.0
+    assert g.emperor.waves[0].is_broken(g.panda.at) && !g.emperor.waves[0].is_broken(middle.sub(v(9.0, 0.0, 0.0)))
+}

@@ -35,7 +35,18 @@ priv const TO_PULL: f32 = 1.5
 priv const TO_CLOSE: f32 = 48.0
 
 /// The ground heaves in a ring that runs, up to `most`.
-@derive(Copy) pub struct Wave { pub at: math.Vec3, pub far: f32 = 0.0, pub most: f32 }
+@derive(Copy) pub struct Wave {
+    pub at: math.Vec3
+    pub far: f32 = 0.0
+    pub most: f32
+    /// Which of its parts a pound has broken, a bit for each. There it neither hurts nor is seen.
+    pub broken: u64 = 0
+}
+const PARTS_OF_WAVE: u64 = 64
+pub fn Wave.is_broken(w: Wave, at: math.Vec3) -> bool {
+    let d = at.sub(w.at)
+    w.broken >> ((std.f32.atan2(d.z, d.x) / 6.2831855 + 1.0) * PARTS_OF_WAVE.to_f32()).to_u64() % PARTS_OF_WAVE & 1 != 0
+}
 /// How fast it runs.
 const WAVE: f32 = 15.5
 /// A chopstick that holds the wrapper shut, and how far it is out.
@@ -543,7 +554,7 @@ fn Emperor.run_waves(mut e: Emperor, mut p: Panda, mut out: Vec<Dread>) {
         let w = Wave { far: was.far + WAVE * DT, ..was }
         let d = bve.motion.flat(p.at.sub(w.at))
         // A stone is no help: it goes through whatever stands on the ground.
-        if (bve.motion.flat_length(d) - w.far).abs() < 0.6 && (p.is_down || p.at.y < e.middle.y + 1.0) { e.hurt(mut p, d, mut out) }
+        if (bve.motion.flat_length(d) - w.far).abs() < 0.6 && !w.is_broken(p.at) && (p.is_down || p.at.y < e.middle.y + 1.0) { e.hurt(mut p, d, mut out) }
         if w.far < w.most { left.push(w) }
     }
     e.waves = move left

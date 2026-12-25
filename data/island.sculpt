@@ -817,6 +817,21 @@ ball 172.5 11.6 92.5  2.4 1.6 2.4 lush
 stamp cherry 172 12 92
 mark hill 172.5 3 92.5 wide=30 sod=12
 mark hint 141.5 3 80.5 name=goal
+mark hint -7.5 0 119.5 name=pound
+
+// Tips of leaves stick out of the ground here. A pound gets the rest out.
+mark stash -7.5 0 114.5
+mark stash 10.5 0 100.5
+mark stash -3.5 2 52.5
+mark stash 60.5 1 26.5
+mark stash 22.5 1 8.5
+mark stash -76.5 1 2.5
+mark stash 126.5 5 8.5
+mark stash 94.5 12 96.5
+mark stash -154.5 11 40.5
+mark stash -112.5 29 -66.5
+mark stash 126.5 15 -118.5
+mark stash -84.5 9 146.5
 mark hint 60.5 1 30.5 name=goal
 
 // What it is made of.

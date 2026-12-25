@@ -70,7 +70,7 @@ fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
         g.bits.spray(if is_new { 26 } else { 8 }, light, v(0.0, 4.0, 0.0), 4.0, bve.motion.Bit { color: bve.render.hex(0xFFC24A), size: 0.11, left: 0.9, weight: 0.15, drag: 1.0, glow: 1.2 })
         if is_new {
             g.bits.star(light, 14, 12.0, bve.render.hex(0xFFD98A))
-            g.bits.ripples.push(bve.motion.Ripple { at: v(at.x, g.panda.at.y + 0.1, at.z), most: 6.5, pace: 13.0, size: 0.16, color: bve.render.hex(0xFFC24A), glow: 1.0 })
+            g.bits.ripples.push(bve.motion.Ripple { at: v(at.x, g.panda.at.y + 0.1, at.z), most: 6.5, pace: 13.0, high: 0.3, tint: bve.render.hex(0xFFC24A).extend(1.0), glow: 1.0 })
         }
     } else if (g.clock * 4.0) % 1.0 < DT * 4.0 { g.camp = g.panda.at }
 }

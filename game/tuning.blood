@@ -52,6 +52,13 @@ namespace rooLickthegame
     pub roll_turn: f32
     pub dive: f32
     pub dive_keep: f32
+    // The pound: how fast, how long it winds up, and from how high it is as hard as it gets.
+    pub pound: f32
+    pub pound_wait: f32
+    pub pound_full: f32
+    /// For so long after it a jump goes this high.
+    pub pound_time: f32
+    pub pound_jump: f32
     // The board.
     pub surf_start: f32
     pub surf_slope: f32

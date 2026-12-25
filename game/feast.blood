@@ -273,7 +273,7 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
         .Crouch => g.sounds.play(mut m, "growl", 0.5, 1.6),
         .Slam(at) => {
             g.sounds.play(mut m, "boom", 1.0, 0.62)
-            g.bits.spray(30, at.add(v(0.0, 0.3, 0.0)), v(0.0, 3.0, 0.0), 11.0, bve.motion.Bit { color: bve.render.hex(0xD9C49A), size: 0.3, left: 0.7, weight: 0.1, drag: 3.0, is_solid: false, ..dough })
+            g.bits.spray(30, at.add(v(0.0, 0.3, 0.0)), v(0.0, 3.0, 0.0), 11.0, bve.motion.Bit { color: bve.render.hex(0xD9C49A), size: 0.6, left: 0.9, weight: 0.0, drag: 3.0, is_solid: false, ..dough })
             if g.emperor.stage == 1 { g.shatter(at, LANDING, mut m) }
             g.eye.jolt(0.75)
             g.shake = 1.0

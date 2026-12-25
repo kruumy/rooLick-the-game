@@ -20,7 +20,7 @@ The program reads `data/` beside itself. The game is saved in a folder of your o
 | Run, look | sticks | WASD, mouse |
 | Jump; again in the air, and hold: copter | A | Space |
 | Bamboo | X or RT | left click |
-| Tuck: roll, dive | B or LT | Shift |
+| Tuck: roll, dive; in the air without a direction: pound | B or LT | Shift |
 | Surf on the bamboo | Y or RB | E or right click |
 | Look ahead, start over, pause | LB, Back, Start | Q, R, Esc |
 
@@ -37,7 +37,10 @@ Speed that goes into the bamboo comes out in another direction, so every move ca
   before landing for a stride, each faster than the last.
 - **In the air near a stalk or a dumpling** it hooks on, and the panda whirls until you let go. **At a wall** it sticks: spring
   off, or lean in to climb.
-- **Tucked**, the panda is a ball that turns falls and slopes into speed. **On the bamboo** it surfs slopes, water and poles.
+- **A pound** is a tuck in the air without a direction: straight down, and the ground jumps up in a ring. It throws dumplings into
+  the air, where the bamboo can catch them, parts red waves, gets more out of drums, and gets leaves out of the ground where their
+  tips show. Jump right after it to go high.
+- **Tucked** on the run, the panda is a ball that turns falls and slopes into speed. **On the bamboo** it surfs slopes, water and poles.
 - Chaining moves builds flow, which is speed. Dumplings burn slow pandas and feed fast ones.
 
 A panda has three hearts. Hot dumplings and long falls take one, and each dumpling that is eaten fast gives one back. Lanterns
@@ -70,6 +73,7 @@ islands there are more, without an end. They get worse.
 | `data/looks.json` | light, sky and air: by day, far out, near the Emperor and inside of it |
 | `data/look.wgsl` | how the world comes apart far out |
 | `game/panda.blood` | what the panda can do |
+| `game/quake.blood` | what a pound does to all around it |
 | `game/emperor.blood` | Emperor Bao, and how it fights |
 | `game/face.blood` | its face, whose parts wander when nobody looks |
 | `game/danger.blood` | how it hurts, and how that is seen coming: plates, heaving ground, and teeth |

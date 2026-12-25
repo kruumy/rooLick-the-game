@@ -17,11 +17,11 @@ namespace rooLickthegame
 pub const STEPS: u32 = 120
 pub const DT: f32 = 1.0 / STEPS.to_f32()
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Board, Ollie, Copter, Rail, Stride, Splash, Lost,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Board, Ollie, Copter, Rail, Stride, Splash, Lost, Poise, Pound { power: f32 }, Rebound,
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -83,6 +83,9 @@ pub struct Panda {
     priv since_down: f32 = 9.0
     priv since_jump: f32 = 9.0
     priv since_stick: f32 = 9.0
+    priv since_pound: f32 = 9.0
+    /// From where it pounds.
+    priv pound_from: f32 = 0.0
     priv has_hopped: bool = false
     priv has_popped: bool = false
     priv idle: f32 = 0.0
@@ -154,6 +157,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_jump = if w.jump_now { 0.0 } else { p.since_jump + DT }
     p.since_stick = if w.stick_now { 0.0 } else { p.since_stick + DT }
     p.since_down += DT
+    p.since_pound += DT
     p.rail_wait -= DT
     p.spared = (p.spared - DT).max(0.0)
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
@@ -166,6 +170,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Roll => p.roll(w, land, t),
         .Surf => p.surf(w, land, t),
         .Rail => p.grind(w, land, t),
+        .Pound => p.pound(w, land, t),
     }
     // Flow fades slowly in a chain, and fast on slow feet.
     let is_slow = p.mode is .Run && p.pace() < t.run * 0.8
@@ -333,11 +338,12 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.board(w, t)
         return
     }
-    if w.tuck_now || (w.tuck && p.time < 0.1) {
+    let has_pounded = p.since_pound < t.pound_time
+    if w.tuck_now || (w.tuck && p.time < 0.1 && !has_pounded) {
         p.tuck(t)
         return
     }
-    if p.try_jump(t, t.jump, .Jump) { p.enter(.Air) }
+    if p.try_jump(t, if has_pounded { t.pound_jump } else { t.jump }, if has_pounded { .Rebound } else { .Jump }) { p.enter(.Air) }
 }
 
 priv fn Panda.tuck(mut p: Panda, t: Tuning) {
@@ -455,6 +461,12 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.speed.y = (p.speed.y - pull * DT * p.weight * if p.is_tucked { 1.35 } else { 1.0 }).max(-t.fall_most * if p.is_tucked { 1.3 } else { 1.0 })
         if p.wind > 0.0 { p.speed.y = bve.motion.toward(p.speed.y, p.wind * 0.6, 55.0 * DT) }
     }
+    if w.tuck_now && !p.is_tucked && want <= 0.1 {
+        p.pound_from = p.at.y
+        p.events.push(.Poise)
+        p.enter(.Pound)
+        return
+    }
     if w.tuck_now && !p.is_tucked {
         // A dive: down and on.
         p.is_tucked = true
@@ -476,6 +488,31 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
     if p.since_jump < t.buffer && p.try_jump(t, t.jump, .Jump) { return }
     if p.since_stick < 0.3 && w.stick || p.since_stick == 0.0 { p.reach_out(w, land, t, wall) }
+    p.try_rail(w, land, t)
+}
+
+/// Straight down: it winds up over its place, and then all of it goes into the ground. The stick and the board get it out of that.
+priv fn Panda.pound(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    if w.surf_now {
+        p.board(w, t)
+        return
+    }
+    let left = 1.0 - p.time / t.pound_wait
+    p.speed = if left > 0.0 { bve.motion.flat(p.speed).scale(1.0 - 14.0 * DT).add(v(0.0, 4.0 * left, 0.0)) } else { v(0.0, -t.pound, 0.0) }
+    let wall = p.go(land)
+    if p.feel(land, t) {
+        p.speed = math.Vec3.ZERO
+        p.since_pound = 0.0
+        p.events.push(.Pound { power: ((p.pound_from - p.at.y) / t.pound_full).clamp(0.15, 1.0) })
+        p.earn(.Pound, 0.1)
+        p.enter(.Run)
+        return
+    }
+    if p.since_stick == 0.0 {
+        p.enter(.Air)
+        p.reach_out(w, land, t, wall)
+        return
+    }
     p.try_rail(w, land, t)
 }
 

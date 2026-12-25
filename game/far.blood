@@ -243,6 +243,11 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
         }
     }
     if !(e.shape is .Grown) { return out }
+    if part(e.hash, 60) < 0.6 { if e.spot(0.45, part(e.hash, 61) * 6.283) is .Some(p) {
+        let n = t.put(p)
+        t.stashes.set(n, Stash {})
+        out.push(n)
+    } }
     for i in 0..(part(e.hash, 71) * 3.4).to_u32() {
         let .Some(p) = e.spot(0.2 + 0.4 * part(e.hash, 72 + i), part(e.hash, 76 + i) * 6.283) else { continue }
         let n = t.put(p)

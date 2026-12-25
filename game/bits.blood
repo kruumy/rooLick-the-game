@@ -5,7 +5,7 @@ namespace rooLickthegame
 pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     let feet = p.at.add(v(0.0, 0.1, 0.0))
     let ground = land.terrain.color(p.ground)
-    let dust = bve.motion.Bit { color: ground.lerp(v(1.0, 1.0, 1.0), 0.45), size: 0.2, left: 0.45, weight: -0.03, drag: 4.0 }
+    let dust = bve.motion.Bit { color: ground.lerp(bve.render.hex(0xEADFC8), 0.62), size: 0.2, left: 0.5, weight: -0.03, drag: 4.0 }
     let spark = bve.motion.Bit { color: bve.render.hex(0xFFE9A0), size: 0.09, left: 0.4, weight: 0.5, glow: 1.2 }
     let sprig = bve.motion.Bit { color: bve.render.hex(0x8FD65A), size: 0.12, left: 0.7, weight: 0.35, drag: 1.5 }
     let back = p.speed.scale(-0.15)
@@ -15,7 +15,6 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     if is_green { for e in p.events {
         match e {
             .Step => if p.pace() > 6.0 { b.spray(2, feet, back.add(v(0.0, 3.6, 0.0)), 1.6, blade) },
-            .Land { power } => b.spray(4 + (power * 22.0).to_u64(), feet, v(0.0, 4.0 + power * 3.0, 0.0), 4.0, blade),
             .Skid | .Plant | .Stride => b.spray(10, feet, p.speed.scale(0.3).add(v(0.0, 4.0, 0.0)), 3.0, blade),
             _ => (),
         }
@@ -26,9 +25,16 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
             .Jump | .Ollie => b.spray(8, feet, v(0.0, 0.8, 0.0), 3.0, dust),
             .Skid => b.spray(10, feet, p.speed.scale(0.5).add(v(0.0, 2.0, 0.0)), 2.0, dust),
             .Land { power } => {
-                b.spray(6 + (power * 16.0).to_u64(), feet, v(0.0, 1.0, 0.0), 3.0 + power * 6.0, dust)
-                if power > 0.25 { b.ripples.push(bve.motion.Ripple { at: feet, most: 1.6 + power * 4.0, pace: 9.0 + power * 12.0, size: 0.12 + power * 0.14, color: dust.color }) }
+                b.roll_out(feet, 7 + (power * 9.0).to_u64(), 2.5 + power * 4.0, 0.24 + power * 0.12, dust)
+                if power > 0.35 { b.ripples.push(bve.motion.Ripple { at: p.at, most: 1.6 + power * 2.8, pace: 9.0 + power * 6.0, high: 0.08 + power * 0.14 }) }
             }
+            .Pound { power } => {
+                b.roll_out(feet, 26 + (power * 20.0).to_u64(), 13.0 + power * 13.0, 0.4 + power * 0.18, bve.motion.Bit { left: 0.6 + power * 0.2, ..dust })
+                b.roll_out(feet, 16 + (power * 10.0).to_u64(), 7.0 + power * 6.0, 0.3 + power * 0.12, bve.motion.Bit { left: 0.5 + power * 0.15, ..dust })
+                shake_trees(mut b, land.terrain, p.at, power)
+            }
+            .Rebound => b.roll_out(feet, 12, 5.0, 0.3, dust),
+            .Poise => (),
             .Plant => b.spray(6, p.vault.plant, v(0.0, 2.0, 0.0), 2.0, dust),
             .Stride => b.spray(14, p.vault.plant, v(0.0, 3.0, 0.0), 4.0, sprig),
             .Snap => b.spray(6, p.middle(), math.Vec3.ZERO, 3.0, sprig),
@@ -65,6 +71,14 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     if p.flow > 0.35 && p.pace() > 8.0 && b.dice() > 0.7 { b.spray(1, p.middle(), math.Vec3.ZERO, 0.6, bve.motion.Bit { size: 0.08, weight: 0.1, ..sprig }) }
 }
 
+/// Dust that rolls away along the ground on all sides, and is held up by the air.
+priv fn bve.motion.Bits.roll_out(mut b: bve.motion.Bits, at: math.Vec3, count: u64, pace: f32, size: f32, one: bve.motion.Bit) {
+    for i in 0..count {
+        let way = bve.motion.way_of((i.to_f32() + b.dice() * 0.4) / count.to_f32() * 6.2831855)
+        b.spray(1, at.add(way.scale(0.9)).add(v(0.0, size * 0.4, 0.0)), way.scale(pace * (1.0 + 0.2 * b.dice())).add(v(0.0, 0.3, 0.0)), 0.3, bve.motion.Bit { size, ..one })
+    }
+}
+
 /// A dumpling comes apart: into its dough, its filling and its steam.
 pub fn come_apart(mut b: bve.motion.Bits, at: math.Vec3, kind: Kind, speed: math.Vec3) {
     let dough = bve.motion.Bit { color: match kind { .Bao => bve.render.hex(0xF6EBDA), .Gyoza => bve.render.hex(0xE8BE78), .Soup => bve.render.hex(0xFFF4E6) }, size: 0.16, left: 2.4, is_solid: true }
@@ -74,5 +88,5 @@ pub fn come_apart(mut b: bve.motion.Bits, at: math.Vec3, kind: Kind, speed: math
     b.spray(8, at, along, 5.0, bve.motion.Bit { color: bve.render.hex(0x6FBF4A), size: 0.11, ..dough })
     b.steam(at, 14, 4.5)
     b.star(at, 12, 15.0)
-    b.ripples.push(bve.motion.Ripple { at: at.sub(v(0.0, 0.4, 0.0)), most: 3.6, pace: 15.0, size: 0.18, color: bve.render.hex(0xFFF4E6), glow: 0.5 })
+    b.ripples.push(bve.motion.Ripple { at: at.sub(v(0.0, 0.4, 0.0)), most: 3.6, pace: 15.0, high: 0.25 })
 }

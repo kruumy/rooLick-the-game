@@ -66,6 +66,8 @@ const BACK: u64 = 14
     /// Pieces of the plate that was laid last, notches of the stick that is wound out, and how much of the way is shown.
     laid: u64 = 0, notches: u64 = 0, beacon: f32 = 0.0
     shake: f32 = 0.0
+    /// The rings of pounds, which are more than looks.
+    quakes: Vec<bve.motion.Ripple> = []
     leaves: u64 = 0
     farthest: f32 = 0.0
     wrong: f32 = 0.0
@@ -167,7 +169,7 @@ fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError }
     g.camp_of = .None
     for m in mut s.marks {
         // What stands on the ground need not be told how high that is.
-        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || (m.name == "bun" && m.word("kind", "") != "soup") { m.at = g.world.land.terrain.stand(m.at) }
+        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && m.word("kind", "") != "soup") { m.at = g.world.land.terrain.stand(m.at) }
         g.things.make(m)
         let name = m.word("name", "")
         match m.name {
@@ -316,6 +318,7 @@ impl bve.app.Game for Adventure {
         for q in g.emperor.posts() { g.world.land.posts.push(q) }
         g.panda.events.clear()
         g.panda.step(w, g.world.land, t)
+        g.quake(mut m)
         g.soften(mut m, t, w.way)
         let affairs: Vec<Affair> = []
         g.things.step(mut g.panda, g.world.land, t, g.clock, mut affairs)
@@ -330,6 +333,10 @@ impl bve.app.Game for Adventure {
                     g.eye.jolt(power * 0.5)
                     g.shake = g.shake.max(power * 0.6)
                 },
+                .Pound { power } => {
+                    g.eye.jolt(0.3 + power * 0.5)
+                    g.shake = g.shake.max(0.55 + power * 0.45)
+                }
                 .Launch { power } => {
                     g.eye.punch(-power * 7.0)
                     g.shake = g.shake.max(power * 0.5)
@@ -414,7 +421,9 @@ impl bve.app.Game for Adventure {
         g.dim(mut s.look)
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
         s.look.flash = g.flash
-        g.world.draw_tufts(mut s, g.small_rig, g.small, g.panda, g.bits.ripples, g.hill, g.emperor)
+        let ripples = g.bits.ripples.clone()
+        for q in g.quakes { ripples.push(q) }
+        g.world.draw_tufts(mut s, g.small_rig, g.small, g.panda, ripples, g.hill, g.emperor)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 })
         let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
@@ -438,7 +447,8 @@ impl bve.app.Game for Adventure {
             let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }
             g.panda_rig.draw_part(mut s, HEAD, bve.motion.placed(p.add(v(0.0, 1.0, 0.0)), s.time * 5.0, SMALL), ghost)
         }
-        g.bits.draw(mut s, if g.menu.is_open() { 1.0 } else { between })
+        for q in g.quakes { q.draw(mut s, g.world.land.terrain) }
+        g.bits.draw(mut s, g.world.land.terrain, if g.menu.is_open() { 1.0 } else { between })
         g.lay_table(mut s, part)
         for i in 0..g.things.vents.len() {
             // Steam that shows where it goes up.
@@ -488,7 +498,8 @@ priv fn Adventure.soften(mut g: Adventure, mut m: bve.sound.Mixer, t: Tuning, wa
     let ground = g.panda.ground
     if ground != (p.find("cloud") ?? 0) && ground != (p.find("puff") ?? 0) { return }
     for e in g.panda.events {
-        if e is .Land { power } {
+        let power = match e { .Land { power } => power, .Pound { power } => power, _ => -1.0 }
+        if power >= 0.0 {
             // And on, wherever the panda wants to.
             g.panda.bounce(17.0 + power * 9.0, t)
             g.panda.fling(way, 14.0)
@@ -501,7 +512,7 @@ priv fn Adventure.soften(mut g: Adventure, mut m: bve.sound.Mixer, t: Tuning, wa
 }
 
 /// Makes what happened heard and seen.
-priv fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
+fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
     match x {
         .Leaf(at) => {
             g.leaves += 1
@@ -512,7 +523,7 @@ priv fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
         .Shard { at, .. } => {
             g.pops.flights.push(Flight { from: at, is_shard: true })
             g.bits.star(at, 26, 22.0, bve.render.hex(0xFFE27A))
-            g.bits.ripples.push(bve.motion.Ripple { at: g.panda.at.add(v(0.0, 0.1, 0.0)), most: 9.0, pace: 20.0, size: 0.35, color: bve.render.hex(0xFFD65A), glow: 1.0 })
+            g.bits.ripples.push(bve.motion.Ripple { at: g.panda.at.add(v(0.0, 0.1, 0.0)), most: 9.0, pace: 20.0, high: 0.5, tint: bve.render.hex(0xFFD65A).extend(1.0), glow: 1.0 })
             g.tempo.slow = 0.3
             let (n, all) = (g.shards_found(), g.things.shards.len())
             g.sounds.play(mut m, "shard", 0.8)
@@ -543,6 +554,11 @@ priv fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
             g.panda.heal(1)
         }
         .Squeal(at) => g.sounds.play_at(mut m, at, "squeal", 0.6, 0.9 + (at.x.abs() % 1.0) * 0.3),
+        .Stash(at) => {
+            g.sounds.leaf(mut m)
+            g.sounds.play(mut m, "gate", 0.5, 1.3)
+            g.bits.spray(10, at, v(0.0, 7.0, 0.0), 2.5, bve.motion.Bit { color: bve.render.hex(0x7DE08A), size: 0.1, left: 0.8, weight: 0.4, glow: 0.8 })
+        }
         .Puff(at) => {
             g.sounds.play(mut m, "puff", 0.7)
             g.bits.steam(at.add(v(0.0, 0.6, 0.0)), 18, 6.0)

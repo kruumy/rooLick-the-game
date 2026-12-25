@@ -63,45 +63,21 @@ priv const HEAVE: f32 = 1.35
 
 /// How much of a wave there is so far from its middle, from 0 to 1, when its top is at `far`. A young one is not a heap, but
 /// a ring already.
-pub fn heave(at: f32, far: f32) -> f32 {
-    let off = at - far
-    let u = if off > 0.0 { 1.0 - off / AHEAD } else { 1.0 + off / BEHIND.min(0.3 + far * 0.45) }
-    bve.motion.smooth(u)
-}
+pub fn heave(at: f32, far: f32) -> f32 { bve.motion.crest(at - far, AHEAD, BEHIND.min(0.3 + far * 0.45)) }
 
 /// The blocks of the field themselves jump up, red with anger, and fall back into their places.
 fn Wave.draw(w: Wave, mut s: bve.render.Scene, land: Land, on: math.Vec3, wide: f32, between: f32) {
     let far = w.far + between * WAVE * DT
-    let (least, most) = ((far - BEHIND).max(0.0), far + AHEAD)
     // It gets tired at its end, but only there.
     let much = ((w.most - far) / 3.0).clamp(0.0, 1.0)
-    let top = on.y.floor().to_i32() - 1
     let lines = [s.outline(), s.outline(), s.outline(), s.outline(), s.outline()]
-    for z in (w.at.z - most).floor().to_i32()..(w.at.z + most).floor().to_i32() + 1 {
-        let dz = z.to_f32() + 0.5 - w.at.z
-        let half = (most * most - dz * dz).max(0.0).sqrt()
-        let hollow = (least * least - dz * dz).max(0.0).sqrt()
-        let x = (w.at.x - half).floor().to_i32()
-        while x.to_f32() <= w.at.x + half {
-            let dx = x.to_f32() + 0.5 - w.at.x
-            if dx.abs() < hollow - 1.0 {
-                // Over all that lies still in the middle.
-                x = std.num.max((w.at.x + hollow - 1.0).floor().to_i32(), x + 1)
-                continue
-            }
-            let at = v(x.to_f32() + 0.5, on.y, z.to_f32() + 0.5)
-            let u = heave((dx * dx + dz * dz).sqrt(), far) * much
-            let voxel = land.terrain.at(x, top, z)
-            x += 1
-            if u < 0.03 || bve.motion.flat_length(at.sub(on)) > wide || !land.terrain.palette.is_solid(voxel) { continue }
-            // No two of them quite alike.
-            let kind = ((x * 7 + z * 13).abs() % 5).to_u64()
-            let odd = kind.to_f32() * 0.05
-            let high = HEAVE * u * (0.80 + odd * 1.4)
-            let red = (u * 1.25).min(1.0)
-            let color = land.terrain.color(voxel).lerp(v(0.80 + odd, 0.03 + odd * 0.4, 0.03).scale(0.62 + 0.38 * u), 0.96 * red)
-            s.block(at.add(v(0.0, (high - 0.5) * 0.5, 0.0)), v(0.47, (high + 0.5) * 0.5, 0.47), bve.render.Paint { tint: color.extend(1.0), glow: 0.16 * red * u, outline: lines[kind] })
-        }
+    land.terrain.heave(mut s, v(w.at.x, on.y, w.at.z), far - BEHIND, far + AHEAD) { at =>
+        let u = if bve.motion.flat_length(at.sub(on)) > wide || w.is_broken(at) { 0.0 } else { heave(bve.motion.flat_length(at.sub(w.at)), far) * much }
+        // No two of them quite alike.
+        let kind = ((at.x.floor() * 7.0 + at.z.floor() * 13.0).abs() % 5.0).to_u64()
+        let odd = kind.to_f32() * 0.05
+        let red = (u * 1.25).min(1.0)
+        (HEAVE * u * (0.80 + odd * 1.4), bve.render.Paint { tint: v(0.80 + odd, 0.03 + odd * 0.4, 0.03).scale(0.62 + 0.38 * u).extend(0.96 * red), glow: 0.16 * red * u, outline: if u > 0.12 { lines[kind] } else { 0.0 } })
     }
 }
 
@@ -111,7 +87,7 @@ fn Wave.crumble(w: Wave, mut b: bve.motion.Bits, land: Land, on: math.Vec3, wide
         let way = bve.motion.way_of(b.dice() * 3.1415927)
         let at = w.at.add(way.scale(w.far))
         let voxel = land.terrain.at(at.x.floor().to_i32(), on.y.floor().to_i32() - 1, at.z.floor().to_i32())
-        if bve.motion.flat_length(at.sub(on)) > wide || !land.terrain.palette.is_solid(voxel) { continue }
+        if bve.motion.flat_length(at.sub(on)) > wide || w.is_broken(at) || !land.terrain.palette.is_solid(voxel) { continue }
         let color = land.terrain.color(voxel).lerp(v(0.75, 0.10, 0.06), 0.35 + 0.35 * b.dice())
         b.spray(1, v(at.x, on.y + 1.1, at.z), way.scale(4.0).add(v(0.0, 6.0, 0.0)), 2.2, bve.motion.Bit { color, size: 0.24, left: 0.7 })
     }

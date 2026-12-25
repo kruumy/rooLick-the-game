@@ -1,0 +1,128 @@
+/// The pound, once it is in the ground: it runs on in a ring there, and all that this meets feels it.
+namespace rooLickthegame
+
+/// Leaves in the ground, of which only a tip can be seen. A pound gets them out.
+@derive(Copy) pub struct Stash { pub count: u64 = 5 }
+/// How long those stay that came out of the ground.
+priv const LOOSE: f32 = 25.0
+
+/// The ring of a pound. Unlike other ripples it does something: see [[Adventure.quake]].
+fn quake_of(at: math.Vec3, power: f32) -> bve.motion.Ripple { bve.motion.Ripple { at, far: 0.0, most: 4.5 + power * 6.5, pace: 14.0 + power * 8.0, high: 0.4 + power * 0.45 } }
+
+/// Whether a ring ran over a place on its last step, which began at `was`.
+priv fn has_met(q: bve.motion.Ripple, was: f32, at: math.Vec3) -> bool {
+    let d = at.sub(q.at)
+    let far = bve.motion.flat_length(d)
+    far >= was && far < q.far && d.y.abs() < 3.0
+}
+
+/// Lets the panda pound, and goes a step on with the rings of it.
+fn Adventure.quake(mut g: Adventure, mut m: bve.sound.Mixer) {
+    for e in g.panda.events { if e is .Pound { power } { g.quakes.push(quake_of(g.panda.at, power)) } }
+    for i in 0..g.quakes.len() {
+        let was = g.quakes[i].far
+        g.quakes[i].step(DT)
+        let q = g.quakes[i]
+        let affairs: Vec<Affair> = []
+        g.things.jolt(q, was, mut affairs)
+        for x in affairs { g.heed(x, mut m) }
+        for t in g.world.tufts { if has_met(q, was, t.at) {
+            g.bits.spray(2, t.at.add(v(0.0, 0.5, 0.0)), bve.motion.flat(t.at.sub(q.at)).normalize_or_zero().scale(2.0).add(v(0.0, 3.6, 0.0)), 1.4, shed(if t.kind == 0 { 0x7CC24E } else { 0xFFC7DA }))
+        } }
+        let gaps = g.emperor.part_waves(q)
+        if !gaps.is_empty() { g.sounds.play(mut m, "crack", 0.5, 0.8) }
+        for at in gaps { g.bits.spray(3, at.add(v(0.0, 0.5, 0.0)), v(0.0, 2.5, 0.0), 3.0, bve.motion.Bit { color: bve.render.hex(0xD98A72), size: 0.45, left: 0.7, weight: 0.0, drag: 3.0 }) }
+    }
+    g.quakes = g.quakes.filter { q => !q.is_over() }
+}
+
+/// A leaf or a petal that comes down slowly.
+priv fn shed(color: u32) -> bve.motion.Bit { bve.motion.Bit { color: bve.render.hex(color), size: 0.1, left: 1.3, weight: 0.12, drag: 2.2 } }
+
+/// Shakes leaves out of the trees around a pound.
+fn shake_trees(mut b: bve.motion.Bits, t: bve.terrain.Terrain, at: math.Vec3, power: f32) {
+    let wide = 5.0 + power * 6.0
+    for _ in 0..(90.0 + power * 130.0).to_u64() {
+        let p = at.add(v(b.dice() * wide, 6.5 + b.dice() * 5.0, b.dice() * wide))
+        let voxel = t.voxel_at(p)
+        if !(t.palette.material(voxel).kind is .Leaf) || t.voxel_at(p.sub(v(0.0, 1.0, 0.0))) != bve.voxel.AIR { continue }
+        b.spray(1, v(p.x, p.y.floor() - 0.1, p.z), math.Vec3.ZERO, 0.8, bve.motion.Bit { size: 0.14, left: 1.8, ..shed(t.palette.material(voxel).color) })
+    }
+}
+
+/// What a ring does to things: dumplings fly up, and leaves come out of the ground.
+fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affair>) {
+    for i in 0..t.buns.len() {
+        let b = t.buns.items[i]
+        let at = t.at(t.buns.entity_at(i))
+        if b.kind is .Soup || b.mood is .Gone | .Tossed || !has_met(q, was, at) { continue }
+        b.toss(bve.motion.flat(at.sub(q.at)).normalize_or_zero(), q.high)
+        t.buns.items[i] = b
+        out.push(.Squeal(at))
+    }
+    let is_open = false
+    for i in 0..t.stashes.len() {
+        let e = t.stashes.entity_at(i)
+        let at = t.at(e)
+        if !has_met(q, was, at) { continue }
+        let count = t.stashes.items[i].count
+        for k in 0..count {
+            let way = bve.motion.way_of(k.to_f32() / count.to_f32() * 6.2831855 + at.x)
+            let leaf = t.put(at.add(v(0.0, 0.4, 0.0)))
+            t.leaves.set(leaf, Leaf { speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE })
+        }
+        t.all.despawn(e)
+        out.push(.Stash(at))
+        is_open = true
+    }
+    if is_open { t.tidy() }
+}
+
+/// Flies up, and can do nothing about it. The stick can take it there.
+priv fn Bun.toss(mut b: Bun, way: math.Vec3, high: f32) {
+    b.turn_to(.Tossed)
+    b.puff = 0.0
+    b.speed = way.scale(2.2).add(v(0.0, 12.0 + high * 6.0, 0.0))
+    b.squash.speed += 8.0
+}
+
+/// Flies in a bow, and hangs over the ground where it comes down. Answers whether it is still there.
+fn Leaf.fly(mut l: Leaf, mut at: math.Vec3, t: bve.terrain.Terrain) -> bool {
+    if l.left <= 0.0 { return true }
+    l.left -= DT
+    if l.speed != math.Vec3.ZERO {
+        l.speed.y -= 22.0 * DT
+        let next = at.add(l.speed.scale(DT))
+        if l.speed.y < 0.0 && t.ground(next, 0.0, 0.9) is .Some(_) { l.speed = math.Vec3.ZERO } else { at = next }
+    }
+    l.left > 0.0
+}
+
+/// The tips that stick out of the ground, and tremble now and then.
+fn Things.draw_stashes(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, clock: f32) {
+    let paint = bve.render.Paint { outline: s.outline(), glow: 0.1 }
+    for i in 0..t.stashes.len() {
+        let at = t.at(t.stashes.entity_at(i))
+        if at.distance_sq(s.camera.eye) > 6400.0 { continue }
+        let beat = bve.motion.settling((clock + at.x) % 2.6)
+        for side in [-1.0f32, 1.0] {
+            let turn = math.Quat.from_rotation_y(at.x + side * 0.7).mul(math.Quat.from_rotation_z(side * (0.45 + 0.22 * beat)))
+            r.draw_part(mut s, m.leaf, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.075), turn, at.add(v(side * 0.12, 0.08, 0.0))), paint)
+        }
+    }
+}
+
+/// Parts the red waves where they meet a ring. Answers where each part of them broke.
+fn Emperor.part_waves(mut e: Emperor, q: bve.motion.Ripple) -> Vec<math.Vec3> {
+    let out: Vec<math.Vec3> = []
+    for w in mut e.waves {
+        for i in 0..PARTS_OF_WAVE {
+            let a = (i.to_f32() + 0.5) / PARTS_OF_WAVE.to_f32() * 6.2831855
+            let at = w.at.add(v(a.cos() * w.far, 0.0, a.sin() * w.far))
+            if w.broken >> i & 1 != 0 || bve.motion.flat_length(at.sub(q.at)) > q.far + 1.0 { continue }
+            w.broken |= 1u64 << i
+            out.push(at)
+        }
+    }
+    out
+}

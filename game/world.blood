@@ -107,7 +107,7 @@ pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m:
             if t.kind != kind { continue }
             let far = t.at.distance_sq(s.camera.eye)
             if far > 5600.0 || !s.sees(t.at, 1.0) || hill.is_bare(t.at) || plates.any({ q => q.holds(t.at) }) { continue }
-            let bend = s.wind(t.at)
+            let (bend, up): (math.Vec3, f32) = (s.wind(t.at), 0.0)
             let d = t.at.sub(p.at)
             let near = d.length()
             if near < 2.6 && near > 0.01 { bend = bend.add(bve.motion.flat(d).scale((1.0 - near / 2.6) * (0.9 + p.pace() * 0.05) / near)) }
@@ -115,16 +115,18 @@ pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m:
                 let o = t.at.sub(q.at)
                 let away = o.length()
                 let much = 1.0 - (away - q.far).abs() / 1.3
-                if much > 0.0 && away > 0.01 { bend = bend.add(bve.motion.flat(o).scale(much * 0.9 / away)) }
+                if much > 0.0 && away > 0.01 { bend = bend.add(bve.motion.flat(o).scale(much * (0.9 + q.high * 2.0) / away)) }
+                // It stands on what jumps up.
+                up = up.max(q.rise(t.at))
             }
             for q in e.waves {
                 let o = t.at.sub(q.at)
                 let away = o.length()
-                let much = heave(away, q.far)
+                let much = if q.is_broken(t.at) { 0.0 } else { heave(away, q.far) }
                 if much > 0.0 && away > 0.01 { bend = bend.add(bve.motion.flat(o).scale(much * 1.6 / away)) }
             }
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, v(bend.x, 1.0, bend.z).normalize_or_zero()).mul(math.Quat.from_rotation_y(t.turn))
-            r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at), bve.render.Paint { seed: t.turn })
+            r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at.add(v(0.0, up, 0.0))), bve.render.Paint { seed: t.turn })
         }
     }
 }
