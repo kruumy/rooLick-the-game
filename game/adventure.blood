@@ -420,7 +420,7 @@ impl bve.app.Game for Adventure {
         s.look.flash = g.flash
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
-        g.world.draw_tufts(mut s, g.small_rig, g.small, g.panda, ripples, g.hill, g.emperor)
+        g.world.draw_tufts(mut s, g.small_rig, g.small, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 })
         let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)

@@ -375,7 +375,6 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         let at = p.before.lerp(p.at, between).add(v(0.0, (clock * 2.4 + p.at.x).sin() * 0.12, 0.0))
         r.draw_part(mut s, m.leaf, bve.motion.placed(at, clock * 2.6 + p.at.z, 0.1), leaf)
     }
-    t.draw_stashes(mut s, r, m, clock)
     for i in 0..t.shards.len() {
         let x = t.shards.items[i]
         if x.is_taken { continue }

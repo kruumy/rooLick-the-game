@@ -5,6 +5,8 @@ namespace rooLickthegame
 const AROUND: bve.terrain.Reach = bve.terrain.Reach { chunks: 7, lowest: -3, highest: 5, home: HOME - 10.0 }
 
 @derive(Copy) pub struct Tuft { pub at: math.Vec3, pub kind: u64, pub turn: f32 }
+/// The kind of tuft with leaves under it. Only its color and a tremble now and then give it away.
+const HIDING: u64 = 3
 
 /// What stands on the far islands near the panda.
 priv struct Cell { x: i32, z: i32, things: Vec<bve.ecs.Entity> }
@@ -99,15 +101,17 @@ pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
 }
 
 /// The grass that stands up, near the camera only. It makes way for the panda, and it feels the wind.
-pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor) {
+pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, hiding: [Tuft], p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor) {
     let plates = e.plates()
-    for kind in 0..3u64 {
-        let part = match kind { 0 => m.tuft, 1 => m.flower, _ => m.poppy }
-        for t in w.tufts {
+    for kind in 0..4u64 {
+        let part = match kind { 1 => m.flower, 2 => m.poppy, _ => m.tuft }
+        let tint = if kind == HIDING { bve.render.hex(0x7DE08A).extend(0.15) } else { math.Vec4.ZERO }
+        for t in if kind == HIDING { hiding } else { w.tufts[..] } {
             if t.kind != kind { continue }
             let far = t.at.distance_sq(s.camera.eye)
             if far > 5600.0 || !s.sees(t.at, 1.0) || hill.is_bare(t.at) || plates.any({ q => q.holds(t.at) }) { continue }
             let (bend, up): (math.Vec3, f32) = (s.wind(t.at), 0.0)
+            if kind == HIDING { bend.x += bve.motion.settling((s.time + t.at.x.abs()) % 2.6) * 0.3 }
             let d = t.at.sub(p.at)
             let near = d.length()
             if near < 2.6 && near > 0.01 { bend = bend.add(bve.motion.flat(d).scale((1.0 - near / 2.6) * (0.9 + p.pace() * 0.05) / near)) }
@@ -126,7 +130,7 @@ pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m:
                 if much > 0.0 && away > 0.01 { bend = bend.add(bve.motion.flat(o).scale(much * 1.6 / away)) }
             }
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, v(bend.x, 1.0, bend.z).normalize_or_zero()).mul(math.Quat.from_rotation_y(t.turn))
-            r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at.add(v(0.0, up, 0.0))), bve.render.Paint { seed: t.turn })
+            r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at.add(v(0.0, up, 0.0))), bve.render.Paint { tint, seed: t.turn })
         }
     }
 }

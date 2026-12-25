@@ -17,7 +17,7 @@ priv fn advice(name: str) -> [str; 2] {
         "spear" => ["In the air at a wall, press [stick] to stick in it.", "Let go to spring off. Lean on the wall to climb it."],
         "slide" => ["Press [surf] to ride the bamboo. It loves slopes and water.", "Or hold [tuck] to be a ball."],
         "copter" => ["Steam lifts a copter: jump, then hold [jump] over the vent.", "Tuck a fall with [tuck] on the run, and it turns into speed."],
-        "pound" => ["Jump, then press [tuck] and nothing else: a pound.", "Jump right after it to go high. Leaf tips hide more leaves."],
+        "pound" => ["Jump, then press [tuck] and nothing else: a pound.", "Jump right after it to go high. Grass that trembles hides leaves."],
         "rail" => ["Fall onto a pole to ride it. [jump] hops off.", "[stick] in the air also catches dumplings."],
         "goal" => ["That hill over there is a little too round.", "Three shards will wake what is under it."],
         "dizzy" => ["It is dizzy. Be fast: into it with [tuck], or vault with [stick].", "Slow pandas only bounce off."],

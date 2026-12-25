@@ -1,7 +1,7 @@
 /// The pound, once it is in the ground: it runs on in a ring there, and all that this meets feels it.
 namespace rooLickthegame
 
-/// Leaves in the ground, of which only a tip can be seen. A pound gets them out.
+/// Leaves in the ground, under grass that is not quite like the rest. A pound gets them out.
 @derive(Copy) pub struct Stash { pub count: u64 = 5 }
 /// How long those stay that came out of the ground.
 priv const LOOSE: f32 = 25.0
@@ -98,18 +98,14 @@ fn Leaf.fly(mut l: Leaf, mut at: math.Vec3, t: bve.terrain.Terrain) -> bool {
     l.left > 0.0
 }
 
-/// The tips that stick out of the ground, and tremble now and then.
-fn Things.draw_stashes(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, clock: f32) {
-    let paint = bve.render.Paint { outline: s.outline(), glow: 0.1 }
+/// The grass over what is in the ground.
+fn Things.hiding(t: Things) -> Vec<Tuft> {
+    let out: Vec<Tuft> = []
     for i in 0..t.stashes.len() {
         let at = t.at(t.stashes.entity_at(i))
-        if at.distance_sq(s.camera.eye) > 6400.0 { continue }
-        let beat = bve.motion.settling((clock + at.x) % 2.6)
-        for side in [-1.0f32, 1.0] {
-            let turn = math.Quat.from_rotation_y(at.x + side * 0.7).mul(math.Quat.from_rotation_z(side * (0.45 + 0.22 * beat)))
-            r.draw_part(mut s, m.leaf, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.075), turn, at.add(v(side * 0.12, 0.08, 0.0))), paint)
-        }
+        out.push(Tuft { at, kind: HIDING, turn: at.x * 1.7 + at.z })
     }
+    out
 }
 
 /// Parts the red waves where they meet a ring. Answers where each part of them broke.
