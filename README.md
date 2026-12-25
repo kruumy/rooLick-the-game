@@ -40,6 +40,23 @@ Speed that goes into the bamboo comes out in another direction, so every move ca
 - **Tucked**, the panda is a ball that turns falls and slopes into speed. **On the bamboo** it surfs slopes, water and poles.
 - Chaining moves builds flow, which is speed. Dumplings burn slow pandas and feed fast ones.
 
+A panda has three hearts. Hot dumplings and long falls take one, and each dumpling that is eaten fast gives one back. Lanterns
+light up as the panda comes by: they heal it, and the last one is where it comes to when no heart is left.
+
+## One hill is a little too round
+
+It can be seen from the start, over the bridge behind the meadow. Three shards, whichever they are, wake what is under it:
+**Emperor Bao**, who has not eaten yet, and whose face is never quite where it was. From then on an eye shows the way there.
+
+- It has manners: where a plate is laid, something is about to come down. Where the ground heaves and turns red, jump.
+- Each stage needs something else that the panda can do. Be fast when it is dizzy. Run up its tongue when it breathes in. And
+  when it has folded itself around the whole field, whirl around the chopsticks that hold it shut, until the dough
+  is wrung so tight that it lets go of them.
+- A small dumpling that is burst during the fight gives a heart back. Without hearts, the panda comes to at the lantern outside.
+- The best time is kept. What comes after it is not told here.
+
+## The rest
+
 There are twelve shards, which make the bamboo better, and four races against the clock and your own ghost. Beyond the home
 islands there are more, without an end. They get worse.
 
@@ -48,9 +65,19 @@ islands there are more, without an end. They get worse.
 | | |
 |---|---|
 | `data/island.sculpt` | the home islands, and all that is on them |
-| `data/models/*.vox` | the panda, the bamboo and all small things, for [MagicaVoxel](https://ephtracy.github.io): each part is a named group |
+| `data/models/*.vox` | the panda, the bamboo, the Emperor and all small things, for [MagicaVoxel](https://ephtracy.github.io): each part is a named group |
 | `data/tuning.json` | every number of how the panda moves |
 | `game/panda.blood` | what the panda can do |
+| `game/emperor.blood` | Emperor Bao, and how it fights |
+| `game/face.blood` | its face, whose parts wander when nobody looks |
+| `game/danger.blood` | how it hurts, and how that is seen coming: plates, heaving ground, and teeth |
+| `game/wrapper.blood` | its last stage, from the inside |
+| `game/hill.blood` | what it sleeps under, and the field that turns to dough |
+| `game/feast.blood` | what is told around the fight: the films and the light |
+| `game/bossbar.blood` | how much of it is left: a dumpling, bite by bite |
+| `game/hearts.blood` | hearts, lanterns, and coming to again |
+| `game/beacon.blood` | the eye that shows the way to the hill |
+| `game/bits.blood`, `game/pops.blood`, `game/life.blood` | crumbs, rings and grass; words that pop up; petals, butterflies and birds |
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
 | `game/menu.blood` | the pause menu |
 | `game/far.blood` | the endless part, and how it goes wrong |

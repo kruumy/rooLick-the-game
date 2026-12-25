@@ -4,7 +4,7 @@ namespace rooLickthegame
 pub fn setup() -> bve.app.Setup {
     bve.app.Setup {
         title: "rooLick, the game!", actions: ACTIONS.to_vec(), bindings: "data/bindings.json",
-        files: ["data/tuning.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/island.sculpt"], save: .Some("save.json"),
+        files: ["data/tuning.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/models/emperor.vox", "data/models/table.vox", "data/island.sculpt"], save: .Some("save.json"),
     }
 }
 

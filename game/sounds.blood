@@ -6,9 +6,9 @@ priv const TAU: f32 = 6.2831855
 pub struct Sounds {
     is_ready: bool = false
     step: Vec<bve.sound.Sound> = [], one: Map<str, bve.sound.Sound> = Map.new()
-    /// Those that go on all the time, and are only made louder: wind, copter, rail, slide.
+    /// Those that go on all the time, and are only made louder: wind, copter, rail, slide, and a stick that is wound out.
     loops: Vec<bve.sound.Voice> = []
-    levels: [f32; 4] = [0.0; 4]
+    levels: [f32; 5] = [0.0; 5]
     /// How loud the player wants the music, and all else.
     music_gain: f32 = 1.0, sound_gain: f32 = 1.0
     /// The next leaf sounds higher, if it comes soon.
@@ -104,6 +104,26 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.keep(mut m, "shard", song([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0], 0.095, 2.0))
     s.keep(mut m, "finish", song([783.99, 783.99, 1046.5, 1318.5, 1046.5, 1568.0], 0.12, 1.8))
     s.keep(mut m, "off", song([392.0, 329.63, 261.63], 0.14, 0.9))
+    // The Emperor.
+    s.keep(mut m, "roar", dull(make(2.1, |t: f32, n: f32| -> f32 { ((TAU * (62.0 * t - 7.0 * t * t) + 5.0 * sine(t, 23.0) + 2.5 * sine(t, 41.0)).sin() * 2.4 + n * 0.9 * (0.5 + 0.5 * sine(t, 31.0))).clamp(-1.0, 1.0) * (t * 6.0).min(1.0) * ((2.1 - t) * 1.1).min(1.0) }), 0.22))
+    s.keep(mut m, "growl", dull(make(1.3, |t: f32, _n: f32| -> f32 { ((TAU * 44.0 * t + 4.0 * sine(t, 13.0)).sin() * 2.0).clamp(-0.8, 0.8) * (t / 1.3 * 3.1415927).sin() }), 0.2))
+    s.keep(mut m, "breath", make(3.4, |t: f32, n: f32| -> f32 { (n * 0.5 + slide(t, 90.0, 260.0, 3.4) * 0.35 * (0.6 + 0.4 * sine(t, 15.0))) * (t * 0.8).min(1.0) * ((3.4 - t) * 5.0).min(1.0) }))
+    s.keep(mut m, "bite", make(0.4, |t: f32, n: f32| -> f32 { n * fade(t, 70.0) * 0.8 + knock(t, 210.0) + slide(t, 110.0, 38.0, 0.4) * fade(t, 9.0) * 0.9 }))
+    s.keep(mut m, "stab", make(0.5, |t: f32, n: f32| -> f32 { knock(t, 240.0) + n * fade(t, 45.0) * 0.6 + sine(t, 330.0) * sine(t, 27.0) * fade(t, 9.0) * 0.4 }))
+    s.keep(mut m, "crack", make(0.8, |t: f32, n: f32| -> f32 { n * (fade(t, 60.0) + if t > 0.07 { fade(t - 0.07, 40.0) } else { 0.0 } + if t > 0.18 { fade(t - 0.18, 14.0) * 0.6 } else { 0.0 }) * 0.8 + knock(t, 150.0) }))
+    s.keep(mut m, "creak", make(1.1, |t: f32, n: f32| -> f32 { ((TAU * (170.0 * t + 60.0 * t * t)).sin() * 3.0).clamp(-0.5, 0.5) * (sine(t, 19.0 + 30.0 * t).max(0.0)) * (t / 1.1 * 3.1415927).sin() + n * 0.03 }))
+    s.keep(mut m, "spat", make(0.35, |t: f32, n: f32| -> f32 { slide(t, 240.0, 90.0, 0.35) * (0.6 + 0.4 * sine(t, 38.0)) * fade(t, 9.0) * 0.8 + n * fade(t, 40.0) * 0.3 }))
+    s.keep(mut m, "doom", make(2.6, |t: f32, n: f32| -> f32 { ((TAU * (41.2 * t + 3.0 * (1.0 - fade(t, 9.0)))).sin() * 0.8 + sine(t, 43.7) * 0.4 + sine(t, 87.3) * 0.2) * fade(t, 1.5) + n * fade(t, 40.0) * 0.4 }))
+    s.keep(mut m, "clink", make(0.22, |t: f32, n: f32| -> f32 { sine(t, 2140.0) * fade(t, 24.0) * 0.4 + sine(t, 3390.0) * fade(t, 34.0) * 0.25 + n * fade(t, 240.0) * 0.3 }))
+    // A plate that breaks: all of its pieces, each a little later.
+    s.keep(mut m, "plate", make(0.9, |t: f32, n: f32| -> f32 {
+        let all = n * fade(t, 42.0) * 0.6 + knock(t, 260.0) * 0.5
+        for (at, hz) in [(0.0f32, 2310.0f32), (0.03, 3120.0), (0.07, 1870.0), (0.12, 2760.0), (0.19, 3530.0), (0.28, 2480.0), (0.41, 3050.0)] { if t > at { all += sine(t - at, hz) * fade(t - at, 26.0) * 0.26 } }
+        all
+    }))
+    // Wood that is turned against its will, one tooth of the ratchet after the other.
+    s.keep(mut m, "ratchet", make(0.12, |t: f32, n: f32| -> f32 { knock(t, 330.0) * 0.9 + sine(t, 990.0) * fade(t, 50.0) * 0.3 + n * fade(t, 190.0) * 0.5 }))
+    s.keep(mut m, "heart", make(0.3, |t: f32, _n: f32| -> f32 { slide(t, 74.0, 42.0, 0.3) * fade(t, 14.0) }))
     // Instruments, all on C.
     s.keep(mut m, "marimba", make(0.8, |t: f32, n: f32| -> f32 { sine(t, 261.63) * fade(t, 7.5) * 0.7 + sine(t, 1046.5) * fade(t, 26.0) * 0.25 + n * fade(t, 300.0) * 0.1 }))
     s.keep(mut m, "bass", make(0.9, |t: f32, _n: f32| -> f32 { (sine(t, 65.41) + sine(t, 130.81) * 0.4 + sine(t, 196.2) * 0.12) * fade(t, 3.6) * 0.62 }))
@@ -115,6 +135,7 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
         looped(dull(make(1.0, |t: f32, n: f32| -> f32 { n * (0.35 + 0.65 * sine(t, 16.0).max(0.0)) }), 0.18)),
         looped(make(1.0, |t: f32, n: f32| -> f32 { (sine(t, 622.0) + sine(t, 934.0) * 0.6 + sine(t, 1390.0) * 0.3) * 0.16 * (0.8 + 0.2 * sine(t, 28.0)) + n * 0.08 })),
         looped(dull(make(1.5, |t: f32, n: f32| -> f32 { n * (0.7 + 0.3 * sine(t, 12.0)) }), 0.11)),
+        looped(dull(make(1.0, |t: f32, n: f32| -> f32 { ((sine(t, 110.0) + sine(t, 166.0) * 0.7 + sine(t, 221.0) * 0.4) * 1.5).clamp(-0.7, 0.7) * (0.55 + 0.45 * sine(t, 14.0)) + n * 0.18 }), 0.3)),
     ]
     for x in loops { s.loops.push(m.play(m.add(x.clone()), bve.sound.How { gain: 0.0, is_loop: true })) }
 }
@@ -151,8 +172,8 @@ priv fn pitch(n: i32) -> f32 {
 }
 priv fn half_tones(x: f32) -> f32 { (x / 12.0 * 0.6931472).exp() }
 
-/// What the panda does, as it sounds.
-pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
+/// What the panda does, as it sounds. `wound` is how far it has wound a chopstick out, or less than 0.
+pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32) {
     s.count += 1
     let odd = 0.94 + (s.count % 7).to_f32() * 0.02
     for e in p.events {
@@ -181,12 +202,13 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
         }
     }
     let pace = p.speed.length()
-    let to: [f32; 4] = [
+    let to: [f32; 5] = [
         ((pace - 8.0) / 26.0).clamp(0.0, 1.0) * 1.6, if p.is_copter { 0.9 } else { 0.0 }, if p.mode is .Rail { 0.45 } else { 0.0 },
         if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) * 1.3 } else { 0.0 },
+        if wound >= 0.0 { 0.35 + wound * 0.55 } else { 0.0 },
     ]
-    let rates: [f32; 4] = [0.8 + pace * 0.02, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025]
-    for i in 0..4 {
+    let rates: [f32; 5] = [0.8 + pace * 0.02, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]
+    for i in 0..5 {
         s.levels[i] = bve.motion.ease(s.levels[i], to[i], 12.0, DT)
         if s.count % 4 == 0 { m.change(s.loops[i], bve.sound.How { gain: s.levels[i] * s.sound_gain, rate: rates[i], is_loop: true }) }
     }
@@ -199,9 +221,15 @@ pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
 }
 
 /// The music. The better the panda flows, the more of it there is; and it goes wrong where the world does.
-pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32) {
+///
+/// Where it is to be feared there is `dread`, and another music: only a heart from below 1 on, and more of it with each stage.
+pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32, dread: f32) {
     s.note_left -= DT
     s.heat = bve.motion.ease(s.heat, flow, 0.8, DT)
+    if dread > 0.0 {
+        s.fear(mut m, dread)
+        return
+    }
     s.beat_left -= DT * (1.0 - wrong * 0.35)
     if s.beat_left > 0.0 { return }
     s.beat_left += 60.0 / 104.0 / 4.0
@@ -224,4 +252,25 @@ pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32
     if s.heat > 0.18 && at % 2 == 0 { s.strike(mut m, "shaker", if at % 4 == 0 { 0.1 } else { 0.2 }, 1.0, 0.3) }
     if s.heat > 0.35 && (at == 0 || at == 8 || at == 11 || (at == 14 && dice > 0.5)) { s.strike(mut m, "tom", 0.36, if at == 8 { 1.5 } else { 1.0 }, -0.2) }
     if s.heat > 0.55 && (at == 0 || at == 4 || at == 7 || at == 12) && dice > 0.25 { s.strike(mut m, "flute", 0.24, pitch(s.tune_at + 2) * off, -0.3) }
+}
+priv fn Sounds.fear(mut s: Sounds, mut m: bve.sound.Mixer, dread: f32) {
+    s.beat_left -= DT * (0.72 + dread * 0.16)
+    if s.beat_left > 0.0 { return }
+    s.beat_left += 60.0 / 104.0 / 4.0
+    let n = s.beat
+    s.beat += 1
+    let (bar, at) = (n / 16, n % 16)
+    let dice = (hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
+    if at % 8 == 0 { s.strike(mut m, "heart", 0.8, 1.0) }
+    if at % 8 == 2 { s.strike(mut m, "heart", 0.5, 0.86) }
+    if dread < 1.0 { return }
+    // It never leaves the lowest note for long, and the ones next to it are the wrong ones.
+    let roots: [f32; 4] = [-3.0, -3.0, -2.0, -4.0]
+    let root = roots[bar % 4]
+    if at == 0 || at == 3 || at == 6 || at == 11 || (dread >= 2.0 && at % 4 == 2) { s.strike(mut m, "bass", 0.62, half_tones(root + if at == 11 { 1.0 } else { 0.0 })) }
+    if dread >= 2.0 && (at % 4 == 0 || dice > 0.62) { s.strike(mut m, "tom", 0.3 + dice * 0.14, 0.66 + dice * 0.12, hiss(n.to_u32()) * 0.5) }
+    if dread >= 3.0 { s.strike(mut m, "shaker", if at % 4 == 0 { 0.3 } else { 0.14 }, 0.6, -0.4) }
+    let steps: [f32; 8] = [9.0, 10.0, 9.0, 15.0, 16.0, 15.0, 21.0, 10.0]
+    if at % if dread >= 3.0 { 2 } else { 4 } == 0 && dice > 0.2 { s.strike(mut m, "marimba", 0.24, half_tones(steps[(n / 2 % 8)] - 12.0) * (1.0 + 0.012 * hiss(n.to_u32())), 0.4 * hiss((n * 3).to_u32())) }
+    if at == 0 && bar % 2 == 1 { for x in [9.0f32, 10.0] { s.strike(mut m, "flute", 0.24, half_tones(x) * 0.985, 0.5) } }
 }

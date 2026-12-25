@@ -89,7 +89,7 @@ priv fn rounded(p: [math.Vec3]) -> Vec<math.Vec3> {
 
 priv fn is_home(at: bve.voxel.ChunkAt) -> bool {
     let (x, z) = ((at.x * 32 + 16).to_f32(), (at.z * 32 + 16).to_f32())
-    (x * x + z * z).sqrt() < HOME - 24.0
+    (x * x + z * z).sqrt() < HOME - 10.0
 }
 priv fn World.is_made(w: World, at: bve.voxel.ChunkAt) -> bool { at.y < LOWEST || at.y > HIGHEST || is_home(at) || w.made.contains(at) }
 
@@ -236,16 +236,35 @@ pub fn World.draw(mut w: World, mut meshes: bve.render.Store, mut s: bve.render.
         s.draw_ground(p.mesh, corner.add(v(0.0, up, 0.0)), middle.distance(s.camera.eye) < 220.0, s.camera.sees(middle, 28.0, 1.8))
     }
 }
-/// The grass that stands up, near the camera only.
-pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models) {
+/// The grass that stands up, near the camera only. It makes way for the panda, and it feels the wind.
+pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, p: Panda, ripples: [Ripple], hill: Hill, e: Emperor) {
+    let plates = e.plates()
     let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
     for kind in 0..3u64 {
         let mesh = r.bones[match kind { 0 => m.tuft, 1 => m.flower, _ => m.poppy }].mesh
         for t in w.tufts {
             if t.kind != kind { continue }
             let far = t.at.distance_sq(s.camera.eye)
-            if far > 5600.0 || !s.camera.sees(t.at, 1.0, 1.8) { continue }
-            s.draw(mesh, placed(t.at, t.turn, 0.1 * ((5600.0 - far) / 900.0).min(1.0)).mul(corner), bve.render.Paint { seed: t.turn })
+            if far > 5600.0 || !s.camera.sees(t.at, 1.0, 1.8) || hill.is_bare(t.at) || plates.any({ q => q.holds(t.at) }) { continue }
+            let gust = (s.time * 1.6 - t.at.x * 0.12 - t.at.z * 0.07).sin()
+            let bend = v(0.10, 0.0, 0.06).scale(gust * gust.abs())
+            let d = t.at.sub(p.at)
+            let near = d.length()
+            if near < 2.6 && near > 0.01 { bend = bend.add(flat(d).scale((1.0 - near / 2.6) * (0.9 + p.pace() * 0.05) / near)) }
+            for q in ripples {
+                let o = t.at.sub(q.at)
+                let away = o.length()
+                let much = 1.0 - (away - q.far).abs() / 1.3
+                if much > 0.0 && away > 0.01 { bend = bend.add(flat(o).scale(much * 0.9 / away)) }
+            }
+            for q in e.waves {
+                let o = t.at.sub(q.at)
+                let away = o.length()
+                let much = heave(away, q.far)
+                if much > 0.0 && away > 0.01 { bend = bend.add(flat(o).scale(much * 1.6 / away)) }
+            }
+            let turn = math.Quat.from_rotation_arc(math.Vec3.Y, v(bend.x, 1.0, bend.z).normalize_or_zero()).mul(math.Quat.from_rotation_y(t.turn))
+            s.draw(mesh, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at).mul(corner), bve.render.Paint { seed: t.turn })
         }
     }
 }

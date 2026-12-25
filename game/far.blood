@@ -251,6 +251,12 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
         t.buns.set(n, Bun { kind: if part(e.hash, 80 + i) < 0.35 { .Gyoza } else { .Bao }, home: p, seed: part(e.hash, 84 + i) * 6.0 })
         out.push(n)
     }
+    // Far away there is a light now and then, too.
+    if part(e.hash, 95) < 0.3 { if e.spot(0.3, part(e.hash, 96) * 6.283) is .Some(p) {
+        let n = t.put(p.add(v(0.0, 2.0, 0.0)))
+        t.lanterns.set(n, Lantern { is_far: true })
+        out.push(n)
+    } }
     if part(e.hash, 90) < 0.4 { if e.spot(0.62, part(e.hash, 91) * 6.283) is .Some(p) {
         let n = t.put(p)
         t.drums.set(n, Drum { up: 23.0 })

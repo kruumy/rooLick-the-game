@@ -1,0 +1,150 @@
+/// How much a panda can take, what gives it back, and where it comes to again.
+namespace rooLickthegame
+
+pub const HEARTS: u32 = 3
+/// How near a lantern is lit.
+priv const LIGHT: f32 = 6.5
+/// How long it is dark when there are no hearts left, and when in that the panda is moved.
+priv const DARK_FOR: f32 = 1.5
+const MOVED: f32 = 0.7
+
+/// Takes a heart and throws it, unless it was hurt just now. Answers whether it did.
+pub fn Panda.hurt(mut p: Panda, away: math.Vec3) -> bool {
+    if p.spared > 0.0 || p.hearts == 0 { return false }
+    p.hearts -= 1
+    p.spared = 1.8
+    p.knock(if flat_length(away) > 0.1 { away } else { way_of(p.yaw).neg() })
+    true
+}
+pub fn Panda.heal(mut p: Panda, much: u32) { p.hearts = std.num.min(p.hearts + much, HEARTS) }
+
+/// Sees what became of the hearts in this step, wherever that was.
+fn Adventure.mind(mut g: Adventure, mut m: bve.sound.Mixer) {
+    let (is, was) = (g.panda.hearts, g.hearts_were)
+    g.hearts_were = is
+    let at = g.panda.middle()
+    if is < was {
+        g.heart_lost = 1.0
+        g.sounds.play(mut m, "bite", 0.6, 1.3)
+        g.bits.star(at, 16, 17.0, hex(0xFF5A4A))
+        g.bits.spray(14, at, v(0.0, 5.0, 0.0), 5.0, Bit { at, speed: math.Vec3.ZERO, color: hex(0xEB2230), size: 0.16, left: 1.0, life: 1.0, glow: 0.4, is_solid: true })
+        g.eye.jolt(0.6)
+        g.stop = g.stop.max(0.09)
+        g.shake = 1.0
+    } else if is > was {
+        g.heart_won = 1.0
+        g.sounds.play(mut m, "leaf", 0.5, 1.5)
+        g.pops.say(at.add(v(0.0, 0.8, 0.0)), "+heart", math.Vec4 { x: 1.0, y: 0.5, z: 0.55, w: 1.0 })
+    }
+    // The last one is heard.
+    let is_beat = (g.clock * 1.4) % 1.0 < DT * 1.4
+    if is == 1 && is_beat { g.sounds.play(mut m, "heart", 0.7, 1.2) }
+    if is == 0 && !g.emperor.is_decided() {
+        if g.emperor.is_fighting() { g.emperor.feed() } else if g.reel is .None { g.begin_reel(.Fainted) }
+    }
+}
+
+/// Lights the lanterns that it comes by, and remembers the last one. Between two of them only the nearer one counts.
+fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
+    let (near, least): (Option<u64>, f32) = (.None, LIGHT)
+    for i in 0..g.things.lanterns.len() {
+        g.things.lanterns.items[i].flare = bve.motion.ease(g.things.lanterns.items[i].flare, 0.0, 3.0, DT)
+        let d = g.panda.at.sub(g.things.at(g.things.lanterns.entity_at(i)))
+        if flat_length(d) >= least || d.y.abs() > 4.0 { continue }
+        near = .Some(i)
+        least = flat_length(d)
+    }
+    let .Some(i) = near else { return }
+    if !g.panda.is_down || g.emperor.is_fighting() { return }
+    let e = g.things.lanterns.entity_at(i)
+    let at = g.things.at(e)
+    let is_new = !g.things.lanterns.items[i].is_lit
+    if g.camp_of != .Some(e) || is_new || g.panda.hearts < HEARTS {
+        g.camp = g.panda.at
+        g.camp_of = .Some(e)
+        g.panda.heal(HEARTS)
+        g.things.lanterns.items[i].is_lit = true
+        g.things.lanterns.items[i].flare = if is_new { 1.0 } else { 0.5 }
+        g.sounds.play(mut m, "gate", if is_new { 0.55 } else { 0.25 }, if is_new { 0.8 } else { 1.0 })
+        let light = at.add(v(0.0, 0.5, 0.0))
+        g.bits.spray(if is_new { 26 } else { 8 }, light, v(0.0, 4.0, 0.0), 4.0, Bit { at, speed: math.Vec3.ZERO, color: hex(0xFFC24A), size: 0.11, left: 0.9, life: 0.9, weight: 0.15, drag: 1.0, glow: 1.2 })
+        if is_new {
+            g.bits.star(light, 14, 12.0, hex(0xFFD98A))
+            g.bits.ripples.push(Ripple { at: v(at.x, g.panda.at.y + 0.1, at.z), most: 6.5, pace: 13.0, size: 0.16, color: hex(0xFFC24A), glow: 1.0 })
+        }
+    } else if (g.clock * 4.0) % 1.0 < DT * 4.0 { g.camp = g.panda.at }
+}
+
+/// Back to the light, as good as new.
+fn Adventure.come_to(mut g: Adventure) {
+    g.panda.return_to(g.camp.add(v(0.0, 0.4, 0.0)))
+    g.panda.safe = g.camp
+    g.panda.hearts = HEARTS
+    g.panda.spared = 1.0
+    g.hearts_were = HEARTS
+    g.eye.jump_to(if g.hill.is_there() && g.camp.distance(g.hill.floor) < g.hill.wide * 2.0 { yaw_of(g.hill.floor.sub(g.camp)) } else { g.panda.yaw })
+    g.opening = 1.0
+}
+/// Goes on with the dark. Answers whether it is over.
+fn Adventure.faint(mut g: Adventure, was: f32) -> bool {
+    if was < MOVED && g.reel_time >= MOVED { g.come_to() }
+    g.reel_time > DARK_FOR
+}
+
+/// It gets dark in a circle, from 0, which is not at all, to 1.
+fn iris(mut ui: bve.render.Ui, w: f32, h: f32, much: f32) {
+    if much <= 0.0 { return }
+    let rows: u64 = 45
+    let tall = h / rows.to_f32()
+    let r = (1.0 - much) * (w * w + h * h).sqrt() * 0.52
+    let c = math.Vec4 { x: 0.02, y: 0.01, z: 0.03, w: 1.0 }
+    for i in 0..rows {
+        let y = (i.to_f32() + 0.5) * tall - h * 0.5
+        // In steps, as everything here is.
+        let half = ((r * r - y * y).max(0.0).sqrt() / tall).floor() * tall
+        if half <= 0.0 { ui.rect(0.0, i.to_f32() * tall, w, tall + 1.0, c) } else {
+            ui.rect(0.0, i.to_f32() * tall, w * 0.5 - half, tall + 1.0, c)
+            ui.rect(w * 0.5 + half, i.to_f32() * tall, w * 0.5 - half, tall + 1.0, c)
+        }
+    }
+}
+fn Adventure.show_dark(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
+    if g.reel is .Fainted {
+        let t = g.reel_time
+        iris(mut ui, w, h, if t < MOVED { (t / 0.42).min(1.0) } else { 1.0 - ((t - 1.0) / 0.5).clamp(0.0, 1.0) })
+        if t > 0.42 && t < 1.05 { centered(mut ui, w * 0.5, h * 0.47, k * 2.0, math.Vec4 { x: 1.0, y: 0.45, z: 0.4, w: 1.0 }, "back to the light") }
+    } else if g.opening > 0.0 { iris(mut ui, w, h, g.opening * g.opening) }
+}
+
+/// Three hearts. The last one is nervous, a lost one breaks, and a new one is proud of itself.
+fn Adventure.show_hearts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let red = math.Vec4 { x: 0.93, y: 0.14, z: 0.18, w: 1.0 }
+    let n = g.panda.hearts
+    for i in 0..HEARTS {
+        let beat = if n == 1 { (((g.clock * 1.4) % 1.0 * -7.0).exp() * 0.35) } else { ((g.clock * 0.8 + i.to_f32() * 0.12) % 1.0 * -9.0).exp() * 0.08 }
+        let at = x + i.to_f32() * 19.0 * k
+        draw_heart(mut ui, at, y, 2.0 * k, math.Vec4 { x: 0.08, y: 0.04, z: 0.07, w: 0.6 }, 0.0)
+        if i < n {
+            let grow = 1.0 + beat + if i + 1 == n { g.heart_won * 0.7 } else { 0.0 }
+            let dot = 2.0 * k * grow
+            draw_heart(mut ui, at - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 3.0, dot, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { red }, 0.0)
+        } else if i == n && g.heart_lost > 0.0 {
+            let u = 1.0 - g.heart_lost
+            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, fainter(if u < 0.12 { WHITE } else { red }, 1.0 - u * u), u * 9.0 * k)
+        }
+    }
+}
+/// `apart` is how far its halves are from each other.
+priv fn draw_heart(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, apart: f32) {
+    let rows: [str; 6] = [" ## ## ", "#######", "#######", " ##### ", "  ###  ", "   #   "]
+    let light = math.Vec4 { x: 1.0, y: 0.62, z: 0.62, w: c.w }
+    for j in 0..rows.len() {
+        for i in 0..rows[j].len() {
+            if rows[j].byte(i) != '#' { continue }
+            // A crack is never straight.
+            let is_left = i.to_f32() < 3.0 + (j % 2).to_f32()
+            let is_shine = c.x > 0.5 && ((i == 1 && j == 1) || (i == 2 && j == 0))
+            ui.rect(x + i.to_f32() * dot + if is_left { -apart } else { apart }, y + j.to_f32() * dot, dot + 0.4, dot + 0.4, if is_shine { light } else { c })
+        }
+    }
+}

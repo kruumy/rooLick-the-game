@@ -1,0 +1,685 @@
+/// Emperor Bao, who sleeps under a hill and is always hungry.
+///
+/// It keeps to the rule that all dumplings keep to: slow pandas get eaten, and fast ones eat. What changes is when it can be
+/// eaten:
+///
+/// 1. It leaps after the panda, and is dizzy after its last leap.
+/// 2. It breathes in and puts out its tongue, and whoever runs up there fast enough goes down the wrong way.
+/// 3. It is the ground, and all that is around it: the panda is the filling. Chopsticks hold the wrapper shut. Whoever whirls
+///    around one pulls it out, and without any it is only a dumpling again.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Act { Asleep, Wake, Wait, Crouch, Leap, Dazed, Hurt, Gape, Inhale, Spit, Unfold, Aim, Strain, Fall, Swell, Gone, Fed }
+
+/// What it does to be heard and seen, for sounds and dust.
+@derive(Copy) pub enum Dread {
+    Stir, Roar, Crouch, Slam(math.Vec3), Bounce, Struck(math.Vec3), Bitten, Snap, Breath, Spat(math.Vec3), Stuck(math.Vec3), Knocked(math.Vec3), Melt, Pin(math.Vec3), Chomp(math.Vec3), Strain, Pull(math.Vec3),
+    Squeeze, Slump, Swell, Burst(math.Vec3), Swallowed,
+}
+
+/// Blocks to a voxel of it.
+const BULK: f32 = 0.42
+/// From its middle to its skin, and how high its middle is.
+priv const ROUND: f32 = 6.2
+priv const MIDDLE: f32 = 4.3
+/// From the first look at the panda to the bite, and until when it still follows.
+const AIM: f32 = 0.75
+priv const LOCK: f32 = 0.55
+/// How long it takes to leap and to get there, and how wide it is when it does.
+const CROUCH: f32 = 0.5
+const LEAP: f32 = 0.85
+const LANDING: f32 = 5.6
+/// How long it stays out of breath, how long a stick has to be whirled around, and how long the wrapper takes to close.
+priv const OUT_OF_BREATH: f32 = 4.2
+priv const TO_PULL: f32 = 1.5
+priv const TO_CLOSE: f32 = 48.0
+
+/// The ground heaves in a ring that runs, up to `most`.
+@derive(Copy) pub struct Wave { pub at: math.Vec3, pub far: f32 = 0.0, pub most: f32 }
+/// How fast it runs.
+const WAVE: f32 = 15.5
+/// A chopstick that holds the wrapper shut, and how far it is out.
+@derive(Copy) pub struct Pin {
+    pub at: math.Vec3 = math.Vec3.ZERO
+    pub pull: f32 = 0.0
+    /// How far the dough is wrung around it, from -1 to 1: either way will do.
+    pub twist: f32 = 0.0
+    pub is_out: bool = false
+    /// Since it came down, or went up.
+    pub time: f32 = 0.0
+    /// How far its side of the wrapper has fallen open.
+    pub loose: f32 = 0.0
+}
+
+pub struct Emperor {
+    pub act: Act = .Asleep
+    /// How long it has been doing that.
+    pub time: f32 = 0.0
+    pub place: Place = Place { at: math.Vec3.ZERO, before: math.Vec3.ZERO }
+    pub stage: u32 = 1
+    /// How often it must be struck in this stage.
+    pub left: u32 = 3
+    /// How long the fight has taken.
+    pub clock: f32 = 0.0
+    pub squash: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    /// How far its mouth is open, and how high it is off the floor.
+    pub jaw: f32 = 0.0, pub up: f32 = 0.0
+    pub waves: Vec<Wave> = [], pub teeth: Vec<Tooth> = []
+    /// How far its tongue is out, and how long that is.
+    pub tongue: f32 = 0.0, pub long: f32 = 12.0
+    /// How much of it is a wrapper and no dumpling, how high that stands, and how far it has closed.
+    pub flat: f32 = 0.0, pub rise: f32 = 0.0, pub close: f32 = 0.0
+    pub pins: [Pin; 3] = [Pin {}; 3]
+    /// Where it bites from below, how wide, and how long ago.
+    pub to: math.Vec3 = math.Vec3.ZERO, pub gape: f32 = 1.8, pub since_bite: f32 = 9.0
+    pub face: Vec<Feature> = [], pub strays: Vec<Feature> = []
+    /// How far its smile is where a mouth belongs, before it opens.
+    pub front: f32 = 0.0
+    /// Whether it was met before, and need not introduce itself.
+    pub is_known: bool = false
+    pub helpers: Vec<bve.ecs.Entity> = []
+    pub middle: math.Vec3 = math.Vec3.ZERO
+    pub wide: f32 = 0.0
+    priv from: math.Vec3 = math.Vec3.ZERO
+    /// The stick that came out last.
+    priv last: u64 = 0
+    /// Attacks since it could last be struck.
+    priv rounds: u32 = 0
+}
+
+pub fn Emperor.is_fighting(e: Emperor) -> bool { !(e.act is .Asleep | .Gone | .Fed) }
+/// Whether it is known who eats whom, and nothing changes that any more.
+pub fn Emperor.is_decided(e: Emperor) -> bool { e.act is .Swell | .Gone | .Fed }
+/// How often it must be struck in each stage. In the last one that is a stick, a stick, a stick, and then itself.
+pub fn strikes(stage: u32) -> u32 { if stage == 3 { 4 } else { 3 } }
+
+priv fn Emperor.turn_to(mut e: Emperor, a: Act, time: f32 = 0.0) {
+    e.act = a
+    e.time = time
+}
+
+/// Whether this step is the one in which it has been at it for so long.
+priv fn Emperor.reaches(e: Emperor, was: f32, x: f32) -> bool { was < x && e.time >= x }
+
+/// Begins the fight in the middle of a field of this width.
+pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32 = 1) {
+    let is_known = e.is_known
+    e = Emperor { middle, wide, stage, left: strikes(stage), is_known: true, place: Place { at: middle, before: middle, yaw: if is_known { 3.1415927 } else { 0.0 } }, face: features(), strays: strays() }
+    for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(way_of(i.to_f32() * 2.0943952).scale(wide * 0.52)) } }
+    if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake, if is_known { 2.4 } else { 0.0 }) }
+}
+/// Goes back to sleep, and takes its helpers along.
+pub fn Emperor.rest(mut e: Emperor, mut t: Things) {
+    for x in e.helpers { t.all.despawn(x) }
+    t.tidy()
+    e = Emperor { is_known: e.is_known }
+}
+
+/// The nearest place to this one that is so far from the wall, on the floor.
+priv fn Emperor.within(e: Emperor, at: math.Vec3, from_wall: f32) -> math.Vec3 {
+    let d = flat(at.sub(e.middle))
+    let far = flat_length(d)
+    let most = e.wide - from_wall
+    e.middle.add(if far > most { d.scale(most / far) } else { d })
+}
+
+pub fn Emperor.mouth(e: Emperor) -> math.Vec3 { e.place.at.add(v(0.0, e.up + 3.4, 0.0)).add(way_of(e.place.yaw).scale(5.0)) }
+/// Whether it is a wrapper now, with the panda in it.
+pub fn Emperor.is_wrapper(e: Emperor) -> bool { e.flat > 0.5 && e.is_fighting() }
+/// The sticks that can be whirled around.
+pub fn Emperor.posts(e: Emperor) -> Vec<Post> {
+    let out: Vec<Post> = []
+    if !e.is_wrapper() || e.act is .Unfold | .Fall { return out }
+    for p in e.pins { if !p.is_out { out.push(Post { at: p.at, low: p.at.y, high: p.at.y + 7.0 }) } }
+    out
+}
+/// How long it takes from the first look to the bite: whoever holds on to a stick has a little longer.
+pub fn Emperor.aim_time(e: Emperor) -> f32 { AIM + if e.gape > 2.0 { 0.25 } else { 0.0 } }
+/// Whether the panda whirls around this stick, and it still holds.
+priv fn Emperor.is_wound(e: Emperor, i: u64, p: Panda) -> bool { !e.pins[i].is_out && p.mode is .Sling && flat_length(p.hold.at.sub(e.pins[i].at)) < 0.5 }
+/// How far the stick that the panda whirls around is out, or less than 0 if it does not.
+pub fn Emperor.winding(e: Emperor, p: Panda) -> f32 {
+    if e.is_wrapper() { for i in 0..3u64 { if e.is_wound(i, p) { return e.pins[i].pull } } }
+    -1.0
+}
+/// The nearest one that still holds.
+pub fn Emperor.nearest_pin(e: Emperor, to: math.Vec3) -> Option<u64> {
+    let (best, least): (Option<u64>, f32) = (.None, 9999.0)
+    for i in 0..3u64 {
+        let far = e.pins[i].at.distance(to)
+        if !e.pins[i].is_out && far < least {
+            best = .Some(i)
+            least = far
+        }
+    }
+    best
+}
+
+/// Hurts the panda, unless it was hurt just now.
+fn Emperor.hurt(mut e: Emperor, mut p: Panda, away: math.Vec3, mut out: Vec<Dread>) {
+    if !e.is_fighting() || e.act is .Swell || !p.hurt(away) { return }
+    out.push(.Bitten)
+    if p.hearts == 0 {
+        e.turn_to(.Fed)
+        out.push(.Swallowed)
+    }
+}
+
+/// The panda has no hearts left, whatever took the last one.
+pub fn Emperor.feed(mut e: Emperor) { if !(e.act is .Fed) { e.turn_to(.Fed) } }
+
+/// The panda got it.
+priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<Dread>) {
+    let away = flat(p.at.sub(e.place.at)).normalize_or_zero()
+    e.left -= 1
+    e.rounds = 0
+    p.spared = p.spared.max(1.2)
+    e.squash.speed -= 9.0
+    out.push(.Struck(p.middle()))
+    p.earn(p.mode, 0.3)
+    p.bounce(16.0, tune)
+    p.speed.x = away.x * 11.0
+    p.speed.z = away.z * 11.0
+    if e.left == 0 && e.stage == 3 {
+        e.turn_to(.Swell)
+        out.push(.Swell)
+    } else { e.turn_to(.Hurt) }
+}
+
+/// Brings in small ones: each that is burst gives a heart back.
+priv fn Emperor.call(mut e: Emperor, mut t: Things, count: u64) {
+    for i in 0..count {
+        let a = (i.to_f32() + 0.5) / count.to_f32() * 6.2831855
+        let at = e.middle.add(v(a.cos() * 19.0, 0.2, a.sin() * 19.0))
+        let x = t.put(at)
+        t.buns.set(x, Bun { kind: .Bao, home: at, seed: a })
+        e.helpers.push(x)
+    }
+}
+
+pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, land: Land, tune: Tuning, mut out: Vec<Dread>) {
+    e.place.before = e.place.at
+    if e.act is .Asleep { return }
+    let was = e.time
+    e.time += DT
+    if e.act is .Gone | .Fed { return }
+    e.clock += DT
+    let to = flat(p.at.sub(e.place.at))
+    let far = flat_length(to)
+    let (squash, jaw, up): (f32, f32, f32) = (1.0, 0.0, 0.0)
+    let turn: f32 = 0.0
+    match e.act {
+        .Wake => {
+            // With its back to whoever comes in. It takes its time.
+            if e.reaches(was, 1.0) { out.push(.Stir) }
+            if e.time > 1.3 { turn = 2.3 }
+            if e.time > 2.9 && e.time < 4.3 { jaw = 1.0 }
+            if e.reaches(was, 3.0) { out.push(.Roar) }
+            if e.time > 4.7 {
+                e.call(mut t, if e.stage == 2 { 3 } else { 1 })
+                e.turn_to(.Wait)
+            }
+        }
+        .Wait => {
+            turn = 3.2
+            let pause: f32 = match e.stage { 1 => 0.75, 2 => 0.7, _ => 1.0 }
+            if e.time > pause {
+                e.turn_to(match e.stage { 1 => .Crouch, 2 => if e.rounds >= 2 { .Gape } else { .Spit }, _ => if e.rounds >= 3 { .Strain } else { .Aim } })
+                e.to = e.within(p.at, if e.stage == 1 { 9.5 } else { 1.0 })
+                if e.act is .Crouch { out.push(.Crouch) }
+                if e.act is .Gape { out.push(.Breath) }
+                if e.act is .Strain { out.push(.Strain) }
+            }
+        }
+        .Crouch => {
+            squash = 0.62
+            turn = 4.0
+            e.to = e.within(p.at.add(flat(p.speed).scale(0.25)), 9.5)
+            if e.time > CROUCH {
+                e.from = e.place.at
+                e.squash.speed = 9.0
+                e.turn_to(.Leap)
+            }
+        }
+        .Leap => {
+            let u = (e.time / LEAP).min(1.0)
+            squash = 1.12
+            e.place.at = e.from.lerp(e.to, u).add(v(0.0, 4.6 * 4.0 * u * (1.0 - u), 0.0))
+            if u >= 1.0 {
+                e.slam(e.wide * 1.9, mut out)
+                e.rounds += 1
+                // The more it has suffered, the longer it goes on.
+                if e.rounds >= 4 - e.left { e.turn_to(.Dazed) } else { e.turn_to(.Wait, 0.4) }
+            }
+        }
+        .Dazed => {
+            squash = 0.66 + (e.time * 9.0).sin() * 0.03
+            up = 0.0
+            jaw = if e.stage == 3 { 0.75 } else { 0.3 }
+            if e.time > if e.stage == 3 { 6.0 } else { 3.2 } {
+                e.rounds = 0
+                if e.stage == 3 {
+                    // It finds another stick.
+                    e.left = 2
+                    e.pins[e.last] = Pin { at: e.pins[e.last].at, loose: e.pins[e.last].loose }
+                    e.close = 0.3
+                    e.turn_to(.Unfold, 1.0)
+                } else { e.turn_to(.Wait) }
+            }
+        }
+        .Hurt => {
+            jaw = 0.45 + (e.time * 31.0).sin() * 0.2
+            if e.time > 0.95 {
+                if e.left > 0 { e.turn_to(.Wait) } else {
+                    e.stage += 1
+                    e.left = strikes(e.stage)
+                    e.rounds = 0
+                    if e.stage == 2 { e.turn_to(.Wake, 2.6) } else { e.turn_to(.Unfold) }
+                }
+            }
+        }
+        .Gape => {
+            jaw = 1.0
+            turn = 2.2
+            if e.reaches(was, 0.1) { e.long = (far - 1.0).clamp(12.0, e.wide * 0.9) }
+            e.carry(mut p)
+            if e.time > 0.75 { e.turn_to(.Inhale) }
+        }
+        .Inhale => {
+            jaw = 1.0 + (e.time * 47.0).sin() * 0.05
+            turn = 0.75
+            e.carry(mut p)
+            e.inhale(mut p, mut t, land)
+            if e.time > 2.8 {
+                e.rounds = 0
+                out.push(.Snap)
+                e.turn_to(.Wait)
+            }
+        }
+        .Spit => {
+            turn = 2.5
+            jaw = if (e.time * 2.5) % 1.0 < 0.5 { 0.5 } else { 0.2 }
+            let most: f32 = if e.left < 3 { 1.6 } else { 1.2 }
+            for x in [0.1f32, 0.5, 0.9, 1.3] {
+                if x > most || !e.reaches(was, x) { continue }
+                e.teeth.push(Tooth { from: e.mouth(), to: e.within(p.at.add(flat(p.speed).scale(0.55)), 2.0), odd: (e.clock * 7.3).sin() })
+                e.squash.speed += 4.0
+                out.push(.Spat(e.mouth()))
+            }
+            if e.time > most {
+                e.rounds += 1
+                e.turn_to(.Wait)
+            }
+        }
+        .Unfold => {
+            // It lets go of its shape, and then of being one thing.
+            let step = flat(e.middle.sub(e.place.at))
+            e.place.at = e.place.at.add(step.scale((9.0 * DT / flat_length(step).max(0.01)).min(1.0)))
+            squash = if e.time < 1.0 { 0.75 + (e.time * 60.0).sin() * 0.06 } else { 0.9 }
+            if e.reaches(was, 0.1) { out.push(.Stir) }
+            if e.reaches(was, 1.0) { out.push(.Melt) }
+            for i in 0..3u64 { if !e.pins[i].is_out && e.reaches(was, 2.7 + i.to_f32() * 0.28) {
+                e.pins[i].time = 0.0
+                out.push(.Pin(e.pins[i].at))
+            } }
+            if e.reaches(was, 3.5) { out.push(.Roar) }
+            if e.time > 4.1 {
+                e.call(mut t, 1)
+                e.turn_to(.Wait)
+            }
+        }
+        .Aim => {
+            if e.time < LOCK {
+                // Whoever holds on to a stick is easy to find.
+                let hooked = p.mode is .Sling
+                e.gape = if hooked { 4.2 } else { 1.8 }
+                e.to = e.within(if hooked { p.hold.at } else { p.at }, 1.0)
+            } else if e.time > e.aim_time() {
+                e.since_bite = 0.0
+                out.push(.Chomp(e.to))
+                e.waves.push(Wave { at: e.to, far: 1.4, most: 8.0 })
+                let d = p.at.sub(e.to)
+                e.rounds += 1
+                e.turn_to(.Wait, 0.45)
+                if flat_length(d) < e.gape && d.y < 5.0 { e.hurt(mut p, d, mut out) }
+            }
+        }
+        .Strain => if e.time > OUT_OF_BREATH {
+            e.rounds = 0
+            e.turn_to(.Wait)
+        },
+        .Fall => {
+            // All of it comes together again, a little above the ground.
+            e.up = 17.0 * (1.0 - (e.time / 0.9) * (e.time / 0.9)).max(0.0)
+            if e.time > 0.9 {
+                e.slam(12.0, mut out)
+                e.turn_to(.Dazed)
+            }
+        }
+        .Swell => {
+            jaw = 0.3 + e.time * 0.4
+            up = 0.0
+            squash = 1.0 + e.time * 0.12 + (e.time * 70.0).sin() * 0.05
+            if e.time > 2.0 {
+                out.push(.Burst(e.place.at.add(v(0.0, MIDDLE, 0.0))))
+                e.waves.clear()
+                e.teeth.clear()
+                e.turn_to(.Gone)
+                return
+            }
+        }
+        _ => (),
+    }
+    if turn > 0.0 { e.place.yaw = bve.motion.turn_toward(e.place.yaw, yaw_of(if far > 1.0 { to } else { way_of(e.place.yaw) }), turn * DT) }
+    e.squash.step(squash, 3.2, 0.3, DT)
+    e.front = bve.motion.toward(e.front, if jaw > 0.0 { 1.0 } else { 0.0 }, DT * if jaw > 0.0 { 9.0 } else { 2.0 })
+    e.jaw = bve.motion.ease(e.jaw, if e.front > 0.8 { jaw } else { 0.0 }, if e.act is .Wait { 24.0 } else { 11.0 }, DT)
+    e.tongue = bve.motion.toward(e.tongue, if (e.act is .Gape && e.time > 0.15) || e.act is .Inhale { 1.0 } else { 0.0 }, 3.2 * DT)
+    if !(e.act is .Fall) { e.up = bve.motion.ease(e.up, up, 6.0, DT) }
+    if e.stage == 3 { e.wrap(mut p, tune, mut out) }
+    e.touch(mut p, land, tune, mut out)
+    e.run_waves(mut p, mut out)
+    e.fly_teeth(mut p, mut out)
+}
+
+priv fn Emperor.slam(mut e: Emperor, most: f32, mut out: Vec<Dread>) {
+    e.place.at.y = e.middle.y
+    e.squash.speed = -10.0
+    e.waves.push(Wave { at: e.place.at, far: ROUND * 0.6, most })
+    out.push(.Slam(e.place.at))
+}
+
+/// Whoever whirls around it pulls it out, and takes the dough along.
+fn Pin.wring(mut q: Pin, side: f32, fast: f32) {
+    q.pull += DT / TO_PULL * fast
+    q.twist = bve.motion.ease(q.twist, q.pull * side, 14.0, DT)
+}
+/// Without anybody it goes back in, slowly.
+fn Pin.slacken(mut q: Pin) {
+    q.pull = (q.pull - DT * 0.06).max(0.0)
+    q.twist = q.twist.clamp(-q.pull, q.pull)
+}
+
+/// Goes on with being a wrapper.
+priv fn Emperor.wrap(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<Dread>) {
+    let is_one = e.act is .Fall | .Dazed | .Swell || (e.act is .Hurt && e.left == 0)
+    let t = if e.act is .Unfold { e.time } else { 9.0 }
+    e.flat = bve.motion.toward(e.flat, if is_one || t < 1.0 { 0.0 } else { 1.0 }, DT * if is_one { 2.0 } else { 0.9 })
+    e.rise = bve.motion.toward(e.rise, if is_one || t < 1.7 { 0.0 } else { 1.0 }, DT * if is_one { 1.6 } else { 0.75 })
+    e.since_bite += DT
+    for q in mut e.pins {
+        q.time += DT
+        q.loose = bve.motion.ease(q.loose, if q.is_out { 1.0 } else { 0.0 }, 3.0, DT)
+    }
+    if !e.is_wrapper() || e.act is .Unfold { return }
+    // Dough gives way, but not out.
+    let d = flat(p.at.sub(e.middle))
+    let far = flat_length(d)
+    if far > e.wide - 1.0 {
+        let out_there = d.scale(1.0 / far)
+        p.at = v(e.middle.x + out_there.x * (e.wide - 1.0), p.at.y, e.middle.z + out_there.z * (e.wide - 1.0))
+        let much = p.speed.dot(out_there)
+        if much > 0.0 { p.speed = p.speed.sub(out_there.scale(much * 1.5)) }
+    }
+    e.close += DT / TO_CLOSE
+    if e.close >= 1.0 {
+        // Too late: it closes its hand, so to speak.
+        e.close = 0.45
+        out.push(.Squeeze)
+        e.hurt(mut p, d.neg(), mut out)
+        if e.act is .Fed { return }
+    }
+    for i in 0..3u64 {
+        let q = e.pins[i]
+        if q.is_out { continue }
+        if !e.is_wound(i, p) {
+            e.pins[i].slacken()
+            continue
+        }
+        e.pins[i].wring(p.hold.side, if e.act is .Strain { 1.5 } else { 1.0 })
+        if e.pins[i].pull < 1.0 { continue }
+        e.pins[i].is_out = true
+        e.pins[i].time = 0.0
+        e.last = i
+        e.left -= 1
+        e.rounds = 0
+        e.close = (e.close - 0.35).max(0.0)
+        p.spared = p.spared.max(1.2)
+        p.bounce(17.0, tune)
+        p.earn(.Sling, 0.3)
+        out.push(.Pull(q.at))
+        if e.left <= 1 {
+            out.push(.Slump)
+            e.turn_to(.Fall)
+        } else { e.turn_to(.Hurt) }
+        return
+    }
+}
+
+/// Whether a place is on its tongue.
+pub fn Emperor.is_on_tongue(e: Emperor, at: math.Vec3) -> bool {
+    let (d, ahead) = (at.sub(e.place.at), way_of(e.place.yaw))
+    let along = d.dot(ahead)
+    e.tongue > 0.3 && along > 2.0 && along < 5.0 + e.long * e.tongue && (d.x * ahead.z - d.z * ahead.x).abs() < TONGUE_WIDE + 0.5 && d.y < 1.6
+}
+/// Half as wide as it is.
+pub const TONGUE_WIDE: f32 = 1.9
+/// It is slippery, and it goes down.
+priv fn Emperor.carry(e: Emperor, mut p: Panda) {
+    let down = way_of(e.place.yaw).neg()
+    if !(p.mode is .Run | .Roll | .Surf) || !e.is_on_tongue(p.at) || p.speed.dot(down) < 3.0 { return }
+    p.fling(down, (p.pace() + 60.0 * DT).min(18.0))
+}
+
+/// How it pulls at whoever is here while it breathes in.
+priv fn Emperor.pull(e: Emperor, at: math.Vec3) -> math.Vec3 {
+    let d = flat(e.place.at.sub(at))
+    let far = flat_length(d)
+    if far < 0.5 || d.scale(-1.0 / far).dot(way_of(e.place.yaw)) < 0.25 { math.Vec3.ZERO } else { d.scale((11.2 - far * 0.1) / far) }
+}
+/// Breathes in, and all that is in front of it comes nearer.
+priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, land: Land) {
+    if p.spared < 1.0 && !(p.mode is .Sling) { let _ = land.grid.move_body(land.palette, BODY, mut p.at, e.pull(p.at).scale(DT)) }
+    for x in e.helpers {
+        let .Some(k) = t.places.slot(x) else { continue }
+        let at = t.places.items[k].at
+        t.places.items[k].at = at.add(e.pull(at).scale(DT * 0.7))
+    }
+}
+
+/// Where the panda is in its body: less than 1 is inside.
+priv fn Emperor.depth(e: Emperor, at: math.Vec3) -> f32 {
+    let q = e.squash.at.clamp(0.5, 1.4)
+    let d = at.sub(e.place.at.add(v(0.0, e.up + MIDDLE * q, 0.0)))
+    let (x, y) = (flat_length(d) * q.sqrt() / (ROUND + 0.4), d.y / (MIDDLE * q + 0.8))
+    x * x + y * y
+}
+
+priv fn Emperor.touch(mut e: Emperor, mut p: Panda, land: Land, tune: Tuning, mut out: Vec<Dread>) {
+    if e.flat > 0.3 || e.depth(p.middle()) > 1.0 { return }
+    let away = flat(p.at.sub(e.place.at))
+    let is_over = p.speed.y < -2.0 && p.at.y > e.place.at.y + e.up + MIDDLE * 0.9
+    let is_fast = p.is_fierce()
+    let is_ahead = away.normalize_or_zero().dot(way_of(e.place.yaw)) > 0.45
+    match e.act {
+        .Dazed => if is_fast || is_over {
+            e.struck(mut p, tune, mut out)
+            return
+        },
+        .Gape | .Inhale => if is_ahead {
+            // Down the wrong way, or down the right one.
+            if is_fast { e.struck(mut p, tune, mut out) } else if p.spared <= 0.0 {
+                out.push(.Snap)
+                e.rounds = 0
+                e.turn_to(.Wait)
+                e.hurt(mut p, away, mut out)
+            }
+            return
+        },
+        .Wake | .Unfold | .Hurt | .Swell | .Fall => (),
+        _ => {
+            if is_over {
+                p.bounce(17.0, tune)
+                e.squash.speed -= 6.0
+                out.push(.Bounce)
+                return
+            }
+            if !is_fast || e.act is .Leap { e.hurt(mut p, away, mut out) }
+        }
+    }
+    // It is too large to go through.
+    let out_of_it = if flat_length(away) > 0.1 { away.normalize_or_zero() } else { way_of(e.place.yaw) }
+    let into = p.speed.x * out_of_it.x + p.speed.z * out_of_it.z
+    if into < 0.0 {
+        p.speed.x -= out_of_it.x * into
+        p.speed.z -= out_of_it.z * into
+    }
+    let _ = land.grid.move_body(land.palette, BODY, mut p.at, out_of_it.scale(16.0 * DT))
+}
+
+fn Emperor.run_waves(mut e: Emperor, mut p: Panda, mut out: Vec<Dread>) {
+    let left: Vec<Wave> = []
+    for was in std.mem.replace(mut e.waves, []) {
+        let w = Wave { far: was.far + WAVE * DT, ..was }
+        let d = flat(p.at.sub(w.at))
+        // A stone is no help: it goes through whatever stands on the ground.
+        if (flat_length(d) - w.far).abs() < 0.6 && (p.is_down || p.at.y < e.middle.y + 1.0) { e.hurt(mut p, d, mut out) }
+        if w.far < w.most { left.push(w) }
+    }
+    e.waves = move left
+}
+
+// ---- How it looks ----
+
+/// What its skin is right now.
+pub fn Emperor.shape(e: Emperor, between: f32) -> Shape3 {
+    let (q, wide) = e.sizes()
+    Shape3 { at: e.place.before.lerp(e.place.at, between).add(v(0.0, e.up + 8.0 * BULK * q, 0.0)), turn: math.Quat.from_rotation_y(e.place.yaw), wide: 14.9 * BULK * wide, high: 10.7 * BULK * q, grow: BULK }
+}
+/// How high and how wide it is.
+priv fn Emperor.sizes(e: Emperor) -> (f32, f32) {
+    let q = e.squash.at.clamp(0.4, 1.6)
+    (q.lerp(0.06, e.flat), (1.0 / q.sqrt() * if e.act is .Swell { 1.0 + e.time * 0.16 } else { 1.0 }).lerp(4.8, e.flat))
+}
+
+/// Lets its face wander, where nobody looks.
+pub fn Emperor.wander(mut e: Emperor, view: bve.render.Camera, mut b: Bits) {
+    if !e.is_fighting() { return }
+    let on = e.shape(1.0)
+    // For once, all is where it should be.
+    let neat: f32 = if e.stage == 3 && !e.is_wrapper() { 1.0 } else { 0.0 }
+    for f in mut e.face {
+        if f.from > e.stage { continue }
+        let (at, out) = on.spot(f.at)
+        f.step(is_watched(view, at, out), neat, b.dice(), b.dice())
+        if e.act is .Hurt && e.time < DT * 1.5 && f.organ is .Eye { f.at = f.home.add(math.Vec2 { x: b.dice() * 0.9, y: b.dice() * 0.3 }) }
+    }
+    for i in 0..e.strays.len() {
+        let f = e.strays[i]
+        let (at, out) = e.lining(f.at.x, f.at.y)
+        f.step(is_watched(view, at, out), 0.0, b.dice(), b.dice())
+        if e.pins[side_of(f.at.x)].loose > 0.3 { f.lid = 0.0 }
+        e.strays[i] = f
+    }
+}
+
+/// A chopstick, whose thin end is at `tip`, turned so far around itself.
+pub fn draw_chop(mut s: bve.render.Scene, r: bve.motion.Rig, tip: math.Vec3, top: math.Vec3, wide: f32, paint: bve.render.Paint, turned: f32 = 0.0) {
+    let way = top.sub(tip)
+    let long = way.length()
+    if long < 0.01 { return }
+    let place = math.Transform.from_scale_rotation_translation(v(wide, long / 32.0, wide), math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / long)).mul(math.Quat.from_rotation_y(-turned)), tip.lerp(top, 0.5))
+    s.draw(r.bones[CHOP].mesh, math.Transform.mul(place, math.Transform.from_translation(math.Vec3.splat(-16.0))), paint)
+}
+
+pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, cube: bve.render.Mesh, land: Land, panda: math.Vec3, between: f32) {
+    if e.act is .Asleep || r.bones.is_empty() { return }
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    // Nothing runs on where there is no ground.
+    for w in e.waves { w.draw(mut s, cube, land, e.middle, e.wide + 6.0, between) }
+    for p in e.plates() { p.draw(mut s, r, s.time) }
+    for i in 0..e.teeth.len() { e.teeth[i].draw(mut s, r, i, between) }
+    if e.stage == 3 { e.draw_wrapper(mut s, r, cube, panda) }
+    if e.act is .Gone | .Fed || e.flat > 0.92 { return }
+
+    let on = e.shape(between)
+    let (q, wide) = e.sizes()
+    let breath = (s.time * 1.7).sin() * 0.012
+    let sway = if e.act is .Dazed { (e.time * 4.0).sin() * 0.09 } else { (s.time * 0.9).sin() * 0.015 }
+    let at = on.at.sub(v(0.0, 8.0 * BULK * q, 0.0))
+    let turn = math.Quat.from_rotation_y(e.place.yaw).mul(math.Quat.from_rotation_z(sway))
+    let body = math.Transform.from_scale_rotation_translation(v(BULK * (wide - breath), BULK * (q + breath), BULK * (wide - breath)), turn, at)
+    let is_weak = e.act is .Dazed
+    let beat = 0.5 + 0.5 * (s.time * if is_weak { 11.0 } else { 4.0 }).sin()
+    let tint = if e.act is .Hurt && e.time < 0.14 { math.Vec4 { x: 1.0, y: 0.9, z: 0.8, w: 0.85 } } else if is_weak { math.Vec4 { x: 1.0, y: 0.62, z: 0.2, w: 0.12 + 0.22 * beat } } else {
+        math.Vec4 { x: 1.0, y: 0.55, z: 0.4, w: if e.act is .Swell { e.time * 0.2 } else { 0.0 } }
+    }
+    let skin = bve.render.Paint { outline: 11.0, tint, glow: if is_weak { 0.1 * beat } else if e.act is .Swell { e.time * 0.5 } else { 0.0 } }
+    let is_open = e.jaw > 0.12
+    let whole = r.bones[if is_open { BODY_OPEN } else { BODY_WHOLE }]
+    s.draw(whole.mesh, math.Transform.mul(math.Transform.mul(body, math.Transform.from_translation(whole.joint)), corner), skin)
+    if is_open {
+        let much = e.jaw.min(1.25)
+        // The way in.
+        let glow = if e.tongue > 0.0 { 1.0 + 0.7 * (s.time * 9.0).sin() } else { 0.2 + 0.5 * beat }
+        s.draw(r.bones[CORE].mesh, math.Transform.mul(math.Transform.mul(body, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.9 + 0.3 * beat + e.tongue * 0.35), math.Quat.IDENTITY, v(0.0, 7.4, -4.5))), corner), bve.render.Paint { glow })
+        for half in [0.0f32, 3.1415927] {
+            let lip = math.Transform.from_scale_rotation_translation(v(FINE, FINE * much, FINE), math.Quat.from_rotation_z(half), v(0.0, 7.5, -14.7))
+            s.draw(r.bones[LIP].mesh, math.Transform.mul(math.Transform.mul(body, lip), corner), skin)
+        }
+    }
+    let shape = Shape3 { turn, ..on }
+    let is_shut = e.act is .Wake && e.time < 2.3
+    for f in e.face {
+        if f.from > e.stage || (f.organ is .Smile && f.size > 0.9 && is_open) { continue }
+        let f = f
+        if f.organ is .Smile && f.size > 0.9 { f.at = f.at.lerp(math.Vec2 { x: 0.0, y: -0.02 }, e.front) }
+        // They make way for the mouth.
+        let from_mouth = f.at.length()
+        if is_open && from_mouth < 0.82 { f.at = f.at.scale(from_mouth.lerp(0.82, e.jaw.min(1.0)) / from_mouth.max(0.05)) }
+        if f.organ is .Eye {
+            if is_shut { f.lid = 0.0 } else if e.act is .Hurt { f.lid = 0.3 } else if e.act is .Gape | .Inhale { f.lid = 1.3 }
+        }
+        // Dizzy eyes go around.
+        let prey = if is_weak { let (o, _) = shape.spot(f.at)
+            o.add(turn.mul_vec3(v((s.time * 9.0 + f.home.x).cos() * 3.0, (s.time * 9.0 + f.home.x).sin() * 3.0, -1.5))) } else { panda }
+        f.draw(mut s, r, shape, prey, skin)
+    }
+    if e.tongue > 0.01 { e.draw_tongue(mut s, cube) }
+}
+
+/// Out of its mouth, and along the ground to whoever is meant.
+priv fn Emperor.draw_tongue(e: Emperor, mut s: bve.render.Scene, cube: bve.render.Mesh) {
+    let ahead = way_of(e.place.yaw)
+    let side = v(-ahead.z, 0.0, ahead.x)
+    let root = e.place.at.add(ahead.scale(3.4))
+    let all = (e.long + 1.6) * e.tongue
+    let n: u64 = 34
+    let from = tongue_at(0.0, all, s.time)
+    for i in 1..n + 1 {
+        let u = i.to_f32() / n.to_f32()
+        let to = tongue_at(all * u, all, s.time)
+        let (a, b) = (root.add(ahead.scale(from.x)).add(v(0.0, from.y, 0.0)), root.add(ahead.scale(to.x)).add(v(0.0, to.y, 0.0)))
+        let round = (1.0 - ((u - 0.86) / 0.14).max(0.0) * ((u - 0.86) / 0.14).max(0.0) * 0.75).sqrt()
+        let pink = if i % 2 == 0 { v(0.86, 0.30, 0.34) } else { v(0.80, 0.25, 0.30) }
+        draw_plank(mut s, cube, a, b, side, TONGUE_WIDE * round, 0.16, bve.render.Paint { outline: 12.0, tint: pink.extend(1.0), glow: 0.12 })
+        draw_plank(mut s, cube, a.add(v(0.0, 0.1, 0.0)), b.add(v(0.0, 0.1, 0.0)), side, 0.14, 0.12, bve.render.Paint { outline: 12.0, tint: math.Vec4 { x: 0.55, y: 0.12, z: 0.17, w: 1.0 } })
+        from = to
+    }
+    // This way.
+    let gold = bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.82, z: 0.25, w: 1.0 }, glow: 1.3 }
+    for i in 0..6u64 {
+        let u = 1.0 - (s.time * 0.9 + i.to_f32() / 6.0) % 1.0
+        let x = 1.5 + (all - 3.2) * u
+        if x < 1.6 || e.tongue < 0.6 { continue }
+        let p = tongue_at(x, all, s.time)
+        let tip = root.add(ahead.scale(p.x)).add(v(0.0, p.y + 0.3, 0.0))
+        for way in [-1.0f32, 1.0] { draw_line(mut s, cube, tip, tip.add(ahead.scale(1.0)).add(side.scale(way * 1.05)), 0.15, gold) }
+    }
+}
+/// How far out and how high it is after so many blocks.
+priv fn tongue_at(x: f32, all: f32, time: f32) -> math.Vec2 {
+    let down = (x / 3.2).min(1.0)
+    let end = ((x - all + 2.2) / 2.2).max(0.0)
+    math.Vec2 { x, y: 2.5 * (1.0 - smooth(down)) + 0.12 + end * end * 0.8 + (x * 0.9 - time * 9.0).sin() * 0.05 * down }
+}

@@ -17,10 +17,11 @@ test "what was saved comes back, even if the island was built anew" {
     g.races.all[0].ghost = [v(1.0, 2.0, 3.25)]
     g.leaves = 7
     g.settings.music = 0.35
+    g.fastest = 92.5
     let text = g.save()
     let h = Adventure.new()
     assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.take("save", std.bytes.of_str(text)) == ""
-    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7 && h.settings == g.settings
+    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7 && h.settings == g.settings && h.fastest == 92.5
     assert h.races.all[0].best == 1.5 && h.races.all[0].ghost == [v(1.0, 2.0, 3.25)]
     // Changing the island while it is played keeps it too.
     assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.shards_found() == 1
@@ -41,7 +42,7 @@ test "the far world is the same each time, and leaves home alone" {
 test "what was saved before there were settings is still read" {
     let g = Adventure.new()
     assert g.take("save", std.bytes.of_str(r#"{"shards":[],"races":[],"bests":[],"ghosts":[],"chain":3,"farthest":0,"leaves":7}"#)) == ""
-    assert g.leaves == 7 && g.settings == Settings {}
+    assert g.leaves == 7 && g.settings == Settings {} && g.fastest == 0.0
 }
 
 test "the game is saved before it ends" {
@@ -79,4 +80,208 @@ test "settings are saved once, when the menu is closed" {
     a.step_to(values)
     g.attend(a, mut m)
     assert !g.is_paused && !g.is_changed
+}
+
+priv const FIELD: str = "
+color grass 00FF00
+color dough FFEEDD
+color skin EEDDCC
+box -20 0 -20 41 1 41 grass
+ball 0.5 1 0.5 5 5 5 grass
+mark start 0 1 15
+mark lantern 12 3 12
+mark bun 15 1 -15 kind=bao
+mark hill 0.5 1 0.5 wide=12 sod=6"
+priv fn field() -> Adventure {
+    let g = Adventure.new()
+    assert g.take("data/island.sculpt", std.bytes.of_str(FIELD)) == "" && g.hill.is_there()
+    g
+}
+
+test "the hill comes off, the field turns to dough, and both are whole again afterwards" {
+    let g = field()
+    let (sod, turf) = (g.world.land.grid.at(0, 4, 0), g.world.land.grid.at(9, 0, 0))
+    assert sod != bve.voxel.AIR && turf != bve.voxel.AIR
+    g.rouse(3)
+    assert g.world.land.grid.at(0, 4, 0) == bve.voxel.AIR && g.emperor.is_fighting()
+    g.hill.knead(mut g.world.land, 8.0)
+    assert g.world.land.grid.at(5, 0, 0) != turf && g.world.land.grid.at(9, 0, 0) == turf
+    g.hill.knead(mut g.world.land, 30.0)
+    assert g.world.land.grid.at(9, 0, 0) != turf
+    g.calm()
+    assert g.world.land.grid.at(0, 4, 0) == sod && g.world.land.grid.at(9, 0, 0) == turf && !g.hill.is_dough()
+}
+
+test "the Emperor wakes with all of its strength, and goes back to sleep" {
+    let g = field()
+    assert !g.emperor.is_fighting()
+    g.panda.hearts = 1
+    g.rouse(1)
+    assert g.emperor.is_fighting() && g.emperor.stage == 1 && g.panda.hearts == HEARTS && g.emperor.left == strikes(1)
+    g.calm()
+    assert !g.emperor.is_fighting() && g.emperor.is_known
+}
+
+test "a stone is no way out of a wave, and a jump is" {
+    let g = field()
+    g.rouse(1)
+    let heard: Vec<Dread> = []
+    for (is_down, hearts) in [(false, HEARTS), (true, HEARTS - 1)] {
+        g.panda.at = g.emperor.middle.add(v(5.0, 3.0, 0.0))
+        g.panda.is_down = is_down
+        g.emperor.waves = [Wave { at: g.emperor.middle, far: 5.0, most: 20.0 }]
+        g.emperor.run_waves(mut g.panda, mut heard)
+        assert g.panda.hearts == hearts
+    }
+}
+
+test "a tooth hurts once, where a plate was laid for it, and is knocked out by whoever runs into it" {
+    let g = field()
+    g.rouse(2)
+    let heard: Vec<Dread> = []
+    let to = g.emperor.middle.add(v(6.0, 0.0, 0.0))
+    g.panda.at = to
+    g.emperor.teeth = [Tooth { from: g.emperor.mouth(), to }]
+    assert g.emperor.plates().len() == 1 && g.emperor.plates()[0].holds(to) && g.emperor.plates()[0].pieces() == 1
+    let steps: u64 = 0
+    while g.emperor.teeth.len() > 0 && steps < 600 {
+        g.emperor.fly_teeth(mut g.panda, mut heard)
+        steps += 1
+    }
+    assert g.panda.hearts == HEARTS - 1 && g.emperor.plates().is_empty()
+    assert heard.any { x => x is .Stuck(_) } && heard.any { x => x is .Knocked(_) }
+}
+
+test "the last piece of a plate is there before it is time" {
+    let was: u64 = 0
+    for i in 0..101u64 {
+        let n = Plate { at: math.Vec3.ZERO, wide: 2.0, laid: i.to_f32() / 100.0 }.pieces()
+        assert n >= was && n <= PIECES_OF_PLATE
+        was = n
+    }
+    assert Plate { at: math.Vec3.ZERO, wide: 2.0, laid: 0.9 }.pieces() == PIECES_OF_PLATE
+}
+
+test "nobody races while the Emperor is awake" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    g.races.all.push(Race { name: "short", flag: g.panda.at, gates: [v(0.0, 40.0, 0.0)], gold: 1.0, silver: 2.0, bronze: 3.0 })
+    g.race(false, mut m)
+    assert g.races.now is .Some(0)
+    g.rouse(1)
+    for _ in 0..400 {
+        g.race(false, mut m)
+        assert g.races.now is .None
+    }
+    // Afterwards there is time again.
+    g.calm()
+    for _ in 0..400 { g.race(false, mut m) }
+    assert g.races.now is .Some(0)
+}
+
+test "a slow step is seen all the way, and nothing goes back while it stands still" {
+    let g = Adventure.new()
+    g.slow = 0.3
+    let was: f32 = -1.0
+    for third in 0..3u64 {
+        g.third = third
+        for between in [0.0f32, 0.5, 0.99] {
+            assert g.part(between) > was
+            was = g.part(between)
+        }
+    }
+    assert was <= 1.0
+    g.is_held = true
+    assert g.part(0.1) == 1.0 && g.part(0.9) == 1.0
+}
+
+test "each side of the wrapper has its own chopstick" {
+    let g = field()
+    g.rouse(3)
+    for i in 0..3u64 { assert side_of(yaw_of(g.emperor.pins[i].at.sub(g.emperor.middle))) == i }
+}
+
+test "the dough is wrung the way the panda whirls, and slowly comes undone" {
+    for side in [1.0f32, -1.0] {
+        let q = Pin {}
+        for _ in 0..60 { q.wring(side, 1.5) }
+        let was = q
+        assert was.pull < 1.0 && was.twist * side > 0.3 && was.twist.abs() <= was.pull
+        for _ in 0..600 { q.slacken() }
+        assert q.twist * side > 0.0 && q.twist.abs() < was.twist.abs() && q.twist.abs() <= q.pull
+        for _ in 0..3000 { q.slacken() }
+        assert q.pull == 0.0 && q.twist == 0.0
+    }
+}
+
+test "what is counted makes room for the black bars, and comes back" {
+    let g = field()
+    assert g.curtain() == 0.0
+    g.begin_reel(.Met)
+    assert g.curtain() == 0.0
+    g.reel_time = 2.0
+    assert g.curtain() == 1.0
+    g.begin_reel(.Fainted)
+    g.reel_time = 2.0
+    assert g.curtain() == 0.0
+}
+
+test "between two lanterns only the nearer one counts, and only once" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    g.things.lanterns.set(g.things.put(v(4.0, 3.0, 12.0)), Lantern {})
+    g.panda.is_down = true
+    g.panda.at = v(8.5, 1.0, 12.0)
+    g.glean(mut m)
+    assert g.things.lanterns.items[0].is_lit && !g.things.lanterns.items[1].is_lit
+    let bits = g.bits.all.len()
+    for _ in 0..60 { g.glean(mut m) }
+    assert g.bits.all.len() == bits
+}
+
+test "whoever has struck the Emperor for the last time has won, even without a heart" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    g.rouse(3)
+    g.emperor.act = .Swell
+    g.panda.hearts = 0
+    g.mind(mut m)
+    assert g.emperor.act is .Swell && g.reel is .None
+}
+
+test "a panda has three hearts, and is spared for a while after each that it loses" {
+    let p = Panda.new(math.Vec3.ZERO, 0.0)
+    assert p.hearts == HEARTS && p.hurt(math.Vec3.X) && p.hearts == HEARTS - 1 && p.speed.x > 0.0
+    assert !p.hurt(math.Vec3.X) && p.hearts == HEARTS - 1
+    p.heal(9)
+    assert p.hearts == HEARTS
+    p.spared = 0.0
+    p.hearts = 0
+    assert !p.hurt(math.Vec3.X) && p.hearts == 0
+}
+
+test "a lantern is lit by whoever comes by, heals, and is where the panda comes to again" {
+    let g = field()
+    let m = bve.sound.Mixer.new()
+    g.panda.is_down = true
+    g.panda.at = v(0.0, 1.0, 15.0)
+    g.panda.hearts = 2
+    g.glean(mut m)
+    assert !g.things.lanterns.items[0].is_lit && g.panda.hearts == 2 && g.camp == g.start
+    g.panda.at = v(12.0, 1.0, 14.0)
+    g.glean(mut m)
+    assert g.things.lanterns.items[0].is_lit && g.panda.hearts == HEARTS && g.camp == g.panda.at
+    // Without hearts it gets dark, and then it is there.
+    g.panda.at = v(-9.0, 1.0, -9.0)
+    g.panda.hearts = 0
+    g.mind(mut m)
+    assert g.reel is .Fainted
+    let steps: u64 = 0
+    while g.reel is .Fainted && steps < 600 {
+        let was = g.reel_time
+        g.reel_time += DT
+        if g.faint(was) { g.reel = .None }
+        steps += 1
+    }
+    assert steps < 600 && g.panda.hearts == HEARTS && flat_length(g.panda.at.sub(v(12.0, 1.0, 14.0))) < 0.1
 }

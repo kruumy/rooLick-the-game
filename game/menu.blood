@@ -62,6 +62,12 @@ priv fn Held.step(mut h: Held, x: f32) -> i32 {
     priv x: f32 = 0.42
     priv y: f32 = 0.0
     priv is_dragging: bool = false
+    /// How long it has been open, and this page of it.
+    priv time: f32 = 0.0
+    priv since: f32 = 0.0
+    /// Where the light is between the rows, and how new the row under it is, from 1 to 0.
+    priv light: f32 = 0.0
+    priv beat: f32 = 0.0
 }
 
 /// A direction that the panda was running in has to be let go before it counts.
@@ -75,6 +81,15 @@ fn Menu.leave_page(mut m: Menu) {
 
 /// Goes one step on, and answers what the game is to do, if anything.
 fn Menu.step(mut m: Menu, a: bve.input.Actions, mut s: Settings) -> Option<Row> {
+    let was = m
+    let out = m.answer(a, mut s)
+    m.time += DT
+    m.since = if m.page == was.page { m.since + DT } else { 0.0 }
+    m.beat = if m.page == was.page && m.at == was.at { bve.motion.ease(m.beat, 0.0, 9.0, DT) } else { 1.0 }
+    m.light = if m.page == was.page { bve.motion.ease(m.light, m.at.to_f32(), 24.0, DT) } else { m.at.to_f32() }
+    out
+}
+priv fn Menu.answer(mut m: Menu, a: bve.input.Actions, mut s: Settings) -> Option<Row> {
     if a.is_pressed(PAUSE) || a.is_pressed(BACK) {
         if m.page is .Main { return .Some(.GoOn) }
         m.leave_page()
@@ -119,9 +134,9 @@ priv fn Menu.under_pointer(m: Menu) -> Option<u64> {
 }
 
 fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
-    ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 })
-    centered(mut ui, w * 0.5, h * 0.12, k * 3.0, GOLD, "rooLick, the game!")
     let m = g.menu
+    ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 * (m.time * 8.0).min(1.0) })
+    banner(mut ui, w * 0.5, h * 0.12, k * 3.0, 1.0, h * 0.3, m.time)
     let rows = m.page.rows()
     // Both pages end with the same row.
     let top = Page.Main.down_to(0) - TALL * 0.7
@@ -135,15 +150,17 @@ fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
             y += 15.0 * k
         }
     }
+    let lit = h * (0.5 + m.page.down_to(0) + m.light * TALL)
+    ui.rect(w * 0.5 - WIDE * 0.48 * h, lit - h * TALL * 0.45, WIDE * 0.96 * h, h * TALL * 0.9, fainter(GOLD, 0.16 + 0.2 * m.beat), 4.0 * k)
     for i in 0..rows.len() {
         let (r, y) = (rows[i], h * (0.5 + m.page.down_to(i)))
         let c = if i == m.at { GOLD } else { WHITE }
-        if i == m.at { ui.rect(w * 0.5 - WIDE * 0.48 * h, y - h * TALL * 0.45, WIDE * 0.96 * h, h * TALL * 0.9, fainter(GOLD, 0.16), 4.0 * k) }
         let name = match r {
             .GoOn => "Go on", .Music => "Music", .Sound => "Sounds", .Look => "Look speed", .Controls => "Controls",
             .Again => if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }, .Quit => "Quit the game", .Back => "Back",
         }
-        let left = w * 0.5 - WIDE * 0.44 * h
+        // They come in one after the other, and the one that is meant steps forward.
+        let left = w * 0.5 - WIDE * 0.44 * h - settling(m.since - i.to_f32() * 0.025) * 26.0 * k + if i == m.at { (6.0 + 5.0 * m.beat) * k } else { 0.0 }
         ui.label(left, y - 6.0 * k, k * 1.5, c, name)
         if r.range() is .Some((least, most)) {
             let (x, much) = (w * 0.5 + SLIDER * h, (g.settings.value(r) - least) / (most - least))

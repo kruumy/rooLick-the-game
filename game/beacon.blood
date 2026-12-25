@@ -1,0 +1,81 @@
+/// Where to go next: an eye over the hill that woke up, which can be seen from everywhere, and sees everybody.
+namespace rooLickthegame
+
+/// How far over the field it hangs, and how near it lets go of the panda.
+priv const OVER: f32 = 13.0
+priv const NEAR: f32 = 30.0
+
+/// Whether the hill calls: it is awake, was never beaten, and there is nothing else to do.
+pub fn Adventure.is_called(g: Adventure) -> bool { g.hill.is_there() && g.is_awake() && g.fastest <= 0.0 && g.emperor.act is .Asleep && g.reel is .None && g.races.now is .None && g.title <= 0.0 }
+
+/// Where something is marked in a picture of this size, and which way it is from there if it is out of the picture.
+pub fn marked(c: bve.render.Camera, at: math.Vec3, w: f32, h: f32, edge: f32) -> (math.Vec2, Option<math.Vec2>) {
+    let right = c.way.cross(c.up).normalize_or_zero()
+    let d = at.sub(c.eye)
+    let (x, y, far) = (d.dot(right), d.dot(right.cross(c.way)), d.dot(c.way))
+    let k = h * 0.5 / (c.angle * 0.5).tan()
+    let (long, high) = (w * 0.5 - edge, h * 0.5 - edge)
+    if far > 0.1 {
+        let p = math.Vec2 { x: x * k / far, y: -y * k / far }
+        if p.x.abs() <= long && p.y.abs() <= high { return (math.Vec2 { x: w * 0.5 + p.x, y: h * 0.5 + p.y }, .None) }
+    }
+    // What is behind is to one side, never above.
+    let way = v(if x.abs() < 0.01 { 0.01 } else { x }, if far > 0.1 { -y } else { 0.0 }, 0.0).normalize_or_zero()
+    let u = (long / way.x.abs().max(0.0001)).min(high / way.y.abs().max(0.0001))
+    (math.Vec2 { x: w * 0.5 + way.x * u, y: h * 0.5 + way.y * u }, .Some(math.Vec2 { x: way.x, y: way.y }))
+}
+
+/// An eye of dough, and what it looks at. The boss bar has some of these too.
+fn draw_eye(mut ui: bve.render.Ui, x: f32, y: f32, size: f32, open: f32, look: math.Vec3, k: f32) {
+    ui.rect(x - size - k, y - size * 0.62 * open - k, size * 2.0 + 2.0 * k, size * 1.24 * open + 2.0 * k, math.Vec4 { x: 0.66, y: 0.45, z: 0.36, w: 1.0 }, size * 0.6)
+    ui.rect(x - size, y - size * 0.62 * open, size * 2.0, size * 1.24 * open, WHITE, size * 0.6 * open)
+    if open < 0.3 { return }
+    ui.rect(x + look.x * size * 0.5 - size * 0.48, y + look.y * size * 0.12 - size * 0.48 * open, size * 0.96, size * 0.96 * open, math.Vec4 { x: 0.42, y: 0.26, z: 0.13, w: 1.0 }, size * 0.4 * open)
+    ui.rect(x + look.x * size * 0.5 - size * 0.2, y + look.y * size * 0.12 - size * 0.2 * open, size * 0.4, size * 0.4 * open, math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 }, size * 0.15 * open)
+}
+
+fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    let far = flat_length(g.hill.floor.sub(g.panda.at))
+    let much = g.beacon * ((far - NEAR) / 12.0).clamp(0.0, 1.0)
+    if much < 0.05 { return }
+    let (p, off) = marked(c, g.hill.floor.add(v(0.0, OVER, 0.0)), w, h, 34.0 * k)
+    // Only the eye does not fit in if the hill can be seen.
+    let (_, below) = marked(c, g.hill.floor, w, h, 34.0 * k)
+    let way = if below is .None { below } else { off }
+    let beat = 0.5 + 0.5 * (g.clock * 3.0).sin()
+    let size = 11.0 * k * much
+    // Down from the sky at first, and never quite still.
+    let y = p.y + (g.clock * 1.9).sin() * 2.0 * k - (1.0 - g.beacon) * 90.0 * k
+    let ink = math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 0.9 }
+    // It points at the hill, or to where the hill would be.
+    let to = way ?? math.Vec2 { x: 0.0, y: 1.0 }
+    for (more, color) in [(1.6f32 * k, ink), (0.0, GOLD)] {
+        for i in 0..9u64 {
+            let u = i.to_f32() / 8.0
+            let half = 6.0 * k * (1.0 - u) * much + more
+            let at = size * 1.2 + (u * 14.0 + beat * 2.0) * k
+            ui.rect(p.x + to.x * at - half, y + to.y * at - half, half * 2.0, half * 2.0, color, half * 0.4)
+        }
+        ui.rect(p.x - size * 1.36 - more, y - size * 0.98 - more, size * 2.72 + more * 2.0, size * 1.96 + more * 2.0, color, size * 0.98 + more)
+    }
+    ui.rect(p.x - size * 1.2, y - size * 0.82, size * 2.4, size * 1.64, math.Vec4 { x: 0.30, y: 0.47, z: 0.19, w: 1.0 }, size * 0.82)
+    // It blinks now and then, and looks at whoever plays.
+    let blink = (g.clock * 0.31) % 1.0
+    let open = if blink < 0.035 { 0.12 } else { 1.0 }
+    draw_eye(mut ui, p.x, y, size * 0.92, open, v((g.clock * 0.6).sin() * 0.5, (g.clock * 0.43).cos(), 0.0), k)
+    // Not where the way leads.
+    let under = if to.y > 0.5 { -size * 1.0 - 13.0 * k } else { size * 1.0 + 6.0 * k }
+    let text = "the hill  ${far.to_u64()}"
+    let half = text.len().to_f32() * 3.0 * k
+    centered(mut ui, p.x.clamp(half + 6.0 * k, w - half - 6.0 * k), y + under, k, fainter(WHITE, much), text)
+}
+
+test "what is ahead is marked where it is, and all else at the edge that is nearer to it" {
+    let c = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
+    let (a, on) = marked(c, v(0.0, 0.0, -50.0), 1600.0, 900.0, 60.0)
+    assert on is .None && (a.x - 800.0).abs() < 0.1 && (a.y - 450.0).abs() < 0.1
+    for (x, z) in [(80.0f32, -5.0f32), (3.0, 60.0), (-80.0, -5.0), (-3.0, 60.0)] {
+        let (p, way) = marked(c, v(x, 10.0, z), 1600.0, 900.0, 60.0)
+        assert way is .Some(to) && to.x * x > 0.0 && (p.x - 800.0) * x > 0.0 && p.x > 59.0 && p.x < 1541.0 && p.y > 59.0 && p.y < 841.0
+    }
+}

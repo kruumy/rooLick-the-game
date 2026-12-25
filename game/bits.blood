@@ -14,9 +14,16 @@ namespace rooLickthegame
     pub drag: f32 = 0.0
     pub turn: f32 = 0.0
     pub is_solid: bool = false
+    /// More than 0 is a streak: so many seconds of its way.
+    pub long: f32 = 0.0
 }
+/// A ring that runs along the ground. Without a size it is only a gust that bends the grass.
+@derive(Copy) pub struct Ripple { pub at: math.Vec3, pub far: f32 = 0.3, pub most: f32, pub pace: f32, pub size: f32, pub color: math.Vec3, pub glow: f32 = 0.0 }
+/// Where the stick just was.
+@derive(Copy) priv struct Trace { a: math.Vec3, b: math.Vec3, left: f32 }
+priv const TRACE: f32 = 0.2
 
-pub struct Bits { pub all: Vec<Bit> = [], priv seed: u32 = 1 }
+pub struct Bits { pub all: Vec<Bit> = [], pub ripples: Vec<Ripple> = [], priv traces: Vec<Trace> = [], priv seed: u32 = 1 }
 priv const MOST_BITS: u64 = 1400
 
 /// A number from -1 to 1. It only decides about looks.
@@ -39,7 +46,29 @@ pub fn Bits.spray(mut b: Bits, count: u64, at: math.Vec3, along: math.Vec3, wild
     }
 }
 
+/// White lines away from a place, as in a comic.
+pub fn Bits.star(mut b: Bits, at: math.Vec3, count: u64, wild: f32, color: math.Vec3 = math.Vec3.ONE) {
+    for _ in 0..count {
+        let way = v(b.dice(), b.dice(), b.dice()).normalize_or_zero()
+        b.push(Bit { at: at.add(way.scale(0.6)), speed: way.scale(wild * (1.0 + 0.4 * b.dice())), color, size: 0.13, left: 0.2, life: 0.2, weight: 0.0, glow: 1.3, drag: 5.0, long: 0.06 })
+    }
+}
+
+/// Dust that is blown away from a place, along the ground and through the grass.
+pub fn Bits.gust(mut b: Bits, at: math.Vec3, count: u64, most: f32, color: math.Vec3) {
+    b.ripples.push(Ripple { at, most, pace: most * 2.0, size: 0.0, color })
+    for i in 0..count {
+        let way = way_of(i.to_f32() / count.to_f32() * 6.2831855 + b.dice() * 0.2)
+        b.spray(1, at.add(way), way.scale(most * 2.2).add(v(0.0, 1.5, 0.0)), 1.5, Bit { at, speed: math.Vec3.ZERO, color, size: 0.32, left: 0.6, life: 0.6, weight: 0.05, drag: 3.6 })
+    }
+}
+
 pub fn Bits.step(mut b: Bits, land: Land) {
+    let left: Vec<Ripple> = []
+    for r in b.ripples { if r.far < r.most { left.push(Ripple { far: r.far + r.pace * (1.1 - r.far / r.most) * DT, ..r }) } }
+    b.ripples = left
+    for t in mut b.traces { t.left -= DT }
+    b.traces = b.traces.filter { t => t.left > 0.0 }
     for x in mut b.all {
         x.left -= DT
         x.speed.y -= 30.0 * x.weight * DT
@@ -75,14 +104,62 @@ pub fn Bits.step(mut b: Bits, land: Land) {
 }
 priv fn is_filled(land: Land, at: math.Vec3) -> bool { land.palette.is_solid(land.grid.at(at.x.floor().to_i32(), at.y.floor().to_i32(), at.z.floor().to_i32())) }
 
-pub fn Bits.draw(b: Bits, mut s: bve.render.Scene, cube: bve.render.Mesh) {
+pub fn Bits.draw(b: Bits, mut s: bve.render.Scene, cube: bve.render.Mesh, between: f32) {
     let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    for r in b.ripples { if r.size > 0.0 { draw_ring(mut s, cube, r.at, r.far, r.size * (1.0 - r.far / r.most), 0.05, bve.render.Paint { tint: r.color.extend(1.0), glow: r.glow }) } }
+    for i in 1..b.traces.len() {
+        let (from, to) = (b.traces[i - 1], b.traces[i])
+        let u = to.left / TRACE
+        // What was let go of and taken up again is not one line.
+        if from.b.distance_sq(to.b) > 9.0 { continue }
+        draw_line(mut s, cube, from.b, to.b, 0.022 * u, bve.render.Paint { tint: math.Vec4 { x: 0.50, y: 0.78, z: 0.34, w: 1.0 } })
+    }
     for x in b.all {
         let u = x.left / x.life
+        let at = x.at.sub(x.speed.scale((1.0 - between) * DT))
+        if x.long > 0.0 {
+            draw_line(mut s, cube, at.sub(x.speed.scale(x.long)), at, x.size * 0.5 * u, bve.render.Paint { tint: x.color.extend(1.0), glow: x.glow })
+            continue
+        }
         let size = x.size * 0.5 * if x.weight <= 0.05 { (u * 3.0).min(1.0) * (1.6 - u * 0.7) } else { (u * 4.0).min(1.0) }
         let a = x.turn * (x.life - x.left)
         let turn = math.Quat.from_rotation_y(a).mul(math.Quat.from_rotation_x(a * 0.7))
-        s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, x.at), corner), bve.render.Paint { tint: x.color.extend(1.0), glow: x.glow })
+        s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, at), corner), bve.render.Paint { tint: x.color.extend(1.0), glow: x.glow })
+    }
+}
+
+/// The way of the tip of the stick through the air: a blade of grass, and no more.
+pub fn Bits.trace(mut b: Bits, stick: Stick) {
+    if b.traces.len() > 0 && b.traces[b.traces.len() - 1].left > TRACE - DT * 1.5 { return }
+    b.traces.push(Trace { a: stick.a, b: stick.b, left: TRACE })
+}
+
+/// A long cube from one place to another, half as wide as it says.
+pub fn draw_line(mut s: bve.render.Scene, cube: bve.render.Mesh, a: math.Vec3, b: math.Vec3, size: f32, paint: bve.render.Paint) {
+    let way = b.sub(a)
+    let far = way.length()
+    if far < 0.001 { return }
+    let place = math.Transform.from_scale_rotation_translation(v(size, far * 0.5, size), math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far)), a.lerp(b, 0.5))
+    s.draw(cube, math.Transform.mul(place, math.Transform.from_translation(math.Vec3.splat(-16.0))), paint)
+}
+/// A board from one place to another, that lies along `side`. It is half as wide and as thick as it says.
+pub fn draw_plank(mut s: bve.render.Scene, cube: bve.render.Mesh, a: math.Vec3, b: math.Vec3, side: math.Vec3, wide: f32, thick: f32, paint: bve.render.Paint) {
+    let way = b.sub(a)
+    let far = way.length()
+    if far < 0.001 { return }
+    let (y, x) = (way.scale(1.0 / far), side)
+    let z = x.cross(y).normalize_or_zero()
+    let m = math.Transform { x_axis: x.scale(wide), y_axis: y.scale(far * 0.5), z_axis: z.scale(thick), translation: a.lerp(b, 0.5) }
+    s.draw(cube, math.Transform.mul(m, math.Transform.from_translation(math.Vec3.splat(-16.0))), paint)
+}
+/// A ring of cubes that lies on the ground.
+pub fn draw_ring(mut s: bve.render.Scene, cube: bve.render.Mesh, at: math.Vec3, r: f32, size: f32, high: f32, paint: bve.render.Paint) {
+    let n = (r * 6.2831855 / (size * 2.6).max(0.12)).clamp(6.0, 220.0).to_u64()
+    for i in 0..n {
+        let a = i.to_f32() / n.to_f32() * 6.2831855
+        let to = at.add(v(a.cos() * r, high, a.sin() * r))
+        let place = math.Transform.from_scale_rotation_translation(v(size, high, size), math.Quat.from_rotation_y(-a), to)
+        s.draw(cube, math.Transform.mul(place, math.Transform.from_translation(math.Vec3.splat(-16.0))), paint)
     }
 }
 
@@ -96,19 +173,36 @@ pub fn Bits.follow(mut b: Bits, p: Panda, land: Land, clock: f32) {
     let spark = Bit { at: feet, speed: math.Vec3.ZERO, color: hex(0xFFE9A0), size: 0.09, left: 0.4, life: 0.4, weight: 0.5, glow: 1.2 }
     let sprig = Bit { at: feet, speed: math.Vec3.ZERO, color: hex(0x8FD65A), size: 0.12, left: 0.7, life: 0.7, weight: 0.35, drag: 1.5 }
     let back = p.speed.scale(-0.15)
+    // What was cut off, where something grows.
+    let is_green = ground.y > ground.x * 1.08 && ground.y > ground.z * 1.4
+    let blade = Bit { color: ground.lerp(hex(0xBFE86A), 0.35), size: 0.1, left: 0.6, life: 0.6, weight: 0.5, drag: 1.0, ..dust }
+    if is_green { for e in p.events {
+        match e {
+            .Step => if p.pace() > 6.0 { b.spray(2, feet, back.add(v(0.0, 3.6, 0.0)), 1.6, blade) },
+            .Land { power } => b.spray(4 + (power * 22.0).to_u64(), feet, v(0.0, 4.0 + power * 3.0, 0.0), 4.0, blade),
+            .Skid | .Plant | .Stride => b.spray(10, feet, p.speed.scale(0.3).add(v(0.0, 4.0, 0.0)), 3.0, blade),
+            _ => (),
+        }
+    } }
     for e in p.events {
         match e {
             .Step => if p.pace() > 8.0 { b.spray(2, feet, back.add(v(0.0, 1.2, 0.0)), 1.0, dust) },
             .Jump | .Ollie => b.spray(8, feet, v(0.0, 0.8, 0.0), 3.0, dust),
             .Skid => b.spray(10, feet, p.speed.scale(0.5).add(v(0.0, 2.0, 0.0)), 2.0, dust),
-            .Land { power } => b.spray(6 + (power * 16.0).to_u64(), feet, v(0.0, 1.0, 0.0), 3.0 + power * 6.0, dust),
+            .Land { power } => {
+                b.spray(6 + (power * 16.0).to_u64(), feet, v(0.0, 1.0, 0.0), 3.0 + power * 6.0, dust)
+                if power > 0.25 { b.ripples.push(Ripple { at: feet, most: 1.6 + power * 4.0, pace: 9.0 + power * 12.0, size: 0.12 + power * 0.14, color: dust.color }) }
+            }
             .Plant => b.spray(6, p.vault.plant, v(0.0, 2.0, 0.0), 2.0, dust),
-            .Stride => b.spray(14, p.vault.plant, v(0.0, 3.0, 0.0), 4.0, spark),
-            .Snap => b.spray(6, p.middle(), math.Vec3.ZERO, 3.0, spark),
-            .Launch { power } => b.spray(6 + (power * 20.0).to_u64(), p.middle(), p.speed.scale(0.25), 4.0 + power * 3.0, if power > 0.9 { spark } else { sprig }),
+            .Stride => b.spray(14, p.vault.plant, v(0.0, 3.0, 0.0), 4.0, sprig),
+            .Snap => b.spray(6, p.middle(), math.Vec3.ZERO, 3.0, sprig),
+            .Launch { power } => {
+                b.spray(6 + (power * 20.0).to_u64(), p.middle(), p.speed.scale(0.25), 4.0 + power * 3.0, sprig)
+                if power > 0.9 { b.gust(p.vault.plant.add(v(0.0, 0.1, 0.0)), 16, 5.0, dust.color) }
+            }
             .Hook | .Twirl => b.spray(8, p.middle(), math.Vec3.ZERO, 4.0, sprig),
             .Spear => b.spray(12, p.hold.at, p.hold.normal.scale(3.0), 3.0, Bit { color: hex(0xB9B4AC), size: 0.14, weight: 1.0, is_solid: true, ..sprig }),
-            .Release { .. } => b.spray(14, p.middle(), p.speed.scale(0.2), 4.0, spark),
+            .Release { .. } => b.spray(14, p.middle(), p.speed.scale(0.2), 4.0, sprig),
             .Copter => b.spray(8, p.middle().add(v(0.0, 1.3, 0.0)), math.Vec3.ZERO, 5.0, sprig),
             .Board | .Rail | .Dive | .Tuck => b.spray(8, feet, back, 3.0, spark),
             .Splash => b.spray(20, feet, v(0.0, 6.0, 0.0), 4.0, Bit { color: hex(0xBFE6FF), ..sprig }),
@@ -124,11 +218,15 @@ pub fn Bits.follow(mut b: Bits, p: Panda, land: Land, clock: f32) {
         }
     }
     if p.mode is .Rail { b.spray(2, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark) }
-    // Flow shows as a trail.
-    if p.flow > 0.35 && p.pace() > 8.0 {
-        let c = hex(0x8FE36A).lerp(hex(0xFFD65A), ((p.flow - 0.35) * 1.6).min(1.0))
-        b.spray(1, p.middle(), math.Vec3.ZERO, 0.6, Bit { at: feet, speed: math.Vec3.ZERO, color: c, size: 0.13, left: 0.5, life: 0.5, weight: 0.0, glow: 0.8 })
+    // Water does not like to be run through.
+    if is_wet(land, p.at, 0.2) && p.pace() > 3.0 { b.spray(3, feet.add(v(0.0, 0.4, 0.0)), p.speed.scale(0.3).add(v(0.0, 4.0, 0.0)), 2.4, Bit { color: hex(0xCFEBFF), size: 0.14, left: 0.5, life: 0.5, weight: 0.7, ..dust }) }
+    // Only great speed shows in the air, and only a little.
+    if p.speed.length() > 26.0 && b.dice() > 0.6 {
+        let side = v(b.dice(), b.dice(), b.dice()).scale(2.8)
+        b.push(Bit { at: p.middle().add(side).add(p.speed.scale(0.12)), speed: p.speed.scale(0.25), color: v(1.0, 1.0, 1.0), size: 0.025, left: 0.18, life: 0.18, weight: 0.0, glow: 0.15, long: 0.2 })
     }
+    // Flow sheds a leaf now and then.
+    if p.flow > 0.35 && p.pace() > 8.0 && b.dice() > 0.7 { b.spray(1, p.middle(), math.Vec3.ZERO, 0.6, Bit { size: 0.08, weight: 0.1, ..sprig }) }
 }
 
 /// A dumpling comes apart: into its dough, its filling and its steam.
@@ -139,6 +237,8 @@ pub fn Bits.burst(mut b: Bits, at: math.Vec3, kind: Kind, speed: math.Vec3) {
     b.spray(12, at, along, 4.0, Bit { color: hex(0xC46A3C), size: 0.13, ..dough })
     b.spray(8, at, along, 5.0, Bit { color: hex(0x6FBF4A), size: 0.11, ..dough })
     b.steam(at, 14, 4.5)
+    b.star(at, 12, 15.0)
+    b.ripples.push(Ripple { at: at.sub(v(0.0, 0.4, 0.0)), most: 3.6, pace: 15.0, size: 0.18, color: hex(0xFFF4E6), glow: 0.5 })
 }
 pub fn Bits.steam(mut b: Bits, at: math.Vec3, count: u64, wild: f32) {
     b.spray(count, at, v(0.0, 2.5, 0.0), wild, Bit { at, speed: math.Vec3.ZERO, color: v(1.0, 1.0, 1.0), size: 0.34, left: 0.8, life: 0.8, weight: -0.08, drag: 4.0 })

@@ -97,6 +97,9 @@ pub struct Panda {
     /// Pulls it up, as over a vent.
     pub wind: f32 = 0.0
     pub weight: f32 = 1.0
+    pub hearts: u32 = HEARTS
+    /// For this long nothing can hurt it again.
+    pub spared: f32 = 0.0
 }
 pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 
@@ -155,6 +158,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_stick = if w.stick_now { 0.0 } else { p.since_stick + DT }
     p.since_down += DT
     p.rail_wait -= DT
+    p.spared = (p.spared - DT).max(0.0)
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
     match p.mode {
         .Run => p.run(w, land, t),

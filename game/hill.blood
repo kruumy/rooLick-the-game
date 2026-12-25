@@ -1,0 +1,133 @@
+/// The hill that is a little too round: its grass, the field around it, and what both become.
+namespace rooLickthegame
+
+/// So many shards wake what is in there.
+pub const TO_WAKE: u64 = 3
+
+@derive(Copy) priv struct Brick { x: i32, y: i32, z: i32, voxel: u16 }
+priv fn Brick.away(b: Brick, middle: math.Vec3) -> f32 { flat_length(b.middle().sub(middle)) }
+priv fn Brick.middle(b: Brick) -> math.Vec3 { v(b.x.to_f32() + 0.5, b.y.to_f32() + 0.5, b.z.to_f32() + 0.5) }
+
+pub struct Hill {
+    /// The middle of the field, to stand on.
+    pub floor: math.Vec3 = math.Vec3.ZERO
+    /// From there to where the field ends.
+    pub wide: f32 = 0.0
+    /// All of the hill, and what of it is seen.
+    priv sod: Vec<Brick> = []
+    priv skin: Vec<Brick> = []
+    /// The top of the field, the middle first.
+    priv turf: Vec<Brick> = []
+    pub is_up: bool = true
+    /// How much of the turf is dough.
+    priv kneaded: u64 = 0
+    pub eye: Feature = Feature { organ: .Eye, home: math.Vec2 { x: 0.0, y: 0.42 }, size: 1.5, loose: 0.0 }
+}
+/// How large it is, sideways and up: what lies on it is on this shape.
+priv const SOD: math.Vec2 = math.Vec2 { x: 10.4, y: 8.7 }
+
+/// Whether the island has one at all.
+pub fn Hill.is_there(h: Hill) -> bool { h.wide > 0.0 }
+
+/// Finds it on the island, where it lies as if nothing were wrong.
+pub fn Hill.find(marks: [bve.voxel.Mark], land: Land) -> Hill {
+    let h = Hill {}
+    for m in marks {
+        if m.name != "hill" { continue }
+        h.floor = m.at
+        h.wide = m.number("wide", 30.0)
+        let (cx, y, cz) = (m.at.x.floor().to_i32(), m.at.y.to_i32(), m.at.z.floor().to_i32())
+        let (sod, n) = (m.number("sod", 10.0), h.wide.to_i32() + 9)
+        for z in cz - n..cz + n + 1 {
+            for x in cx - n..cx + n + 1 {
+                let (dx, dz) = ((x - cx).to_f32(), (z - cz).to_f32())
+                let far = (dx * dx + dz * dz).sqrt()
+                let top = land.grid.at(x, y - 1, z)
+                if land.palette.is_solid(top) && far < h.wide + 8.0 { h.turf.push(Brick { x, y: y - 1, z, voxel: top }) }
+                if far > sod { continue }
+                for up in y..y + 26 {
+                    let voxel = land.grid.at(x, up, z)
+                    if voxel == bve.voxel.AIR { continue }
+                    h.sod.push(Brick { x, y: up, z, voxel })
+                    let is_seen = false
+                    for (i, j, k) in [(1i32, 0i32, 0i32), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)] { if land.grid.at(x + i, up + j, z + k) == bve.voxel.AIR { is_seen = true } }
+                    if is_seen { h.skin.push(Brick { x, y: up, z, voxel }) }
+                }
+            }
+        }
+        let middle = m.at
+        h.turf.sort_by { a, b => if a.away(middle) < b.away(middle) { .Less } else if a.away(middle) > b.away(middle) { .Greater } else { .Equal } }
+        h.eye.at = h.eye.home
+    }
+    h
+}
+
+/// Takes the grass off, or lays it over whoever is under it again.
+pub fn Hill.cover(mut h: Hill, mut g: bve.voxel.Grid, is_there: bool) {
+    if h.is_up != is_there { for b in h.sod { g.set(b.x, b.y, b.z, if is_there { b.voxel } else { bve.voxel.AIR }) } }
+    h.is_up = is_there
+}
+/// Turns the field into dough, so far from its middle.
+pub fn Hill.knead(mut h: Hill, mut land: Land, far: f32) {
+    let dough: [u16; 3] = [land.palette.find("dough") ?? 1, land.palette.find("dough") ?? 1, land.palette.find("skin") ?? 1]
+    while h.kneaded < h.turf.len() && h.turf[h.kneaded].away(h.floor) < far {
+        let b = h.turf[h.kneaded]
+        land.grid.set(b.x, b.y, b.z, dough[((b.x * 7 + b.z * 13).abs() % 3).to_u64()])
+        h.kneaded += 1
+    }
+    while h.kneaded > 0 && h.turf[h.kneaded - 1].away(h.floor) >= far {
+        h.kneaded -= 1
+        let b = h.turf[h.kneaded]
+        land.grid.set(b.x, b.y, b.z, b.voxel)
+    }
+}
+pub fn Hill.is_dough(h: Hill) -> bool { h.kneaded > 0 }
+
+/// Whether a place is on the field, or above it.
+pub fn Hill.holds(h: Hill, at: math.Vec3) -> bool {
+    let d = at.sub(h.floor)
+    h.is_there() && flat_length(d) < h.wide + 7.0 && d.y > -3.0 && d.y < 45.0
+}
+/// Whether whatever grows here does not, right now.
+pub fn Hill.is_bare(h: Hill, at: math.Vec3) -> bool {
+    if !h.is_there() { return false }
+    let d = at.sub(h.floor)
+    let far = flat_length(d)
+    if h.is_up { far < SOD.x && d.y < 1.0 } else { h.kneaded > 0 && far < h.wide + 8.0 }
+}
+
+/// All of it at once, everywhere.
+pub fn Hill.shed(h: Hill, mut b: Bits, p: bve.voxel.Palette) {
+    for i in 0..h.sod.len() / 4 {
+        let c = h.sod[i * 4]
+        let at = c.middle()
+        let out = flat(at.sub(h.floor)).scale(1.1).add(v(0.0, 9.0 + (at.y - h.floor.y) * 0.8, 0.0))
+        b.spray(1, at, out, 5.0, Bit { at, speed: math.Vec3.ZERO, color: hex(p.material(c.voxel).color), size: 1.0, left: 2.6, life: 2.6, is_solid: true })
+    }
+}
+
+/// It goes up and down, once it is known to. Its eye would rather not be seen.
+pub fn Hill.step(mut h: Hill, view: bve.render.Camera, panda: math.Vec3, dice: f32) {
+    if !h.is_there() || !h.is_up { return }
+    let home = yaw_of(panda.sub(h.floor)) + 0.5 * (h.eye.wait * 0.9).sin()
+    h.eye.home.x = home
+    let (at, out) = h.shape(0.0).spot(h.eye.at)
+    h.eye.step(is_watched(view, at, out), 0.0, dice, dice * 0.7)
+}
+priv fn Hill.shape(h: Hill, breath: f32) -> Shape3 { Shape3 { at: h.floor, wide: SOD.x * (1.0 + breath), high: SOD.y * (1.0 + breath), grow: BULK } }
+priv fn breath_at(t: f32) -> f32 { 0.022 + 0.022 * (t * 1.5).sin() }
+
+pub fn Hill.draw(h: Hill, mut s: bve.render.Scene, cube: bve.render.Mesh, rig: bve.motion.Rig, p: bve.voxel.Palette, is_awake: bool, panda: math.Vec3) {
+    if !h.is_there() || !h.is_up || s.camera.eye.distance_sq(h.floor) > 26000.0 { return }
+    let breath = if is_awake { breath_at(s.time) } else { 0.0 }
+    if is_awake {
+        let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+        for b in h.skin {
+            let at = b.middle()
+            let shade = 0.92 + 0.08 * ((b.x * 5 + b.y * 11 + b.z * 7).abs() % 4).to_f32() / 3.0
+            let color = hex(p.material(b.voxel).color).scale(shade)
+            s.draw(cube, placed(h.floor.add(at.sub(h.floor).scale(1.0 + breath)), 0.0, 0.5 * (1.03 + breath)).mul(corner), bve.render.Paint { tint: color.extend(1.0) })
+        }
+    }
+    h.eye.draw(mut s, rig, h.shape(breath + 0.004), panda, bve.render.Paint { outline: 14.0, tint: math.Vec4 { x: 0.42, y: 0.62, z: 0.25, w: 0.0 } })
+}

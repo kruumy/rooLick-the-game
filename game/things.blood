@@ -8,6 +8,8 @@ namespace rooLickthegame
 @derive(Copy) pub struct Drum { pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {} }
 @derive(Copy) pub struct Vent { pub high: f32, pub up: f32 }
 pub struct Hint { pub name: str }
+/// Whoever comes by lights it, and can come back to it.
+@derive(Copy) pub struct Lantern { pub is_lit: bool = false, pub flare: f32 = 0.0, pub is_far: bool = false }
 
 @derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup }
 @derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Gone }
@@ -34,6 +36,7 @@ pub struct Things {
     pub drums: bve.ecs.Pool<Drum> = bve.ecs.Pool.new<Drum>()
     pub vents: bve.ecs.Pool<Vent> = bve.ecs.Pool.new<Vent>()
     pub hints: bve.ecs.Pool<Hint> = bve.ecs.Pool.new<Hint>()
+    pub lanterns: bve.ecs.Pool<Lantern> = bve.ecs.Pool.new<Lantern>()
     pub buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>()
 }
 
@@ -47,6 +50,9 @@ fn Things.put(mut t: Things, at: math.Vec3) -> bve.ecs.Entity {
 }
 fn Things.at(t: Things, e: bve.ecs.Entity) -> math.Vec3 { if t.places.get(e) is .Some(p) { p.at } else { math.Vec3.ZERO } }
 
+/// All of them stand where they are, while something else is told.
+fn Things.halt(mut t: Things) { for p in mut t.places.items { p.before = p.at } }
+
 /// Forgets those that are gone.
 fn Things.tidy(mut t: Things) {
     let gone = t.all.take_doomed()
@@ -54,6 +60,7 @@ fn Things.tidy(mut t: Things) {
     t.leaves.remove_all(gone)
     t.drums.remove_all(gone)
     t.vents.remove_all(gone)
+    t.lanterns.remove_all(gone)
     t.buns.remove_all(gone)
 }
 
@@ -87,6 +94,10 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
         "hint" => {
             let e = t.put(m.at)
             t.hints.set(e, Hint { name: m.word("name", "") })
+        }
+        "lantern" => {
+            let e = t.put(m.at)
+            t.lanterns.set(e, Lantern {})
         }
         "bun" => {
             let e = t.put(m.at)
@@ -235,10 +246,9 @@ priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuni
                     b.walk(go.scale(8.6), 46.0)
                     if far > 15.0 { b.turn_to(.Idle) }
                     // Too hot to touch for a slow panda.
-                    if far < 1.15 && b.puff <= 0.0 {
+                    if far < 1.15 && b.puff <= 0.0 && p.hurt(near) {
                         b.puff = 1.0
                         b.squash.speed -= 7.0
-                        p.knock(near)
                         out.push(.Puff(at.at))
                     }
                 }
@@ -269,9 +279,8 @@ priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuni
                     b.speed = steered(b.speed, near, 0.8 * DT)
                     if b.time > 0.9 { b.turn_to(.Dizzy) }
                     if far < 1.3 {
-                        p.knock(flat(b.speed))
+                        if p.hurt(flat(b.speed)) { out.push(.Puff(at.at)) }
                         b.turn_to(.Dizzy)
-                        out.push(.Puff(at.at))
                     }
                 }
                 _ => {
@@ -341,6 +350,27 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         for k in 0..4u64 {
             let a = clock * 2.2 + k.to_f32() * 1.5707964
             s.draw(r.bones[m.cube].mesh, placed(at.add(v(a.cos() * 1.1, (a * 1.3).sin() * 0.8, a.sin() * 1.1)), a, 0.035).mul(corner), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.4, w: 1.0 }, glow: 1.0 })
+        }
+    }
+    for i in 0..t.lanterns.len() {
+        let (l, at) = (t.lanterns.items[i], t.at(t.lanterns.entity_at(i)))
+        if at.distance_sq(eye) > 26000.0 { continue }
+        let stone = bve.render.Paint { outline: 5.0, tint: math.Vec4 { x: 0.50, y: 0.46, z: 0.40, w: 1.0 } }
+        // Those at home are built of stone already.
+        if l.is_far {
+            for (up, wide, high) in [(-1.0f32, 0.5f32, 1.0f32), (1.25, 1.3, 0.25), (1.7, 0.6, 0.2)] {
+                s.draw(r.bones[m.cube].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(wide, high, wide), math.Quat.IDENTITY, at.add(v(0.0, up, 0.0))), corner), stone)
+            }
+            if !l.is_lit { s.draw(r.bones[m.cube].mesh, placed(at.add(v(0.0, 0.5, 0.0)), 0.0, 0.48).mul(corner), stone) }
+        }
+        if !l.is_lit { continue }
+        let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
+        s.draw(r.bones[m.cube].mesh, placed(at.add(v(0.0, 0.5, 0.0)), 0.0, 0.53 + l.flare * 0.25).mul(corner), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.72, z: 0.32, w: 1.0 }, glow: 1.1 * flicker + l.flare * 2.0 })
+        // What a light draws.
+        for k in 0..5u64 {
+            let (a, u) = (clock * (0.7 + 0.13 * k.to_f32()) + k.to_f32() * 1.9 + at.z, (clock * 0.4 + k.to_f32() * 0.2) % 1.0)
+            let far = 1.3 + 0.5 * (a * 1.7).sin()
+            s.draw(r.bones[m.cube].mesh, placed(at.add(v(a.cos() * far, 0.4 + u * 2.4, a.sin() * far)), a, 0.05 * (u * 3.1415927).sin()).mul(corner), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.45, w: 1.0 }, glow: 1.2 })
         }
     }
     for i in 0..t.drums.len() {

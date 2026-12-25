@@ -41,6 +41,13 @@ fn clock_text(t: f32) -> str {
     if c < 10 { "$s.0$c" } else { "$s.$c" }
 }
 
+/// There is no time for any: the one that is on is forgotten, and no other starts for a moment.
+fn Races.drop(mut r: Races) {
+    if r.now is .Some(_) { r.told_left = 0.0 }
+    r.now = .None
+    r.wait = 2.0
+}
+
 fn Races.step(mut r: Races, p: Panda, gives_up: bool) -> RaceEvent {
     r.told_left = (r.told_left - DT).max(0.0)
     r.wait = (r.wait - DT).max(0.0)

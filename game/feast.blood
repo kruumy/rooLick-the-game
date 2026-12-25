@@ -1,0 +1,613 @@
+/// The story of it: what happens around the hill, and what is told without the panda being asked.
+namespace rooLickthegame
+
+/// What plays by itself.
+@derive(Copy, Eq, Show) pub enum Reel { None, Woken, Met, Fainted, Eaten }
+
+/// When each part of the end begins: it gets dark, all of it is seen, they come for the panda, and it is over.
+priv const AWAY: f32 = 3.4
+priv const BACK_TO: f32 = 11.6
+priv const PINCH: f32 = 13.3
+priv const LIFT: f32 = 14.1
+priv const CUT: f32 = 15.6
+priv const NAMES: f32 = 18.2
+priv const LAST: f32 = 32.0
+/// How long the others are.
+priv const WOKEN: f32 = 5.2
+priv const MET: f32 = 4.7
+
+priv fn part_of(t: f32, from: f32, to: f32) -> f32 { smooth((t - from) / (to - from)) }
+priv fn watch(eye: math.Vec3, at: math.Vec3, angle: f32 = 0.9) -> bve.render.Camera { bve.render.Camera { eye, way: at.sub(eye).normalize_or_zero(), angle } }
+
+pub fn Adventure.is_awake(g: Adventure) -> bool { g.shards_found() >= TO_WAKE }
+
+fn Adventure.begin_reel(mut g: Adventure, r: Reel) {
+    g.reel = r
+    g.reel_time = 0.0
+}
+
+/// Goes on with what plays by itself. Answers whether the panda has to wait for it.
+fn Adventure.unreel(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) -> bool {
+    let was = g.reel_time
+    g.reel_time += DT
+    let t = g.reel_time
+    let floor = g.hill.floor
+    match g.reel {
+        .None => return false,
+        .Fainted => {
+            g.panda.before = g.panda.at
+            g.pose.stick_before = g.pose.stick
+            if g.faint(was) { g.reel = .None }
+            // Where it comes to all goes on, while it is still dark.
+            return t < MOVED
+        }
+        .Met => {
+            // The panda stands there, and so does whoever plays.
+            if t > MET {
+                g.reel = .None
+                g.eye.jump_to(0.0)
+            }
+            return false
+        }
+        .Woken => {
+            if was < 0.5 && t >= 0.5 {
+                g.sounds.play(mut m, "doom", 0.9)
+                g.sounds.play(mut m, "breath", 0.7, 0.6)
+                g.shake = 0.7
+                g.hill.eye.lid = 0.0
+                g.hill.eye.wait = -20.0
+            }
+            // It is somebody.
+            if t < 2.6 { g.hill.eye.lid = 0.0 }
+            if was < 2.6 && t >= 2.6 { g.sounds.play(mut m, "growl", 0.6, 0.7) }
+            g.hill.eye.at = math.Vec2 { x: yaw_of(v(-0.2, 0.0, 1.0)), y: 0.42 }
+            if t > 2.6 { g.hill.eye.lid = bve.motion.toward(g.hill.eye.lid, 1.0, 2.0 * DT) }
+            g.panda.before = g.panda.at
+            g.pose.stick_before = g.pose.stick
+            if t > WOKEN {
+                g.reel = .None
+                g.hill.eye.wait = 0.0
+                g.opening = 0.6
+            }
+        }
+        .Eaten => {
+            for (x, name, gain, rate) in [(0.6f32, "doom", 0.8f32, 0.8f32), (AWAY, "breath", 0.5, 0.6), (8.0, "doom", 0.9, 0.6), (BACK_TO, "creak", 0.7, 0.7), (PINCH, "stab", 0.7, 0.8), (PINCH + 0.2, "squeal", 0.6, 0.8), (LIFT, "whoosh", 0.9, 0.5), (CUT, "bite", 1.0, 0.7), (NAMES, "doom", 0.5, 1.0)] {
+                if was < x && t >= x { g.sounds.play(mut m, name, gain, rate) }
+            }
+            if was == 0.0 {
+                g.panda.return_to(floor.add(v(0.0, 0.1, 0.0)))
+                g.panda.yaw = 3.1415927
+            }
+            // On its feet, until it is not.
+            g.panda.mode = if t < PINCH { .Run } else { .Air }
+            g.panda.is_down = t < PINCH
+            g.panda.speed = math.Vec3.ZERO
+            g.panda.events.clear()
+            g.panda.before = g.panda.at
+            g.panda.at = floor.add(v(0.0, 26.0 * ((t - LIFT) / 1.5).max(0.0) * ((t - LIFT) / 1.5).max(0.0), 0.0))
+            if g.tuning is .Some(tune) { g.pose.step(g.panda, tune) }
+            let is_bored = t > NAMES + 1.5 && (a.is_pressed(JUMP) || a.is_pressed(CHOOSE) || a.is_pressed(STICK) || a.is_pressed(BACK))
+            if t > LAST || is_bored { g.wake_up() }
+        }
+    }
+    true
+}
+
+/// As if it had been a dream: all is as before, but it is known how it ends.
+priv fn Adventure.wake_up(mut g: Adventure) {
+    g.reel = .None
+    g.calm()
+    g.panda.return_to(g.start)
+    g.panda.safe = g.start
+    g.panda.hearts = HEARTS
+    g.hearts_were = HEARTS
+    g.eye.jump_to(0.0)
+    g.title = 6.0
+    g.is_changed = true
+}
+
+/// The Emperor goes back to sleep, and pulls the grass over its head.
+fn Adventure.calm(mut g: Adventure) {
+    g.emperor.rest(mut g.things)
+    g.hill.knead(mut g.world.land, 0.0)
+    g.hill.cover(mut g.world.land.grid, true)
+}
+
+/// Lets the hill and whoever lies under it go one step on.
+fn Adventure.dine(mut g: Adventure, t: Tuning, mut m: bve.sound.Mixer) {
+    if !g.hill.is_there() { return }
+    let at = g.panda.at
+    let is_in = g.hill.holds(at)
+    if g.emperor.act is .Asleep {
+        g.hill.step(g.eye.now, at, g.bits.dice())
+        if !g.is_awake() { g.hill.eye.lid = 0.0 }
+        if g.is_awake() && is_in && g.reel is .None && flat_length(at.sub(g.hill.floor)) < 20.0 { g.serve(1, mut m) }
+    } else {
+        // Whoever only falls off has not left.
+        if !is_in && g.emperor.is_fighting() && !g.emperor.is_decided() && at.y > g.hill.floor.y - 3.0 {
+            g.calm()
+            // Where it last stood there may be the hill again.
+            g.panda.safe = g.camp
+            g.told = "It goes back to sleep."
+            g.told_more = "It is still hungry."
+            g.told_left = 3.0
+        }
+        let all: Vec<Dread> = []
+        g.emperor.step(mut g.panda, mut g.things, g.world.land, t, mut all)
+        for x in all { g.shudder(x, mut m) }
+        g.foretell(mut m)
+        g.emperor.wander(g.eye.now, mut g.bits)
+        // The field goes with it, in a few rings: each has to be drawn anew.
+        g.hill.knead(mut g.world.land, (g.emperor.flat * 9.0).floor() / 9.0 * (g.hill.wide + 9.0))
+        g.draw_breath()
+        g.advise()
+        if g.emperor.act is .Fed && g.emperor.time > 2.2 {
+            g.calm()
+            g.come_to()
+        }
+        if g.emperor.act is .Gone && g.emperor.time > 4.5 { g.begin_reel(.Eaten) }
+    }
+    let e = g.emperor
+    g.eye.quarry = if !e.is_fighting() || e.act is .Unfold { .None } else if e.is_wrapper() { if e.nearest_pin(at) is .Some(i) { .Some(e.pins[i].at) } else { .None } } else { .Some(e.place.at.add(v(0.0, e.up, 0.0))) }
+    g.dread = bve.motion.ease(g.dread, if e.is_fighting() { 1.0 } else if is_in && g.is_awake() && e.act is .Asleep { 0.35 } else { 0.0 }, 1.6, DT)
+    g.inside = bve.motion.ease(g.inside, if e.is_wrapper() { 1.0 } else { 0.0 }, 2.2, DT)
+    g.focus = bve.motion.ease(g.focus, if e.act is .Gape | .Inhale { 1.0 } else { 0.0 }, 6.0, DT)
+}
+
+/// Wakes the Emperor for the panda.
+fn Adventure.serve(mut g: Adventure, stage: u32, mut m: bve.sound.Mixer) {
+    if !g.emperor.is_known {
+        g.begin_reel(.Met)
+        g.panda.return_to(g.hill.floor.add(v(0.0, 0.1, 18.0)))
+        g.panda.yaw = 0.0
+    }
+    g.rouse(stage)
+    g.sounds.play(mut m, "crack", 0.9, 0.5)
+    g.sounds.play(mut m, "boom", 0.8, 0.6)
+    g.shake = 1.0
+    g.flash = 0.25
+    // From here on it is this light that whoever loses comes back to.
+    let (near, least): (Option<u64>, f32) = (.None, 80.0)
+    for i in 0..g.things.lanterns.len() {
+        let far = g.things.at(g.things.lanterns.entity_at(i)).distance(g.hill.floor)
+        if far >= least { continue }
+        least = far
+        near = .Some(i)
+    }
+    if near is .Some(i) {
+        let l = g.things.lanterns.entity_at(i)
+        g.camp_of = .Some(l)
+        g.things.lanterns.items[i].is_lit = true
+        // Beside it, so that it is not between the panda and the camera.
+        let (at, way) = (g.things.at(l), flat(g.hill.floor.sub(g.things.at(l))).normalize_or_zero())
+        g.camp = g.world.stand(at.add(v(way.z, 0.0, -way.x).scale(4.0)))
+    }
+}
+/// Out of the ground, with all of its strength.
+fn Adventure.rouse(mut g: Adventure, stage: u32) {
+    if g.hill.is_up { g.hill.shed(mut g.bits, g.world.land.palette) }
+    g.hill.cover(mut g.world.land.grid, false)
+    g.emperor.begin(g.hill.floor, g.hill.wide, stage)
+    g.panda.hearts = HEARTS
+    g.hearts_were = HEARTS
+    g.panda.safe = g.panda.at
+}
+
+/// How much there is to fear, for the music.
+fn Adventure.fear(g: Adventure) -> f32 {
+    if g.reel is .Eaten { return 0.5 }
+    if g.emperor.act is .Asleep { return if g.dread > 0.2 || g.reel is .Woken { 0.5 } else { 0.0 } }
+    // When it breathes in, all else holds its breath.
+    match g.emperor.act { .Gone => 0.0, .Fed | .Swell | .Wake | .Unfold | .Gape | .Inhale => 0.5, _ => g.emperor.stage.to_f32() }
+}
+
+/// What is heard and seen of a blow on its way: plates that are laid, earth that is thrown up, and what drips from a tooth.
+priv fn Adventure.foretell(mut g: Adventure, mut m: bve.sound.Mixer) {
+    let e = g.emperor
+    let plates = e.plates()
+    let laid = if e.act is .Crouch | .Leap | .Aim && plates.len() > 0 { plates[0].pieces() } else { 0 }
+    if laid > g.laid { g.sounds.play(mut m, "clink", 0.32, 0.8 + laid.to_f32() * 0.07) }
+    g.laid = laid
+    // Each turn around a stick is heard, higher and higher.
+    let notches = (e.winding(g.panda) * 14.0).max(0.0).to_u64()
+    if notches > g.notches { g.sounds.play(mut m, "ratchet", 0.4 + notches.to_f32() * 0.025, 0.8 + notches.to_f32() * 0.075) }
+    g.notches = notches
+    if g.count % 3 != 0 { return }
+    for w in e.waves { w.crumble(mut g.bits, g.world.land, e.middle, e.wide + 6.0) }
+    if g.count % 6 != 0 { return }
+    for t in e.teeth { if t.is_flying() { g.bits.spray(1, t.at(1.0).add(v(0.0, 1.0, 0.0)), math.Vec3.ZERO, 1.2, Bit { at: t.to, speed: math.Vec3.ZERO, color: hex(0xA52A26), size: 0.17, left: 0.7, life: 0.7, weight: 0.5 }) } }
+}
+/// A plate goes to pieces.
+priv fn Adventure.shatter(mut g: Adventure, at: math.Vec3, wide: f32, mut m: bve.sound.Mixer) {
+    g.sounds.play(mut m, "plate", 0.55 + wide * 0.05, 1.25 - wide * 0.07)
+    for (color, much) in [(0xF7F1E4u32, 1.0f32), (0xC4231B, 0.6)] {
+        let piece = Bit { at, speed: math.Vec3.ZERO, color: hex(color), size: 0.15 + wide * 0.02, left: 1.9, life: 1.9, is_solid: true }
+        for i in 0..((8.0 + wide * 4.0) * much).to_u64() {
+            let way = way_of(g.bits.dice() * 3.1415927)
+            g.bits.spray(1, at.add(way.scale(wide * (0.55 + 0.4 * g.bits.dice()))).add(v(0.0, 0.4, 0.0)), way.scale(5.0).add(v(0.0, 5.5, 0.0)), 2.6, piece)
+        }
+    }
+}
+
+/// The air that goes into it.
+priv fn Adventure.draw_breath(mut g: Adventure) {
+    if !(g.emperor.act is .Inhale) { return }
+    let (mouth, ahead) = (g.emperor.mouth(), way_of(g.emperor.place.yaw))
+    let from = mouth.add(ahead.scale(13.0 + g.bits.dice() * 8.0)).add(v(-ahead.z, 0.0, ahead.x).scale(g.bits.dice() * 9.0)).add(v(0.0, 1.0 + g.bits.dice() * 4.0, 0.0))
+    if from.y < g.hill.floor.y { return }
+    g.bits.push(Bit { at: from, speed: mouth.sub(from).scale(2.6), color: v(1.0, 0.95, 0.88), size: 0.09, left: 0.36, life: 0.36, weight: 0.0, glow: 0.8, long: 0.05 })
+}
+
+/// Says what to do, until it was done once in this stage.
+priv fn Adventure.advise(mut g: Adventure) {
+    let e = g.emperor
+    if e.left < strikes(e.stage) && !(e.stage == 3 && e.act is .Dazed) { return }
+    let name = match e.act { .Dazed => "dizzy", .Gape | .Inhale => "breath", .Strain => "pin", .Wait | .Aim if e.stage == 3 => "pin", _ => return }
+    g.hint = name.clone()
+    g.hint_left = 0.4
+}
+
+/// Makes what the Emperor does heard and seen.
+priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
+    let dough = Bit { at: math.Vec3.ZERO, speed: math.Vec3.ZERO, color: hex(0xF1E3CA), size: 0.3, left: 2.6, life: 2.6, is_solid: true }
+    let spit = Bit { at: math.Vec3.ZERO, speed: math.Vec3.ZERO, color: hex(0xA52A26), size: 0.17, left: 0.8, life: 0.8, weight: 0.6 }
+    let clod = Bit { color: hex(0x7A5A3A), size: 0.24, left: 1.0, life: 1.0, ..dough }
+    let splinter = Bit { color: hex(0x9A2320), size: 0.24, ..dough }
+    match x {
+        .Stir => {
+            g.sounds.play(mut m, "growl", 0.9)
+            g.shake = 0.5
+        }
+        .Roar => {
+            g.sounds.play(mut m, "roar", 1.0)
+            g.eye.jolt(0.9)
+            g.shake = 1.0
+            g.bits.steam(g.emperor.mouth(), 30, 9.0)
+            if g.emperor.stage == 1 {
+                g.told = "EMPEROR BAO"
+                g.told_more = "has not eaten yet"
+                g.told_left = 3.0
+            } else if g.emperor.stage == 3 {
+                g.told = "You are the filling."
+                g.told_more = "The chopsticks hold it shut."
+                g.told_left = 3.0
+            }
+        }
+        .Crouch => g.sounds.play(mut m, "growl", 0.5, 1.6),
+        .Slam(at) => {
+            g.sounds.play(mut m, "boom", 1.0, 0.62)
+            g.bits.spray(30, at.add(v(0.0, 0.3, 0.0)), v(0.0, 3.0, 0.0), 11.0, Bit { color: hex(0xD9C49A), size: 0.3, left: 0.7, life: 0.7, weight: 0.1, drag: 3.0, is_solid: false, ..dough })
+            if g.emperor.stage == 1 { g.shatter(at, LANDING, mut m) }
+            g.eye.jolt(0.75)
+            g.shake = 1.0
+        }
+        .Bounce => g.sounds.play(mut m, "cloud", 0.8, 0.7),
+        .Struck(at) => {
+            g.sounds.play(mut m, "burst", 1.0, 0.55)
+            g.sounds.play(mut m, "squeal", 0.8, 0.5)
+            g.bits.spray(60, at, v(0.0, 6.0, 0.0), 9.0, dough)
+            g.bits.spray(24, at, v(0.0, 6.0, 0.0), 8.0, Bit { color: hex(0x7E1B14), ..dough })
+            g.bits.star(at, 34, 26.0, hex(0xFFF1C8))
+            g.bits.gust(g.emperor.place.at.add(v(0.0, 0.2, 0.0)), 34, 15.0, hex(0xE9DCC0))
+            g.pops.say(at.add(v(0.0, 1.5, 0.0)), ["CHOMP!", "GULP!", "BITE!", "NOM!"][(g.emperor.left % 4).to_u64()], GOLD, 2.2)
+            g.stop = 0.13
+            g.slow = 0.35
+            g.flash = 0.35
+            g.eye.jolt(0.8)
+            g.shake = 1.0
+        }
+        .Bitten => {
+            g.sounds.play(mut m, "bite", 0.9)
+            g.shake = 1.0
+            g.eye.jolt(0.8)
+        }
+        .Snap => {
+            g.sounds.play(mut m, "bite", 1.0, 0.7)
+            g.eye.jolt(0.4)
+        }
+        .Breath => {
+            g.sounds.play(mut m, "breath", 0.9)
+            g.slow = 0.22
+        }
+        .Spat(at) => {
+            g.sounds.play(mut m, "spat", 0.8)
+            g.sounds.play(mut m, "crack", 0.4, 1.8)
+            g.bits.spray(10, at, way_of(g.emperor.place.yaw).scale(5.0).add(v(0.0, 3.0, 0.0)), 3.0, spit)
+        }
+        .Stuck(at) => {
+            g.sounds.play(mut m, "stab", 0.9, 0.75)
+            g.shatter(at, TOOTH_WIDE, mut m)
+            g.bits.spray(12, at.add(v(0.0, 0.3, 0.0)), v(0.0, 6.0, 0.0), 4.0, clod)
+            g.eye.jolt(0.2)
+            g.shake = g.shake.max(0.45)
+        }
+        .Knocked(at) => {
+            g.sounds.play(mut m, "plant", 0.8, 0.7)
+            g.bits.spray(16, at.add(v(0.0, 1.0, 0.0)), g.panda.speed.scale(0.5).add(v(0.0, 6.0, 0.0)), 4.0, Bit { color: hex(0xFFF9EC), size: 0.26, left: 1.6, life: 1.6, ..dough })
+        }
+        .Pin(at) => {
+            g.sounds.play(mut m, "stab", 1.0, 0.7)
+            g.sounds.play(mut m, "boom", 0.8, 0.8)
+            g.bits.spray(18, at.add(v(0.0, 0.4, 0.0)), v(0.0, 6.0, 0.0), 6.0, dough)
+            g.bits.gust(at.add(v(0.0, 0.2, 0.0)), 20, 7.0, hex(0xFFF4E6))
+            g.eye.jolt(0.5)
+            g.shake = 1.0
+        }
+        .Chomp(at) => {
+            g.sounds.play(mut m, "bite", 0.9, 0.8)
+            g.shatter(at, g.emperor.gape, mut m)
+            g.bits.spray(18, at.add(v(0.0, 0.2, 0.0)), v(0.0, 5.0, 0.0), 5.0, Bit { size: 0.2, ..dough })
+            g.eye.jolt(0.45)
+            g.shake = 0.8
+        }
+        .Strain => {
+            g.sounds.play(mut m, "creak", 0.9, 0.8)
+            g.sounds.play(mut m, "growl", 0.6, 1.3)
+        }
+        .Pull(at) => {
+            g.sounds.play(mut m, "crack", 1.0, 1.2)
+            g.sounds.play(mut m, "launch", 1.0, 0.7)
+            g.sounds.play(mut m, "squeal", 0.9, 0.45)
+            g.bits.spray(50, at.add(v(0.0, 2.0, 0.0)), v(0.0, 8.0, 0.0), 8.0, dough)
+            g.bits.spray(16, at.add(v(0.0, 3.0, 0.0)), v(0.0, 7.0, 0.0), 7.0, splinter)
+            g.bits.star(at.add(v(0.0, 2.0, 0.0)), 30, 24.0, hex(0xFFE27A))
+            g.bits.gust(at.add(v(0.0, 0.2, 0.0)), 28, 11.0, hex(0xFFF4E6))
+            g.pops.say(at.add(v(0.0, 4.0, 0.0)), "PLOP!", GOLD, 2.2)
+            g.stop = 0.12
+            g.slow = 0.35
+            g.flash = 0.35
+            g.eye.jolt(0.8)
+            g.shake = 1.0
+        }
+        .Melt => {
+            g.sounds.play(mut m, "splash", 1.0, 0.45)
+            g.sounds.play(mut m, "doom", 1.0, 0.8)
+            g.bits.spray(60, g.emperor.place.at.add(v(0.0, 1.0, 0.0)), v(0.0, 6.0, 0.0), 13.0, dough)
+            g.eye.jolt(0.7)
+            g.shake = 1.0
+        }
+        .Squeeze => {
+            g.sounds.play(mut m, "bite", 1.0, 0.5)
+            g.sounds.play(mut m, "roar", 0.6, 1.3)
+            g.eye.jolt(1.0)
+            g.shake = 1.0
+        }
+        .Slump => g.sounds.play(mut m, "breath", 0.8, 1.8),
+        .Swell => g.sounds.play(mut m, "breath", 1.0, 1.6),
+        .Burst(at) => {
+            g.sounds.play(mut m, "boom", 1.0, 0.45)
+            g.sounds.play(mut m, "burst", 1.0, 0.4)
+            g.sounds.play(mut m, "finish", 0.9)
+            g.bits.spray(260, at, v(0.0, 13.0, 0.0), 19.0, Bit { size: 0.5, left: 4.0, life: 4.0, ..dough })
+            g.bits.spray(120, at, v(0.0, 13.0, 0.0), 15.0, Bit { color: hex(0xC46A3C), size: 0.4, left: 4.0, life: 4.0, ..dough })
+            g.bits.spray(60, at, v(0.0, 12.0, 0.0), 14.0, splinter)
+            g.bits.steam(at, 80, 14.0)
+            g.flash = 1.0
+            g.stop = 0.25
+            g.slow = 0.9
+            g.bits.star(at, 60, 40.0, hex(0xFFF1C8))
+            for i in 1..4u64 { g.bits.gust(g.emperor.place.at.add(v(0.0, 0.2, 0.0)), 24, 11.0 * i.to_f32(), hex(0xFFF1C8)) }
+            g.eye.jolt(1.0)
+            g.shake = 1.0
+            let time = g.emperor.clock
+            let is_best = g.fastest <= 0.0 || time < g.fastest
+            if is_best { g.fastest = time }
+            g.told = "The Emperor is eaten."
+            g.told_more = "${clock_text(time)} seconds${if is_best { ", your best" } else { "" }}"
+            g.told_left = 4.0
+            g.is_changed = true
+        }
+        .Swallowed => {
+            g.sounds.play(mut m, "bite", 1.0, 0.45)
+            g.sounds.play(mut m, "growl", 1.0, 0.7)
+        }
+    }
+}
+
+// ---- How it looks ----
+
+/// Where the camera is under the title, and how long the panda has to watch the last stage begin.
+priv const TITLE: math.Vec3 = math.Vec3 { x: 62.0, y: 27.0, z: 12.0 }
+const UNFOLDED: f32 = 3.2
+
+/// Where the camera is while something plays by itself.
+fn Adventure.stage_camera(g: Adventure, between: f32) -> Option<bve.render.Camera> {
+    let t = g.reel_time + between * DT
+    let floor = g.hill.floor
+    match g.reel {
+        .None => {
+            if g.emperor.act is .Swell | .Gone {
+                // From across the field, where all of it can be seen going everywhere.
+                let at = g.emperor.place.at
+                return .Some(watch(floor.add(flat(floor.sub(at)).add(v(0.0, 0.0, 0.5)).normalize_or_zero().scale(23.0)).add(v(0.0, 8.0, 0.0)), at.add(v(0.0, 2.5, 0.0)), 0.95))
+            }
+            if g.emperor.act is .Unfold {
+                // From behind the panda and out of the way, until it is all around.
+                let (own, e) = (g.eye.camera(between), g.emperor.time + between * DT)
+                let u = part_of(e, 0.0, 0.8) * (1.0 - part_of(e, UNFOLDED, UNFOLDED + 0.7))
+                let back = flat(g.panda.at.sub(floor)).add(v(0.0, 0.0, 0.01)).normalize_or_zero()
+                let far = watch(floor.add(back.scale(46.0)).add(v(0.0, 27.0, 0.0)), floor.add(v(0.0, 5.0, 0.0)), 1.05)
+                return .Some(bve.render.Camera { eye: own.eye.lerp(far.eye, u), way: own.way.lerp(far.way, u).normalize_or_zero(), angle: own.angle.lerp(far.angle, u) })
+            }
+            // The first thing to see is where it leads: over the meadow, to a hill that is a little too round.
+            if g.title <= 0.0 || !g.hill.is_there() || g.panda.at.distance(g.start) > 12.0 { return .None }
+            let (own, u) = (g.eye.camera(between), smooth(g.title))
+            let drift = v((g.clock * 0.11).sin() * 7.0, (g.clock * 0.17).sin() * 1.5, (g.clock * 0.09).cos() * 5.0)
+            let far = watch(TITLE.add(drift), floor.add(v(-6.0, 9.0, 0.0)), 1.0)
+            .Some(bve.render.Camera { eye: own.eye.lerp(far.eye, u), way: own.way.lerp(far.way, u).normalize_or_zero(), angle: own.angle.lerp(far.angle, u) })
+        }
+        .Fainted => .None,
+        .Woken => {
+            let u = part_of(t, 0.6, 3.2)
+            .Some(watch(floor.add(v(-14.0, 13.0, 40.0).lerp(v(-2.5, 6.4, 17.0), u)), floor.add(v(0.0, 4.5, 0.0)), 0.9))
+        }
+        .Met => {
+            let u = part_of(t, 0.0, 4.2)
+            .Some(watch(floor.add(v(-9.0, 6.0, 20.0).lerp(v(5.5, 1.0, 16.0), u)), g.emperor.place.at.add(v(0.0, 3.6 + u * 1.9, 0.0)), 0.95))
+        }
+        .Eaten => {
+            if t < AWAY {
+                let u = part_of(t, 0.8, AWAY)
+                return .Some(watch(floor.add(v(2.6, 1.0, 6.4)), floor.add(v(0.0, 1.3 + u * 1.2, 0.0))))
+            }
+            if t < BACK_TO {
+                // Each moment as many times farther away.
+                let far = 9.0 * (5.05 * part_of(t, AWAY - 0.6, BACK_TO - 2.2)).exp()
+                return .Some(watch(floor.lerp(v(0.0, -10.0, 0.0), part_of(t, 6.0, 9.4)).add(v(0.22, 0.52, 0.83).scale(far)), floor.lerp(v(0.0, 70.0, 0.0), part_of(t, AWAY, 9.0))))
+            }
+            let up = g.panda.before.lerp(g.panda.at, between).y - floor.y
+            .Some(watch(floor.add(v(0.7, 1.2, 8.8)), floor.add(v(0.0, 1.5 + up * 0.75, 0.0)), 1.0))
+        }
+    }
+}
+
+/// How far away the camera has gone from all that is known, from 0 to 1.
+priv fn Adventure.is_far_out(g: Adventure) -> bool { g.reel is .Eaten && g.reel_time > AWAY && g.reel_time < BACK_TO }
+
+/// Darkens the light where it should be dark.
+fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
+    // Nothing is dark. Only the color goes, and the wind.
+    let d = g.dread * (1.0 - g.inside)
+    look.sky_high = look.sky_high.lerp(v(0.46, 0.50, 0.47), d)
+    look.sky_low = look.sky_low.lerp(v(0.86, 0.83, 0.70), d)
+    look.mist = look.mist.lerp(v(0.84, 0.81, 0.69), d)
+    look.sun_color = look.sun_color.lerp(v(0.92, 0.86, 0.70), d)
+    look.ambient = look.ambient.lerp(0.95, d)
+    look.saturation = look.saturation * (1.0 - 0.36 * d)
+    look.vignette = look.vignette.lerp(0.62, d)
+    look.air = look.air.lerp(0.0062, d)
+    // Light that has come through dough. Each side that falls open lets some of the day in.
+    let i = g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0)
+    look.sky_high = look.sky_high.lerp(v(0.52, 0.30, 0.20), i)
+    look.sky_low = look.sky_low.lerp(v(0.86, 0.52, 0.34), i)
+    look.mist = look.mist.lerp(v(0.80, 0.48, 0.34), i)
+    look.sun_color = look.sun_color.lerp(v(0.86, 0.48, 0.29), i)
+    look.ambient = look.ambient.lerp(0.74, i)
+    look.vignette = look.vignette.lerp(0.95, i)
+    // And when it opens its mouth, there is nothing else.
+    let f = g.focus
+    look.sun_color = look.sun_color.scale(1.0 - 0.62 * f)
+    look.ambient = look.ambient * (1.0 - 0.42 * f)
+    look.sky_high = look.sky_high.scale(1.0 - 0.5 * f)
+    look.sky_low = look.sky_low.scale(1.0 - 0.5 * f)
+    look.mist = look.mist.scale(1.0 - 0.45 * f)
+    look.vignette = look.vignette.lerp(1.1, f)
+    if g.reel is .Eaten {
+        // Something is between the panda and the sun.
+        let dark = if g.is_far_out() { 0.0 } else { part_of(g.reel_time, 0.6, 2.8) }
+        look.sun_color = look.sun_color.scale(1.0 - dark * 0.7)
+        look.ambient = look.ambient * (1.0 - dark * 0.45)
+        look.vignette = 0.7
+    }
+    if g.is_far_out() {
+        // A lamp over a table, in a kitchen.
+        let u = part_of(g.reel_time, AWAY + 1.8, 9.0)
+        look.air = 0.00001
+        look.mist_height = -20.0 - 3000.0 * u
+        look.sky_high = look.sky_high.lerp(v(0.030, 0.016, 0.012), u)
+        look.sky_low = look.sky_low.lerp(v(0.16, 0.075, 0.035), u)
+        look.mist = look.mist.lerp(v(0.10, 0.05, 0.03), u)
+        look.sun_color = look.sun_color.lerp(v(1.25, 0.98, 0.70), u)
+        look.ambient = look.ambient.lerp(1.6, u)
+    }
+}
+
+/// The hill, the Emperor, and what all of it is in.
+fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, cube: bve.render.Mesh, between: f32) {
+    let panda = g.panda.before.lerp(g.panda.at, between)
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    let is_awake = g.is_awake() && !(g.reel is .Woken && g.reel_time < 0.5)
+    g.hill.draw(mut s, cube, g.emperor_rig, g.world.land.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
+    g.emperor.draw(mut s, g.emperor_rig, cube, g.world.land, panda.add(v(0.0, 1.0, 0.0)), between)
+    if !(g.reel is .Eaten) { return }
+    let t = g.reel_time + between * DT
+    let floor = g.hill.floor
+    if g.is_far_out() && t > AWAY + 1.2 {
+        // One quarter of the bowl, four times.
+        let foot = v(0.0, -9.0, 0.0)
+        for i in 0..4u64 {
+            let turn = math.Quat.from_rotation_y(i.to_f32() * 1.5707964)
+            for b in g.table_rig.bones { s.draw(b.mesh, math.Transform.from_scale_rotation_translation(math.Vec3.splat(BOWL), turn, foot.sub(v(0.0, 16.0 * BOWL, 0.0))), bve.render.Paint {}) }
+        }
+        // And the table under it: `cube` is two voxels wide.
+        for i in 0..24u64 {
+            let at = v((i.to_f32() - 11.5) * 172.0, foot.y - 16.0 * BOWL - 40.0, 0.0)
+            let u = 0.8 + 0.2 * ((i * 7) % 5).to_f32() / 4.0
+            s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(84.0, 40.0, 3000.0), math.Quat.IDENTITY, at), corner), bve.render.Paint { tint: math.Vec4 { x: 0.42 * u, y: 0.24 * u, z: 0.13 * u, w: 1.0 } })
+        }
+        let near = part_of(t, 7.4, BACK_TO)
+        for side in [-1.0f32, 1.0] {
+            let tip = floor.add(v(side * (150.0 - 118.0 * near), 620.0 - 590.0 * near, 0.0))
+            draw_chop(mut s, g.emperor_rig, tip, tip.add(v(side * 90.0 + 420.0, 1150.0, 330.0)), 11.0, bve.render.Paint {})
+        }
+    }
+    if t >= BACK_TO {
+        // They close slowly, and then they do not let go.
+        let near = part_of(t, BACK_TO, PINCH)
+        for side in [-1.0f32, 1.0] {
+            let tip = panda.add(v(side * (1.2 + 19.0 * (1.0 - near)), -0.4 + 9.0 * (1.0 - near), 0.0))
+            draw_chop(mut s, g.emperor_rig, tip, tip.add(v(side * 13.0, 74.0, -26.0)), 0.75, bve.render.Paint {})
+        }
+    }
+}
+/// Blocks to a voxel of the bowl.
+priv const BOWL: f32 = 11.0
+
+/// How far the black bars of a cinema are in, from 0 to 1. What else is on the picture makes room for them.
+fn Adventure.curtain(g: Adventure) -> f32 {
+    let last = match g.reel { .None | .Fainted => return 0.0, .Woken => WOKEN, .Met => MET, .Eaten => 999.0 }
+    (g.reel_time * 3.0).min(1.0) * ((last - g.reel_time) * 3.0).clamp(0.0, 1.0)
+}
+
+/// What is written over it.
+fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, w: f32, h: f32, k: f32) {
+    let e = g.emperor
+    if !(g.reel is .Met) { g.bar.show(mut s.ui, e, w, k, g.clock) }
+    if e.act is .Fed {
+        // Teeth, and then nothing.
+        let u = (e.time / 0.55).min(1.0)
+        let dark = math.Vec4 { x: 0.02, y: 0.004, z: 0.006, w: 1.0 }
+        for i in 0..15u64 {
+            let (x, wide) = (i.to_f32() * w / 14.0, w / 13.0)
+            let long = h * 0.12 * (1.0 + 0.5 * ((i * 5) % 3).to_f32())
+            for j in 0..5u64 {
+                let v = j.to_f32() / 5.0
+                s.ui.rect(x - wide * 0.5 * (1.0 - v), h * 0.5 * u - long * (1.0 - u) + long * v * 0.5 - h * 0.02, wide * (1.0 - v), long * 0.12, GUM, 0.0)
+            }
+        }
+        s.ui.rect(0.0, 0.0, w, h * 0.5 * u, dark)
+        s.ui.rect(0.0, h - h * 0.5 * u, w, h * 0.5 * u + 1.0, dark)
+        if e.time > 0.9 { centered(mut s.ui, w * 0.5, h * 0.46, k * 3.0, fainter(math.Vec4 { x: 0.8, y: 0.1, z: 0.08, w: 1.0 }, ((e.time - 0.9) * 3.0).min(1.0)), "delicious") }
+    }
+    if g.reel is .None | .Fainted { return }
+    let t = g.reel_time
+    // As in a cinema.
+    let bar = h * 0.1 * g.curtain()
+    let black = math.Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
+    s.ui.rect(0.0, 0.0, w, bar, black)
+    s.ui.rect(0.0, h - bar, w, bar + 1.0, black)
+    if g.reel is .Woken && t > 0.8 { centered(mut s.ui, w * 0.5, h * 0.93, k, WHITE, "Three shards. The hill can smell them.") }
+    if !(g.reel is .Eaten) || t < CUT { return }
+    s.ui.rect(0.0, 0.0, w, h, black)
+    if t < NAMES {
+        if t > CUT + 0.7 { centered(mut s.ui, w * 0.5, h * 0.46, k * 3.0, WHITE, "to be eaten") }
+        return
+    }
+    centered(mut s.ui, w * 0.5, h * 0.16, k * 4.0, GOLD, "rooLick, the game!")
+    centered(mut s.ui, w * 0.5, h * 0.16 + 42.0 * k, k, WHITE, "a panda, a stick, and somebody's lunch")
+    let lines: Vec<(str, str)> = [
+        ("the Emperor, eaten in", "${clock_text(g.emperor.clock)}"), ("your best", "${clock_text(g.fastest)}"), ("shards", "${g.shards_found()} of ${g.things.shards.len()}"), ("leaves", "${g.leaves}"),
+        ("longest chain", "${g.panda.chain_best}"),
+    ]
+    for i in 0..lines.len() {
+        if t < NAMES + 0.5 + i.to_f32() * 0.35 { break }
+        let y = h * 0.45 + i.to_f32() * 15.0 * k
+        s.ui.label(w * 0.5 - bve.render.text_width(k, lines[i].0) - 8.0 * k, y, k, fainter(WHITE, 0.7), lines[i].0)
+        s.ui.label(w * 0.5 + 8.0 * k, y, k, GOLD, lines[i].1)
+    }
+    if t > NAMES + 2.6 {
+        centered(mut s.ui, w * 0.5, h * 0.78, k, WHITE, if g.shards_found() < g.things.shards.len() { "There is more to find, and the Emperor is never full." } else { "The Emperor is never full." })
+        centered(mut s.ui, w * 0.5, h * 0.86, k, fainter(WHITE, 0.5 + 0.4 * (t * 3.0).sin()), "${button("jump", g.is_pad)}  play on")
+    }
+}
+priv const GUM: math.Vec4 = math.Vec4 { x: 0.02, y: 0.004, z: 0.006, w: 1.0 }

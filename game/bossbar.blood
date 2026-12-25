@@ -1,0 +1,154 @@
+/// How much of the Emperor is left, as a dumpling across the picture. Each strike takes a bite out of it, and its face has to
+/// move together on what remains. When it is a wrapper, so is this, with a chopstick for each one that still holds.
+namespace rooLickthegame
+
+/// A bit of it that comes off.
+@derive(Copy) priv struct Crumb { x: f32, y: f32, dx: f32, dy: f32, size: f32, time: f32, is_dark: bool }
+pub struct Bar {
+    /// How much is shown, which follows how much there is.
+    priv much: f32 = 0.0
+    priv bite: f32 = 0.0
+    priv is_in: f32 = 0.0
+    /// How far it has come undone.
+    priv flat: f32 = 0.0
+    priv left: u32 = 0
+    priv stage: u32 = 0
+    /// When each stick came out.
+    priv sticks: [f32; 3] = [0.0; 3]
+    priv crumbs: Vec<Crumb> = []
+}
+/// Half of its length, and its height, in points.
+priv const HALF_LONG: f32 = 104.0
+priv const THICK: f32 = 25.0
+priv const COLUMN: f32 = 2.0
+
+pub fn Bar.step(mut b: Bar, e: Emperor, mut dice: Bits) {
+    let is_on = e.is_fighting() && !(e.act is .Wake && !(e.stage > 1) && e.time < 3.2 && b.is_in == 0.0)
+    b.is_in = bve.motion.ease(b.is_in, if is_on && !(e.act is .Fed) { 1.0 } else { 0.0 }, 6.0, DT)
+    b.bite = bve.motion.ease(b.bite, 0.0, 5.0, DT)
+    b.flat = bve.motion.ease(b.flat, if e.is_wrapper() { 1.0 } else { 0.0 }, 5.0, DT)
+    if e.is_fighting() {
+        // In the last stage the sticks are what counts, until there are none.
+        let to = if e.stage == 3 { if e.left <= 1 && !e.is_wrapper() { e.left.to_f32() * 0.4 } else { 1.0 } } else { e.left.to_f32() / strikes(e.stage).to_f32() }
+        if e.stage == b.stage && e.left < b.left {
+            b.bite = 1.0
+            let edge = (b.much * 2.0 - 1.0) * HALF_LONG
+            for _ in 0..16 { b.crumbs.push(Crumb { x: edge + dice.dice() * 16.0, y: THICK * 0.5 + dice.dice() * 9.0, dx: 20.0 + dice.dice() * 60.0, dy: -40.0 + dice.dice() * 50.0, size: 3.0 + dice.dice() * 1.6, time: 0.0, is_dark: dice.dice() > 0.3 }) }
+        }
+        // A bite is off at once, and a new stage fills up.
+        b.much = if to < b.much { bve.motion.ease(b.much, to, 22.0, DT) } else { bve.motion.toward(b.much, to, 0.9 * DT) }
+        b.left = e.left
+        b.stage = e.stage
+    } else { b.much = 0.0 }
+    for i in 0..3u64 { b.sticks[i] = if e.pins[i].is_out { b.sticks[i] + DT } else { 0.0 } }
+    for c in mut b.crumbs {
+        c.time += DT
+        c.dy += 210.0 * DT
+        c.x += c.dx * DT
+        c.y += c.dy * DT
+    }
+    b.crumbs = b.crumbs.filter { c => c.time < 0.9 }
+}
+
+/// How high it stands at a place from -1 to 1.
+priv fn Bar.profile(b: Bar, u: f32) -> f32 {
+    let round = (1.0 - u * u).max(0.0).sqrt().sqrt()
+    // Pleats, which all lean to the middle.
+    let k = (u.abs() * 9.0) % 1.0
+    let pleat = (1.0 - k) * 0.16 * (1.0 - u.abs() * 0.6)
+    (round * (0.80 + pleat) + 0.2 * (1.0 - (u * 7.0).abs()).max(0.0)).lerp(0.42 * round + 0.05 + if (u * HALF_LONG).abs() % 16.0 < 3.0 { 0.03 } else { 0.0 }, b.flat)
+}
+
+pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, w: f32, k: f32, clock: f32) {
+    if b.is_in < 0.02 { return }
+    let shiver = b.bite * (clock * 90.0).sin() * 3.0 * k + if e.act is .Dazed | .Strain { (clock * 40.0).sin() * 0.7 * k } else { 0.0 }
+    let middle = w * 0.5 + shiver
+    let foot = (46.0 - (1.0 - b.is_in) * 80.0) * k
+    let swell = 1.0 + b.bite * 0.16 + (clock * 2.1).sin() * 0.015
+    let edge = b.much * 2.0 - 1.0
+    let ink = math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 }
+    let is_hot = e.act is .Dazed | .Inhale | .Gape | .Strain
+    let blush = if is_hot { 0.35 + 0.35 * (clock * 11.0).sin() } else { 0.0 }
+    let n = (HALF_LONG * 2.0 / COLUMN).to_u64()
+    // The line around it first, and then itself.
+    for layer in 0..2u64 {
+        for i in 0..n {
+            let x = (i.to_f32() + 0.5) * COLUMN - HALF_LONG
+            let u = x / HALF_LONG
+            // The last bites were round ones.
+            let far = (edge * HALF_LONG - x) / 9.0
+            let high = b.profile(u) * THICK * swell * k
+            if far < -0.4 && b.much < 0.995 {
+                // Where it was.
+                if layer == 0 { ui.rect(middle + (x - COLUMN * 0.5) * k, foot - 3.0 * k, COLUMN * k + 0.5, 3.0 * k, fainter(ink, 0.45 * b.is_in)) }
+                continue
+            }
+            let bitten = if b.much < 0.995 && far < 1.0 { (1.0 - far.max(0.0)) * THICK * 0.34 * k * (1.0 + 0.3 * (x * 1.9).sin()) } else { 0.0 }
+            let (top, tall) = (foot - high + bitten, (high - bitten).max(2.0 * k))
+            if layer == 0 {
+                ui.rect(middle + (x - COLUMN * 0.5 - 1.5) * k, top - 1.5 * k, (COLUMN + 3.0) * k, tall + 3.0 * k, ink)
+                continue
+            }
+            let dough = math.Vec4 { x: 0.95, y: 0.88 - blush * 0.22, z: 0.76 - blush * 0.42, w: 1.0 }
+            let shade = math.Vec4 { x: 0.80, y: 0.68, z: 0.52, w: 1.0 }
+            let is_crease = b.flat < 0.5 && (u.abs() * 9.0) % 1.0 > 0.8
+            ui.rect(middle + (x - COLUMN * 0.5) * k, top, COLUMN * k + 0.5, tall, if is_crease { shade } else { dough })
+            ui.rect(middle + (x - COLUMN * 0.5) * k, foot - tall * 0.2, COLUMN * k + 0.5, tall * 0.2, shade)
+            if !is_crease { ui.rect(middle + (x - COLUMN * 0.5) * k, top + 1.5 * k, COLUMN * k + 0.5, 2.0 * k, math.Vec4 { x: 1.0, y: 0.97, z: 0.90, w: 1.0 }) }
+            // What it is full of.
+            if bitten > 0.0 { ui.rect(middle + (x - COLUMN * 0.5) * k, top + 1.5 * k, COLUMN * k + 0.5, tall * 0.72, if (i * 7) % 5 < 2 { math.Vec4 { x: 0.45, y: 0.62, z: 0.25, w: 1.0 } } else if i % 2 == 0 { math.Vec4 { x: 0.62, y: 0.25, z: 0.15, w: 1.0 } } else { math.Vec4 { x: 0.75, y: 0.36, z: 0.20, w: 1.0 } }) }
+        }
+    }
+    // The same face that it wears, on what there is left to wear it on.
+    if b.much > 0.05 { for f in e.face {
+        if f.from > e.stage || f.lid < 0.05 { continue }
+        let u = -1.0 + b.much * (1.0 + (f.at.x / 1.7).clamp(-0.86, 0.86))
+        let (x, y) = (middle + u * HALF_LONG * k, foot - THICK * k * (0.36 + f.at.y * 0.36).lerp(0.25, b.flat).clamp(0.22, 0.74))
+        let size = (3.6 + f.size * 2.6) * k * (1.0 - 0.35 * b.flat)
+        match f.organ {
+            .Eye => {
+                let open = f.lid.min(1.0) * if e.act is .Hurt { 0.3 } else { 1.0 }
+                let look = if e.act is .Dazed { v((clock * 9.0 + f.home.x).cos(), (clock * 9.0 + f.home.x).sin(), 0.0) } else { v((clock * 0.7 + f.home.y * 3.0).sin() * 0.5, 0.6, 0.0) }
+                draw_eye(mut ui, x, y, size, open, look, k)
+            }
+            .Smile => {
+                let wide = 13.0 * f.size * k
+                let gape = e.jaw * 5.0 * k * if f.size > 0.9 { 1.0 } else { 0.0 }
+                for i in 0..9u64 {
+                    let a = (i.to_f32() - 4.0) / 4.0
+                    ui.rect(x + a * wide - wide * 0.14, y + 4.0 * k - a * a * 3.0 * k - gape * (1.0 - a * a), wide * 0.3, 1.8 * k + gape * 2.0 * (1.0 - a * a), math.Vec4 { x: 0.55, y: 0.18, z: 0.17, w: 1.0 })
+                }
+            }
+            .Nose => {
+                ui.rect(x - 2.6 * k, y - 4.0 * k, 5.2 * k, 7.5 * k, math.Vec4 { x: 0.86, y: 0.68, z: 0.55, w: 1.0 }, 2.4 * k)
+                ui.rect(x - 1.8 * k, y + 1.5 * k, 1.2 * k, 1.2 * k, ink)
+                ui.rect(x + 0.6 * k, y + 1.5 * k, 1.2 * k, 1.2 * k, ink)
+            }
+            .Ear => {
+                ui.rect(x - 3.0 * k, y - 5.0 * k, 6.0 * k, 9.0 * k, math.Vec4 { x: 0.87, y: 0.66, z: 0.54, w: 1.0 }, 3.0 * k)
+                ui.rect(x - 1.4 * k, y - 3.2 * k, 3.0 * k, 5.4 * k, math.Vec4 { x: 0.70, y: 0.42, z: 0.36, w: 1.0 }, 1.5 * k)
+            }
+        }
+    } }
+    // One for each that still holds. Those that are pulled out fly.
+    if b.flat > 0.05 { for i in 0..3u64 {
+        let t = b.sticks[i]
+        if t > 0.7 { continue }
+        let q = e.pins[i]
+        let x = middle + (i.to_f32() - 1.0) * HALF_LONG * 0.56 * k + if q.pull > 0.0 && !q.is_out { (clock * 60.0).sin() * q.pull * 1.6 * k } else { 0.0 }
+        let up = (if q.is_out { 9.0 + t * t * 260.0 } else { q.pull * 9.0 } + (1.0 - b.flat) * 60.0) * k
+        ui.rect(x - 3.2 * k, foot - 39.0 * k - up, 6.4 * k, 38.0 * k, ink, 1.5 * k)
+        ui.rect(x - 2.0 * k, foot - 38.0 * k - up, 4.0 * k, 36.0 * k, math.Vec4 { x: 0.74, y: 0.13, z: 0.12, w: 1.0 }, k)
+        ui.rect(x - 2.0 * k, foot - 34.0 * k - up, 4.0 * k, 3.0 * k, GOLD)
+        ui.rect(x - 2.0 * k, foot - 29.0 * k - up, 4.0 * k, 1.5 * k, GOLD)
+        ui.rect(x - 1.2 * k, foot - 37.0 * k - up, 1.0 * k, 34.0 * k, math.Vec4 { x: 0.95, y: 0.36, z: 0.30, w: 0.7 })
+    } }
+    for c in b.crumbs {
+        let size = c.size * k * (1.0 - c.time).max(0.2)
+        ui.rect(middle + c.x * k, foot + (c.y - THICK) * k, size, size, if c.is_dark { math.Vec4 { x: 0.62, y: 0.25, z: 0.15, w: 1.0 } } else { math.Vec4 { x: 0.95, y: 0.88, z: 0.76, w: 1.0 } })
+    }
+    // How shut the wrapper is.
+    if e.is_wrapper() { centered(mut ui, w * 0.5, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
+        centered(mut ui, w * 0.5, foot + 5.0 * k, k, fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
+    }
+}

@@ -1,0 +1,129 @@
+/// Eyes, ears, noses and smiles, and where they wander off to on whoever wears them.
+///
+/// They would rather not be seen doing it: what is looked at stays where it is, and an eye only moves while it is shut.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Organ { Eye, Nose, Ear, Smile }
+
+/// Something round to wear them on.
+@derive(Copy) pub struct Shape3 { pub at: math.Vec3, pub turn: math.Quat = math.Quat.IDENTITY, pub wide: f32, pub high: f32, pub grow: f32 }
+
+/// Places are angles: around, and up from the horizon.
+@derive(Copy) pub struct Feature {
+    pub organ: Organ
+    pub home: math.Vec2
+    /// Where it would be on anybody else.
+    pub right: math.Vec2 = math.Vec2.ZERO
+    pub size: f32 = 1.0
+    pub tilt: f32 = 0.0
+    /// The stage from which on it is there, and how far it strays.
+    pub from: u32 = 1
+    pub loose: f32 = 0.35
+    pub at: math.Vec2 = math.Vec2.ZERO
+    pub to: math.Vec2 = math.Vec2.ZERO
+    /// 1 is wide open.
+    pub lid: f32 = 0.0
+    pub wait: f32 = 0.0
+}
+
+/// The parts of `data/models/emperor.vox`, by number.
+const EMPEROR_PARTS: [str; 14] = ["body", "maw", "lip", "smile", "white", "iris", "nose", "ear", "core", "chop", "plate", "plate2", "mat", "tooth"]
+const BODY_WHOLE: u64 = 0
+const BODY_OPEN: u64 = 1
+const LIP: u64 = 2
+priv const SMILE: u64 = 3
+priv const EYEBALL: u64 = 4
+priv const IRIS: u64 = 5
+priv const NOSE: u64 = 6
+priv const EAR: u64 = 7
+const CORE: u64 = 8
+const CHOP: u64 = 9
+/// The two halves of a quarter of a plate, and a quarter of what is under it.
+const PLATE: u64 = 10
+const MAT: u64 = 12
+const MOLAR: u64 = 13
+
+/// These parts are finer than its body: so much smaller they are its size.
+const FINE: f32 = 0.5555556
+
+priv fn way_to(a: math.Vec2) -> math.Vec3 { way_of(a.x).scale(a.y.cos()).add(v(0.0, a.y.sin(), 0.0)) }
+
+/// Where a place on it is, and which way is out there.
+pub fn Shape3.spot(s: Shape3, a: math.Vec2) -> (math.Vec3, math.Vec3) {
+    let d = way_to(a)
+    (s.at.add(s.turn.mul_vec3(v(d.x * s.wide, d.y * s.high, d.z * s.wide))), s.turn.mul_vec3(v(d.x / s.wide, d.y / s.high, d.z / s.wide).normalize_or_zero()))
+}
+/// Turned so that its front looks that way.
+pub fn facing(out: math.Vec3, tilt: f32 = 0.0) -> math.Quat { math.Quat.from_rotation_y(yaw_of(out)).mul(math.Quat.from_rotation_x(std.f32.atan2(out.y, flat_length(out)))).mul(math.Quat.from_rotation_z(tilt)) }
+
+/// Whether somebody looks right at a place that faces this way.
+pub fn is_watched(view: bve.render.Camera, at: math.Vec3, out: math.Vec3) -> bool {
+    let to = at.sub(view.eye)
+    to.dot(out) < 0.0 && to.normalize_or_zero().dot(view.way) > 0.988
+}
+
+/// `neat` pulls it to where it belongs. The dice are from -1 to 1.
+pub fn Feature.step(mut f: Feature, is_seen: bool, neat: f32, one: f32, two: f32) {
+    f.wait += DT
+    if neat > 0.0 {
+        f.to = f.right
+        f.at = math.Vec2 { x: bve.motion.ease_angle(f.at.x, f.right.x, 4.0 * neat, DT), y: bve.motion.ease(f.at.y, f.right.y, 4.0 * neat, DT) }
+        f.lid = bve.motion.ease(f.lid, if f.from == 1 { 1.0 } else { 0.0 }, 8.0, DT)
+        return
+    }
+    let is_due = f.wait > 2.2 + (f.home.x * 7.0).sin() + one
+    if f.organ is .Eye {
+        // It shuts, and opens again somewhere else.
+        if is_due && !is_seen { f.lid = bve.motion.toward(f.lid, 0.0, 14.0 * DT) } else if f.wait > 0.12 { f.lid = bve.motion.toward(f.lid, 1.0, 9.0 * DT) }
+        if f.lid <= 0.0 && is_due {
+            f.wait = 0.0
+            f.at = f.home.add(math.Vec2 { x: one * f.loose, y: two * f.loose * 0.6 })
+        }
+        return
+    }
+    f.lid = 1.0
+    if is_due {
+        f.wait = 0.0
+        f.to = f.home.add(math.Vec2 { x: one * f.loose, y: two * f.loose * 0.6 })
+    }
+    if !is_seen { f.at = math.Vec2 { x: bve.motion.toward(f.at.x, f.to.x, 0.32 * DT), y: bve.motion.toward(f.at.y, f.to.y, 0.2 * DT) } }
+}
+
+/// Puts one somewhere. Eyes look at `prey`.
+pub fn draw_organ(mut s: bve.render.Scene, r: bve.motion.Rig, o: Organ, at: math.Vec3, turn: math.Quat, size: f32, lid: f32, prey: math.Vec3, paint: bve.render.Paint) {
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    let part = match o { .Eye => EYEBALL, .Nose => NOSE, .Ear => EAR, .Smile => SMILE }
+    let open = if o is .Eye { lid.clamp(0.05, 1.3) } else { 1.0 }
+    if o is .Eye && lid < 0.04 { return }
+    let fine = size * FINE
+    s.draw(r.bones[part].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(fine, fine * open, fine), turn, at), corner), paint)
+    if !(o is .Eye) || lid < 0.2 { return }
+    let to = turn.conjugate().mul_vec3(prey.sub(at)).normalize_or_zero()
+    let look = v(to.x * 3.4, to.y * 1.7 * open, -2.0).scale(fine)
+    s.draw(r.bones[IRIS].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(fine, fine * open, fine), turn, at.add(turn.mul_vec3(look))), corner), bve.render.Paint { outline: paint.outline, glow: 0.05 })
+}
+pub fn Feature.draw(f: Feature, mut s: bve.render.Scene, r: bve.motion.Rig, on: Shape3, prey: math.Vec3, paint: bve.render.Paint) {
+    let (at, out) = on.spot(f.at)
+    draw_organ(mut s, r, f.organ, at, facing(out, f.tilt), f.size * on.grow, f.lid, prey, paint)
+}
+
+priv fn angles(x: f32, y: f32) -> math.Vec2 { math.Vec2 { x, y } }
+/// All that the Emperor has, and most of it twice.
+pub fn features() -> Vec<Feature> {
+    let all: Vec<Feature> = [
+        Feature { organ: .Eye, home: angles(0.62, 0.55), right: angles(0.4, 0.34) },
+        Feature { organ: .Eye, home: angles(-0.42, 0.1), right: angles(-0.4, 0.34), size: 0.86, tilt: 0.3 },
+        Feature { organ: .Smile, home: angles(-0.1, -0.24), right: angles(0.0, -0.16), tilt: 0.14, loose: 0.3 },
+        Feature { organ: .Nose, home: angles(0.2, 0.26), right: angles(0.0, 0.14), tilt: -0.5 },
+        Feature { organ: .Ear, home: angles(-0.95, 0.5), right: angles(-1.45, 0.24), tilt: 0.7 },
+        Feature { organ: .Eye, home: angles(-0.85, 0.62), size: 0.6, tilt: -0.6, from: 2 },
+        Feature { organ: .Ear, home: angles(0.95, -0.05), right: angles(1.45, 0.24), tilt: -1.9, from: 2 },
+        Feature { organ: .Smile, home: angles(0.75, 0.0), right: angles(3.1, 0.0), size: 0.5, tilt: 1.2, from: 2 },
+        Feature { organ: .Eye, home: angles(1.5, 0.3), size: 0.75, tilt: 1.3, from: 2 },
+    ]
+    for f in mut all {
+        f.at = f.home
+        f.to = f.home
+    }
+    all
+}

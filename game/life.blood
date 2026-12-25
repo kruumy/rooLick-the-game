@@ -1,0 +1,62 @@
+/// What lives here besides those who want something: petals in the wind, butterflies, and birds. It only decides about looks.
+namespace rooLickthegame
+
+/// A number from 0 to 1, the same each time.
+priv fn chance(n: u64, of: u64) -> f32 { ((n * 7919 + of * 104729 + 13) * 31337 % 10007).to_f32() / 10007.0 }
+/// Brings a coordinate to within half of `room` around a middle, so that what drifts out on one side comes in on the other.
+priv fn around(x: f32, middle: f32, room: f32) -> f32 {
+    let u = (x - middle) / room
+    middle + (u - (u + 0.5).floor()) * room
+}
+
+/// `calm` is 1 where all is well, and less where it is not.
+pub fn draw_life(mut s: bve.render.Scene, cube: bve.render.Mesh, tufts: [Tuft], panda: math.Vec3, calm: f32) {
+    if calm < 0.05 { return }
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    let (eye, t) = (s.camera.eye, s.time)
+    for i in 0..90u64 {
+        let a = chance(i, 1)
+        let at = v(around(chance(i, 2) * 46.0 + t * (1.4 + a), eye.x, 46.0), around(chance(i, 3) * 24.0 - t * (0.5 + a * 0.5), eye.y, 24.0), around(chance(i, 4) * 46.0 + t * 0.8 + (t * 0.9 + a * 9.0).sin() * 1.4, eye.z, 46.0))
+        let d = at.sub(eye)
+        if d.length_sq() < 5.0 || d.dot(s.camera.way) < 0.0 { continue }
+        let turn = math.Quat.from_rotation_y(t * 2.0 + a * 6.0).mul(math.Quat.from_rotation_x(t * 3.1 + a * 9.0))
+        let size = 0.075 * calm * (1.0 - (d.length() / 23.0).min(1.0) * 0.4)
+        // Most are petals. The rest is only light.
+        let paint = if i % 3 != 0 { bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.66 + a * 0.2, z: 0.78 + a * 0.1, w: 1.0 }, glow: 0.1 } } else { bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.96, z: 0.72, w: 1.0 }, glow: 0.8 } }
+        let shape = if i % 3 != 0 { v(size, size * 0.25, size * 0.7) } else { math.Vec3.splat(size * 0.35) }
+        s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(shape, turn, at), corner), paint)
+    }
+    // Butterflies stay with their flower, unless somebody runs through it.
+    let n: u64 = 0
+    for f in tufts {
+        if f.kind == 0 { continue }
+        n += 1
+        if n % 5 != 0 || f.at.distance_sq(eye) > 2500.0 || !s.camera.sees(f.at, 3.0, 1.8) { continue }
+        let a = chance(n, 7) * 6.28
+        let scare = (1.0 - f.at.distance(panda) / 6.0).max(0.0)
+        let far = 0.8 + scare * 2.5
+        let at = f.at.add(v((t * 1.3 + a).sin() * far, 1.2 + (t * 2.1 + a).sin() * 0.4 + scare * 3.0, (t * 0.9 + a * 2.0).cos() * far))
+        let flap = (t * (17.0 + scare * 16.0) + a).sin() * 0.9
+        let way = math.Quat.from_rotation_y(t * 0.9 + a)
+        let color = if n % 10 == 0 { math.Vec4 { x: 0.35, y: 0.62, z: 1.0, w: 1.0 } } else if n % 15 == 0 { math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 } } else { math.Vec4 { x: 1.0, y: 0.72, z: 0.16, w: 1.0 } }
+        for side in [-1.0f32, 1.0] {
+            let wing = way.mul(math.Quat.from_rotation_z(side * flap))
+            s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(0.11, 0.015, 0.10), wing, at.add(wing.mul_vec3(v(side * 0.12, 0.0, 0.0)))), corner), bve.render.Paint { tint: color, glow: 0.15 })
+        }
+    }
+    // Two flocks, which go around and never come down.
+    for flock in 0..2u64 {
+        let k = flock.to_f32()
+        for i in 0..7u64 {
+            let a = t * (0.07 + 0.02 * k) + k * 3.0 - i.to_f32() * 0.035
+            let far = 95.0 + 50.0 * k + ((i % 2).to_f32() * 2.0 - 1.0) * i.to_f32() * 1.1
+            let at = v(a.cos() * far, 44.0 + k * 12.0 + (t * 0.6 + i.to_f32()).sin() * 1.2, a.sin() * far)
+            let flap = (t * 7.0 + i.to_f32() * 1.3).sin() * 0.55 * (t * 0.5 + i.to_f32() * 0.4).sin().max(0.15)
+            let way = math.Quat.from_rotation_y(-a)
+            for side in [-1.0f32, 1.0] {
+                let wing = way.mul(math.Quat.from_rotation_x(side * flap))
+                s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(0.22, 0.05, 0.75), wing, at.add(wing.mul_vec3(v(0.0, 0.0, side * 0.75)))), corner), bve.render.Paint { tint: math.Vec4 { x: 0.97, y: 0.97, z: 0.95, w: 1.0 } })
+            }
+        }
+    }
+}

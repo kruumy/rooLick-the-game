@@ -35,6 +35,10 @@ priv fn advice(name: str) -> [str; 2] {
         "slide" => ["Press [surf] to ride the bamboo. It loves slopes and water.", "Or hold [tuck] to be a ball."],
         "copter" => ["Steam lifts a copter: jump, then hold [jump] over the vent.", "Tuck a fall with [tuck], and it turns into speed."],
         "rail" => ["Fall onto a pole to ride it. [jump] hops off.", "[stick] in the air also catches dumplings."],
+        "goal" => ["That hill over there is a little too round.", "Three shards will wake what is under it."],
+        "dizzy" => ["It is dizzy. Be fast: into it with [tuck], or vault with [stick].", "Slow pandas only bounce off."],
+        "breath" => ["NOW! Run up its tongue, into its mouth!", "The tongue makes you fast. Slow pandas are lunch."],
+        "pin" => ["Pull out the chopsticks: [jump], and hold [stick] next to one.", "Whirl until it pops. When a plate is laid around it, let go!"],
         _ => ["", ""],
     }
 }
@@ -47,6 +51,26 @@ priv fn filled(text: str, is_pad: bool) -> str {
 /// In the middle of a line.
 fn centered(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, text: str) { ui.label(x - text.len().to_f32() * 6.0 * dot * 0.5, y, dot, c, text) }
 
+/// From 1 to 0 and a little too far, as whatever comes in on a spring.
+fn settling(time: f32) -> f32 { (-time.max(0.0) * 5.0).exp() * (time.max(0.0) * 13.0).cos() }
+/// Slow at both ends.
+fn smooth(u: f32) -> f32 {
+    let x = u.clamp(0.0, 1.0)
+    x * x * (3.0 - 2.0 * x)
+}
+/// The name of the game. Each letter has a spring of its own, falls in from `high` when it wants to, and leaves as `a` goes to 0.
+fn banner(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, a: f32, high: f32, time: f32) {
+    let name = "rooLick, the game!"
+    let k = dot * 0.25
+    let from = x - name.len().to_f32() * 12.0 * k
+    for i in 0..name.len() {
+        let n = i.to_f32()
+        let down = y + (time * 2.2 + n * 0.5).sin() * 2.5 * k - settling(time - n * 0.045) * high - (1.0 - a) * (6.0 + n) * 9.0 * k
+        ui.label(from + n * 24.0 * k + 2.0 * k, down + 3.0 * k, dot, fainter(math.Vec4 { x: 0.20, y: 0.10, z: 0.04, w: 0.8 }, a), name[i..i + 1])
+        ui.label(from + n * 24.0 * k, down, dot, fainter(GOLD, a), name[i..i + 1])
+    }
+}
+
 /// A stick of bamboo that grows with how much there is of something.
 fn bamboo(mut ui: bve.render.Ui, x: f32, y: f32, long: f32, k: f32, joints: u64, much: f32, c: math.Vec4) {
     ui.rect(x - 2.0 * k, y - 2.0 * k, long + 4.0 * k, 9.0 * k, DARK, 4.0 * k)
@@ -55,6 +79,39 @@ fn bamboo(mut ui: bve.render.Ui, x: f32, y: f32, long: f32, k: f32, joints: u64,
         let u = (much * joints.to_f32() - i.to_f32()).clamp(0.0, 1.0)
         if u > 0.0 { ui.rect(x + i.to_f32() * joint, y, (joint - k) * u, 5.0 * k, c, 1.5 * k) }
     }
+}
+
+/// How far below the edge the shards are counted.
+const SHARDS_AT: f32 = 19.0
+/// A shard, and how many there are of them. It jumps at each new one, and turns gold with the first.
+priv fn Adventure.show_shards(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let rows: [str; 9] = ["   #   ", "  ###  ", " ##### ", "#######", "#######", " ##### ", "  ###  ", "  ###  ", "   #   "]
+    let (n, beat) = (g.shards_found(), g.pops.shard_beat)
+    let dot = 2.0 * k * (1.0 + beat * 0.5)
+    let (left, top) = (x - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 4.5 - (beat * 3.1415927).sin().abs() * 4.0 * k)
+    for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 0.0)] {
+        let is_edge = dx != 0.0 || dy != 0.0
+        for j in 0..rows.len() { for i in 0..rows[j].len() {
+            if rows[j].byte(i) != '#' { continue }
+            // The light comes from the left, and the lower half is another side of it.
+            let shade = if i * 2 + j < 7 { 1.0 } else if j > 4 { 0.62 } else { 0.82 }
+            let c = if is_edge { math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 } } else if beat > 0.7 { WHITE } else if n == 0 { math.Vec4 { x: 0.45 * shade, y: 0.45 * shade, z: 0.52 * shade, w: 1.0 } } else { math.Vec4 { x: shade, y: 0.80 * shade * shade, z: 0.30 * shade, w: 1.0 } }
+            ui.rect(left + i.to_f32() * dot + dx * k, top + j.to_f32() * dot + dy * k, dot + 0.4, dot + 0.4, c)
+        } }
+    }
+    let size = k * (1.5 + beat * 0.5)
+    let from = x + 19.0 * k
+    ui.label(from, y + 3.0 * k, size, if beat > 0.7 { WHITE } else { GOLD }, "$n")
+    ui.label(from + "$n".len().to_f32() * 9.0 * k + 3.0 * k, y + 6.0 * k, k, WHITE, "of ${g.things.shards.len()} shards")
+}
+
+/// Leaves, shards and hearts. They slide out of the picture as far as they are put aside.
+priv fn Adventure.show_counts(g: Adventure, mut ui: bve.render.Ui, k: f32, aside: f32) {
+    let (x, y, beat) = ((10.0 - 130.0 * aside) * k, 10.0 * k, g.pops.leaf_beat)
+    ui.label(x, y - beat * 4.0 * k, k * (1.5 + beat * 0.4), if beat > 0.6 { WHITE } else { GREEN }, "${g.leaves}")
+    ui.label(x + "${g.leaves}".len().to_f32() * 9.0 * k + 3.0 * k, y + 3.0 * k, k, WHITE, if g.leaves == 1 { "leaf" } else { "leaves" })
+    g.show_shards(mut ui, x, y + SHARDS_AT * k, k)
+    g.show_hearts(mut ui, x, y + 44.0 * k, k)
 }
 
 fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
@@ -66,21 +123,37 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
         g.show_menu(mut s.ui, w, h, k)
         return
     }
+    let aside = g.curtain()
+    if g.reel is .Eaten | .Woken || g.emperor.act is .Fed {
+        if g.reel is .Woken { g.show_counts(mut s.ui, k, aside) }
+        g.show_feast(mut s, w, h, k)
+        return
+    }
+    let camera = s.camera
+    g.point_out(mut s.ui, camera, w, h, k)
+    g.pops.show(mut s, camera, w, h, k)
+    if g.panda.hearts == 1 && g.reel is .None {
+        // It is close now.
+        let much = 0.10 + 0.16 * ((g.clock * 1.4) % 1.0 * -4.0).exp()
+        for i in 0..6u64 {
+            let (d, c) = ((i + 1).to_f32() * 7.0 * k, math.Vec4 { x: 0.85, y: 0.05, z: 0.08, w: much * 0.45 })
+            s.ui.rect(0.0, 0.0, w, d, c)
+            s.ui.rect(0.0, h - d, w, d, c)
+            s.ui.rect(0.0, 0.0, d, h, c)
+            s.ui.rect(w - d, 0.0, d, h, c)
+        }
+    }
     // The title goes as soon as the panda does.
     if g.title > 0.0 {
         let a = (g.title * 1.2).min(1.0)
-        centered(mut s.ui, w * 0.5, h * 0.2, k * 4.0, fainter(GOLD, a), "rooLick, the game!")
+        banner(mut s.ui, w * 0.5, h * 0.2, k * 4.0, a, h * 0.45, g.clock - 0.25)
         centered(mut s.ui, w * 0.5, h * 0.2 + 48.0 * k, k, fainter(WHITE, a), "a panda, a stick, and no plan")
     }
     let edge = 10.0 * k
-    s.ui.label(edge, edge, k * 1.5, GREEN, "${g.leaves}")
-    s.ui.label(edge + "${g.leaves}".len().to_f32() * 9.0 * k + 3.0 * k, edge + 3.0 * k, k, WHITE, if g.leaves == 1 { "leaf" } else { "leaves" })
-    for i in 0..g.things.shards.len() {
-        let c = if g.things.shards.items[i].is_taken { GOLD } else { math.Vec4 { x: 0.1, y: 0.1, z: 0.15, w: 0.45 } }
-        s.ui.rect(edge + i.to_f32() * 7.0 * k, edge + 18.0 * k, 4.0 * k, 9.0 * k, c, 1.5 * k)
-    }
-    if p.flow > 0.02 { bamboo(mut s.ui, w * 0.5 - 65.0 * k, h - 22.0 * k, 130.0 * k, k, 8, p.flow, if p.flow > 0.8 { GOLD } else { GREEN }) }
-    if p.chain > 1 {
+    g.show_counts(mut s.ui, k, aside)
+    g.show_feast(mut s, w, h, k)
+    if p.flow > 0.02 { bamboo(mut s.ui, w * 0.5 - 65.0 * k, h - (22.0 - 60.0 * aside) * k, 130.0 * k, k, 8, p.flow, if p.flow > 0.8 { GOLD } else { GREEN }) }
+    if p.chain > 1 && aside == 0.0 {
         let big = 1.0 + g.chain_beat
         centered(mut s.ui, w * 0.5, h - (44.0 + 8.0 * big) * k, k * (1.0 + (p.chain.to_f32() * 0.06).min(1.0)) * big, if p.flow > 0.8 { GOLD } else { WHITE }, "x${p.chain}")
     }
@@ -91,11 +164,13 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
     }
     if g.races.told_left > 0.0 { centered(mut s.ui, w * 0.5, h * 0.24, k * 2.0, fainter(GOLD, g.races.told_left.min(1.0)), g.races.told) }
     if g.told_left > 0.0 {
-        centered(mut s.ui, w * 0.5, h * 0.3, k * 2.0, fainter(GOLD, g.told_left.min(1.0)), g.told)
-        centered(mut s.ui, w * 0.5, h * 0.3 + 22.0 * k, k, fainter(WHITE, g.told_left.min(1.0)), g.told_more)
+        // Not over the face of who is just being introduced.
+        let y = h * if g.reel is .Met { 0.74 } else if g.emperor.is_fighting() { 0.58 } else { 0.3 }
+        centered(mut s.ui, w * 0.5, y, k * 2.0, fainter(GOLD, g.told_left.min(1.0)), g.told)
+        centered(mut s.ui, w * 0.5, y + 22.0 * k, k, fainter(WHITE, g.told_left.min(1.0)), g.told_more)
     }
-    if flat_length(p.at) > HOME - 40.0 { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${flat_length(p.at).to_u64()} from home") }
-    if g.hint_left > 0.0 && g.races.now is .None {
+    if flat_length(p.at) > HOME - 40.0 && !g.hill.holds(p.at) { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${flat_length(p.at).to_u64()} from home") }
+    if g.hint_left > 0.0 && g.races.now is .None && aside == 0.0 {
         let a = (g.hint_left * 4.0).min(1.0)
         let lines = advice(g.hint)
         let (one, two) = (filled(lines[0], g.is_pad), filled(lines[1], g.is_pad))
@@ -104,4 +179,5 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
         centered(mut s.ui, w * 0.5, h * 0.72 + 6.0 * k, k, fainter(WHITE, a), one)
         centered(mut s.ui, w * 0.5, h * 0.72 + 18.0 * k, k, fainter(WHITE, a), two)
     }
+    g.show_dark(mut s.ui, w, h, k)
 }
