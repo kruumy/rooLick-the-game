@@ -1,7 +1,9 @@
-/// Words that jump out of what happens, and what flies from the world to the edge of the picture.
+/// Pictures that jump out of what happens, and what flies from the world to the edge of the picture.
 namespace rooLickthegame
 
-pub struct Pop { pub at: math.Vec3, pub text: str, pub color: math.Vec4, pub size: f32, pub time: f32 = 0.0 }
+/// A dumpling that is eaten, a panda with its mouth full of Emperor, a chopstick that comes out, a heart that is won, and a gate that is passed.
+@derive(Copy) pub enum Sight { Eaten(Kind), Chomp, Plop, Heart, Gate }
+@derive(Copy) pub struct Pop { pub at: math.Vec3, pub sight: Sight, pub size: f32, pub time: f32 = 0.0 }
 /// A leaf or a shard on its way to where it is counted.
 @derive(Copy) pub struct Flight { pub from: math.Vec3, pub time: f32 = 0.0, pub is_shard: bool = false }
 
@@ -15,7 +17,7 @@ pub struct Pops {
 priv const POP: f32 = 0.9
 priv const FLIGHT: f32 = 0.55
 
-pub fn Pops.say(mut p: Pops, at: math.Vec3, text: str, color: math.Vec4, size: f32 = 1.0) { if p.all.len() < 12 { p.all.push(Pop { at, text: text.clone(), color, size }) } }
+pub fn Pops.show_up(mut p: Pops, at: math.Vec3, sight: Sight, size: f32) { if p.all.len() < 12 { p.all.push(Pop { at, sight, size }) } }
 
 pub fn Pops.step(mut p: Pops) {
     p.leaf_beat = bve.motion.ease(p.leaf_beat, 0.0, 9.0, DT)
@@ -30,18 +32,42 @@ pub fn Pops.step(mut p: Pops) {
     p.flights = move left
 }
 
-/// What dumplings sound like when they are eaten.
-pub fn munch(n: u64) -> str { ["crunch!", "nom!", "slurp!", "yum!", "chomp!", "munch!", "burp!"][n % 7].clone() }
+/// The bites that are taken out of a dumpling: where in it, and when.
+priv const BITES: [(f32, f32, f32); 3] = [(13.0, 1.5, 0.14), (8.0, 1.0, 0.32), (13.5, 8.0, 0.50)]
+priv const BITE: f32 = 4.6
+
+/// What is left of a dumpling at a dot of it. Its filling shows where it was bitten.
+priv fn left_of(i: u64, j: u64, letter: u8, time: f32) -> math.Vec4 {
+    let least: f32 = 99.0
+    for (x, y, from) in BITES { if time > from { least = least.min((i.to_f32() - x).hypot(j.to_f32() - y) - BITE) } }
+    if least < 0.0 { CLEAR } else if least < 1.5 { bve.render.hex(if (i * 3 + j) % 4 == 0 { 0x6FBF4A } else { 0xC46A3C }).extend(1.0) } else { ink_of(letter) }
+}
+
+priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f32) {
+    let rows: [str] = match p.sight {
+        .Eaten(.Bao) => BAO,
+        .Eaten(.Gyoza) => GYOZA,
+        .Eaten(.Soup) => SOUP,
+        .Chomp => if (p.time * 8.0) % 2.0 < 1.0 { PANDA_OPEN } else { PANDA_SHUT },
+        .Plop => CHOPSTICK,
+        .Heart => HEART,
+        .Gate => GATE,
+    }
+    let (left, top) = (x - rows[0].len().to_f32() * dot * 0.5, y - rows.len().to_f32() * dot * 0.5)
+    match p.sight {
+        .Eaten(_) => draw_picture(mut ui, rows, left, top, dot, rim) { i, j, c => left_of(i, j, c, p.time) },
+        .Heart => draw_picture(mut ui, rows, left, top, dot, rim) { i, j, _ => heart_ink(i, j, RED) },
+        _ => draw_picture(mut ui, rows, left, top, dot, rim) { _, _, c => ink_of(c) },
+    }
+}
 
 fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32, h: f32, k: f32) {
     for x in p.all {
         let u = x.time / POP
         let .Some(q) = camera.project(x.at.add(v(0.0, u * 1.6, 0.0)), w, h) else { continue }
-        // Too large at first, and then right.
-        let big = k * x.size * 1.6 * (1.0 + 0.9 * (-x.time * 16.0).exp() * (x.time * 40.0).cos())
-        let faint = ((1.0 - u) * 4.0).min(1.0)
-        for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] { s.ui.centered(q.x + dx * k, q.y + dy * k, big, bve.render.fainter(math.Vec4 { x: 0.10, y: 0.05, z: 0.08, w: 1.0 }, faint), x.text) }
-        s.ui.centered(q.x, q.y, big, bve.render.fainter(x.color, faint), x.text)
+        // Too large at first, then right, and at last it is gone.
+        let much = (1.0 + 0.9 * (-x.time * 16.0).exp() * (x.time * 40.0).cos()) * ((1.0 - u) * 6.0).min(1.0)
+        x.draw(mut s.ui, q.x, q.y, k * x.size * 1.6 * much, k * much)
     }
     for f in p.flights {
         let .Some(q) = camera.project(f.from, w, h) else { continue }

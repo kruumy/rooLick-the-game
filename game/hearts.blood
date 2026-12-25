@@ -2,6 +2,7 @@
 namespace rooLickthegame
 
 pub const HEARTS: u32 = 3
+const RED: math.Vec4 = math.Vec4 { x: 0.93, y: 0.14, z: 0.18, w: 1.0 }
 /// How near a lantern is lit.
 priv const LIGHT: f32 = 6.5
 /// How long it is dark when there are no hearts left, and when in that the panda is moved.
@@ -34,7 +35,7 @@ fn Adventure.mind(mut g: Adventure, mut m: bve.sound.Mixer) {
     } else if is > was {
         g.heart_won = 1.0
         g.sounds.play(mut m, "leaf", 0.5, 1.5)
-        g.pops.say(at.add(v(0.0, 0.8, 0.0)), "+heart", math.Vec4 { x: 1.0, y: 0.5, z: 0.55, w: 1.0 })
+        g.pops.show_up(at.add(v(0.0, 0.8, 0.0)), .Heart, 1.5)
     }
     // The last one is heard.
     let is_beat = (g.clock * 1.4) % 1.0 < DT * 1.4
@@ -118,7 +119,6 @@ fn Adventure.show_dark(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
 
 /// Three hearts. The last one is nervous, a lost one breaks, and a new one is proud of itself.
 fn Adventure.show_hearts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
-    let red = math.Vec4 { x: 0.93, y: 0.14, z: 0.18, w: 1.0 }
     let n = g.panda.hearts
     for i in 0..HEARTS {
         let beat = if n == 1 { (((g.clock * 1.4) % 1.0 * -7.0).exp() * 0.35) } else { ((g.clock * 0.8 + i.to_f32() * 0.12) % 1.0 * -9.0).exp() * 0.08 }
@@ -127,24 +127,17 @@ fn Adventure.show_hearts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k:
         if i < n {
             let grow = 1.0 + beat + if i + 1 == n { g.heart_won * 0.7 } else { 0.0 }
             let dot = 2.0 * k * grow
-            draw_heart(mut ui, at - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 3.0, dot, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { red }, 0.0)
+            draw_heart(mut ui, at - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 3.0, dot, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { RED }, 0.0)
         } else if i == n && g.heart_lost > 0.0 {
             let u = 1.0 - g.heart_lost
-            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, bve.render.fainter(if u < 0.12 { WHITE } else { red }, 1.0 - u * u), u * 9.0 * k)
+            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, bve.render.fainter(if u < 0.12 { WHITE } else { RED }, 1.0 - u * u), u * 9.0 * k)
         }
     }
 }
+/// The color of a dot of a heart, which shines a little unless it is dark.
+fn heart_ink(i: u64, j: u64, c: math.Vec4) -> math.Vec4 { if c.x > 0.5 && ((i == 1 && j == 1) || (i == 2 && j == 0)) { math.Vec4 { x: 1.0, y: 0.62, z: 0.62, w: c.w } } else { c } }
 /// `apart` is how far its halves are from each other.
 priv fn draw_heart(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, apart: f32) {
-    let rows: [str; 6] = [" ## ## ", "#######", "#######", " ##### ", "  ###  ", "   #   "]
-    let light = math.Vec4 { x: 1.0, y: 0.62, z: 0.62, w: c.w }
-    for j in 0..rows.len() {
-        for i in 0..rows[j].len() {
-            if rows[j].byte(i) != '#' { continue }
-            // A crack is never straight.
-            let is_left = i.to_f32() < 3.0 + (j % 2).to_f32()
-            let is_shine = c.x > 0.5 && ((i == 1 && j == 1) || (i == 2 && j == 0))
-            ui.rect(x + i.to_f32() * dot + if is_left { -apart } else { apart }, y + j.to_f32() * dot, dot + 0.4, dot + 0.4, if is_shine { light } else { c })
-        }
-    }
+    // A crack is never straight.
+    for is_left in [true, false] { draw_picture(mut ui, HEART, x + if is_left { -apart } else { apart }, y, dot, 0.0) { i, j, _ => if is_left == (i < 3 + j % 2) { heart_ink(i, j, c) } else { CLEAR } } }
 }

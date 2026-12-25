@@ -49,19 +49,13 @@ fn banner(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, a: f32, high: f32, ti
 const SHARDS_AT: f32 = 19.0
 /// A shard, and how many there are of them. It jumps at each new one, and turns gold with the first.
 priv fn Adventure.show_shards(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
-    let rows: [str; 9] = ["   #   ", "  ###  ", " ##### ", "#######", "#######", " ##### ", "  ###  ", "  ###  ", "   #   "]
     let (n, beat) = (g.shards_found(), g.pops.shard_beat)
     let dot = 2.0 * k * (1.0 + beat * 0.5)
     let (left, top) = (x - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 4.5 - (beat * 3.1415927).sin().abs() * 4.0 * k)
-    for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 0.0)] {
-        let is_edge = dx != 0.0 || dy != 0.0
-        for j in 0..rows.len() { for i in 0..rows[j].len() {
-            if rows[j].byte(i) != '#' { continue }
-            // The light comes from the left, and the lower half is another side of it.
-            let shade = if i * 2 + j < 7 { 1.0 } else if j > 4 { 0.62 } else { 0.82 }
-            let c = if is_edge { math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 } } else if beat > 0.7 { WHITE } else if n == 0 { math.Vec4 { x: 0.45 * shade, y: 0.45 * shade, z: 0.52 * shade, w: 1.0 } } else { math.Vec4 { x: shade, y: 0.80 * shade * shade, z: 0.30 * shade, w: 1.0 } }
-            ui.rect(left + i.to_f32() * dot + dx * k, top + j.to_f32() * dot + dy * k, dot + 0.4, dot + 0.4, c)
-        } }
+    draw_picture(mut ui, SHARD, left, top, dot, k) { i, j, _ =>
+        // The light comes from the left, and the lower half is another side of it.
+        let shade = if i * 2 + j < 7 { 1.0 } else if j > 4 { 0.62 } else { 0.82 }
+        if beat > 0.7 { WHITE } else if n == 0 { math.Vec4 { x: 0.45 * shade, y: 0.45 * shade, z: 0.52 * shade, w: 1.0 } } else { math.Vec4 { x: shade, y: 0.80 * shade * shade, z: 0.30 * shade, w: 1.0 } }
     }
     let size = k * (1.5 + beat * 0.5)
     let from = x + 19.0 * k

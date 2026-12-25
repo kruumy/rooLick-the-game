@@ -286,7 +286,7 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
             g.bits.spray(24, at, v(0.0, 6.0, 0.0), 8.0, bve.motion.Bit { color: bve.render.hex(0x7E1B14), ..dough })
             g.bits.star(at, 34, 26.0, bve.render.hex(0xFFF1C8))
             g.bits.gust(g.emperor.place.at.add(v(0.0, 0.2, 0.0)), 34, 15.0, bve.render.hex(0xE9DCC0))
-            g.pops.say(at.add(v(0.0, 1.5, 0.0)), ["CHOMP!", "GULP!", "BITE!", "NOM!"][(g.emperor.left % 4).to_u64()], GOLD, 2.2)
+            g.pops.show_up(at.add(v(0.0, 1.5, 0.0)), .Chomp, 3.0)
             g.tempo.stop = 0.13
             g.tempo.slow = 0.35
             g.flash = 0.35
@@ -349,7 +349,7 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
             g.bits.spray(16, at.add(v(0.0, 3.0, 0.0)), v(0.0, 7.0, 0.0), 7.0, splinter)
             g.bits.star(at.add(v(0.0, 2.0, 0.0)), 30, 24.0, bve.render.hex(0xFFE27A))
             g.bits.gust(at.add(v(0.0, 0.2, 0.0)), 28, 11.0, bve.render.hex(0xFFF4E6))
-            g.pops.say(at.add(v(0.0, 4.0, 0.0)), "PLOP!", GOLD, 2.2)
+            g.pops.show_up(at.add(v(0.0, 4.0, 0.0)), .Plop, 3.0)
             g.tempo.stop = 0.12
             g.tempo.slow = 0.35
             g.flash = 0.35

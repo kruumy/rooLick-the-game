@@ -1,0 +1,153 @@
+/// Little pictures over the game, made of dots: a letter for each color, and a space where there is nothing.
+namespace rooLickthegame
+
+const INK: math.Vec4 = math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 }
+const CLEAR: math.Vec4 = math.Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 0.0 }
+
+const HEART: [str; 6] = [
+    " ## ## ",
+    "#######",
+    "#######",
+    " ##### ",
+    "  ###  ",
+    "   #   ",
+]
+const SHARD: [str; 9] = [
+    "   #   ",
+    "  ###  ",
+    " ##### ",
+    "#######",
+    "#######",
+    " ##### ",
+    "  ###  ",
+    "  ###  ",
+    "   #   ",
+]
+const BAO: [str; 11] = [
+    "      ss      ",
+    "    wdsdsd    ",
+    "   wdsddsdd   ",
+    "  wdsdddsddd  ",
+    " wddsddddsddd ",
+    " wdddddddddds ",
+    "wddkkdddkkddds",
+    "wddkkdddkkddds",
+    "wdppdkkkdppdds",
+    " sdddddddddss ",
+    "  ssssssssss  ",
+]
+const GYOZA: [str; 9] = [
+    "     tatata     ",
+    "   tatwtatata   ",
+    "  twtttttttttt  ",
+    " twttkkttkktttt ",
+    " tttttttttttttt ",
+    "twttpptkktppttta",
+    "ttttttttttttttaa",
+    "aattttttttttaaaa",
+    " aaaaaaaaaaaaaa ",
+]
+const SOUP: [str; 11] = [
+    "      gg      ",
+    "     gsdg     ",
+    "    wsdsdd    ",
+    "  wdsddsddsd  ",
+    " wdsdddsdddsd ",
+    "wddddddddddddd",
+    "wdddkkddkkddds",
+    "wdppdddddppdds",
+    " sddddkkddddss",
+    "bbssssssssssbb",
+    " bbbbbbbbbbbb ",
+]
+const PANDA_OPEN: [str; 13] = [
+    " kkk       kkk ",
+    "kkkkkwwwwwkkkkk",
+    "kkkwwwwwwwwwkkk",
+    " kwwwwwwwwwwwk ",
+    " wwkkkwwwkkkww ",
+    " wkkwkwwwkwkkw ",
+    " wkkkkwkwkkkkw ",
+    " wwkkwwwwwkkww ",
+    " wwwrrrrrrrwww ",
+    " wwwrrrrrrrwww ",
+    "  wwrrpppprww  ",
+    "  wwwrppprwww  ",
+    "    wwwwwww    ",
+]
+const PANDA_SHUT: [str; 13] = [
+    "               ",
+    " kkk       kkk ",
+    "kkkkkwwwwwkkkkk",
+    "kkkwwwwwwwwwkkk",
+    " kwwwwwwwwwwwk ",
+    " wwkkkwwwkkkww ",
+    " wkkkkkwkkkkkw ",
+    " wkkwkkwkkwkkw ",
+    " wkwkwwkwwkwkw ",
+    "wpppwwwwwwwpppw",
+    "wpppwkwkwkwpppw",
+    " wwwwwkwkwwwww ",
+    "   wwwwwwwww   ",
+]
+const CHOPSTICK: [str; 15] = [
+    "           rrr ",
+    "          prrr ",
+    "         prrr  ",
+    "         GGG   ",
+    "        prr    ",
+    "        GGG    ",
+    "       prr     ",
+    "      prr      ",
+    "      prr      ",
+    " G   prr   G   ",
+    "  G  prr  G    ",
+    "    prr        ",
+    "GG  prr   GG   ",
+    "               ",
+    "  G  G  G      ",
+]
+const GATE: [str; 13] = [
+    "    GGGGG    ",
+    "  GGYYYYYGG  ",
+    " GYYG   GGGG ",
+    " GYG      nn ",
+    "GYG      nnnG",
+    "GYG     nnn G",
+    "GYnn   nnn GG",
+    "GGnnn nnn  GG",
+    "GG nnnnn   GG",
+    " GG nnn   GG ",
+    " GGG n   GGG ",
+    "  GGGGGGGGG  ",
+    "    GGGGG    ",
+]
+
+/// What a letter stands for.
+fn ink_of(letter: u8) -> math.Vec4 {
+    let c: u32 = match letter {
+        'w' => 0xFFFDF6, 'd' => 0xF6EBDA, 's' => 0xD3B592, 't' => 0xEFC886, 'a' => 0xC08040, 'b' => 0x9A6A34, 'k' => 0x2B2230,
+        'p' => 0xFF9D9D, 'r' => 0xE0262E, 'g' => 0x6FBF4A, 'n' => 0x8CE65A, 'G' => 0xFFC240, 'Y' => 0xFFEFA0, _ => 0xEB2230,
+    }
+    bve.render.hex(c).extend(1.0)
+}
+
+/// Draws a picture with its corner at `x` and `y`. `paint` tells the color of a dot from its column, its row and its letter, and nothing
+/// is drawn where that is clear. The dark line around it all is `rim` wide.
+fn draw_picture(mut ui: bve.render.Ui, rows: [str], x: f32, y: f32, dot: f32, rim: f32, paint: (u64, u64, u8) -> math.Vec4) {
+    for is_rim in [true, false] {
+        if is_rim && rim <= 0.0 { continue }
+        for j in 0..rows.len() { for i in 0..rows[j].len() {
+            if rows[j].byte(i) == ' ' { continue }
+            let c = paint(i, j, rows[j].byte(i))
+            if c.w <= 0.0 { continue }
+            // Dots end at whole pixels, so that nothing shows between them.
+            let (left, top) = ((x + i.to_f32() * dot).round(), (y + j.to_f32() * dot).round())
+            let (wide, tall) = ((x + (i + 1).to_f32() * dot).round() - left, (y + (j + 1).to_f32() * dot).round() - top)
+            if is_rim {
+                ui.rect(left - rim, top, wide + rim * 2.0, tall, INK)
+                ui.rect(left, top - rim, wide, tall + rim * 2.0, INK)
+            } else { ui.rect(left, top, wide, tall, c) }
+        } }
+    }
+}

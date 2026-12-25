@@ -14,7 +14,7 @@ fn draw_eye(mut ui: bve.render.Ui, x: f32, y: f32, size: f32, open: f32, look: m
     ui.rect(x - size, y - size * 0.62 * open, size * 2.0, size * 1.24 * open, WHITE, size * 0.6 * open)
     if open < 0.3 { return }
     ui.rect(x + look.x * size * 0.5 - size * 0.48, y + look.y * size * 0.12 - size * 0.48 * open, size * 0.96, size * 0.96 * open, math.Vec4 { x: 0.42, y: 0.26, z: 0.13, w: 1.0 }, size * 0.4 * open)
-    ui.rect(x + look.x * size * 0.5 - size * 0.2, y + look.y * size * 0.12 - size * 0.2 * open, size * 0.4, size * 0.4 * open, math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 1.0 }, size * 0.15 * open)
+    ui.rect(x + look.x * size * 0.5 - size * 0.2, y + look.y * size * 0.12 - size * 0.2 * open, size * 0.4, size * 0.4 * open, INK, size * 0.15 * open)
 }
 
 fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
@@ -29,7 +29,7 @@ fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera
     let size = 11.0 * k * much
     // Down from the sky at first, and never quite still.
     let y = p.y + (g.clock * 1.9).sin() * 2.0 * k - (1.0 - g.beacon) * 90.0 * k
-    let ink = math.Vec4 { x: 0.09, y: 0.05, z: 0.07, w: 0.9 }
+    let ink = bve.render.fainter(INK, 0.9)
     // It points at the hill, or to where the hill would be.
     let to = way ?? math.Vec2 { x: 0.0, y: 1.0 }
     for (more, color) in [(1.6f32 * k, ink), (0.0, GOLD)] {

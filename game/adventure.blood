@@ -546,7 +546,7 @@ fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
             g.tempo.stop = 0.045
             g.eye.jolt(0.35)
             g.shake = 0.8
-            g.pops.say(at.add(v(0.0, 0.9, 0.0)), munch(g.count), if kind is .Gyoza { GOLD } else { WHITE }, 1.0 + (g.panda.chain.to_f32() * 0.05).min(0.8))
+            g.pops.show_up(at.add(v(0.0, 0.9, 0.0)), .Eaten(kind), 1.6 + (g.panda.chain.to_f32() * 0.05).min(0.8))
             // Lunch heals.
             g.panda.heal(1)
         }
@@ -575,7 +575,7 @@ fn Adventure.race(mut g: Adventure, gives_up: bool, mut m: bve.sound.Mixer) {
         .Start => g.sounds.play(mut m, "gate", 0.7, 0.75),
         .Gate => {
             g.bits.star(g.panda.middle(), 16, 20.0, bve.render.hex(0xFFE27A))
-            g.pops.say(g.panda.middle().add(v(0.0, 1.2, 0.0)), "${g.races.next}", GOLD, 1.6)
+            g.pops.show_up(g.panda.middle().add(v(0.0, 1.2, 0.0)), .Gate, 1.6)
             g.sounds.play(mut m, "gate", 0.6, 1.0 + g.races.next.to_f32() * 0.04)
             g.panda.earn(g.panda.mode, 0.1)
             g.bits.spray(16, g.panda.middle(), g.panda.speed.scale(0.5), 6.0, bve.motion.Bit { color: bve.render.hex(0xFFCB4A), size: 0.12, left: 0.6, weight: 0.3, glow: 1.0 })
