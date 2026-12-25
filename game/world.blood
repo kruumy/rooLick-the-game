@@ -20,12 +20,12 @@ pub struct World {
 }
 
 /// Takes the ground of a sculpture for its home.
-pub fn World.settle(mut w: World, s: bve.voxel.Sculpture, move p: bve.voxel.Palette) {
+pub fn World.settle(mut w: World, s: bve.voxel.Sculpture, move p: bve.voxel.Palette, models: Map<str, bve.voxel.Model>) {
     w.cell = .None
     w.posts.clear()
     w.tufts.clear()
     w.stuff = .Some(Stuff.of(p))
-    w.land.terrain.set_ground(s.grid.clone(), move p)
+    w.land.terrain.set_ground(s.grid.clone(), move p, s.props.clone(), models)
     w.land.rails.clear()
     let rails: Map<str, u64> = Map.new()
     for m in s.marks {
@@ -132,4 +132,4 @@ pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m:
 }
 
 /// Makes a chunk of what is beyond home.
-pub fn World.fill(w: World, t: bve.terrain.Terrain, at: bve.voxel.ChunkAt) -> bve.voxel.Chunk { if w.stuff is .Some(s) { far_chunk(at, t.grid, s) } else { bve.voxel.Chunk.empty() } }
+pub fn World.fill(w: World, t: bve.terrain.Terrain, at: bve.voxel.ChunkAt) -> bve.voxel.Chunk { if w.stuff is .Some(s) { far_chunk(at, t, s) } else { bve.voxel.Chunk.empty() } }

@@ -315,3 +315,18 @@ test "a pound opens a gap in a red wave, and only there" {
     assert g.panda.hearts == HEARTS && g.emperor.waves[0].far > 15.0
     assert g.emperor.waves[0].is_broken(g.panda.at) && !g.emperor.waves[0].is_broken(middle.sub(v(9.0, 0.0, 0.0)))
 }
+
+test "a model stands on the island, and the island is built anew when the model changes" {
+    let g = Adventure.new()
+    let island = "color grass 00FF00\nbox -8 0 -8 16 1 16 grass\nmark start 0 1 0\nmodel rock data/models/rock.vox 0.5\nstamp rock 2 1 2"
+    assert g.take("data/island.sculpt", std.bytes.of_str(island)) == "line 4: there is no model `data/models/rock.vox`"
+    for high in [2i32, 6] {
+        let p = bve.voxel.Palette.new()
+        let rock = bve.voxel.sculpt("color gray 808080\nbox -1 0 -1 2 $high 2 gray", mut p)?.to_vox(p)?
+        assert g.take("data/models/rock.vox", rock) == "" && g.take("data/island.sculpt", std.bytes.of_str(island)) == ""
+        assert g.world.land.terrain.is_solid(2, high / 2, 2) && !g.world.land.terrain.is_solid(2, high / 2 + 1, 2)
+    }
+    let p = bve.voxel.Palette.new()
+    assert g.take("data/models/rock.vox", bve.voxel.sculpt("color gray 808080\nbox -1 0 -1 2 4 2 gray", mut p)?.to_vox(p)?) == ""
+    assert g.world.land.terrain.is_solid(2, 2, 2) && !g.world.land.terrain.is_solid(2, 3, 2)
+}

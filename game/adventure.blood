@@ -32,12 +32,16 @@ const BACK: u64 = 14
     quarry: Option<math.Vec3> = .None
     looks: Map<str, bve.render.Look> = Map.new()
     /// Models as they were read, until they can be drawn.
-    models: Map<str, Model> = Map.new()
+    models: Map<str, bve.voxel.Model> = Map.new()
+    /// The island as it was read, and the models that can stand on it.
+    @bve.inspect.Inspect(skip) island: str = ""
+    @bve.inspect.Inspect(skip) props: Map<str, bve.voxel.Model> = Map.new()
     panda_rig: bve.motion.Rig = bve.motion.Rig {}
     bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
     small_rig: bve.motion.Rig = bve.motion.Rig {}
     emperor_rig: bve.motion.Rig = bve.motion.Rig {}
     table_rig: bve.motion.Rig = bve.motion.Rig {}
+    lantern_rig: bve.motion.Rig = bve.motion.Rig {}
     small: Models = Models {}
     hill: Hill = Hill {}
     bar: Bar = Bar {}
@@ -140,28 +144,37 @@ priv fn gift(shards: u64, all: u64) -> str {
     if shards == all { "The copter flies! Where the world ends is up to you." } else if shards == all * 2 / 3 { "A golden stick: it glows for longer." } else if shards == all / 3 { "The copter lasts twice as long." } else { "" }
 }
 
-/// A model with its parts in the order that the game knows them by.
-struct Model { shape: bve.voxel.Sculpture, palette: bve.voxel.Palette }
-fn Model.read(path: str, bytes: [u8]) -> Model fails { bve.voxel.VoxError } {
-    let palette = bve.voxel.Palette.new()
-    let shape = bve.voxel.read_vox(bytes, mut palette)?
+/// Takes in a model, with its parts in the order that the game knows them by. One that the island names can stand on it.
+priv fn Adventure.take_model(mut g: Adventure, path: str, bytes: [u8]) fails { bve.voxel.VoxError, bve.voxel.SculptError } {
+    let m = bve.voxel.Model.read(bytes)?
     match path {
-        "data/models/panda.vox" => shape.arrange(PANDA_PARTS)?,
-        "data/models/bamboo.vox" => shape.arrange(["piece", "tip"])?,
-        "data/models/emperor.vox" => shape.arrange(EMPEROR_PARTS)?,
-        "data/models/table.vox" => shape.arrange(["bowl", "broth"])?,
-        _ => shape.arrange(SMALL_PARTS)?,
+        "data/models/panda.vox" => m.shape.arrange(PANDA_PARTS)?,
+        "data/models/bamboo.vox" => m.shape.arrange(["piece", "tip"])?,
+        "data/models/emperor.vox" => m.shape.arrange(EMPEROR_PARTS)?,
+        "data/models/table.vox" => m.shape.arrange(["bowl", "broth"])?,
+        "data/models/small.vox" => m.shape.arrange(SMALL_PARTS)?,
+        "data/models/lantern.vox" => m.shape.arrange(["flame"])?,
+        _ => (),
     }
-    Model { shape: move shape, palette: move palette }
+    g.props.insert(path.clone(), m.clone())
+    g.models.insert(path.clone(), move m)
+    if g.island.contains(path) { g.settle(g.island.clone())? }
+}
+/// Makes a model ready to be drawn, if there is a new one.
+priv fn renew(mut rig: bve.motion.Rig, mut models: Map<str, bve.voxel.Model>, path: str, mut meshes: bve.render.Store) {
+    let .Some(m) = models.remove(path) else { return }
+    rig.free(mut meshes)
+    rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
 }
 
 /// Takes the island in, and what is marked on it.
 fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError } {
     let p = bve.voxel.Palette.new()
-    let s = bve.voxel.sculpt(text, mut p)?
+    let s = bve.voxel.sculpt(text, mut p, g.props)?
+    g.island = text.clone()
     let was_empty = g.world.land.terrain.grid.chunk_count() == 0
     if !was_empty { if (try std.json.decode<Saved>(g.save())) is .Ok(x) { g.saved = .Some(x) } }
-    g.world.settle(s, move p)
+    g.world.settle(s, move p, g.props)
     g.things = Things {}
     g.races = Races {}
     g.emperor = Emperor {}
@@ -190,9 +203,9 @@ fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError }
 impl bve.app.Game for Adventure {
     fn take(mut g: Adventure, path: str, bytes: [u8]) -> str {
         if path.starts_with("data/models/") {
-            match try Model.read(path, bytes) {
-                .Ok(m) => g.models.insert(path.clone(), m),
-                .Err(e) => return e.message,
+            try { g.take_model(path, bytes)? } catch {
+                bve.voxel.VoxError { message } => return message
+                bve.voxel.SculptError { line, message } => return "line $line of the island: $message"
             }
             return ""
         }
@@ -393,28 +406,12 @@ impl bve.app.Game for Adventure {
     }
 
     fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, a: bve.input.Actions, between: f32) {
-        if g.models.len() > 0 {
-            if g.models.remove("data/models/panda.vox") is .Some(m) {
-                g.panda_rig.free(mut meshes)
-                g.panda_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
-            }
-            if g.models.remove("data/models/bamboo.vox") is .Some(m) {
-                g.bamboo_rig.free(mut meshes)
-                g.bamboo_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
-            }
-            if g.models.remove("data/models/emperor.vox") is .Some(m) {
-                g.emperor_rig.free(mut meshes)
-                g.emperor_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
-            }
-            if g.models.remove("data/models/table.vox") is .Some(m) {
-                g.table_rig.free(mut meshes)
-                g.table_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
-            }
-            if g.models.remove("data/models/small.vox") is .Some(m) {
-                g.small_rig.free(mut meshes)
-                g.small_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
-            }
-        }
+        renew(mut g.panda_rig, mut g.models, "data/models/panda.vox", mut meshes)
+        renew(mut g.bamboo_rig, mut g.models, "data/models/bamboo.vox", mut meshes)
+        renew(mut g.emperor_rig, mut g.models, "data/models/emperor.vox", mut meshes)
+        renew(mut g.table_rig, mut g.models, "data/models/table.vox", mut meshes)
+        renew(mut g.small_rig, mut g.models, "data/models/small.vox", mut meshes)
+        renew(mut g.lantern_rig, mut g.models, "data/models/lantern.vox", mut meshes)
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
         s.look = g.look("day").lerp(g.look("wrong"), g.wrong)
@@ -440,7 +437,7 @@ impl bve.app.Game for Adventure {
                 draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
             }
         }
-        g.things.draw(mut s, g.small_rig, g.small, s.time, part)
+        g.things.draw(mut s, g.small_rig, g.small, g.lantern_rig, s.time, part)
         g.races.draw(mut s, g.small_rig, g.small, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
