@@ -167,7 +167,7 @@ fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32
             t.drums.items[i].beat.speed = -12.0
             p.at.y = at.y + 0.9
             // It may have come to the ground in this very step.
-            let is_pound = p.mode is .Pound || p.events.any({ e => e is .Pound { .. } })
+            let is_pound = p.mode is .Pound || p.events.any({ e => e is .Pound })
             p.bounce(t.drums.items[i].up * if is_pound { 1.2 } else { 1.0 }, tune)
             p.earn(.Air, 0.12)
             out.push(.Boom(at))
