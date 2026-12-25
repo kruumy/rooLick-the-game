@@ -1,0 +1,7 @@
+/// The game for whoever works on it, with scripts and keys to look at things: `dev help` tells more.
+namespace rooLickthegame.dev
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let g = rooLickthegame.Adventure.new()
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run_dev(mut g, rooLickthegame.setup()) } }
+}

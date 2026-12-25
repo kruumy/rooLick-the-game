@@ -51,11 +51,18 @@ islands there are more, without an end. They get worse.
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
 | `game/far.blood` | the endless part, and how it goes wrong |
 
-In the window F5 stops the time, F6 steps, F7 slows, and F9 shows the numbers.
+```sh
+blood build rooLickthegame.dev.main
+./dev                      # the game, where F5 stops the time, F6 steps, F7 slows, and F9 shows the numbers
+./dev help                 # what else it can do, such as playing scripts that check the game
+```
+
+The program for players has none of this in it.
 
 ## Give it to players
 
 ```sh
-./rooLickthegame pack out/pack             # a folder with the program and the files it reads
-./rooLickthegame pack out/single --single  # the same with the files inside the program
+blood build rooLickthegame.main
+./dev pack rooLickthegame.exe out/pack             # a folder with the program and the files it reads
+./dev pack rooLickthegame.exe out/single --single  # the same with the files inside the program
 ```

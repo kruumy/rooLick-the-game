@@ -1,7 +1,6 @@
 /// The game: a panda with a bamboo stick.
 Package {
     name: "rooLickthegame"
-    entry: "rooLickthegame.main"
     deps: [
         Dep { name: "bve.app", allow_ffi: true, caps: [.Stdio, .Env, .Fs, .Process, .Clock, .Scheduler] }
         Dep { name: "bve.ecs" }

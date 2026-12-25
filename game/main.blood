@@ -1,10 +1,14 @@
+/// The game for players. To work on it there is `rooLickthegame.dev`.
 namespace rooLickthegame
 
-pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
-    let g = Adventure.new()
-    let s = bve.app.Setup {
+pub fn setup() -> bve.app.Setup {
+    bve.app.Setup {
         title: "rooLick, the game!", actions: ACTIONS.to_vec(), bindings: "data/bindings.json",
         files: ["data/tuning.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/island.sculpt"], save: .Some("save.json"),
     }
-    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run(mut g, s) } }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let g = Adventure.new()
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run(mut g, setup()) } }
 }
