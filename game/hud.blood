@@ -51,13 +51,6 @@ priv fn filled(text: str, is_pad: bool) -> str {
 /// In the middle of a line.
 fn centered(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, text: str) { ui.label(x - text.len().to_f32() * 6.0 * dot * 0.5, y, dot, c, text) }
 
-/// From 1 to 0 and a little too far, as whatever comes in on a spring.
-fn settling(time: f32) -> f32 { (-time.max(0.0) * 5.0).exp() * (time.max(0.0) * 13.0).cos() }
-/// Slow at both ends.
-fn smooth(u: f32) -> f32 {
-    let x = u.clamp(0.0, 1.0)
-    x * x * (3.0 - 2.0 * x)
-}
 /// The name of the game. Each letter has a spring of its own, falls in from `high` when it wants to, and leaves as `a` goes to 0.
 fn banner(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, a: f32, high: f32, time: f32) {
     let name = "rooLick, the game!"
@@ -65,7 +58,7 @@ fn banner(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, a: f32, high: f32, ti
     let from = x - name.len().to_f32() * 12.0 * k
     for i in 0..name.len() {
         let n = i.to_f32()
-        let down = y + (time * 2.2 + n * 0.5).sin() * 2.5 * k - settling(time - n * 0.045) * high - (1.0 - a) * (6.0 + n) * 9.0 * k
+        let down = y + (time * 2.2 + n * 0.5).sin() * 2.5 * k - bve.motion.settling(time - n * 0.045) * high - (1.0 - a) * (6.0 + n) * 9.0 * k
         ui.label(from + n * 24.0 * k + 2.0 * k, down + 3.0 * k, dot, fainter(math.Vec4 { x: 0.20, y: 0.10, z: 0.04, w: 0.8 }, a), name[i..i + 1])
         ui.label(from + n * 24.0 * k, down, dot, fainter(GOLD, a), name[i..i + 1])
     }
@@ -169,7 +162,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
         centered(mut s.ui, w * 0.5, y, k * 2.0, fainter(GOLD, g.told_left.min(1.0)), g.told)
         centered(mut s.ui, w * 0.5, y + 22.0 * k, k, fainter(WHITE, g.told_left.min(1.0)), g.told_more)
     }
-    if flat_length(p.at) > HOME - 40.0 && !g.hill.holds(p.at) { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${flat_length(p.at).to_u64()} from home") }
+    if bve.motion.flat_length(p.at) > HOME - 40.0 && !g.hill.holds(p.at) { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${bve.motion.flat_length(p.at).to_u64()} from home") }
     if g.hint_left > 0.0 && g.races.now is .None && aside == 0.0 {
         let a = (g.hint_left * 4.0).min(1.0)
         let lines = advice(g.hint)

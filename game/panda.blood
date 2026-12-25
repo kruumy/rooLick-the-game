@@ -13,7 +13,9 @@
 /// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
 namespace rooLickthegame
 
-pub const DT: f32 = 1.0 / 120.0
+/// Steps in a second, and how long one takes. All of the game counts on it.
+pub const STEPS: u32 = 120
+pub const DT: f32 = 1.0 / STEPS.to_f32()
 
 @derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail }
 
@@ -36,8 +38,6 @@ pub const DT: f32 = 1.0 / 120.0
 
 /// Something to hook in the air: a post, or an enemy.
 @derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
-/// A pole to slide along.
-pub struct Rail { pub points: Vec<math.Vec3> }
 
 @derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub is_high: bool = false, pub is_stride: bool = false, pub has_glowed: bool = false }
 @derive(Copy) pub struct Hold {
@@ -104,22 +104,19 @@ pub struct Panda {
 pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 
 /// What the panda moves in.
-pub struct Land { pub grid: bve.voxel.Grid, pub palette: bve.voxel.Palette, pub posts: Vec<Post> = [], pub rails: Vec<Rail> = [] }
+pub struct Land {
+    pub terrain: bve.terrain.Terrain
+    pub posts: Vec<Post> = []
+    /// Poles to slide along.
+    pub rails: Vec<bve.motion.Path> = []
+}
+
+/// Nothing yet, but as far around the panda as it will go.
+pub fn Land.new() -> Land { Land { terrain: bve.terrain.Terrain.new(AROUND) } }
 
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
 
-fn flat(v: math.Vec3) -> math.Vec3 { math.Vec3.new(v.x, 0.0, v.z) }
-fn flat_length(v: math.Vec3) -> f32 { (v.x * v.x + v.z * v.z).sqrt() }
-fn way_of(yaw: f32) -> math.Vec3 { math.Vec3.new(-yaw.sin(), 0.0, -yaw.cos()) }
-fn yaw_of(v: math.Vec3) -> f32 { std.f32.atan2(-v.x, -v.z) }
-/// Turns a level vector toward another, by at most so many radians, and keeps its length.
-fn steered(v: math.Vec3, to: math.Vec3, most: f32) -> math.Vec3 {
-    let far = flat_length(v)
-    if far < 0.001 || flat_length(to) < 0.05 { return v }
-    way_of(bve.motion.turn_toward(yaw_of(v), yaw_of(to), most)).scale(far)
-}
-
-pub fn Panda.pace(p: Panda) -> f32 { flat_length(p.speed) }
+pub fn Panda.pace(p: Panda) -> f32 { bve.motion.flat_length(p.speed) }
 pub fn Panda.middle(p: Panda) -> math.Vec3 { p.at.add(math.Vec3.new(0.0, 0.8, 0.0)) }
 
 priv fn Panda.enter(mut p: Panda, m: Mode) {
@@ -176,7 +173,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.flow = (p.flow - DT * if is_slow { 0.45 } else if p.idle > 1.6 { 0.12 } else { 0.03 }).max(0.0)
     if (p.mode is .Run && p.time > 0.55) || p.flow == 0.0 { p.chain = 0 }
     let pace = p.pace()
-    if pace > t.most { p.set_flat(flat(p.speed).scale(t.most / pace)) }
+    if pace > t.most { p.set_flat(bve.motion.flat(p.speed).scale(t.most / pace)) }
 }
 
 /// Finds the ground, and stays on it. While it goes along the ground it follows it down, but not over an edge.
@@ -184,7 +181,7 @@ priv fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     let was_down = p.is_down
     let pace = p.pace()
     let down = if was_down { 0.22 + pace * DT * 1.3 } else { 0.05 + (-p.speed.y * DT).max(0.0) }
-    let found = land.grid.ground(land.palette, p.at, 0.72, down)
+    let found = land.terrain.ground(p.at, 0.72, down)
     p.is_on_water = false
     if found is .None && (p.mode is .Surf || p.mode is .Air) && p.speed.y <= 0.0 {
         // The board floats, as long as it is fast.
@@ -218,7 +215,7 @@ priv fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     p.at.y = g.y
     p.normal = g.normal
     p.ground = g.voxel
-    p.slope = land.grid.slope(land.palette, p.at, 3)
+    p.slope = land.terrain.slope(p.at, 3)
     p.is_down = true
     p.since_down = 0.0
     p.climb = 1.0
@@ -227,13 +224,13 @@ priv fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     true
 }
 fn is_wet(land: Land, at: math.Vec3, up: f32) -> bool {
-    let v = land.grid.at(at.x.floor().to_i32(), (at.y + up).floor().to_i32(), at.z.floor().to_i32())
-    v != bve.voxel.AIR && !land.palette.is_solid(v)
+    let v = land.terrain.at(at.x.floor().to_i32(), (at.y + up).floor().to_i32(), at.z.floor().to_i32())
+    v != bve.voxel.AIR && !land.terrain.palette.is_solid(v)
 }
 
 /// Moves by its speed, and slides along walls. Answers the way out of the wall it met.
 priv fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
-    let touch = land.grid.move_body(land.palette, BODY, mut p.at, p.speed.scale(DT))
+    let touch = land.terrain.move_body(BODY, mut p.at, p.speed.scale(DT))
     if touch.is_ceiling { p.speed.y = p.speed.y.min(0.0) }
     let .Some(n) = touch.wall else { return .None }
     let into = p.speed.x * n.x + p.speed.z * n.z
@@ -243,7 +240,7 @@ priv fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
         p.speed.z -= n.z * into
         // A wall that is only brushed costs nothing.
         let left = p.pace()
-        if left > pace * 0.75 && left > 0.1 { p.set_flat(flat(p.speed).scale(pace / left)) }
+        if left > pace * 0.75 && left > 0.1 { p.set_flat(bve.motion.flat(p.speed).scale(pace / left)) }
     }
     .Some(n)
 }
@@ -273,8 +270,8 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
         // A fall that is tucked becomes speed: along the slope, or ahead.
         let pace = p.pace()
         let downhill = math.Vec3.new(-p.normal.x, 0.0, -p.normal.z)
-        let ahead = if pace > 1.0 { flat(p.speed).scale(1.0 / pace) } else { way_of(p.yaw) }
-        p.set_flat(flat(p.speed).add(ahead.scale(fell * t.dive_keep * 0.6)).add(downhill.scale(fell * t.dive_keep)))
+        let ahead = if pace > 1.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }
+        p.set_flat(bve.motion.flat(p.speed).add(ahead.scale(fell * t.dive_keep * 0.6)).add(downhill.scale(fell * t.dive_keep)))
         p.enter(.Roll)
         p.earn(.Roll, 0.08)
         return
@@ -285,7 +282,7 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
 
 priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let most = t.run + t.run_flow * p.flow
-    let v = flat(p.speed)
+    let v = bve.motion.flat(p.speed)
     let pace = p.pace()
     let want = w.way.length()
     if want > 0.05 {
@@ -300,12 +297,12 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             p.set_flat(v.add(way.scale(t.run_push * 1.7 * DT)))
         } else {
             let turn = t.turn_slow.lerp(t.turn_fast, (pace / 20.0).min(1.0))
-            let turned = steered(v, way, turn * DT)
+            let turned = bve.motion.steered(v, way, turn * DT)
             let to = most * want.min(1.0)
             let next = if pace > to { (pace - t.run_fade * DT * if pace > most { 1.0 } else { 6.0 }).max(to) } else { (pace + t.run_push * DT).min(to) }
             p.set_flat(if pace > 0.2 { turned.scale(next / pace) } else { way.scale(next) })
         }
-        p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(if along < -0.35 { way } else { p.speed }), 16.0 * DT)
+        p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if along < -0.35 { way } else { p.speed }), 16.0 * DT)
     } else if pace > 0.0 {
         let stop = if pace > most { t.run_stop * 0.35 } else { t.run_stop }
         p.set_flat(v.scale((pace - stop * DT).max(0.0) / pace))
@@ -346,7 +343,7 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 priv fn Panda.tuck(mut p: Panda, t: Tuning) {
     let pace = p.pace()
     if pace < t.roll_start {
-        p.set_flat((if pace > 2.0 { flat(p.speed).scale(1.0 / pace) } else { way_of(p.yaw) }).scale(t.roll_start))
+        p.set_flat((if pace > 2.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }).scale(t.roll_start))
     }
     p.is_tucked = true
     p.events.push(.Tuck)
@@ -355,7 +352,7 @@ priv fn Panda.tuck(mut p: Panda, t: Tuning) {
 
 priv fn Panda.board(mut p: Panda, w: Wish, t: Tuning) {
     let pace = p.pace()
-    let way = if pace > 2.0 { flat(p.speed).scale(1.0 / pace) } else { way_of(p.yaw) }
+    let way = if pace > 2.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }
     p.set_flat(way.scale(pace.max(t.surf_start)))
     p.is_tucked = false
     p.events.push(.Board)
@@ -367,9 +364,9 @@ priv fn Panda.board(mut p: Panda, w: Wish, t: Tuning) {
 priv fn Panda.plant(mut p: Panda, w: Wish, land: Land, t: Tuning, is_stride: bool) {
     p.since_stick = 9.0
     let pace = p.pace()
-    let way = if pace > 1.0 { flat(p.speed).scale(1.0 / pace) } else { if w.way.length() > 0.1 { w.way.normalize_or_zero() } else { way_of(p.yaw) } }
+    let way = if pace > 1.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { if w.way.length() > 0.1 { w.way.normalize_or_zero() } else { bve.motion.way_of(p.yaw) } }
     let to = p.at.add(way.scale(1.1 + pace * 0.05))
-    let y = if land.grid.ground(land.palette, to, 1.2, 1.5) is .Some(g) { g.y } else { p.at.y }
+    let y = if land.terrain.ground(to, 1.2, 1.5) is .Some(g) { g.y } else { p.at.y }
     p.vault = Vault { plant: math.Vec3.new(to.x, y, to.z), speed: pace + if is_stride { t.stride_speed } else { 0.0 }, from: p.at.y, is_high: p.mode is .Roll, is_stride }
     p.set_flat(way.scale(pace))
     p.is_tucked = false
@@ -390,14 +387,14 @@ priv fn Panda.bend(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.events.push(.Snap)
     }
     // The stick can be leaned another way while it bends.
-    p.set_flat(steered(p.speed, w.way, 5.5 * DT))
-    p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(p.speed), 14.0 * DT)
+    p.set_flat(bve.motion.steered(p.speed, w.way, 5.5 * DT))
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 14.0 * DT)
     p.speed.y = 0.0
     let wall = p.go(land)
     // Up the arc of the stick.
     let y = p.vault.from + 2.3 * (u * 1.5707964).sin()
     let up = (y - p.at.y).clamp(0.0, 0.3)
-    if up > 0.0 { let _ = land.grid.move_body(land.palette, BODY, mut p.at, math.Vec3.new(0.0, up, 0.0)) }
+    if up > 0.0 { let _ = land.terrain.move_body(BODY, mut p.at, math.Vec3.new(0.0, up, 0.0)) }
     if wall is .Some(_) && u > 0.3 {
         p.launch(w, t, 1.0)
         return
@@ -408,7 +405,7 @@ priv fn Panda.bend(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// The stick gives back what it took.
 priv fn Panda.launch(mut p: Panda, w: Wish, t: Tuning, u: f32) {
     let is_snap = u >= t.snap_from && u <= t.snap_to
-    let way = if p.pace() > 0.5 { flat(p.speed).normalize_or_zero() } else { way_of(p.yaw) }
+    let way = if p.pace() > 0.5 { bve.motion.flat(p.speed).normalize_or_zero() } else { bve.motion.way_of(p.yaw) }
     let pace = p.vault.speed.max(if p.vault.speed > 2.0 || w.way.length() > 0.3 { t.vault_least } else { 2.0 })
     let late = ((u - t.snap_to) / (1.0 - t.snap_to)).clamp(0.0, 1.0)
     p.set_flat(way.scale(if is_snap { pace + t.snap_speed } else { pace * (1.0 - late * 0.4) }))
@@ -421,18 +418,18 @@ priv fn Panda.launch(mut p: Panda, w: Wish, t: Tuning, u: f32) {
 
 priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     // Steering: up to running speed it is free, and beyond that only the way changes.
-    let v = flat(p.speed)
+    let v = bve.motion.flat(p.speed)
     let pace = p.pace()
     let want = w.way.length()
     if want > 0.05 {
         let next = v.add(w.way.scale(t.air_push * DT))
-        let far = flat_length(next)
+        let far = bve.motion.flat_length(next)
         let most = pace.max(t.run)
         p.set_flat(if far > most { next.scale(most / far) } else { next })
-        if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
+        if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
     }
     if p.since_jump < DT * 0.5 && p.since_down > t.coyote && p.copter_left > 0.0 && !p.is_tucked {
-        let is_near = land.grid.ground(land.palette, p.at, 0.3, (-p.speed.y * t.buffer).max(0.3)) is .Some(_)
+        let is_near = land.terrain.ground(p.at, 0.3, (-p.speed.y * t.buffer).max(0.3)) is .Some(_)
         if !is_near || p.speed.y > 0.0 {
             p.is_copter = true
             p.since_jump = 9.0
@@ -485,12 +482,12 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// The stick in the air: it takes a post, or else a wall, or else it only whirls.
 priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
     let from = p.middle()
-    let ahead = if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { if p.pace() > 1.0 { flat(p.speed).normalize_or_zero() } else { way_of(p.yaw) } }
+    let ahead = if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { if p.pace() > 1.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { bve.motion.way_of(p.yaw) } }
     let best: f32 = -1.0
     let found: Option<Post> = .None
     for q in land.posts {
-        let d = flat(q.at.sub(p.at))
-        let far = flat_length(d)
+        let d = bve.motion.flat(q.at.sub(p.at))
+        let far = bve.motion.flat_length(d)
         if far > t.sling_reach || from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
         // The nearest, and rather one ahead.
         let score = 1.5 - far / t.sling_reach + if far > 0.1 { d.dot(ahead) / far } else { 1.0 }
@@ -500,10 +497,10 @@ priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Opti
         }
     }
     if found is .Some(q) {
-        let out = flat(p.at.sub(q.at))
+        let out = bve.motion.flat(p.at.sub(q.at))
         let pace = p.pace().max(t.sling_least)
         let cross = out.x * p.speed.z - out.z * p.speed.x
-        p.hold = Hold { at: math.Vec3.new(q.at.x, from.y.clamp(q.low, q.high), q.at.z), speed: pace, radius: flat_length(out).max(0.8), side: if cross >= 0.0 { 1.0 } else { -1.0 }, who: q.who }
+        p.hold = Hold { at: math.Vec3.new(q.at.x, from.y.clamp(q.low, q.high), q.at.z), speed: pace, radius: bve.motion.flat_length(out).max(0.8), side: if cross >= 0.0 { 1.0 } else { -1.0 }, who: q.who }
         p.since_stick = 9.0
         p.is_tucked = false
         p.refresh(t)
@@ -512,9 +509,9 @@ priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Opti
         p.enter(.Sling)
         return
     }
-    for way in [ahead, flat(p.speed).normalize_or_zero(), if wall is .Some(n) { n.neg() } else { math.Vec3.ZERO }] {
+    for way in [ahead, bve.motion.flat(p.speed).normalize_or_zero(), if wall is .Some(n) { n.neg() } else { math.Vec3.ZERO }] {
         if way.length() < 0.5 { continue }
-        let .Some(h) = land.grid.cast(land.palette, from, way, t.spear_reach) else { continue }
+        let .Some(h) = land.terrain.cast(from, way, t.spear_reach) else { continue }
         if h.normal.y.abs() > 0.5 { continue }
         if h.normal.dot(p.last_wall) < 0.9 { p.climb = 1.0 }
         p.last_wall = h.normal
@@ -540,9 +537,9 @@ priv fn Panda.hang(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let h = p.hold
     let to = h.at.add(h.normal.scale(1.15)).sub(math.Vec3.new(0.0, 1.0, 0.0))
     let next = bve.motion.ease3(p.at, to, 22.0, DT)
-    let _ = land.grid.move_body(land.palette, BODY, mut p.at, next.sub(p.at))
+    let _ = land.terrain.move_body(BODY, mut p.at, next.sub(p.at))
     p.speed = math.Vec3.ZERO
-    p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(h.normal.neg()), 14.0 * DT)
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(h.normal.neg()), 14.0 * DT)
     if p.time > 0.4 { p.hold.speed = bve.motion.ease(h.speed, t.spear_least * 0.8, 1.5, DT) }
     if (w.stick && !w.jump_now) || p.time < 0.09 { return }
     let into = w.way.dot(h.normal)
@@ -556,7 +553,7 @@ priv fn Panda.hang(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         let way = along.add(h.normal.scale(if along.length() > 0.3 { 0.5 } else { 1.0 })).normalize_or_zero()
         p.set_flat(way.scale(h.speed * 1.06))
         p.speed.y = t.spear_up
-        p.yaw = yaw_of(way)
+        p.yaw = bve.motion.yaw_of(way)
     }
     p.since_jump = 9.0
     p.events.push(.Release { power: 0.6 })
@@ -569,18 +566,18 @@ priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     for q in land.posts { if q.who != bve.ecs.Entity.NONE && q.who == h.who { p.hold.at = math.Vec3.new(q.at.x, h.at.y, q.at.z) } }
     p.hold.speed = (h.speed + t.sling_gain * DT).min(t.most * 0.8)
     p.hold.radius = bve.motion.ease(h.radius, t.sling_radius, 13.0, DT)
-    let out = flat(p.at.sub(p.hold.at))
-    let way = if flat_length(out) > 0.05 { out.normalize_or_zero() } else { math.Vec3.X }
+    let out = bve.motion.flat(p.at.sub(p.hold.at))
+    let way = if bve.motion.flat_length(out) > 0.05 { out.normalize_or_zero() } else { math.Vec3.X }
     let angle = std.f32.atan2(way.z, way.x) + h.side * p.hold.speed / p.hold.radius * DT
     let (c, s) = (angle.cos(), angle.sin())
     let to = math.Vec3.new(p.hold.at.x + c * p.hold.radius, bve.motion.ease(p.at.y, p.hold.at.y - 0.8, 6.0, DT), p.hold.at.z + s * p.hold.radius)
-    let touch = land.grid.move_body(land.palette, BODY, mut p.at, to.sub(p.at))
+    let touch = land.terrain.move_body(BODY, mut p.at, to.sub(p.at))
     let along = math.Vec3.new(-s * h.side, 0.0, c * h.side)
     p.speed = along.scale(p.hold.speed)
-    p.yaw = yaw_of(along)
+    p.yaw = bve.motion.yaw_of(along)
     if (w.stick && !w.jump_now && touch.wall is .None && p.time < 2.6) || p.time < 0.07 { return }
     // It leaves toward where the player points, if that is nearly where it goes anyway.
-    if w.way.length() > 0.3 { p.set_flat(steered(p.speed, w.way, 0.6)) }
+    if w.way.length() > 0.3 { p.set_flat(bve.motion.steered(p.speed, w.way, 0.6)) }
     p.speed.y = t.sling_up
     p.since_jump = 9.0
     p.since_stick = 9.0
@@ -591,12 +588,12 @@ priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// Pulls along the slope, and steers without losing speed.
 priv fn Panda.glide(mut p: Panda, w: Wish, t: Tuning, slope: f32, fade: f32, turn: f32) {
     let steep = if p.slope.length() > 0.08 { p.slope } else { math.Vec2.ZERO }
-    let v = steered(p.speed, w.way, turn * DT * w.way.length().min(1.0))
+    let v = bve.motion.steered(p.speed, w.way, turn * DT * w.way.length().min(1.0))
     let next = v.sub(math.Vec3.new(steep.x, 0.0, steep.y).scale(slope * DT))
-    let pace = flat_length(next)
+    let pace = bve.motion.flat_length(next)
     if pace > 0.01 {
         p.set_flat(next.scale((pace - (fade + pace * pace * 0.0016) * DT).max(0.0) / pace))
-        p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(p.speed), 14.0 * DT)
+        p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 14.0 * DT)
     }
 }
 
@@ -632,8 +629,8 @@ priv fn Panda.roll(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 
 priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.is_down { p.glide(w, t, t.surf_slope, t.surf_fade, t.surf_turn) } else {
-        p.set_flat(steered(p.speed, w.way, t.surf_turn * 0.7 * DT))
-        p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(p.speed), 9.0 * DT)
+        p.set_flat(bve.motion.steered(p.speed, w.way, t.surf_turn * 0.7 * DT))
+        p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 9.0 * DT)
     }
     let was_down = p.is_down
     if !was_down { p.speed.y = (p.speed.y - (if p.speed.y > 0.0 && w.jump { t.rise } else { t.fall }) * DT * p.weight).max(-t.fall_most) } else { p.speed.y = 0.0 }
@@ -644,7 +641,7 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             p.speed.y = 0.0
             p.events.push(.Land { power: (fell / 30.0).clamp(0.0, 1.0) })
             // The slope takes part of the fall along.
-            p.set_flat(flat(p.speed).sub(math.Vec3.new(p.slope.x, 0.0, p.slope.y).scale(fell * 0.3)))
+            p.set_flat(bve.motion.flat(p.speed).sub(math.Vec3.new(p.slope.x, 0.0, p.slope.y).scale(fell * 0.3)))
         }
     } else if was_down {
         p.speed.y = p.lift.clamp(-12.0, 22.0)
@@ -672,39 +669,6 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
 }
 
-/// Where a pole is after so many blocks, and which way it goes there.
-pub fn Rail.at(r: Rail, far: f32) -> (math.Vec3, math.Vec3) {
-    let left = far
-    for i in 1..r.points.len() {
-        let d = r.points[i].sub(r.points[i - 1])
-        let n = d.length()
-        if left <= n || i == r.points.len() - 1 { return (r.points[i - 1].add(d.scale((left / n).clamp(0.0, 1.0))), d.scale(1.0 / n)) }
-        left -= n
-    }
-    (r.points[0], math.Vec3.X)
-}
-pub fn Rail.length(r: Rail) -> f32 {
-    let sum: f32 = 0.0
-    for i in 1..r.points.len() { sum += r.points[i].distance(r.points[i - 1]) }
-    sum
-}
-/// The nearest place on it: how far along, and how far away.
-pub fn Rail.nearest(r: Rail, q: math.Vec3) -> (f32, f32) {
-    let (best, far, sum): (f32, f32, f32) = (9999.0, 0.0, 0.0)
-    for i in 1..r.points.len() {
-        let (a, d) = (r.points[i - 1], r.points[i].sub(r.points[i - 1]))
-        let n = d.length()
-        let along = (q.sub(a).dot(d) / n).clamp(0.0, n)
-        let away = a.add(d.scale(along / n)).distance(q)
-        if away < best {
-            best = away
-            far = sum + along
-        }
-        sum += n
-    }
-    (far, best)
-}
-
 /// Lands on a pole that is under the feet.
 priv fn Panda.try_rail(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.rail_wait > 0.0 || p.speed.y > 1.0 || p.is_down { return }
@@ -713,7 +677,7 @@ priv fn Panda.try_rail(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         if away > 1.2 + p.speed.length() * DT { continue }
         let (_, along) = land.rails[i].at(far)
         let v = p.speed.dot(along)
-        let side: f32 = if v.abs() > 0.5 { if v > 0.0 { 1.0 } else { -1.0 } } else { if way_of(p.yaw).dot(along) >= 0.0 { 1.0 } else { -1.0 } }
+        let side: f32 = if v.abs() > 0.5 { if v > 0.0 { 1.0 } else { -1.0 } } else { if bve.motion.way_of(p.yaw).dot(along) >= 0.0 { 1.0 } else { -1.0 } }
         p.slide = Slide { rail: i, far, side }
         p.hold.speed = p.pace().max(t.rail_least)
         p.is_tucked = false
@@ -734,7 +698,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let (at, along) = land.rails[s.rail].at(far)
     p.at = at.add(math.Vec3.new(0.0, 0.12, 0.0))
     p.speed = along.scale(s.side * p.hold.speed)
-    p.yaw = bve.motion.turn_toward(p.yaw, yaw_of(p.speed), 16.0 * DT)
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 16.0 * DT)
     p.idle = 0.0
     p.flow = (p.flow + 0.1 * DT).min(1.0)
     let is_over = far <= 0.0 || far >= land.rails[s.rail].length()
@@ -742,7 +706,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.rail_wait = 0.3
         p.since_jump = 9.0
         p.speed.y = if is_over { p.speed.y.max(6.0) } else if w.tuck_now { 0.0 } else { t.jump + p.speed.y.max(0.0) * 0.3 }
-        if w.way.length() > 0.3 { p.set_flat(steered(p.speed, w.way, 0.7)) }
+        if w.way.length() > 0.3 { p.set_flat(bve.motion.steered(p.speed, w.way, 0.7)) }
         p.events.push(.Jump)
         p.enter(.Air)
     }
@@ -750,7 +714,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 
 /// Thrown by an enemy.
 pub fn Panda.knock(mut p: Panda, away: math.Vec3) {
-    p.set_flat(flat(away).normalize_or_zero().scale(9.0))
+    p.set_flat(bve.motion.flat(away).normalize_or_zero().scale(9.0))
     p.speed.y = 10.0
     p.flow *= 0.3
     p.chain = 0
@@ -773,7 +737,7 @@ pub fn Panda.bounce(mut p: Panda, up: f32, t: Tuning) {
 /// Gives it at least so much speed, the way it wants to go.
 pub fn Panda.fling(mut p: Panda, way: math.Vec3, least: f32) {
     let pace = p.pace().max(least)
-    let to = if way.length() > 0.3 { way.normalize_or_zero() } else { flat(p.speed).normalize_or_zero() }
+    let to = if way.length() > 0.3 { way.normalize_or_zero() } else { bve.motion.flat(p.speed).normalize_or_zero() }
     if to.length() > 0.5 && (way.length() > 0.3 || p.pace() > 2.0) { p.set_flat(to.scale(pace)) }
 }
 

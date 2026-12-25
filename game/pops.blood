@@ -46,7 +46,7 @@ fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32
     for f in p.flights {
         let .Some(q) = camera.project(f.from, w, h) else { continue }
         let u = f.time / FLIGHT
-        let e = smooth(u)
+        let e = bve.motion.smooth(u)
         let (tx, ty) = if f.is_shard { (17.0 * k, (19.0 + SHARDS_AT) * k) } else { (16.0 * k, 16.0 * k) }
         // Not straight: that would be dull.
         let (x, y) = (q.x.clamp(0.0, w).lerp(tx, e) + (u * 3.1415927).sin() * 40.0 * k, q.y.clamp(0.0, h).lerp(ty, e) + (u * 3.1415927).sin() * 26.0 * k)

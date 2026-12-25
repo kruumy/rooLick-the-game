@@ -12,7 +12,7 @@ fn side_of(around: f32) -> u64 { ((((around + THIRD * 0.5) / 6.2831855) % 1.0 + 
 
 /// Where the dough is, so far around and so far up from 0 to 1, and which way is in.
 pub fn Emperor.lining(e: Emperor, around: f32, up: f32) -> (math.Vec3, math.Vec3) {
-    let out = way_of(around)
+    let out = bve.motion.way_of(around)
     let loose = e.pins[side_of(around)].loose
     let shut = 1.15 + 0.3 * e.close
     let bend = 0.9 + 1.05 * e.close
@@ -38,11 +38,12 @@ pub fn strays() -> Vec<Feature> {
     all
 }
 
-fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, cube: bve.render.Mesh, panda: math.Vec3) {
+fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, panda: math.Vec3) {
     let eye = s.camera.eye
     let pull = if e.act is .Strain { 0.5 + 0.5 * (s.time * 8.0).sin() } else { 0.0 }
     let is_there = e.flat > 0.05 || e.rise > 0.0 || e.act is .Fall | .Dazed | .Swell | .Gone
     if is_there {
+        let (fold, dip) = (s.outline(), s.outline())
         for j in 0..PLEATS {
             let around = (j.to_f32() + 0.5) / PLEATS.to_f32() * 6.2831855
             let is_fold = j % 2 == 0
@@ -58,9 +59,9 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, 
                 // Whoever looks from behind sees through it.
                 let is_seen = eye.sub(middle).dot(inward) > 0.3
                 if is_seen {
-                    let wide = flat_length(middle.sub(e.middle)) * 3.1415927 / PLEATS.to_f32()
+                    let wide = bve.motion.flat_length(middle.sub(e.middle)) * 3.1415927 / PLEATS.to_f32()
                     let shade = if is_fold { 1.0 } else { 0.86 } - u * 0.1
-                    draw_plank(mut s, cube, a, b.add(b.sub(a).scale(0.06)), way_of(around + 1.5707964), wide * 1.12 + 0.05, 0.3, bve.render.Paint { outline: if is_fold { 15.0 } else { 15.5 }, tint: math.Vec4 { x: 0.96 * shade, y: 0.86 * shade, z: 0.70 * shade, w: 1.0 }, glow: 0.1 + 0.05 * u })
+                    s.plank(a, b.add(b.sub(a).scale(0.06)), bve.motion.way_of(around + 1.5707964), wide * 1.12 + 0.05, 0.3, bve.render.Paint { outline: if is_fold { fold } else { dip }, tint: math.Vec4 { x: 0.96 * shade, y: 0.86 * shade, z: 0.70 * shade, w: 1.0 }, glow: 0.1 + 0.05 * u })
                 }
                 from = to
                 in_from = inward
@@ -68,10 +69,11 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, 
         }
     }
     if e.rise > 0.6 {
+        let line = s.outline()
         for f in e.strays {
             let (at, inward) = e.lining(f.at.x, f.at.y)
             if eye.sub(at).dot(inward) < 0.5 || (!(f.organ is .Eye) && e.pins[side_of(f.at.x)].loose > 0.3) { continue }
-            draw_organ(mut s, r, f.organ, at.add(inward.scale(0.9)), facing(inward, f.tilt), f.size * BULK * (e.rise - 0.6) * 2.5, if e.act is .Hurt { f.lid.min(0.25) } else { f.lid }, panda, bve.render.Paint { outline: 16.0 })
+            draw_organ(mut s, r, f.organ, at.add(inward.scale(0.9)), facing(inward, f.tilt), f.size * BULK * (e.rise - 0.6) * 2.5, if e.act is .Hurt { f.lid.min(0.25) } else { f.lid }, panda, bve.render.Paint { outline: line })
         }
     }
     // What it bites with, from below.
@@ -87,21 +89,22 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, 
     for i in 0..3u64 {
         let q = e.pins[i]
         if e.act is .Unfold && !q.is_out && e.time < 2.45 + i.to_f32() * 0.28 { continue }
-        let out = flat(q.at.sub(e.middle)).normalize_or_zero()
+        let out = bve.motion.flat(q.at.sub(e.middle)).normalize_or_zero()
         let wild = q.pull * (s.time * 31.0).sin()
         let lean = out.scale(0.24).add(v(wild * 0.05, 0.0, (s.time * 27.0).cos() * q.pull * 0.05))
         // It comes from high up, and goes there too.
         let fall = if e.act is .Unfold { ((2.7 + i.to_f32() * 0.28 - e.time) / 0.25).clamp(0.0, 1.0) * 46.0 } else { 0.0 }
         let high = if q.is_out { RISE + q.time * 22.0 + q.time * q.time * 40.0 } else { q.pull * RISE + fall }
         let tip = q.at.add(v(0.0, high - 0.8, 0.0))
-        let paint = bve.render.Paint { outline: 17.0 + i.to_f32() * 0.2, tint: math.Vec4 { x: 1.0, y: 0.76, z: 0.24, w: if q.is_out { 0.0 } else { 0.55 * pull } }, glow: 0.35 * pull + q.pull * 0.2 }
+        let paint = bve.render.Paint { outline: s.outline(), tint: math.Vec4 { x: 1.0, y: 0.76, z: 0.24, w: if q.is_out { 0.0 } else { 0.55 * pull } }, glow: 0.35 * pull + q.pull * 0.2 }
         if high < 120.0 { draw_chop(mut s, r, tip, tip.add(v(lean.x, 1.0, lean.z).scale(40.0)), 0.27, paint, q.twist * WRING) }
         if fall > 0.0 { continue }
-        q.draw_knot(mut s, cube, lean, if q.is_out { (e.rise * 1.6).min(1.0) } else { 1.0 }, 0.10 + 0.12 * pull)
+        q.draw_knot(mut s, lean, if q.is_out { (e.rise * 1.6).min(1.0) } else { 1.0 }, 0.10 + 0.12 * pull)
         if q.is_out { continue }
         // Painted bands, which the dough lets go of one by one.
         let up = v(lean.x, 1.0, lean.z).normalize_or_zero()
-        for x in BANDS { draw_line(mut s, cube, tip.add(up.scale(x)), tip.add(up.scale(x + 0.26)), 0.40, bve.render.Paint { outline: 17.7, tint: math.Vec4 { x: 0.95, y: 0.70, z: 0.26, w: 1.0 } }) }
+        let line = s.outline()
+        for x in BANDS { s.line(tip.add(up.scale(x)), tip.add(up.scale(x + 0.26)), 0.40, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.95, y: 0.70, z: 0.26, w: 1.0 } }) }
     }
 }
 
@@ -116,15 +119,16 @@ priv const WRING: f32 = 5.0
 
 /// The dough is gathered around the stick as on top of a dumpling. Whoever whirls wrings it: it winds up, gets thin and long,
 /// and draws in all that lies around it. When the stick is out it springs back, and lies there open.
-priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, cube: bve.render.Mesh, lean: math.Vec3, size: f32, glow: f32) {
-    let spring = if q.is_out { settling(q.time) } else { 1.0 }
+priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, lean: math.Vec3, size: f32, glow: f32) {
+    let spring = if q.is_out { bve.motion.settling(q.time) } else { 1.0 }
     let open = if q.is_out { (q.time * 5.0).min(1.0) } else { 0.0 }
     let tight = q.pull * spring
-    let land = if q.is_out { 0.0 } else { settling(q.time * 1.2) * 0.5 }
+    let land = if q.is_out { 0.0 } else { bve.motion.settling(q.time * 1.2) * 0.5 }
     let high = (1.35 + 1.55 * tight).lerp(0.55 + 0.4 * tight, open) * (1.0 - land) * size
     let neck = (0.52f32).lerp(1.25, open) * size
     let foot = (3.3 - 0.9 * tight) * (1.0 + land * 0.4) * size
     let shiver = if q.is_out { 0.0 } else { ((q.pull - 0.55) * 0.12).max(0.0) * (s.time * 70.0).sin() }
+    let line = s.outline()
     for j in 0..CREASES {
         let is_fold = j % 2 == 0
         let (from, wide) = (math.Vec3.ZERO, 0.0f32)
@@ -143,7 +147,7 @@ priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, cube: bve.render.Mesh, le
                 // The more a pleat lies aslant, the less wide it is.
                 let side = around.sub(way.scale(around.dot(way))).normalize_or_zero()
                 let shade = if is_fold { 1.0 } else { 0.76 - 0.12 * tight.max(0.0) } * (0.92 + 0.08 * u)
-                draw_plank(mut s, cube, from, to.add(way.scale(0.05)), side, wide.max(far) * 3.1415927 / CREASES.to_f32() * side.dot(around) * 1.1 + 0.02, 0.09, bve.render.Paint { outline: 15.0, tint: math.Vec4 { x: 0.95 * shade, y: 0.84 * shade, z: 0.68 * shade, w: 1.0 }, glow })
+                s.plank(from, to.add(way.scale(0.05)), side, wide.max(far) * 3.1415927 / CREASES.to_f32() * side.dot(around) * 1.1 + 0.02, 0.09, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.95 * shade, y: 0.84 * shade, z: 0.68 * shade, w: 1.0 }, glow })
             }
             from = to
             wide = far
@@ -153,13 +157,13 @@ priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, cube: bve.render.Mesh, le
 
 /// Two rows of teeth in the ground. `up` is how far they are closed over what stood there.
 priv fn Emperor.draw_jaws(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, up: f32, much: f32) {
-    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
     let size = e.gape / 1.8 * 0.27 * FINE * much
     if size < 0.02 { return }
+    let line = s.outline()
     for half in [0.0f32, 3.1415927] {
         // Flat on the ground they look up; closed they stand, with their teeth together.
         let turn = math.Quat.from_rotation_y(half).mul(math.Quat.from_rotation_x(1.5707964 - up * 1.35))
         let at = e.to.add(v(0.0, 0.1 + up * 0.4 * e.gape, 0.0))
-        s.draw(r.bones[LIP].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, at), corner), bve.render.Paint { outline: 18.0 })
+        r.draw_part(mut s, LIP, math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, at), bve.render.Paint { outline: line })
     }
 }

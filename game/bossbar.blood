@@ -22,7 +22,7 @@ priv const HALF_LONG: f32 = 104.0
 priv const THICK: f32 = 25.0
 priv const COLUMN: f32 = 2.0
 
-pub fn Bar.step(mut b: Bar, e: Emperor, mut dice: Bits) {
+pub fn Bar.step(mut b: Bar, e: Emperor, mut dice: bve.motion.Bits) {
     let is_on = e.is_fighting() && !(e.act is .Wake && !(e.stage > 1) && e.time < 3.2 && b.is_in == 0.0)
     b.is_in = bve.motion.ease(b.is_in, if is_on && !(e.act is .Fed) { 1.0 } else { 0.0 }, 6.0, DT)
     b.bite = bve.motion.ease(b.bite, 0.0, 5.0, DT)

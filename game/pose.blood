@@ -69,7 +69,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     for e in p.events { a.react(e) }
 
     // What pushes it about, as it feels it: forward, up and to the right.
-    let ahead = way_of(p.yaw)
+    let ahead = bve.motion.way_of(p.yaw)
     let right = v(-ahead.z, 0.0, ahead.x)
     let push = p.speed.sub(a.speed_before).scale(1.0 / DT)
     a.speed_before = p.speed
@@ -206,7 +206,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             offset.y = hands.y - (p.at.y + 1.05)
         }
         .Sling => {
-            let out = flat(p.at.sub(p.hold.at)).normalize_or_zero()
+            let out = bve.motion.flat(p.at.sub(p.hold.at)).normalize_or_zero()
             stick = Stick { a: p.hold.at.sub(out.scale(0.2)), b: mid.add(v(0.0, 0.55, 0.0)).add(out.scale(0.1)), bend: ahead.scale(-0.35) }
             stick_rate = 80.0
             grips = [0.96, 0.84]
@@ -426,7 +426,6 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
 /// Draws the stick in pieces, each a little turned from the last.
 pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
     let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
-    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
     let from = stick.a
     for i in 0..n {
         let to = stick.point((i + 1).to_f32() / n.to_f32())
@@ -435,7 +434,7 @@ pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, pa
         if far > 0.001 {
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
             let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            s.draw(rig.bones[if i == n - 1 { 1u64 } else { 0 }].mesh, math.Transform.mul(place, corner), paint)
+            rig.draw_part(mut s, if i == n - 1 { 1u64 } else { 0 }, place, paint)
         }
         from = to
     }

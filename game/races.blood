@@ -107,13 +107,13 @@ pub fn Races.ghost(r: Races) -> Option<math.Vec3> {
 }
 
 fn Races.draw(r: Races, mut s: bve.render.Scene, rig: bve.motion.Rig, m: Models, clock: f32) {
-    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
     for i in 0..r.all.len() {
         if r.now is .Some(_) { continue }
         let at = r.all[i].flag
         if at.distance_sq(s.camera.eye) > 40000.0 { continue }
-        s.draw(rig.bones[m.flag].mesh, placed(at, 0.0, 0.16).mul(corner), bve.render.Paint { outline: 7.0 })
-        s.draw(rig.bones[m.cloth].mesh, placed(at.add(v(0.1, 1.6, 0.0)), (clock * 2.0).sin() * 0.5, 0.16).mul(corner), bve.render.Paint { outline: 7.0, glow: 0.15 })
+        let line = s.outline()
+        rig.draw_part(mut s, m.flag, bve.motion.placed(at, 0.0, 0.16), bve.render.Paint { outline: line })
+        rig.draw_part(mut s, m.cloth, bve.motion.placed(at.add(v(0.1, 1.6, 0.0)), (clock * 2.0).sin() * 0.5, 0.16), bve.render.Paint { outline: line, glow: 0.15 })
     }
     let .Some(i) = r.now else { return }
     let race = r.all[i]
@@ -121,7 +121,7 @@ fn Races.draw(r: Races, mut s: bve.render.Scene, rig: bve.motion.Rig, m: Models,
         let from = if k == 0 { race.flag } else { race.gates[k - 1] }
         // A ring stands across the way that leads through it.
         let to = if k + 1 < race.gates.len() { race.gates[k + 1] } else { race.gates[k] }
-        let way = flat(to.sub(from)).normalize_or_zero()
+        let way = bve.motion.flat(to.sub(from)).normalize_or_zero()
         let side = v(-way.z, 0.0, way.x)
         let is_next = k == r.next
         let color = if is_next { math.Vec4 { x: 1.0, y: 0.78, z: 0.25, w: 1.0 } } else { math.Vec4 { x: 0.6, y: 0.8, z: 0.9, w: 1.0 } }
@@ -129,8 +129,8 @@ fn Races.draw(r: Races, mut s: bve.render.Scene, rig: bve.motion.Rig, m: Models,
         for j in 0..n {
             let a = j.to_f32() / n.to_f32() * 6.2831855 + clock * if is_next { 1.2 } else { 0.3 }
             let at = race.gates[k].add(side.scale(a.cos() * RING * 0.92)).add(v(0.0, a.sin() * RING * 0.92, 0.0))
-            let turn = math.Quat.from_rotation_y(yaw_of(way)).mul(math.Quat.from_rotation_z(a))
-            s.draw(rig.bones[m.cube].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(0.12, 0.2, 0.1), turn, at), corner), bve.render.Paint { tint: color, glow: if is_next { 0.9 } else { 0.1 } })
+            let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(way)).mul(math.Quat.from_rotation_z(a))
+            s.block(at, v(0.12, 0.2, 0.1), bve.render.Paint { tint: color, glow: if is_next { 0.9 } else { 0.1 } }, turn)
         }
     }
 }

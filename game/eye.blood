@@ -1,100 +1,34 @@
-/// The camera. It stays behind the panda without being asked, and out of the way of whoever turns it.
+/// What the camera does for the panda: it stays behind it without being asked, and out of the way of whoever turns it.
 namespace rooLickthegame
 
-pub struct Eye {
-    pub yaw: f32 = 0.0
-    pub pitch: f32 = -0.32
-    priv far: f32 = 9.0
-    priv clear: f32 = 9.0
-    priv focus: math.Vec3 = math.Vec3.ZERO
-    priv angle: f32 = 1.0
-    priv since_look: f32 = 9.0
-    priv shake: f32 = 0.0
-    priv kick: bve.motion.Spring = bve.motion.Spring {}
-    priv clock: f32 = 0.0
-    priv is_new: bool = true
-    /// What the panda is after, or what is after the panda: the camera keeps it in view.
-    pub quarry: Option<math.Vec3> = .None
-    /// A camera that stands somewhere, for whoever looks at the world itself.
-    pub fixed: Option<bve.render.Camera> = .None
-    pub now: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
-    pub before: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
-}
-
-/// Shakes it, by up to 1.
-pub fn Eye.jolt(mut e: Eye, much: f32) { e.shake = (e.shake + much).min(1.0) }
-/// Pushes it nearer for a moment.
-pub fn Eye.punch(mut e: Eye, much: f32) { e.kick.speed += much }
-pub fn Eye.jump_to(mut e: Eye, yaw: f32) {
-    e.yaw = yaw
-    e.pitch = -0.32
-    e.is_new = true
-}
-
-/// Where it looks.
-priv fn Eye.way(e: Eye) -> math.Vec3 { way_of(e.yaw).scale(e.pitch.cos()).add(v(0.0, e.pitch.sin(), 0.0)) }
-/// How far it can stand back from the panda when it looks that way.
-priv fn Eye.room(e: Eye, way: math.Vec3, land: Land) -> f32 {
-    let room = e.far
-    for (dx, dy) in [(0.0f32, 0.0f32), (0.35, 0.0), (-0.35, 0.0), (0.0, 0.35)] {
-        let side = way_of(e.yaw + 1.5707964).scale(dx).add(v(0.0, dy, 0.0))
-        if land.grid.cast(land.palette, e.focus.add(side), way.neg(), e.far + 0.4) is .Some(h) { room = room.min((h.far - 0.35).max(1.2)) }
-    }
-    room
-}
-
-/// `turn` and `tilt` are what the player asks of it, up to 1 each on a pad.
-pub fn Eye.step(mut e: Eye, p: Panda, turn: f32, tilt: f32, does_center: bool, land: Land) {
-    e.clock += DT
+/// `turn` and `tilt` are what the player asks of it, up to 1 each on a pad. The quarry is what the panda is after, or what is
+/// after the panda: the camera keeps it in view.
+pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn: f32, tilt: f32, does_center: bool, land: Land) {
     let pace = p.pace()
-    e.since_look = if turn.abs() + tilt.abs() > 0.02 { 0.0 } else { e.since_look + DT }
-    e.yaw -= turn * 3.1 * DT
-    e.pitch = (e.pitch + tilt * 2.1 * DT).clamp(-1.35, 0.75)
-    let ahead = if e.quarry is .Some(q) { yaw_of(q.sub(p.at)) } else { p.yaw }
+    e.turn(turn, tilt, DT)
+    let ahead = if quarry is .Some(q) { bve.motion.yaw_of(q.sub(p.at)) } else { p.yaw }
     if does_center {
         e.yaw = bve.motion.ease_angle(e.yaw, ahead, 14.0, DT)
         e.pitch = bve.motion.ease(e.pitch, -0.3, 10.0, DT)
     }
     // Behind it: slowly at first, and not at all when it runs at the camera or whirls.
-    if e.quarry is .Some(q) {
-        let much = (e.since_look * 1.5).min(1.0) * (flat_length(q.sub(p.at)) / 8.0).min(1.0)
+    if quarry is .Some(q) {
+        let much = (e.since_look * 1.5).min(1.0) * (bve.motion.flat_length(q.sub(p.at)) / 8.0).min(1.0)
         e.yaw = bve.motion.ease_angle(e.yaw, ahead, 2.6 * much, DT)
         // Whatever is high up is looked up at.
         e.pitch = bve.motion.ease(e.pitch, -0.2 + ((q.y - p.at.y) * 0.03).clamp(-0.2, 0.2), 1.5 * much, DT)
-    } else if e.since_look > 0.7 && pace > 5.0 && !(p.mode is .Sling) && !(p.mode is .Spear) {
-        let off = bve.motion.wrapped(yaw_of(p.speed) - e.yaw)
+    } else if e.since_look > 0.7 && pace > 5.0 && !(p.mode is .Sling | .Spear) {
+        let off = bve.motion.wrapped(bve.motion.yaw_of(p.speed) - e.yaw)
         let much = ((e.since_look - 0.7) * 0.8).min(1.0) * (pace / 16.0).min(1.2)
         if off.abs() < 2.4 { e.yaw += off.sin() * much * 1.5 * DT }
         let to = -0.30 + if p.is_down { -(p.slope.x * p.speed.x + p.slope.y * p.speed.z) / pace * -0.45 } else { (p.speed.y * 0.012).clamp(-0.35, 0.0) }
         e.pitch = bve.motion.ease(e.pitch, to.clamp(-0.75, 0.05), 1.4 * much, DT)
     }
-    let to = p.middle().add(v(0.0, 0.55, 0.0)).add(flat(p.speed).scale(0.07))
-    if e.is_new { e.focus = to }
-    e.focus.x = bve.motion.ease(e.focus.x, to.x, 13.0, DT)
-    e.focus.z = bve.motion.ease(e.focus.z, to.z, 13.0, DT)
+    e.far = bve.motion.ease(e.far, 8.2 + pace * 0.13 + p.flow * 0.8 + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
+    e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013, 4.0, DT)
+    let to = p.middle().add(v(0.0, 0.55, 0.0)).add(bve.motion.flat(p.speed).scale(0.07))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
     let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
-    e.focus.y = bve.motion.ease(e.focus.y, to.y, rate, DT)
-    e.far = bve.motion.ease(e.far, 8.2 + pace * 0.13 + p.flow * 0.8 + if e.quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
-    e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013, 4.0, DT)
-    e.kick.step(0.0, 3.0, 0.5, DT)
-    let way = e.way()
-    // What is in between pushes it nearer at once, and lets it out again slowly.
-    let room = e.room(way, land)
-    e.clear = if room < e.clear { bve.motion.ease(e.clear, room, 26.0, DT) } else { bve.motion.ease(e.clear, room, 3.0, DT) }
-    if e.is_new { e.clear = room }
-    e.shake = (e.shake - DT * 2.2).max(0.0)
-    let much = e.shake * e.shake
-    let jitter = v((e.clock * 71.0).sin(), (e.clock * 83.0).sin(), (e.clock * 67.0).sin()).scale(much * 0.35)
-    e.before = e.now
-    e.now = bve.render.Camera { eye: e.focus.sub(way.scale(e.clear - e.kick.at)).add(jitter), way, angle: e.angle }
-    if e.is_new { e.before = e.now }
-    e.is_new = false
-}
-
-pub fn Eye.camera(e: Eye, between: f32) -> bve.render.Camera {
-    if e.fixed is .Some(c) { return c }
-    let (a, b) = (e.before, e.now)
-    bve.render.Camera { eye: a.eye.lerp(b.eye, between), way: a.way.lerp(b.way, between).normalize_or_zero(), angle: a.angle.lerp(b.angle, between) }
+    e.step(to, v(13.0, rate, 13.0), land.terrain, DT)
 }

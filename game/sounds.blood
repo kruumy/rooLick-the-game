@@ -1,4 +1,4 @@
-/// All that is to be heard. Every sound is made here, from sines and noise, when the game starts.
+/// All that is to be heard. Every sound is made when the game starts, from sines and noise.
 namespace rooLickthegame
 
 priv const TAU: f32 = 6.2831855
@@ -9,168 +9,94 @@ pub struct Sounds {
     /// Those that go on all the time, and are only made louder: wind, copter, rail, slide, and a stick that is wound out.
     loops: Vec<bve.sound.Voice> = []
     levels: [f32; 5] = [0.0; 5]
-    /// How loud the player wants the music, and all else.
-    music_gain: f32 = 1.0, sound_gain: f32 = 1.0
     /// The next leaf sounds higher, if it comes soon.
     note: u64 = 0, note_left: f32 = 0.0, count: u64 = 0
     // Music.
     beat: u64 = 0, beat_left: f32 = 1.0, tune_at: i32 = 4, heat: f32 = 0.0
 }
 
-priv fn make(long: f32, f: (f32, f32) -> f32) -> Vec<f32> {
-    let n = (long * 48000.0).to_u64()
-    let out: Vec<f32> = Vec.with_capacity(n)
-    for i in 0..n {
-        let t = i.to_f32() / 48000.0
-        // Neither begin nor end with a click.
-        out.push((f(t, hiss(i.to_u32())) * (t * 900.0).min(1.0) * ((long - t) * 300.0).min(1.0)).clamp(-1.0, 1.0))
-    }
-    out
-}
-@overflow(wrap) priv fn hiss(i: u32) -> f32 {
-    let x = i * 0x9E3779B1
-    x = (x ^ (x >> 15)) * 0x85EBCA6B
-    x = (x ^ (x >> 13)) * 0xC2B2AE35
-    ((x ^ (x >> 16)) >> 8).to_f32() / 8388608.0 - 1.0
-}
-priv fn fade(t: f32, rate: f32) -> f32 { (-t * rate).exp() }
-priv fn sine(t: f32, hz: f32) -> f32 { (t * hz * TAU).sin() }
-/// A tone that slides: its phase, and not only its pitch.
-priv fn slide(t: f32, from: f32, to: f32, long: f32) -> f32 { (TAU * (from * t + (to - from) * t * t * 0.5 / long)).sin() }
-/// Takes the high part away.
-priv fn dull(move s: Vec<f32>, much: f32) -> Vec<f32> {
-    let low: f32 = 0.0
-    for x in mut s {
-        low += (x - low) * much
-        x = low
-    }
-    s
-}
-/// Takes the low part away.
-priv fn thin(move s: Vec<f32>, much: f32) -> Vec<f32> {
-    let low: f32 = 0.0
-    for x in mut s {
-        low += (x - low) * much
-        x -= low
-    }
-    s
-}
-priv fn sum(move a: Vec<f32>, b: [f32], much: f32) -> Vec<f32> {
-    for i in 0..std.num.min(a.len(), b.len()) { a[i] = (a[i] + b[i] * much).clamp(-1.0, 1.0) }
-    a
-}
-/// Makes the end run into the beginning.
-priv fn looped(move s: Vec<f32>) -> Vec<f32> {
-    let n = s.len() / 4
-    let m = s.len() - n
-    for i in 0..n {
-        let u = i.to_f32() / n.to_f32()
-        s[i] = s[i] * u + s[m + i] * (1.0 - u)
-    }
-    s.truncate(m)
-    s
-}
-priv fn bell(t: f32, hz: f32, rate: f32) -> f32 { sine(t, hz) * fade(t, rate) * 0.6 + sine(t, hz * 2.76) * fade(t, rate * 2.2) * 0.25 + sine(t, hz * 5.4) * fade(t, rate * 5.0) * 0.12 }
-priv fn knock(t: f32, hz: f32) -> f32 { sine(t, hz) * fade(t, 38.0) * 0.7 + sine(t, hz * 2.4) * fade(t, 60.0) * 0.4 }
-
 priv fn Sounds.keep(mut s: Sounds, mut m: bve.sound.Mixer, name: str, move samples: Vec<f32>) { s.one.insert(name.clone(), m.add(move samples)) }
 
 pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.is_ready = true
-    for hz in [118.0f32, 104.0, 131.0] { s.step.push(m.add(dull(make(0.09, |t: f32, n: f32| -> f32 { sine(t, hz) * fade(t, 55.0) * 0.8 + n * fade(t, 90.0) * 0.7 }), 0.35))) }
-    s.keep(mut m, "jump", make(0.17, |t: f32, n: f32| -> f32 { slide(t, 300.0, 720.0, 0.17) * fade(t, 13.0) * 0.55 + n * fade(t, 60.0) * 0.12 }))
-    s.keep(mut m, "land", dull(make(0.24, |t: f32, n: f32| -> f32 { slide(t, 120.0, 55.0, 0.24) * fade(t, 16.0) * 0.9 + n * fade(t, 30.0) * 0.55 }), 0.3))
-    s.keep(mut m, "plant", make(0.2, |t: f32, n: f32| -> f32 { knock(t, 420.0) + n * fade(t, 160.0) * 0.4 }))
-    s.keep(mut m, "stride", make(0.35, |t: f32, n: f32| -> f32 { knock(t, 520.0) + bell(t, 784.0, 9.0) * 0.7 + n * fade(t, 160.0) * 0.3 }))
-    s.keep(mut m, "snap", make(0.4, |t: f32, _n: f32| -> f32 { bell(t, 1568.0, 11.0) * 0.6 + bell(t, 2349.0, 14.0) * 0.4 }))
+    for hz in [118.0f32, 104.0, 131.0] { s.step.push(m.add(bve.sound.dull(bve.sound.make(0.09, |t: f32, n: f32| -> f32 { bve.sound.sine(t, hz) * bve.sound.fade(t, 55.0) * 0.8 + n * bve.sound.fade(t, 90.0) * 0.7 }), 0.35))) }
+    s.keep(mut m, "jump", bve.sound.make(0.17, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 300.0, 720.0, 0.17) * bve.sound.fade(t, 13.0) * 0.55 + n * bve.sound.fade(t, 60.0) * 0.12 }))
+    s.keep(mut m, "land", bve.sound.dull(bve.sound.make(0.24, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 120.0, 55.0, 0.24) * bve.sound.fade(t, 16.0) * 0.9 + n * bve.sound.fade(t, 30.0) * 0.55 }), 0.3))
+    s.keep(mut m, "plant", bve.sound.make(0.2, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 420.0) + n * bve.sound.fade(t, 160.0) * 0.4 }))
+    s.keep(mut m, "stride", bve.sound.make(0.35, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 520.0) + bve.sound.bell(t, 784.0, 9.0) * 0.7 + n * bve.sound.fade(t, 160.0) * 0.3 }))
+    s.keep(mut m, "snap", bve.sound.make(0.4, |t: f32, _n: f32| -> f32 { bve.sound.bell(t, 1568.0, 11.0) * 0.6 + bve.sound.bell(t, 2349.0, 14.0) * 0.4 }))
     // The spring of the bamboo.
-    s.keep(mut m, "launch", make(0.5, |t: f32, n: f32| -> f32 { (TAU * (190.0 * t + 340.0 * t * t) + 3.4 * (TAU * 17.0 * t).sin() * fade(t, 5.0)).sin() * fade(t, 6.5) * 0.6 + n * fade(t, 26.0) * 0.16 }))
-    s.keep(mut m, "whoosh", dull(make(0.36, |t: f32, n: f32| -> f32 { n * (0.5 - 0.5 * (t / 0.36 * TAU).cos()) * 0.8 }), 0.16))
-    s.keep(mut m, "hook", make(0.22, |t: f32, _n: f32| -> f32 { knock(t, 640.0) * 0.8 + slide(t, 400.0, 900.0, 0.22) * fade(t, 18.0) * 0.3 }))
-    s.keep(mut m, "spear", make(0.35, |t: f32, n: f32| -> f32 { slide(t, 210.0, 90.0, 0.3) * fade(t, 15.0) * 0.8 + n * fade(t, 55.0) * 0.6 + sine(t, 61.0) * (TAU * 24.0 * t).sin() * fade(t, 8.0) * 0.4 }))
-    s.keep(mut m, "tuck", make(0.16, |t: f32, _n: f32| -> f32 { slide(t, 620.0, 260.0, 0.16) * fade(t, 14.0) * 0.45 }))
-    s.keep(mut m, "board", make(0.28, |t: f32, n: f32| -> f32 { knock(t, 300.0) + n * fade(t, 18.0) * 0.25 + slide(t, 260.0, 520.0, 0.28) * fade(t, 12.0) * 0.3 }))
-    s.keep(mut m, "skid", dull(make(0.24, |t: f32, n: f32| -> f32 { n * fade(t, 9.0) * (0.6 + 0.4 * sine(t, 46.0)) * 0.6 }), 0.4))
-    s.keep(mut m, "leaf", make(0.7, |t: f32, n: f32| -> f32 { bell(t, 523.25, 7.0) * 0.75 + n * fade(t, 220.0) * 0.12 }))
-    s.keep(mut m, "burst", sum(make(0.45, |t: f32, n: f32| -> f32 { slide(t, 460.0, 60.0, 0.2) * fade(t, 17.0) * 0.9 + n * fade(t, 32.0) * 0.7 }), dull(make(0.45, |t: f32, n: f32| -> f32 { n * fade(t, 7.0) }), 0.5), 0.35))
-    s.keep(mut m, "squeal", make(0.3, |t: f32, _n: f32| -> f32 { (TAU * (880.0 * t + 1100.0 * t * t) + 4.0 * (TAU * 19.0 * t).sin()).sin() * (t / 0.3 * 3.1415927).sin() * 0.4 }))
-    s.keep(mut m, "charge", make(0.6, |t: f32, _n: f32| -> f32 { (slide(t, 130.0, 240.0, 0.6) * 2.2).clamp(-0.6, 0.6) * (t / 0.6 * 3.1415927).sin() * 0.6 }))
-    s.keep(mut m, "puff", dull(make(0.4, |t: f32, n: f32| -> f32 { n * fade(t, 8.0) }), 0.45))
-    s.keep(mut m, "boom", make(0.9, |t: f32, n: f32| -> f32 { (TAU * (62.0 * t + 5.0 * (1.0 - fade(t, 18.0)))).sin() * fade(t, 4.6) * 0.95 + n * fade(t, 70.0) * 0.4 }))
-    s.keep(mut m, "cloud", make(0.4, |t: f32, n: f32| -> f32 { slide(t, 160.0, 420.0, 0.4) * (t / 0.4 * 3.1415927).sin() * 0.45 + n * fade(t, 14.0) * 0.08 }))
-    s.keep(mut m, "splash", thin(make(0.5, |t: f32, n: f32| -> f32 { n * fade(t, 8.0) * 0.6 }), 0.12))
-    s.keep(mut m, "lost", make(0.7, |t: f32, _n: f32| -> f32 { (TAU * (900.0 * t - 480.0 * t * t) + 2.0 * (TAU * 9.0 * t).sin()).sin() * fade(t, 2.5) * 0.35 }))
-    s.keep(mut m, "gate", make(0.6, |t: f32, _n: f32| -> f32 { bell(t, 987.77, 8.0) * 0.5 + if t > 0.07 { bell(t - 0.07, 1318.5, 7.0) * 0.6 } else { 0.0 } }))
-    s.keep(mut m, "shard", song([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0], 0.095, 2.0))
-    s.keep(mut m, "finish", song([783.99, 783.99, 1046.5, 1318.5, 1046.5, 1568.0], 0.12, 1.8))
-    s.keep(mut m, "off", song([392.0, 329.63, 261.63], 0.14, 0.9))
+    s.keep(mut m, "launch", bve.sound.make(0.5, |t: f32, n: f32| -> f32 { (TAU * (190.0 * t + 340.0 * t * t) + 3.4 * (TAU * 17.0 * t).sin() * bve.sound.fade(t, 5.0)).sin() * bve.sound.fade(t, 6.5) * 0.6 + n * bve.sound.fade(t, 26.0) * 0.16 }))
+    s.keep(mut m, "whoosh", bve.sound.dull(bve.sound.make(0.36, |t: f32, n: f32| -> f32 { n * (0.5 - 0.5 * (t / 0.36 * TAU).cos()) * 0.8 }), 0.16))
+    s.keep(mut m, "hook", bve.sound.make(0.22, |t: f32, _n: f32| -> f32 { bve.sound.knock(t, 640.0) * 0.8 + bve.sound.slide(t, 400.0, 900.0, 0.22) * bve.sound.fade(t, 18.0) * 0.3 }))
+    s.keep(mut m, "spear", bve.sound.make(0.35, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 210.0, 90.0, 0.3) * bve.sound.fade(t, 15.0) * 0.8 + n * bve.sound.fade(t, 55.0) * 0.6 + bve.sound.sine(t, 61.0) * (TAU * 24.0 * t).sin() * bve.sound.fade(t, 8.0) * 0.4 }))
+    s.keep(mut m, "tuck", bve.sound.make(0.16, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 620.0, 260.0, 0.16) * bve.sound.fade(t, 14.0) * 0.45 }))
+    s.keep(mut m, "board", bve.sound.make(0.28, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 300.0) + n * bve.sound.fade(t, 18.0) * 0.25 + bve.sound.slide(t, 260.0, 520.0, 0.28) * bve.sound.fade(t, 12.0) * 0.3 }))
+    s.keep(mut m, "skid", bve.sound.dull(bve.sound.make(0.24, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 9.0) * (0.6 + 0.4 * bve.sound.sine(t, 46.0)) * 0.6 }), 0.4))
+    s.keep(mut m, "leaf", bve.sound.make(0.7, |t: f32, n: f32| -> f32 { bve.sound.bell(t, 523.25, 7.0) * 0.75 + n * bve.sound.fade(t, 220.0) * 0.12 }))
+    s.keep(mut m, "burst", bve.sound.plus(bve.sound.make(0.45, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 460.0, 60.0, 0.2) * bve.sound.fade(t, 17.0) * 0.9 + n * bve.sound.fade(t, 32.0) * 0.7 }), bve.sound.dull(bve.sound.make(0.45, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 7.0) }), 0.5), 0.35))
+    s.keep(mut m, "squeal", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { (TAU * (880.0 * t + 1100.0 * t * t) + 4.0 * (TAU * 19.0 * t).sin()).sin() * (t / 0.3 * 3.1415927).sin() * 0.4 }))
+    s.keep(mut m, "charge", bve.sound.make(0.6, |t: f32, _n: f32| -> f32 { (bve.sound.slide(t, 130.0, 240.0, 0.6) * 2.2).clamp(-0.6, 0.6) * (t / 0.6 * 3.1415927).sin() * 0.6 }))
+    s.keep(mut m, "puff", bve.sound.dull(bve.sound.make(0.4, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 8.0) }), 0.45))
+    s.keep(mut m, "boom", bve.sound.make(0.9, |t: f32, n: f32| -> f32 { (TAU * (62.0 * t + 5.0 * (1.0 - bve.sound.fade(t, 18.0)))).sin() * bve.sound.fade(t, 4.6) * 0.95 + n * bve.sound.fade(t, 70.0) * 0.4 }))
+    s.keep(mut m, "cloud", bve.sound.make(0.4, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 160.0, 420.0, 0.4) * (t / 0.4 * 3.1415927).sin() * 0.45 + n * bve.sound.fade(t, 14.0) * 0.08 }))
+    s.keep(mut m, "splash", bve.sound.thin(bve.sound.make(0.5, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 8.0) * 0.6 }), 0.12))
+    s.keep(mut m, "lost", bve.sound.make(0.7, |t: f32, _n: f32| -> f32 { (TAU * (900.0 * t - 480.0 * t * t) + 2.0 * (TAU * 9.0 * t).sin()).sin() * bve.sound.fade(t, 2.5) * 0.35 }))
+    s.keep(mut m, "gate", bve.sound.make(0.6, |t: f32, _n: f32| -> f32 { bve.sound.bell(t, 987.77, 8.0) * 0.5 + if t > 0.07 { bve.sound.bell(t - 0.07, 1318.5, 7.0) * 0.6 } else { 0.0 } }))
+    s.keep(mut m, "shard", bve.sound.song([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0], 0.095, 2.0))
+    s.keep(mut m, "finish", bve.sound.song([783.99, 783.99, 1046.5, 1318.5, 1046.5, 1568.0], 0.12, 1.8))
+    s.keep(mut m, "off", bve.sound.song([392.0, 329.63, 261.63], 0.14, 0.9))
     // The Emperor.
-    s.keep(mut m, "roar", dull(make(2.1, |t: f32, n: f32| -> f32 { ((TAU * (62.0 * t - 7.0 * t * t) + 5.0 * sine(t, 23.0) + 2.5 * sine(t, 41.0)).sin() * 2.4 + n * 0.9 * (0.5 + 0.5 * sine(t, 31.0))).clamp(-1.0, 1.0) * (t * 6.0).min(1.0) * ((2.1 - t) * 1.1).min(1.0) }), 0.22))
-    s.keep(mut m, "growl", dull(make(1.3, |t: f32, _n: f32| -> f32 { ((TAU * 44.0 * t + 4.0 * sine(t, 13.0)).sin() * 2.0).clamp(-0.8, 0.8) * (t / 1.3 * 3.1415927).sin() }), 0.2))
-    s.keep(mut m, "breath", make(3.4, |t: f32, n: f32| -> f32 { (n * 0.5 + slide(t, 90.0, 260.0, 3.4) * 0.35 * (0.6 + 0.4 * sine(t, 15.0))) * (t * 0.8).min(1.0) * ((3.4 - t) * 5.0).min(1.0) }))
-    s.keep(mut m, "bite", make(0.4, |t: f32, n: f32| -> f32 { n * fade(t, 70.0) * 0.8 + knock(t, 210.0) + slide(t, 110.0, 38.0, 0.4) * fade(t, 9.0) * 0.9 }))
-    s.keep(mut m, "stab", make(0.5, |t: f32, n: f32| -> f32 { knock(t, 240.0) + n * fade(t, 45.0) * 0.6 + sine(t, 330.0) * sine(t, 27.0) * fade(t, 9.0) * 0.4 }))
-    s.keep(mut m, "crack", make(0.8, |t: f32, n: f32| -> f32 { n * (fade(t, 60.0) + if t > 0.07 { fade(t - 0.07, 40.0) } else { 0.0 } + if t > 0.18 { fade(t - 0.18, 14.0) * 0.6 } else { 0.0 }) * 0.8 + knock(t, 150.0) }))
-    s.keep(mut m, "creak", make(1.1, |t: f32, n: f32| -> f32 { ((TAU * (170.0 * t + 60.0 * t * t)).sin() * 3.0).clamp(-0.5, 0.5) * (sine(t, 19.0 + 30.0 * t).max(0.0)) * (t / 1.1 * 3.1415927).sin() + n * 0.03 }))
-    s.keep(mut m, "spat", make(0.35, |t: f32, n: f32| -> f32 { slide(t, 240.0, 90.0, 0.35) * (0.6 + 0.4 * sine(t, 38.0)) * fade(t, 9.0) * 0.8 + n * fade(t, 40.0) * 0.3 }))
-    s.keep(mut m, "doom", make(2.6, |t: f32, n: f32| -> f32 { ((TAU * (41.2 * t + 3.0 * (1.0 - fade(t, 9.0)))).sin() * 0.8 + sine(t, 43.7) * 0.4 + sine(t, 87.3) * 0.2) * fade(t, 1.5) + n * fade(t, 40.0) * 0.4 }))
-    s.keep(mut m, "clink", make(0.22, |t: f32, n: f32| -> f32 { sine(t, 2140.0) * fade(t, 24.0) * 0.4 + sine(t, 3390.0) * fade(t, 34.0) * 0.25 + n * fade(t, 240.0) * 0.3 }))
+    s.keep(mut m, "roar", bve.sound.dull(bve.sound.make(2.1, |t: f32, n: f32| -> f32 { ((TAU * (62.0 * t - 7.0 * t * t) + 5.0 * bve.sound.sine(t, 23.0) + 2.5 * bve.sound.sine(t, 41.0)).sin() * 2.4 + n * 0.9 * (0.5 + 0.5 * bve.sound.sine(t, 31.0))).clamp(-1.0, 1.0) * (t * 6.0).min(1.0) * ((2.1 - t) * 1.1).min(1.0) }), 0.22))
+    s.keep(mut m, "growl", bve.sound.dull(bve.sound.make(1.3, |t: f32, _n: f32| -> f32 { ((TAU * 44.0 * t + 4.0 * bve.sound.sine(t, 13.0)).sin() * 2.0).clamp(-0.8, 0.8) * (t / 1.3 * 3.1415927).sin() }), 0.2))
+    s.keep(mut m, "breath", bve.sound.make(3.4, |t: f32, n: f32| -> f32 { (n * 0.5 + bve.sound.slide(t, 90.0, 260.0, 3.4) * 0.35 * (0.6 + 0.4 * bve.sound.sine(t, 15.0))) * (t * 0.8).min(1.0) * ((3.4 - t) * 5.0).min(1.0) }))
+    s.keep(mut m, "bite", bve.sound.make(0.4, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 70.0) * 0.8 + bve.sound.knock(t, 210.0) + bve.sound.slide(t, 110.0, 38.0, 0.4) * bve.sound.fade(t, 9.0) * 0.9 }))
+    s.keep(mut m, "stab", bve.sound.make(0.5, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 240.0) + n * bve.sound.fade(t, 45.0) * 0.6 + bve.sound.sine(t, 330.0) * bve.sound.sine(t, 27.0) * bve.sound.fade(t, 9.0) * 0.4 }))
+    s.keep(mut m, "crack", bve.sound.make(0.8, |t: f32, n: f32| -> f32 { n * (bve.sound.fade(t, 60.0) + if t > 0.07 { bve.sound.fade(t - 0.07, 40.0) } else { 0.0 } + if t > 0.18 { bve.sound.fade(t - 0.18, 14.0) * 0.6 } else { 0.0 }) * 0.8 + bve.sound.knock(t, 150.0) }))
+    s.keep(mut m, "creak", bve.sound.make(1.1, |t: f32, n: f32| -> f32 { ((TAU * (170.0 * t + 60.0 * t * t)).sin() * 3.0).clamp(-0.5, 0.5) * (bve.sound.sine(t, 19.0 + 30.0 * t).max(0.0)) * (t / 1.1 * 3.1415927).sin() + n * 0.03 }))
+    s.keep(mut m, "spat", bve.sound.make(0.35, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 240.0, 90.0, 0.35) * (0.6 + 0.4 * bve.sound.sine(t, 38.0)) * bve.sound.fade(t, 9.0) * 0.8 + n * bve.sound.fade(t, 40.0) * 0.3 }))
+    s.keep(mut m, "doom", bve.sound.make(2.6, |t: f32, n: f32| -> f32 { ((TAU * (41.2 * t + 3.0 * (1.0 - bve.sound.fade(t, 9.0)))).sin() * 0.8 + bve.sound.sine(t, 43.7) * 0.4 + bve.sound.sine(t, 87.3) * 0.2) * bve.sound.fade(t, 1.5) + n * bve.sound.fade(t, 40.0) * 0.4 }))
+    s.keep(mut m, "clink", bve.sound.make(0.22, |t: f32, n: f32| -> f32 { bve.sound.sine(t, 2140.0) * bve.sound.fade(t, 24.0) * 0.4 + bve.sound.sine(t, 3390.0) * bve.sound.fade(t, 34.0) * 0.25 + n * bve.sound.fade(t, 240.0) * 0.3 }))
     // A plate that breaks: all of its pieces, each a little later.
-    s.keep(mut m, "plate", make(0.9, |t: f32, n: f32| -> f32 {
-        let all = n * fade(t, 42.0) * 0.6 + knock(t, 260.0) * 0.5
-        for (at, hz) in [(0.0f32, 2310.0f32), (0.03, 3120.0), (0.07, 1870.0), (0.12, 2760.0), (0.19, 3530.0), (0.28, 2480.0), (0.41, 3050.0)] { if t > at { all += sine(t - at, hz) * fade(t - at, 26.0) * 0.26 } }
+    s.keep(mut m, "plate", bve.sound.make(0.9, |t: f32, n: f32| -> f32 {
+        let all = n * bve.sound.fade(t, 42.0) * 0.6 + bve.sound.knock(t, 260.0) * 0.5
+        for (at, hz) in [(0.0f32, 2310.0f32), (0.03, 3120.0), (0.07, 1870.0), (0.12, 2760.0), (0.19, 3530.0), (0.28, 2480.0), (0.41, 3050.0)] { if t > at { all += bve.sound.sine(t - at, hz) * bve.sound.fade(t - at, 26.0) * 0.26 } }
         all
     }))
     // Wood that is turned against its will, one tooth of the ratchet after the other.
-    s.keep(mut m, "ratchet", make(0.12, |t: f32, n: f32| -> f32 { knock(t, 330.0) * 0.9 + sine(t, 990.0) * fade(t, 50.0) * 0.3 + n * fade(t, 190.0) * 0.5 }))
-    s.keep(mut m, "heart", make(0.3, |t: f32, _n: f32| -> f32 { slide(t, 74.0, 42.0, 0.3) * fade(t, 14.0) }))
+    s.keep(mut m, "ratchet", bve.sound.make(0.12, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 330.0) * 0.9 + bve.sound.sine(t, 990.0) * bve.sound.fade(t, 50.0) * 0.3 + n * bve.sound.fade(t, 190.0) * 0.5 }))
+    s.keep(mut m, "heart", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 74.0, 42.0, 0.3) * bve.sound.fade(t, 14.0) }))
     // Instruments, all on C.
-    s.keep(mut m, "marimba", make(0.8, |t: f32, n: f32| -> f32 { sine(t, 261.63) * fade(t, 7.5) * 0.7 + sine(t, 1046.5) * fade(t, 26.0) * 0.25 + n * fade(t, 300.0) * 0.1 }))
-    s.keep(mut m, "bass", make(0.9, |t: f32, _n: f32| -> f32 { (sine(t, 65.41) + sine(t, 130.81) * 0.4 + sine(t, 196.2) * 0.12) * fade(t, 3.6) * 0.62 }))
-    s.keep(mut m, "flute", make(0.9, |t: f32, n: f32| -> f32 { ((TAU * 523.25 * t + 0.35 * (TAU * 5.2 * t).sin()).sin() + sine(t, 1046.5) * 0.16 + n * 0.05) * (t * 14.0).min(1.0) * fade(t, 2.6) * 0.45 }))
-    s.keep(mut m, "shaker", thin(make(0.07, |t: f32, n: f32| -> f32 { n * fade(t, 55.0) * 0.5 }), 0.5))
-    s.keep(mut m, "tom", make(0.3, |t: f32, n: f32| -> f32 { slide(t, 130.0, 70.0, 0.3) * fade(t, 13.0) * 0.8 + n * fade(t, 90.0) * 0.15 }))
+    s.keep(mut m, "marimba", bve.sound.make(0.8, |t: f32, n: f32| -> f32 { bve.sound.sine(t, 261.63) * bve.sound.fade(t, 7.5) * 0.7 + bve.sound.sine(t, 1046.5) * bve.sound.fade(t, 26.0) * 0.25 + n * bve.sound.fade(t, 300.0) * 0.1 }))
+    s.keep(mut m, "bass", bve.sound.make(0.9, |t: f32, _n: f32| -> f32 { (bve.sound.sine(t, 65.41) + bve.sound.sine(t, 130.81) * 0.4 + bve.sound.sine(t, 196.2) * 0.12) * bve.sound.fade(t, 3.6) * 0.62 }))
+    s.keep(mut m, "flute", bve.sound.make(0.9, |t: f32, n: f32| -> f32 { ((TAU * 523.25 * t + 0.35 * (TAU * 5.2 * t).sin()).sin() + bve.sound.sine(t, 1046.5) * 0.16 + n * 0.05) * (t * 14.0).min(1.0) * bve.sound.fade(t, 2.6) * 0.45 }))
+    s.keep(mut m, "shaker", bve.sound.thin(bve.sound.make(0.07, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 55.0) * 0.5 }), 0.5))
+    s.keep(mut m, "tom", bve.sound.make(0.3, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 130.0, 70.0, 0.3) * bve.sound.fade(t, 13.0) * 0.8 + n * bve.sound.fade(t, 90.0) * 0.15 }))
     let loops = [
-        looped(dull(make(2.0, |_t: f32, n: f32| -> f32 { n }), 0.05)),
-        looped(dull(make(1.0, |t: f32, n: f32| -> f32 { n * (0.35 + 0.65 * sine(t, 16.0).max(0.0)) }), 0.18)),
-        looped(make(1.0, |t: f32, n: f32| -> f32 { (sine(t, 622.0) + sine(t, 934.0) * 0.6 + sine(t, 1390.0) * 0.3) * 0.16 * (0.8 + 0.2 * sine(t, 28.0)) + n * 0.08 })),
-        looped(dull(make(1.5, |t: f32, n: f32| -> f32 { n * (0.7 + 0.3 * sine(t, 12.0)) }), 0.11)),
-        looped(dull(make(1.0, |t: f32, n: f32| -> f32 { ((sine(t, 110.0) + sine(t, 166.0) * 0.7 + sine(t, 221.0) * 0.4) * 1.5).clamp(-0.7, 0.7) * (0.55 + 0.45 * sine(t, 14.0)) + n * 0.18 }), 0.3)),
+        bve.sound.looped(bve.sound.dull(bve.sound.make(2.0, |_t: f32, n: f32| -> f32 { n }), 0.05)),
+        bve.sound.looped(bve.sound.dull(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { n * (0.35 + 0.65 * bve.sound.sine(t, 16.0).max(0.0)) }), 0.18)),
+        bve.sound.looped(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { (bve.sound.sine(t, 622.0) + bve.sound.sine(t, 934.0) * 0.6 + bve.sound.sine(t, 1390.0) * 0.3) * 0.16 * (0.8 + 0.2 * bve.sound.sine(t, 28.0)) + n * 0.08 })),
+        bve.sound.looped(bve.sound.dull(bve.sound.make(1.5, |t: f32, n: f32| -> f32 { n * (0.7 + 0.3 * bve.sound.sine(t, 12.0)) }), 0.11)),
+        bve.sound.looped(bve.sound.dull(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { ((bve.sound.sine(t, 110.0) + bve.sound.sine(t, 166.0) * 0.7 + bve.sound.sine(t, 221.0) * 0.4) * 1.5).clamp(-0.7, 0.7) * (0.55 + 0.45 * bve.sound.sine(t, 14.0)) + n * 0.18 }), 0.3)),
     ]
     for x in loops { s.loops.push(m.play(m.add(x.clone()), bve.sound.How { gain: 0.0, is_loop: true })) }
 }
 
-/// Bells one after the other.
-priv fn song(notes: [f32], apart: f32, long: f32) -> Vec<f32> {
-    make(long, |t: f32, _n: f32| -> f32 {
-        let all: f32 = 0.0
-        for i in 0..notes.len() {
-            let at = t - i.to_f32() * apart
-            if at > 0.0 { all += bell(at, notes[i], 4.0) * 0.4 }
-        }
-        all
-    })
-}
-
-pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { s.start(mut m, name, bve.sound.How { gain: gain * s.sound_gain, rate }) }
+pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { s.start(mut m, name, bve.sound.How { gain, rate }) }
+/// The same, from somewhere in the world.
+pub fn Sounds.play_at(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { s.start(mut m, name, bve.sound.How { gain, rate, at: .Some(at) }) }
 /// A note of the music.
-priv fn Sounds.strike(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32, rate: f32, pan: f32 = 0.0) { s.start(mut m, name, bve.sound.How { gain: gain * s.music_gain, rate, pan }) }
+priv fn Sounds.strike(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32, rate: f32, pan: f32 = 0.0) { s.start(mut m, name, bve.sound.How { gain, rate, pan, bus: bve.sound.MUSIC }) }
 priv fn Sounds.start(s: Sounds, mut m: bve.sound.Mixer, name: str, how: bve.sound.How) { if s.one.lookup_str(name) is .Some(x) { let _ = m.play(x, how) } }
 
-/// Ears hear steps of loudness, not of size: half of a slider should sound like half.
-fn Sounds.heed(mut s: Sounds, want: Settings) {
-    s.music_gain = want.music * want.music
-    s.sound_gain = want.sound * want.sound
-}
 /// Quiets what goes on all the time, until the panda is followed again.
 fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) { for x in s.loops { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
 
 /// Steps of the scale that all of the music and all of the leaves are on.
 priv fn pitch(n: i32) -> f32 {
     let steps: [f32; 5] = [0.0, 2.0, 4.0, 7.0, 9.0]
-    half_tones((down(n, 5) * 12).to_f32() + steps[(n - down(n, 5) * 5).to_u64()])
+    bve.sound.half_tones((down(n, 5) * 12).to_f32() + steps[(n - down(n, 5) * 5).to_u64()])
 }
-priv fn half_tones(x: f32) -> f32 { (x / 12.0 * 0.6931472).exp() }
 
 /// What the panda does, as it sounds. `wound` is how far it has wound a chopstick out, or less than 0.
 pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32) {
@@ -178,7 +104,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
     let odd = 0.94 + (s.count % 7).to_f32() * 0.02
     for e in p.events {
         match e {
-            .Step => { let _ = m.play(s.step[s.count % 3], bve.sound.How { gain: (0.16 + (p.pace() * 0.008).min(0.14)) * s.sound_gain, rate: odd }) },
+            .Step => { let _ = m.play(s.step[s.count % 3], bve.sound.How { gain: 0.16 + (p.pace() * 0.008).min(0.14), rate: odd }) },
             .Jump => s.play(mut m, "jump", 0.4, odd),
             .Ollie => s.play(mut m, "jump", 0.4, 1.25),
             .Skid => s.play(mut m, "skid", 0.4),
@@ -210,7 +136,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
     let rates: [f32; 5] = [0.8 + pace * 0.02, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]
     for i in 0..5 {
         s.levels[i] = bve.motion.ease(s.levels[i], to[i], 12.0, DT)
-        if s.count % 4 == 0 { m.change(s.loops[i], bve.sound.How { gain: s.levels[i] * s.sound_gain, rate: rates[i], is_loop: true }) }
+        if s.count % 4 == 0 { m.change(s.loops[i], bve.sound.How { gain: s.levels[i], rate: rates[i], is_loop: true }) }
     }
 }
 
@@ -236,18 +162,18 @@ pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32
     let n = s.beat
     s.beat += 1
     let (bar, at) = (n / 16, n % 16)
-    let dice = (hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
-    let off = 1.0 + wrong * 0.055 * hiss((n / 3).to_u32())
+    let dice = (bve.sound.hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
+    let off = 1.0 + wrong * 0.055 * bve.sound.hiss((n / 3).to_u32())
     // C, A, F, G: as steps of the scale, and for the bass in half tones.
     let roots: [f32; 4] = [0.0, -3.0, -7.0, -5.0]
     let root = roots[bar / 2 % 4]
     // It takes a breath now and then.
     let is_quiet = bar % 16 >= 14 && s.heat < 0.3
-    if !is_quiet && (at == 0 || at == 6 || (at == 10 && s.heat > 0.25)) { s.strike(mut m, "bass", 0.5, half_tones(root) * off) }
+    if !is_quiet && (at == 0 || at == 6 || (at == 10 && s.heat > 0.25)) { s.strike(mut m, "bass", 0.5, bve.sound.half_tones(root) * off) }
     let is_on: [bool; 16] = [true, false, true, false, false, true, false, true, true, false, true, false, false, true, false, false]
     if !is_quiet && (is_on[at] || dice < s.heat * 0.5) && dice > 0.12 {
-        s.tune_at = std.num.clamp(s.tune_at + (hiss((n * 13).to_u32()) * 2.6).round().to_i32() + if s.tune_at > 9 { -1 } else if s.tune_at < 1 { 1 } else { 0 }, -1, 12)
-        s.strike(mut m, "marimba", 0.2 + dice * 0.1, pitch(s.tune_at) * off, hiss(n.to_u32()) * 0.4)
+        s.tune_at = std.num.clamp(s.tune_at + (bve.sound.hiss((n * 13).to_u32()) * 2.6).round().to_i32() + if s.tune_at > 9 { -1 } else if s.tune_at < 1 { 1 } else { 0 }, -1, 12)
+        s.strike(mut m, "marimba", 0.2 + dice * 0.1, pitch(s.tune_at) * off, bve.sound.hiss(n.to_u32()) * 0.4)
     }
     if s.heat > 0.18 && at % 2 == 0 { s.strike(mut m, "shaker", if at % 4 == 0 { 0.1 } else { 0.2 }, 1.0, 0.3) }
     if s.heat > 0.35 && (at == 0 || at == 8 || at == 11 || (at == 14 && dice > 0.5)) { s.strike(mut m, "tom", 0.36, if at == 8 { 1.5 } else { 1.0 }, -0.2) }
@@ -260,17 +186,17 @@ priv fn Sounds.fear(mut s: Sounds, mut m: bve.sound.Mixer, dread: f32) {
     let n = s.beat
     s.beat += 1
     let (bar, at) = (n / 16, n % 16)
-    let dice = (hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
+    let dice = (bve.sound.hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
     if at % 8 == 0 { s.strike(mut m, "heart", 0.8, 1.0) }
     if at % 8 == 2 { s.strike(mut m, "heart", 0.5, 0.86) }
     if dread < 1.0 { return }
     // It never leaves the lowest note for long, and the ones next to it are the wrong ones.
     let roots: [f32; 4] = [-3.0, -3.0, -2.0, -4.0]
     let root = roots[bar % 4]
-    if at == 0 || at == 3 || at == 6 || at == 11 || (dread >= 2.0 && at % 4 == 2) { s.strike(mut m, "bass", 0.62, half_tones(root + if at == 11 { 1.0 } else { 0.0 })) }
-    if dread >= 2.0 && (at % 4 == 0 || dice > 0.62) { s.strike(mut m, "tom", 0.3 + dice * 0.14, 0.66 + dice * 0.12, hiss(n.to_u32()) * 0.5) }
+    if at == 0 || at == 3 || at == 6 || at == 11 || (dread >= 2.0 && at % 4 == 2) { s.strike(mut m, "bass", 0.62, bve.sound.half_tones(root + if at == 11 { 1.0 } else { 0.0 })) }
+    if dread >= 2.0 && (at % 4 == 0 || dice > 0.62) { s.strike(mut m, "tom", 0.3 + dice * 0.14, 0.66 + dice * 0.12, bve.sound.hiss(n.to_u32()) * 0.5) }
     if dread >= 3.0 { s.strike(mut m, "shaker", if at % 4 == 0 { 0.3 } else { 0.14 }, 0.6, -0.4) }
     let steps: [f32; 8] = [9.0, 10.0, 9.0, 15.0, 16.0, 15.0, 21.0, 10.0]
-    if at % if dread >= 3.0 { 2 } else { 4 } == 0 && dice > 0.2 { s.strike(mut m, "marimba", 0.24, half_tones(steps[(n / 2 % 8)] - 12.0) * (1.0 + 0.012 * hiss(n.to_u32())), 0.4 * hiss((n * 3).to_u32())) }
-    if at == 0 && bar % 2 == 1 { for x in [9.0f32, 10.0] { s.strike(mut m, "flute", 0.24, half_tones(x) * 0.985, 0.5) } }
+    if at % if dread >= 3.0 { 2 } else { 4 } == 0 && dice > 0.2 { s.strike(mut m, "marimba", 0.24, bve.sound.half_tones(steps[(n / 2 % 8)] - 12.0) * (1.0 + 0.012 * bve.sound.hiss(n.to_u32())), 0.4 * bve.sound.hiss((n * 3).to_u32())) }
+    if at == 0 && bar % 2 == 1 { for x in [9.0f32, 10.0] { s.strike(mut m, "flute", 0.24, bve.sound.half_tones(x) * 0.985, 0.5) } }
 }

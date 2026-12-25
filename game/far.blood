@@ -6,8 +6,6 @@ namespace rooLickthegame
 pub const HOME: f32 = 262.0
 /// How far apart the islands are.
 pub const PITCH: i32 = 74
-const LOWEST: i32 = -3
-const HIGHEST: i32 = 5
 priv const FAR: noise.Noise = noise.Noise { seed: 77 }
 
 @derive(Copy, Eq, Show) pub enum Shape { Grown, Cloud, Copied }
@@ -211,10 +209,10 @@ priv fn bve.voxel.Chunk.wall(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, 
 }
 
 /// The pole from one island to the next along x or z, if there is one.
-pub fn far_rail(a: Isle, b: Isle) -> Option<Rail> {
+pub fn far_rail(a: Isle, b: Isle) -> Option<bve.motion.Path> {
     if part(a.hash ^ b.hash, 60) > 0.4 || a.shape is .Copied || b.shape is .Copied { return .None }
     let (p, q) = (v(a.x.to_f32(), a.y.to_f32() + 3.5, a.z.to_f32()), v(b.x.to_f32(), b.y.to_f32() + 3.5, b.z.to_f32()))
-    let way = flat(q.sub(p)).normalize_or_zero()
+    let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
     let (from, to) = (p.add(way.scale(a.radius * 0.8)), q.sub(way.scale(b.radius * 0.8)))
     let points: Vec<math.Vec3> = []
     let side = v(-way.z, 0.0, way.x).scale((part(a.hash, 61) - 0.5) * 22.0)
@@ -223,7 +221,7 @@ pub fn far_rail(a: Isle, b: Isle) -> Option<Rail> {
         let bow = 4.0 * u * (1.0 - u)
         points.push(from.lerp(to, u).add(side.scale(bow)).add(v(0.0, -2.5 * bow, 0.0)))
     }
-    .Some(Rail { points: move points })
+    .Some(bve.motion.Path { points: move points })
 }
 
 /// A place on top of it, so much of the way out.
@@ -272,9 +270,9 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
 pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
     let out: Vec<bve.ecs.Entity> = []
     let (p, q) = (v(a.x.to_f32(), a.y.to_f32() + 6.0, a.z.to_f32()), v(b.x.to_f32(), b.y.to_f32() + 6.0, b.z.to_f32()))
-    let gap = flat_length(q.sub(p)) - a.radius - b.radius
+    let gap = bve.motion.flat_length(q.sub(p)) - a.radius - b.radius
     if gap < 14.0 { return out }
-    let way = flat(q.sub(p)).normalize_or_zero()
+    let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
     let (from, to) = (p.add(way.scale(a.radius)), q.sub(way.scale(b.radius)))
     let n = (gap / 13.0).to_u64()
     for i in 1..n + 1 {

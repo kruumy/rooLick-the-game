@@ -160,7 +160,7 @@ fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
             .Again => if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }, .Quit => "Quit the game", .Back => "Back",
         }
         // They come in one after the other, and the one that is meant steps forward.
-        let left = w * 0.5 - WIDE * 0.44 * h - settling(m.since - i.to_f32() * 0.025) * 26.0 * k + if i == m.at { (6.0 + 5.0 * m.beat) * k } else { 0.0 }
+        let left = w * 0.5 - WIDE * 0.44 * h - bve.motion.settling(m.since - i.to_f32() * 0.025) * 26.0 * k + if i == m.at { (6.0 + 5.0 * m.beat) * k } else { 0.0 }
         ui.label(left, y - 6.0 * k, k * 1.5, c, name)
         if r.range() is .Some((least, most)) {
             let (x, much) = (w * 0.5 + SLIDER * h, (g.settings.value(r) - least) / (most - least))

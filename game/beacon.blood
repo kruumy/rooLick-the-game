@@ -35,7 +35,7 @@ fn draw_eye(mut ui: bve.render.Ui, x: f32, y: f32, size: f32, open: f32, look: m
 }
 
 fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
-    let far = flat_length(g.hill.floor.sub(g.panda.at))
+    let far = bve.motion.flat_length(g.hill.floor.sub(g.panda.at))
     let much = g.beacon * ((far - NEAR) / 12.0).clamp(0.0, 1.0)
     if much < 0.05 { return }
     let (p, off) = marked(c, g.hill.floor.add(v(0.0, OVER, 0.0)), w, h, 34.0 * k)
