@@ -5,6 +5,7 @@
   "spear_reach": 3.0, "spear_up": 13, "spear_climb": 18, "spear_least": 12,
   "sling_reach": 7, "sling_radius": 2.5, "sling_least": 13, "sling_gain": 5, "sling_up": 9,
   "roll_start": 12.5, "roll_slope": 34, "roll_fade": 0.8, "roll_turn": 2.4, "dive": 11, "dive_keep": 0.42,
+  "pounce": 30, "pounce_turn": 22, "pounce_reach": 15,
   "pound": 36, "pound_wait": 0.17, "pound_full": 14, "pound_time": 0.25, "pound_jump": 18.5,
   "surf_start": 13, "surf_slope": 26, "surf_fade": 0.35, "surf_turn": 3.4, "ollie": 14.5, "rail_least": 14,
   "copter_time": 1.15, "copter_fall": 2.4, "copter_pop": 5.5, "most": 38

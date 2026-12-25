@@ -48,6 +48,7 @@ priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f
         .Eaten(.Bao) => BAO,
         .Eaten(.Gyoza) => GYOZA,
         .Eaten(.Soup) => SOUP,
+        .Eaten(.Spring) | .Eaten(.Kite) => ROLLED,
         .Chomp => if (p.time * 8.0) % 2.0 < 1.0 { PANDA_OPEN } else { PANDA_SHUT },
         .Plop => CHOPSTICK,
         .Heart => HEART,

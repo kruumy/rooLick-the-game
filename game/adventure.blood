@@ -27,6 +27,8 @@ const BACK: u64 = 14
     start: math.Vec3 = math.Vec3.ZERO
     panda: Panda
     pose: Pose = Pose {}
+    wreath: Wreath = Wreath {}
+    hoop: Wreath = Wreath {}
     eye: bve.motion.Follow = bve.motion.Follow.new()
     /// What the panda is after, or what is after the panda.
     quarry: Option<math.Vec3> = .None
@@ -42,6 +44,7 @@ const BACK: u64 = 14
     emperor_rig: bve.motion.Rig = bve.motion.Rig {}
     table_rig: bve.motion.Rig = bve.motion.Rig {}
     lantern_rig: bve.motion.Rig = bve.motion.Rig {}
+    roll_rig: bve.motion.Rig = bve.motion.Rig {}
     small: Models = Models {}
     hill: Hill = Hill {}
     bar: Bar = Bar {}
@@ -154,6 +157,7 @@ priv fn Adventure.take_model(mut g: Adventure, path: str, bytes: [u8]) fails { b
         "data/models/table.vox" => m.shape.arrange(["bowl", "broth"])?,
         "data/models/small.vox" => m.shape.arrange(SMALL_PARTS)?,
         "data/models/lantern.vox" => m.shape.arrange(["flame"])?,
+        "data/models/roll.vox" => m.shape.arrange(ROLL_PARTS)?,
         _ => (),
     }
     g.props.insert(path.clone(), m.clone())
@@ -182,7 +186,7 @@ fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError }
     g.camp_of = .None
     for m in mut s.marks {
         // What stands on the ground need not be told how high that is.
-        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && m.word("kind", "") != "soup") { m.at = g.world.land.terrain.stand(m.at) }
+        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = g.world.land.terrain.stand(m.at) }
         g.things.make(m)
         let name = m.word("name", "")
         match m.name {
@@ -329,6 +333,7 @@ impl bve.app.Game for Adventure {
         let middle = g.panda.middle()
         g.world.gather(g.things, middle)
         for q in g.emperor.posts() { g.world.land.posts.push(q) }
+        if g.emperor.prey(g.panda.at) is .Some(q) { g.world.land.prey.push(q) }
         g.panda.events.clear()
         g.panda.step(w, g.world.land, t)
         g.quake(mut m)
@@ -340,6 +345,9 @@ impl bve.app.Game for Adventure {
         g.mind(mut m)
         g.glean(mut m)
         g.pose.step(g.panda, t)
+        if g.wreath.step(g.panda.mark, g.panda.pounce is .Some(_), 0.75) { g.sounds.play(mut m, "snap", 0.16, 1.7) }
+        let (post, side): (Option<Prey>, f32) = if g.panda.hooked() is .Some((q, side)) { (.Some(q), side) } else { (.None, 1.0) }
+        if g.hoop.step(post, g.panda.mode is .Sling, t.sling_radius / HOOP, side) { g.sounds.play(mut m, "snap", 0.1, 2.2) }
         for e in g.panda.events {
             match e {
                 .Land { power } => if power > 0.55 {
@@ -353,6 +361,10 @@ impl bve.app.Game for Adventure {
                 .Launch { power } => {
                     g.eye.punch(-power * 7.0)
                     g.shake = g.shake.max(power * 0.5)
+                }
+                .Pounce => {
+                    g.eye.punch(-5.0)
+                    g.shake = g.shake.max(0.3)
                 }
                 .Hook | .Spear => {
                     g.eye.jolt(0.3)
@@ -412,6 +424,7 @@ impl bve.app.Game for Adventure {
         renew(mut g.table_rig, mut g.models, "data/models/table.vox", mut meshes)
         renew(mut g.small_rig, mut g.models, "data/models/small.vox", mut meshes)
         renew(mut g.lantern_rig, mut g.models, "data/models/lantern.vox", mut meshes)
+        renew(mut g.roll_rig, mut g.models, "data/models/roll.vox", mut meshes)
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
         s.look = g.look("day").lerp(g.look("wrong"), g.wrong)
@@ -420,6 +433,7 @@ impl bve.app.Game for Adventure {
         s.look.flash = g.flash
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
+        for q in g.things.slams { ripples.push(q) }
         g.world.draw_tufts(mut s, g.small_rig, g.small, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 })
         let at = g.panda.before.lerp(g.panda.at, part)
@@ -437,7 +451,9 @@ impl bve.app.Game for Adventure {
                 draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
             }
         }
-        g.things.draw(mut s, g.small_rig, g.small, g.lantern_rig, s.time, part)
+        g.things.draw(mut s, g.small_rig, g.small, g.lantern_rig, g.roll_rig, g.wreath, s.time, part)
+        g.wreath.draw(mut s, g.small_rig, g.small.leaf, at.add(v(0.0, 0.8, 0.0)), part)
+        g.hoop.draw_hoop(mut s, g.small_rig, g.small.leaf, part)
         g.races.draw(mut s, g.small_rig, g.small, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
@@ -445,6 +461,7 @@ impl bve.app.Game for Adventure {
             g.panda_rig.draw_part(mut s, HEAD, bve.motion.placed(p.add(v(0.0, 1.0, 0.0)), s.time * 5.0, SMALL), ghost)
         }
         for q in g.quakes { q.draw(mut s, g.world.land.terrain) }
+        for q in g.things.slams { q.draw(mut s, g.world.land.terrain) }
         g.bits.draw(mut s, g.world.land.terrain, if g.menu.is_open() { 1.0 } else { between })
         g.lay_table(mut s, part)
         for i in 0..g.things.vents.len() {
@@ -510,6 +527,7 @@ priv fn Adventure.soften(mut g: Adventure, mut m: bve.sound.Mixer, t: Tuning, wa
 
 /// Makes what happened heard and seen.
 fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
+    let crumb = bve.motion.Bit { color: bve.render.hex(0xD99A45), size: 0.13, left: 1.4, is_solid: true }
     match x {
         .Leaf(at) => {
             g.leaves += 1
@@ -563,6 +581,28 @@ fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
         .Charge(at) => {
             g.sounds.play_at(mut m, at, "charge", 0.8)
             g.bits.steam(at, 6, 3.0)
+        }
+        .Boing(at) => g.sounds.play_at(mut m, at, "launch", 0.8, 1.35),
+        .Slam(at) => {
+            g.sounds.play_at(mut m, at, "land", 0.9, 0.8)
+            g.sounds.play_at(mut m, at, "boom", 0.5, 1.3)
+            g.bits.steam(at.add(v(0.0, 0.3, 0.0)), 10, 5.0)
+            g.shake = g.shake.max(0.5 * (1.0 - at.distance(g.panda.at) / 16.0))
+        }
+        .Chip(at) => {
+            g.sounds.play(mut m, "peel", 0.16, 1.9)
+            g.bits.spray(5, at, at.sub(g.panda.hold.at).scale(4.0).add(v(0.0, 2.5, 0.0)), 1.8, crumb)
+        }
+        .Peel { at, left } => {
+            // Each band sounds higher than the last, and the last one like a prize.
+            g.sounds.play(mut m, "peel", 0.8, 1.45 - left.to_f32() * 0.18)
+            g.bits.spray(if left == 0 { 30 } else { 18 }, at, v(0.0, 4.0, 0.0), 4.5, crumb)
+            g.eye.jolt(0.2)
+            g.shake = g.shake.max(0.4)
+            if left == 0 {
+                g.sounds.play(mut m, "snap", 0.4, 1.2)
+                g.bits.star(at, 14, 16.0, bve.render.hex(0xFFE27A))
+            }
         }
     }
 }

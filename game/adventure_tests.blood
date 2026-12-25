@@ -330,3 +330,218 @@ test "a model stands on the island, and the island is built anew when the model 
     assert g.take("data/models/rock.vox", bve.voxel.sculpt("color gray 808080\nbox -1 0 -1 2 4 2 gray", mut p)?.to_vox(p)?) == ""
     assert g.world.land.terrain.is_solid(2, 2, 2) && !g.world.land.terrain.is_solid(2, 3, 2)
 }
+
+/// Lets the panda jump toward -z from 9 blocks away and 3 beside the only dumpling, and dive.
+priv fn dive(mut g: Adventure, way: math.Vec3) -> Tuning needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+    g.panda = Panda.new(v(12.0, 3.0, -6.0), 0.0)
+    g.panda.speed = v(0.0, 2.0, -10.0)
+    for i in 0..3u64 {
+        g.world.gather(g.things, g.panda.middle())
+        g.panda.step(Wish { way, tuck: i > 0, tuck_now: i == 1 }, g.world.land, t)
+    }
+    t
+}
+
+test "a dive toward a dumpling gets there, even if it was aimed beside it, and gives back the speed it borrowed" {
+    provide { std.sys.Host } {
+        let g = field()
+        let t = dive(mut g, v(0.0, 0.0, -1.0))?
+        assert g.panda.pounce is .Some(_) && g.panda.mark is .Some(_)
+        let affairs: Vec<Affair> = []
+        let steps: u64 = 0
+        while affairs.is_empty() && steps < 120 {
+            g.world.gather(g.things, g.panda.middle())
+            g.panda.step(Wish { way: v(0.0, 0.0, -1.0) }, g.world.land, t)
+            g.things.step(mut g.panda, g.world.land, t, 0.0, mut affairs)
+            affairs = affairs.filter { x => x is .Burst { .. } }
+            steps += 1
+        }
+        assert affairs.len() == 1 && g.panda.hearts == HEARTS && g.panda.pounce is .None
+        assert g.panda.speed.y > 5.0 && g.panda.pace() <= t.roll_start + 0.01
+    }
+}
+
+test "a dive away from everybody is only a dive, and nobody is seen through a wall" {
+    provide { std.sys.Host } {
+        let g = field()
+        let _ = dive(mut g, v(0.0, 0.0, 1.0))?
+        assert g.panda.is_tucked && g.panda.pounce is .None && g.panda.mark is .None
+        let h = field()
+        for x in 5i32..20 { for y in 1i32..9 { h.world.land.terrain.set(x, y, -11, h.world.land.terrain.at(9, 0, 0)) } }
+        let _ = dive(mut h, v(0.0, 0.0, -1.0))?
+        assert h.panda.is_tucked && h.panda.pounce is .None
+    }
+}
+
+test "the Emperor is only prey while it can be struck" {
+    let g = field()
+    g.rouse(1)
+    let ahead = g.emperor.place.at.add(bve.motion.way_of(g.emperor.place.yaw).scale(9.0))
+    let behind = g.emperor.place.at.sub(bve.motion.way_of(g.emperor.place.yaw).scale(9.0))
+    for (act, from_ahead, from_behind) in [(Act.Wait, false, false), (Act.Dazed, true, true), (Act.Inhale, true, false), (Act.Leap, false, false)] {
+        g.emperor.act = act
+        assert g.emperor.prey(ahead).is_some() == from_ahead && g.emperor.prey(behind).is_some() == from_behind
+    }
+}
+
+test "what the hoop is around is what the stick takes, and what is behind the panda is neither" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let land = Land.new()
+        land.posts = [Post { at: v(0.0, 0.0, 9.0), low: 0.0, high: 15.0 }, Post { at: v(1.0, 0.0, -5.0), low: 0.0, high: 15.0 }]
+        for (way, is_there) in [(v(0.0, 0.0, -1.0), true), (v(-1.0, 0.0, 0.0), true), (v(0.0, 0.0, 1.0), false)] {
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.speed = way.scale(10.0)
+            p.step(Wish { way }, land, t)
+            let marked = p.hooked()
+            assert marked.is_some() == is_there
+            p.step(Wish { way, stick: true, stick_now: true }, land, t)
+            assert p.mode is .Sling == is_there && p.post is .None == !is_there
+            if marked is .Some((q, side)) { assert p.hold.side == side && bve.motion.flat_length(p.hold.at.sub(q.at)) < 0.01 && (p.hold.at.y - q.at.y).abs() < 0.2 }
+        }
+        // On the ground the stick is for vaults.
+        let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+        p.mode = .Run
+        p.step(Wish {}, land, t)
+        assert p.hooked() is .None
+    }
+}
+
+test "a wreath closes once around each one, and goes along with it" {
+    let a = Wreath {}
+    let n: u64 = 0
+    for i in 0..60u64 { if a.step(.Some(Prey { at: v(i.to_f32() * 0.1, 0.0, 0.0) }), false, 1.0) { n += 1 } }
+    assert n == 1 && a.much > 0.9
+    // Another stalk is nobody as well, but somewhere else.
+    assert a.step(.Some(Prey { at: v(12.0, 0.0, 0.0) }), false, 1.0) && a.much < 0.5
+    for i in 0..60u64 { assert !a.step(.None, false, 1.0) }
+    assert a.prey is .None
+}
+
+/// A field with a spring roll right ahead of the panda, which is in the air beside it.
+priv fn with_roll(kind: Kind) -> (Adventure, bve.ecs.Entity) {
+    let g = field()
+    let at = v(-12.0, 1.0, 12.0)
+    let who = g.things.put(at)
+    g.things.buns.set(who, Bun { kind, home: at })
+    g.panda = Panda.new(at.add(v(0.5, 1.6, 4.0)), 0.0)
+    g.panda.speed = v(0.0, 2.0, -10.0)
+    (move g, who)
+}
+/// Goes on until so many bands are off, or something else happens that is asked for, or it takes too long. Answers how many are off.
+priv fn whirl_on(mut g: Adventure, who: bve.ecs.Entity, t: Tuning, bands: u64) -> u64 {
+    let off: u64 = 0
+    for i in 0..400u64 {
+        if off >= bands { break }
+        g.world.gather(g.things, g.panda.middle())
+        g.panda.step(Wish { way: v(0.0, 0.0, -1.0), stick: true, stick_now: i == 0 && !(g.panda.mode is .Sling) }, g.world.land, t)
+        let affairs: Vec<Affair> = []
+        g.things.step(mut g.panda, g.world.land, t, 0.0, mut affairs)
+        for x in affairs { if x is .Peel { .. } { off += 1 } }
+    }
+    off
+}
+/// Lets go, and answers what comes of that.
+priv fn let_go(mut g: Adventure, t: Tuning) -> Vec<Affair> {
+    let affairs: Vec<Affair> = []
+    for _ in 0..2u64 {
+        g.world.gather(g.things, g.panda.middle())
+        g.panda.step(Wish {}, g.world.land, t)
+        g.things.step(mut g.panda, g.world.land, t, 0.0, mut affairs)
+    }
+    affairs
+}
+
+test "the crust of a spring roll comes off in one whirl, and whoever lets go then is flung away" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, who) = with_roll(.Spring)
+        assert whirl_on(mut g, who, t, 3) == 3 && g.panda.mode is .Sling
+        assert let_go(mut g, t).any({ x => x is .Burst { .. } }) && g.panda.speed.y > 18.0 && g.panda.pace() > 20.0 && g.panda.hearts == HEARTS
+        assert g.things.buns.get(who) is .Some(b) && b.mood is .Gone
+    }
+}
+
+test "whoever lets go too early leaves it dizzy and thinner, and can finish it later" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, who) = with_roll(.Spring)
+        assert whirl_on(mut g, who, t, 1) == 1
+        assert !let_go(mut g, t).any({ x => x is .Burst { .. } })
+        assert g.things.buns.get(who) is .Some(b) && b.mood is .Dizzy && b.wrap.off == 1 && b.wrap.wound < 0.2
+    }
+}
+
+test "one that hangs over a gap flings whoever lets go, however short the whirl was" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, who) = with_roll(.Kite)
+        let _ = who
+        g.world.gather(g.things, g.panda.middle())
+        g.panda.step(Wish { stick: true, stick_now: true }, g.world.land, t)
+        assert g.panda.mode is .Sling
+        for _ in 0..12u64 {
+            g.panda.step(Wish { stick: true }, g.world.land, t)
+            g.things.step(mut g.panda, g.world.land, t, 0.0, mut [])
+        }
+        assert let_go(mut g, t).any({ x => x is .Burst { .. } }) && g.panda.speed.y > 18.0
+    }
+}
+
+test "a dive only bounces off a spring roll, and nobody whirls around the round ones" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, who) = with_roll(.Spring)
+        assert g.things.prey(g.panda.at, 20.0).is_empty() && g.things.posts(g.panda.at).len() == 1
+        g.panda.at = v(-12.0, 4.2, 12.2)
+        g.panda.speed = v(0.0, -20.0, 0.0)
+        g.panda.is_tucked = true
+        let affairs: Vec<Affair> = []
+        for _ in 0..12u64 {
+            g.panda.step(Wish { tuck: true }, g.world.land, t)
+            g.things.step(mut g.panda, g.world.land, t, 0.0, mut affairs)
+        }
+        assert affairs.any({ x => x is .Boing(_) }) && !affairs.any({ x => x is .Burst { .. } }) && g.panda.speed.y > 5.0
+        for kind in [Kind.Bao, .Gyoza, .Soup] {
+            let (h, _) = with_roll(kind)
+            assert h.things.posts(h.panda.at).is_empty() && !h.things.prey(h.panda.at, 20.0).is_empty()
+        }
+    }
+}
+
+test "the ring of a slam hurts whoever stands there, and not whoever jumps over it" {
+    for (is_down, hearts) in [(true, HEARTS - 1), (false, HEARTS)] {
+        let g = field()
+        g.panda = Panda.new(v(-12.0, 1.0, 12.0), 0.0)
+        g.panda.mode = .Run
+        g.panda.is_down = is_down
+        g.things.slams.push(slam_of(v(-9.0, 1.0, 12.0)))
+        for _ in 0..200u64 { g.things.run_slams(mut g.panda) }
+        assert g.panda.hearts == hearts && g.things.slams.is_empty()
+    }
+}
+
+test "each spring roll of the home islands has room for a whirl, and nothing else near that the stick would take" {
+    provide { std.sys.Host } {
+        let g = Adventure.new()
+        // The island comes last: it stamps some of the models.
+        for path in setup().files { if path.starts_with("data/models/") || path.ends_with(".sculpt") { assert g.take(path, std.sys.Fs.read(path)?) == "" } }
+        let n: u64 = 0
+        let crowded: Vec<(math.Vec3, math.Vec3)> = []
+        for i in 0..g.things.buns.len() {
+            if !(g.things.buns.items[i].kind is .Spring) { continue }
+            n += 1
+            let at = g.things.at(g.things.buns.entity_at(i))
+            // Each of these holds the place of the roll and what is in its way.
+            for p in g.world.posts { if bve.motion.flat_length(p.at.sub(at)) < 8.0 && (p.at.y - at.y).abs() < 8.0 { crowded.push((at, p.at)) } }
+            for f in g.races.all { if f.flag.distance(at) < 11.0 { crowded.push((at, f.flag)) } }
+            for k in 0..16u64 {
+                let foot = at.add(bve.motion.way_of(k.to_f32() * 0.3927).scale(3.0))
+                if g.world.land.terrain.ground(foot, 0.6, 0.6) is .None { crowded.push((at, foot)) }
+            }
+        }
+        for (at, what) in crowded { dbg("${at.x} ${at.y} ${at.z}: ${what.x} ${what.y} ${what.z}") }
+        assert n > 8 && crowded.is_empty()
+    }
+}

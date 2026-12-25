@@ -52,6 +52,10 @@ namespace rooLickthegame
     pub roll_turn: f32
     pub dive: f32
     pub dive_keep: f32
+    // The pounce, which is a dive onto somebody: how fast, how hard it bends there, and from how far away.
+    pub pounce: f32
+    pub pounce_turn: f32
+    pub pounce_reach: f32
     // The pound: how fast, how long it winds up, and from how high it is as hard as it gets.
     pub pound: f32
     pub pound_wait: f32

@@ -383,6 +383,7 @@ priv fn Pose.react(mut a: Pose, e: Event) {
         }
         .Hook | .Spear => a.squash.speed += 5.0,
         .Tuck | .Dive => a.squash.speed -= 5.0,
+        .Pounce => a.squash.speed += 8.0,
         .Ollie => {
             a.squash.speed += 7.0
         }

@@ -94,9 +94,10 @@ pub fn World.is_near_rail(w: World, at: math.Vec3) -> bool {
     false
 }
 
-/// The posts near a place, and all that serve as posts.
+/// The posts near a place, all that serve as posts, and all that can be dived onto.
 pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
     w.land.posts = t.posts(at)
+    w.land.prey = t.prey(at, 24.0)
     for p in w.posts { if (p.at.x - at.x).abs() < 14.0 && (p.at.z - at.z).abs() < 14.0 { w.land.posts.push(p) } }
 }
 

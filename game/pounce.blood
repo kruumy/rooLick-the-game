@@ -1,0 +1,92 @@
+/// A dive that knows where it is going. In the air the panda picks the dumpling that it would dive onto, a wreath of leaves
+/// closes around that one, and from then on the dive is a pounce: it bends to its prey, and never misses by a hair.
+namespace rooLickthegame
+
+/// Something to dive onto: where its middle is, and how large it is around that.
+@derive(Copy) pub struct Prey { pub at: math.Vec3, pub size: f32 = 0.5, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
+/// A pounce on its way: onto whom, how fast the panda was before, and how long it may still take.
+@derive(Copy) pub struct Pounce { pub prey: Prey, pub pace: f32, pub left: f32 }
+
+// ---- Who can be prey ----
+
+/// The dumplings that are still whole. Those that are rolled only laugh at a dive.
+fn Things.prey(t: Things, near: math.Vec3, reach: f32) -> Vec<Prey> {
+    let out: Vec<Prey> = []
+    for i in 0..t.buns.len() {
+        if t.buns.items[i].mood is .Gone || t.buns.items[i].kind.is_rolled() { continue }
+        let who = t.buns.entity_at(i)
+        let at = t.at(who).add(v(0.0, 0.5, 0.0))
+        if at.distance_sq(near) < reach * reach { out.push(Prey { at, who }) }
+    }
+    out
+}
+
+// ---- The panda ----
+
+/// The prey that a dive would go for: near, about where the panda wants to go, and in sight. It rather stays with the last one.
+priv fn Panda.pick(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Prey> {
+    // Without a way it would be a pound.
+    if p.is_tucked || w.way.length() <= 0.1 { return .None }
+    let (from, ahead) = (p.middle(), w.way.normalize_or_zero())
+    let (best, found): (f32, Option<Prey>) = (-9.0, .None)
+    for q in land.prey {
+        let d = q.at.sub(from)
+        let (far, across) = (d.length() - q.size, bve.motion.flat_length(d))
+        // Nobody dives up, or not much.
+        if far > t.pounce_reach || d.y > 1.0 + across * 0.3 { continue }
+        let along = if across > 0.1 { d.dot(ahead) / across } else { 1.0 }
+        // The farther away, the better it has to be aimed at.
+        if along < (far * 0.18 - 0.6).min(0.5) { continue }
+        let is_last = if p.mark is .Some(m) { m.who == q.who } else { false }
+        let score = along - far / t.pounce_reach + if is_last { 0.2 } else { 0.0 }
+        if score <= best || (far > 0.0 && land.terrain.cast(from, d.normalize_or_zero(), far) is .Some(_)) { continue }
+        best = score
+        found = .Some(q)
+    }
+    found
+}
+
+/// Sees whom a dive would hit, or whom this one will.
+fn Panda.look_for_prey(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.mark = if p.pounce is .Some(h) { .Some(h.prey) } else if p.mode is .Air { p.pick(w, land, t) } else { .None }
+}
+
+/// How high it aims over its prey, for each block that this is away.
+priv const BOW: f32 = 0.22
+
+/// Bends the way to the prey, wherever that runs. Answers whether there is still any.
+fn Panda.chase(mut p: Panda, land: Land, t: Tuning) -> bool {
+    let .Some(h) = p.pounce else { return false }
+    h.left -= DT
+    let is_there = false
+    for q in land.prey { if q.who == h.prey.who {
+        h.prey = q
+        is_there = true
+    } }
+    if !is_there || h.left <= 0.0 {
+        p.end_pounce()
+        return false
+    }
+    p.pounce = .Some(h)
+    // In a bow, over whatever low things are in between.
+    let d = h.prey.at.sub(p.at)
+    let to = d.add(v(0.0, BOW * bve.motion.flat_length(d), 0.0))
+    p.speed = bve.motion.ease3(p.speed, to.normalize_or_zero().scale(t.pounce.max(h.pace)), t.pounce_turn, DT)
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 20.0 * DT)
+    true
+}
+
+fn Panda.begin_pounce(mut p: Panda, q: Prey, t: Tuning) {
+    p.pounce = .Some(Pounce { prey: q, pace: p.pace().max(t.roll_start), left: q.at.distance(p.at) / t.pounce + 0.35 })
+    p.events.push(.Pounce)
+}
+
+/// The pounce was only lent its speed. What the panda had before, it keeps.
+fn Panda.end_pounce(mut p: Panda) {
+    let .Some(h) = std.mem.replace(mut p.pounce, .None) else { return }
+    let pace = p.pace()
+    if pace > h.pace {
+        p.speed.x *= h.pace / pace
+        p.speed.z *= h.pace / pace
+    }
+}

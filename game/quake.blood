@@ -55,8 +55,8 @@ fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affai
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]
         let at = t.at(t.buns.entity_at(i))
-        if b.kind is .Soup || b.mood is .Gone | .Tossed || !has_met(q, was, at) { continue }
-        b.toss(bve.motion.flat(at.sub(q.at)).normalize_or_zero(), q.high)
+        if b.kind is .Soup | .Kite || b.mood is .Gone | .Tossed || !has_met(q, was, at) { continue }
+        if b.kind is .Spring { b.stagger() } else { b.toss(bve.motion.flat(at.sub(q.at)).normalize_or_zero(), q.high) }
         t.buns.items[i] = b
         out.push(.Squeal(at))
     }
@@ -78,7 +78,14 @@ fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affai
     if is_open { t.tidy() }
 }
 
-/// Flies up, and can do nothing about it. The stick can take it there.
+/// Too long to fly, but not too long to lose its head.
+priv fn Bun.stagger(mut b: Bun) {
+    b.turn_to(.Dizzy)
+    b.speed = v(0.0, 7.0, 0.0)
+    b.squash.speed += 8.0
+}
+
+/// Flies up, and can do nothing about it.
 priv fn Bun.toss(mut b: Bun, way: math.Vec3, high: f32) {
     b.turn_to(.Tossed)
     b.puff = 0.0

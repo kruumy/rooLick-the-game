@@ -7,6 +7,7 @@
 ///   both. Press it again on landing for a stride, and again.
 /// - In the air it hooks a post or an enemy, to whirl around it and leave any way, or spears a wall, to spring off.
 /// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed.
+/// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles.
 /// - Jumping again in the air spins the stick, to float.
 ///
@@ -21,7 +22,7 @@ pub const DT: f32 = 1.0 / STEPS.to_f32()
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Board, Ollie, Copter, Rail, Stride, Splash, Lost, Poise, Pound { power: f32 }, Rebound,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash, Lost, Poise, Pound { power: f32 }, Rebound,
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -38,6 +39,8 @@ pub const DT: f32 = 1.0 / STEPS.to_f32()
 
 /// Something to hook in the air: a post, or an enemy.
 @derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
+/// Where the stick holds on to it, for whoever is at this height.
+priv fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high), q.at.z) }
 
 @derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub is_high: bool = false, pub is_stride: bool = false, pub has_glowed: bool = false }
 @derive(Copy) pub struct Hold {
@@ -73,6 +76,11 @@ pub struct Panda {
     pub hold: Hold = Hold {}
     pub slide: Slide = Slide {}
     pub is_tucked: bool = false
+    /// Whom a dive would hit, and the dive that is on its way to somebody.
+    pub mark: Option<Prey> = .None
+    pub pounce: Option<Pounce> = .None
+    /// What the stick would take in the air.
+    pub post: Option<Post> = .None
     pub is_copter: bool = false
     pub copter_left: f32 = 1.0
     pub twirl: f32 = 0.0
@@ -110,6 +118,8 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 pub struct Land {
     pub terrain: bve.terrain.Terrain
     pub posts: Vec<Post> = []
+    /// Whoever can be dived onto.
+    pub prey: Vec<Prey> = []
     /// Poles to slide along.
     pub rails: Vec<bve.motion.Path> = []
 }
@@ -124,6 +134,7 @@ pub fn Panda.middle(p: Panda) -> math.Vec3 { p.at.add(math.Vec3.new(0.0, 0.8, 0.
 
 priv fn Panda.enter(mut p: Panda, m: Mode) {
     if !(p.mode is .Run | .Roll | .Rail) && m is .Air { p.is_short = false }
+    p.end_pounce()
     p.mode = m
     p.time = 0.0
     p.is_copter = false
@@ -160,6 +171,8 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_pound += DT
     p.rail_wait -= DT
     p.spared = (p.spared - DT).max(0.0)
+    p.look_for_prey(w, land, t)
+    p.post = if p.pounce is .None && (p.mode is .Air | .Pound || p.mode is .Surf && !p.is_down) { p.find_post(w, land, t) } else { .None }
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
     match p.mode {
         .Run => p.run(w, land, t),
@@ -422,7 +435,33 @@ priv fn Panda.launch(mut p: Panda, w: Wish, t: Tuning, u: f32) {
     p.enter(.Air)
 }
 
+/// What can happen to whoever dives onto somebody, besides getting there. The stick and the board get it out of that.
+priv fn Panda.swoop(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    if w.surf_now {
+        p.board(w, t)
+        return
+    }
+    let fell = -p.speed.y
+    let wall = p.go(land)
+    if wall is .Some(_) { p.end_pounce() }
+    if p.pounce is .None {
+        if p.feel(land, t) {
+            p.land_on(w, land, t, fell)
+            return
+        }
+    } else if p.speed.y <= 0.0 && land.terrain.ground(p.at, 0.72, 0.05 + fell * DT) is .Some(g) {
+        // Ground that is only brushed does not end it.
+        p.at.y = g.y
+        p.speed.y = 0.0
+    }
+    if p.since_stick == 0.0 { p.reach_out(w, land, t, wall) }
+}
+
 priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    if p.chase(land, t) {
+        p.swoop(w, land, t)
+        return
+    }
     // Steering: up to running speed it is free, and beyond that only the way changes.
     let v = bve.motion.flat(p.speed)
     let pace = p.pace()
@@ -471,6 +510,10 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         // A dive: down and on.
         p.is_tucked = true
         p.is_copter = false
+        if p.mark is .Some(q) {
+            p.begin_pounce(q, t)
+            return
+        }
         p.speed.y = p.speed.y.min(-t.dive)
         if p.pace() < t.roll_start && want > 0.1 { p.set_flat(w.way.normalize_or_zero().scale(t.roll_start)) }
         p.events.push(.Dive)
@@ -516,28 +559,49 @@ priv fn Panda.pound(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.try_rail(w, land, t)
 }
 
-/// The stick in the air: it takes a post, or else a wall, or else it only whirls.
-priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
-    let from = p.middle()
-    let ahead = if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { if p.pace() > 1.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { bve.motion.way_of(p.yaw) } }
-    let best: f32 = -1.0
-    let found: Option<Post> = .None
+/// Where it wants to go, or else goes, or else looks.
+priv fn Panda.ahead(p: Panda, w: Wish) -> math.Vec3 {
+    if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { if p.pace() > 1.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { bve.motion.way_of(p.yaw) } }
+}
+
+/// The post that the stick would take from here.
+priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post> {
+    let (from, ahead) = (p.middle(), p.ahead(w))
+    let (best, found): (f32, Option<Post>) = (0.35, .None)
     for q in land.posts {
         let d = bve.motion.flat(q.at.sub(p.at))
         let far = bve.motion.flat_length(d)
         if far > t.sling_reach || from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
-        // The nearest, and rather one ahead.
-        let score = 1.5 - far / t.sling_reach + if far > 0.1 { d.dot(ahead) / far } else { 1.0 }
-        if score > best && score > 0.35 {
+        // The nearest, and rather one ahead, or the last one, or one that bites.
+        let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
+        let score = 1.5 - far / t.sling_reach + if far > 0.1 { d.dot(ahead) / far } else { 1.0 } + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
+        if score > best {
             best = score
             found = .Some(q)
         }
     }
-    if found is .Some(q) {
-        let out = bve.motion.flat(p.at.sub(q.at))
-        let pace = p.pace().max(t.sling_least)
-        let cross = out.x * p.speed.z - out.z * p.speed.x
-        p.hold = Hold { at: math.Vec3.new(q.at.x, from.y.clamp(q.low, q.high), q.at.z), speed: pace, radius: bve.motion.flat_length(out).max(0.8), side: if cross >= 0.0 { 1.0 } else { -1.0 }, who: q.who }
+    found
+}
+
+/// Which way around something it would go: 1, or -1 for the other.
+priv fn Panda.side_of(p: Panda, at: math.Vec3) -> f32 {
+    let out = p.at.sub(at)
+    if out.x * p.speed.z - out.z * p.speed.x >= 0.0 { 1.0 } else { -1.0 }
+}
+
+/// What the stick holds on to, or would, and which way around that the panda goes.
+pub fn Panda.hooked(p: Panda) -> Option<(Prey, f32)> {
+    if p.mode is .Sling { return .Some((Prey { at: p.hold.at, who: p.hold.who }, p.hold.side)) }
+    let .Some(q) = p.post else { return .None }
+    .Some((Prey { at: q.grip(p.middle().y), who: q.who }, p.side_of(q.at)))
+}
+
+/// The stick in the air: it takes a post, or else a wall, or else it only whirls.
+priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
+    let (from, ahead) = (p.middle(), p.ahead(w))
+    if p.find_post(w, land, t) is .Some(q) {
+        let far = bve.motion.flat_length(p.at.sub(q.at))
+        p.hold = Hold { at: q.grip(from.y), speed: p.pace().max(t.sling_least), radius: far.max(0.8), side: p.side_of(q.at), who: q.who }
         p.since_stick = 9.0
         p.is_tucked = false
         p.refresh(t)

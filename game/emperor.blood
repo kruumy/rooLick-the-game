@@ -144,6 +144,15 @@ pub fn Emperor.posts(e: Emperor) -> Vec<Post> {
     for p in e.pins { if !p.is_out { out.push(Post { at: p.at, low: p.at.y, high: p.at.y + 7.0 }) } }
     out
 }
+/// It is prey as well, but only while it can be struck from there.
+pub fn Emperor.prey(e: Emperor, from: math.Vec3) -> Option<Prey> {
+    let is_open = match e.act {
+        .Dazed => true,
+        .Gape | .Inhale => bve.motion.flat(from.sub(e.place.at)).normalize_or_zero().dot(bve.motion.way_of(e.place.yaw)) > 0.45,
+        _ => false,
+    }
+    if is_open && e.flat <= 0.3 { .Some(Prey { at: e.place.at.add(v(0.0, e.up + MIDDLE, 0.0)), size: ROUND }) } else { .None }
+}
 /// How long it takes from the first look to the bite: whoever holds on to a stick has a little longer.
 pub fn Emperor.aim_time(e: Emperor) -> f32 { AIM + if e.gape > 2.0 { 0.25 } else { 0.0 } }
 /// Whether the panda whirls around this stick, and it still holds.

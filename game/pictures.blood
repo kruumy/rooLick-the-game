@@ -60,6 +60,17 @@ const SOUP: [str; 11] = [
     "bbssssssssssbb",
     " bbbbbbbbbbbb ",
 ]
+const ROLLED: [str; 9] = [
+    "          ttaag ",
+    "       tttwaagrg",
+    "     tttttaagrwg",
+    "   ttattttaaggrg",
+    "  twttkttkttagg ",
+    " tttttkttkttta  ",
+    " aattpttttptta  ",
+    " aaattkkttta    ",
+    "   aaaaaaa      ",
+]
 const PANDA_OPEN: [str; 13] = [
     " kkk       kkk ",
     "kkkkkwwwwwkkkkk",

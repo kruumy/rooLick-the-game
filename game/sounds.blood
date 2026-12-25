@@ -37,6 +37,8 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.keep(mut m, "burst", bve.sound.plus(bve.sound.make(0.45, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 460.0, 60.0, 0.2) * bve.sound.fade(t, 17.0) * 0.9 + n * bve.sound.fade(t, 32.0) * 0.7 }), bve.sound.dull(bve.sound.make(0.45, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 7.0) }), 0.5), 0.35))
     s.keep(mut m, "squeal", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { (TAU * (880.0 * t + 1100.0 * t * t) + 4.0 * (TAU * 19.0 * t).sin()).sin() * (t / 0.3 * 3.1415927).sin() * 0.4 }))
     s.keep(mut m, "charge", bve.sound.make(0.6, |t: f32, _n: f32| -> f32 { (bve.sound.slide(t, 130.0, 240.0, 0.6) * 2.2).clamp(-0.6, 0.6) * (t / 0.6 * 3.1415927).sin() * 0.6 }))
+    // Something crisp that is torn off in one go.
+    s.keep(mut m, "peel", bve.sound.thin(bve.sound.make(0.34, |t: f32, n: f32| -> f32 { n * (0.35 + 0.65 * bve.sound.sine(t, 70.0 + 160.0 * t).max(0.0)) * (t / 0.34 * 3.1415927).sin() * 0.9 + n * bve.sound.fade((t - 0.27).abs(), 90.0) * 0.6 }), 0.3))
     s.keep(mut m, "puff", bve.sound.dull(bve.sound.make(0.4, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 8.0) }), 0.45))
     s.keep(mut m, "boom", bve.sound.make(0.9, |t: f32, n: f32| -> f32 { (TAU * (62.0 * t + 5.0 * (1.0 - bve.sound.fade(t, 18.0)))).sin() * bve.sound.fade(t, 4.6) * 0.95 + n * bve.sound.fade(t, 70.0) * 0.4 }))
     s.keep(mut m, "cloud", bve.sound.make(0.4, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 160.0, 420.0, 0.4) * (t / 0.4 * 3.1415927).sin() * 0.45 + n * bve.sound.fade(t, 14.0) * 0.08 }))
@@ -122,6 +124,10 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
             .Twirl | .Copter => s.play(mut m, "whoosh", 0.5, 1.5),
             .Tuck => s.play(mut m, "tuck", 0.5),
             .Dive => s.play(mut m, "tuck", 0.6, 0.75),
+            .Pounce => {
+                s.play(mut m, "tuck", 0.6, 1.1)
+                s.play(mut m, "whoosh", 0.8, 1.35)
+            }
             .Board | .Rail => s.play(mut m, "board", 0.6, odd),
             .Splash => s.play(mut m, "splash", 0.6),
             .Lost => s.play(mut m, "lost", 0.6),

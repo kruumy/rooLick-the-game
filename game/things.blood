@@ -17,7 +17,7 @@ pub struct Hint { pub name: str }
 /// Its mark is where the light is, two blocks above its foot.
 @derive(Copy) pub struct Lantern { pub is_lit: bool = false, pub flare: f32 = 0.0, pub is_far: bool = false }
 
-@derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup }
+@derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup, Spring, Kite }
 @derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Tossed, Gone }
 /// A dumpling. It would rather not be eaten.
 @derive(Copy) pub struct Bun {
@@ -30,6 +30,8 @@ pub struct Hint { pub name: str }
     pub step: f32 = 0.0
     pub seed: f32 = 0.0
     pub puff: f32 = 0.0
+    /// Only for those that are rolled.
+    pub wrap: Wrap = Wrap {}
 }
 
 pub struct Things {
@@ -45,10 +47,12 @@ pub struct Things {
     pub lanterns: bve.ecs.Pool<Lantern> = bve.ecs.Pool.new<Lantern>()
     pub stashes: bve.ecs.Pool<Stash> = bve.ecs.Pool.new<Stash>()
     pub buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>()
+    /// The rings that run from where spring rolls came down.
+    pub slams: Vec<bve.motion.Ripple> = []
 }
 
 /// What happened among them, for sounds and dust.
-@derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3), Stash(math.Vec3) }
+@derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3), Stash(math.Vec3), Boing(math.Vec3), Slam(math.Vec3), Chip(math.Vec3), Peel { at: math.Vec3, left: u32 } }
 
 fn Things.put(mut t: Things, at: math.Vec3) -> bve.ecs.Entity {
     let e = t.all.spawn()
@@ -113,7 +117,7 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
         }
         "bun" => {
             let e = t.put(m.at)
-            let kind: Kind = match m.word("kind", "bao") { "gyoza" => .Gyoza, "soup" => .Soup, _ => .Bao }
+            let kind: Kind = match m.word("kind", "bao") { "gyoza" => .Gyoza, "soup" => .Soup, "spring" => .Spring, "kite" => .Kite, _ => .Bao }
             t.buns.set(e, Bun { kind, home: m.at, seed: (m.at.x * 1.7 + m.at.z * 0.9).abs() % 6.28 })
         }
         _ => (),
@@ -189,6 +193,8 @@ fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32
         t.buns.items[i] = b
         t.places.items[k] = at
     }
+    for x in out { if x is .Slam(at) { t.slams.push(slam_of(at)) } }
+    t.run_slams(mut p)
 }
 
 priv const SMALL_BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.42, height: 0.9 }
@@ -211,35 +217,29 @@ priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuni
             at.at = b.home
             at.before = b.home
             b.speed = math.Vec3.ZERO
+            b.wrap = Wrap {}
             b.turn_to(.Idle)
         }
         return
     }
     b.squash.step(1.0, 4.0, 0.25, DT)
-    let is_hooked = p.mode is .Sling && p.hold.who == who
+    if b.kind.is_rolled() {
+        b.live_rolled(mut at, mut p, land, tune, clock, who, mut out)
+        return
+    }
     // Whoever is hit hard bursts, and whoever is landed on.
     let is_under = p.speed.y < -2.0 && p.at.y > at.at.y + 0.35
     let reach: f32 = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { 1.35 }
-    let was_flung = b.mood is .Dizzy && b.puff > 5.0
-    if (far < reach && !is_hooked && (p.is_fierce() || is_under)) || was_flung {
-        out.push(.Burst { at: at.at.add(v(0.0, 0.5, 0.0)), kind: b.kind })
-        p.earn(p.mode, 0.18)
-        p.refresh(tune)
+    if far < reach && (p.is_fierce() || is_under) {
+        b.burst(at.at.add(v(0.0, 0.5, 0.0)), mut p, tune, mut out)
         if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.speed = p.speed.scale(1.06) }
-        b.turn_to(.Gone)
         return
     }
-    // Whoever whirls around one in the air takes its breath away, and it bursts when they let go.
-    if b.kind is .Soup || b.mood is .Tossed { if is_hooked { b.puff = 9.0 } else if b.puff > 5.0 { b.turn_to(.Dizzy) } }
     match b.kind {
-        _ if b.mood is .Tossed => if is_hooked {
-            b.speed = math.Vec3.ZERO
-            return
-        },
+        _ if b.mood is .Tossed => (),
         .Soup => {
             // It hangs on its own steam.
-            let sway = v((clock * 0.7 + b.seed).sin() * 1.2, (clock * 1.3 + b.seed).sin() * 0.7, (clock * 0.6 + b.seed * 2.0).cos() * 1.2)
-            if !is_hooked { at.at = bve.motion.ease3(at.at, b.home.add(sway), 2.0, DT) }
+            at.at = bve.motion.ease3(at.at, b.home.add(b.sway(clock)), 2.0, DT)
             if far < 16.0 { at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(near), 3.0 * DT) }
             return
         }
@@ -313,6 +313,8 @@ priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuni
                 _ => b.reel(mut at),
             }
         }
+        // Those have a life of their own.
+        .Spring | .Kite => return,
     }
     // On its feet.
     b.speed.y -= 32.0 * DT
@@ -340,32 +342,40 @@ priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuni
     if !(b.mood is .Aim) && bve.motion.flat_length(b.speed) > 0.6 { at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(b.speed), 12.0 * DT) }
     if at.at.y < b.home.y - 40.0 { b.turn_to(.Gone) }
 }
+/// What is left of it is lunch, and for whoever did it that is as good as the ground.
+fn Bun.burst(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
+    out.push(.Burst { at, kind: b.kind })
+    p.earn(p.mode, 0.18)
+    p.refresh(tune)
+    b.turn_to(.Gone)
+}
+/// How one that hangs in the air drifts there.
+fn Bun.sway(b: Bun, clock: f32) -> math.Vec3 { v((clock * 0.7 + b.seed).sin() * 1.2, (clock * 1.3 + b.seed).sin() * 0.7, (clock * 0.6 + b.seed * 2.0).cos() * 1.2) }
 /// Dizzy, on its feet.
-priv fn Bun.reel(mut b: Bun, mut at: Place) {
+fn Bun.reel(mut b: Bun, mut at: Place) {
     b.walk(math.Vec3.ZERO, 14.0)
     at.yaw += DT * 9.0 * (1.0 - b.time / 1.6).max(0.0)
     if b.time > 1.6 { b.turn_to(.Idle) }
 }
-priv fn Bun.walk(mut b: Bun, to: math.Vec3, push: f32) {
+fn Bun.walk(mut b: Bun, to: math.Vec3, push: f32) {
     b.speed.x = bve.motion.toward(b.speed.x, to.x, push * DT)
     b.speed.z = bve.motion.toward(b.speed.z, to.z, push * DT)
 }
 
-/// What the stick can hook on besides what stands in the ground.
+/// What the stick can hook on besides what stands in the ground: whoever is long enough for it.
 fn Things.posts(t: Things, near: math.Vec3) -> Vec<Post> {
     let out: Vec<Post> = []
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]
-        if b.mood is .Gone { continue }
+        if b.mood is .Gone || !b.kind.is_rolled() { continue }
         let e = t.buns.entity_at(i)
         let at = t.at(e)
-        // Those on the ground can only be hooked from above them.
-        if at.distance_sq(near) < 144.0 { out.push(Post { at: at.add(v(0.0, 0.7, 0.0)), low: at.y + 0.3, high: at.y + 1.6, who: e }) }
+        if at.distance_sq(near) < 144.0 { out.push(b.post(at, e)) }
     }
     out
 }
 
-fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, lantern: bve.motion.Rig, clock: f32, between: f32) {
+fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, lantern: bve.motion.Rig, rolls: bve.motion.Rig, wreath: Wreath, clock: f32, between: f32) {
     let eye = s.camera.eye
     let leaf = bve.render.Paint { outline: s.outline(), glow: 0.22 }
     for i in 0..t.leaves.len() {
@@ -415,16 +425,22 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         if b.mood is .Gone { continue }
         let .Some(p) = t.places.get(t.buns.entity_at(i)) else { continue }
         if p.at.distance_sq(eye) > 14400.0 { continue }
-        let q = b.squash.at.clamp(0.5, 1.6)
+        if b.kind.is_rolled() {
+            b.draw_rolled(mut s, rolls, p.before.lerp(p.at, between), p.yaw, clock)
+            continue
+        }
+        // Whoever is marked knows it, and ducks.
+        let fear = wreath.around(t.buns.entity_at(i))
+        let q = (b.squash.at * (1.0 - 0.16 * fear)).clamp(0.5, 1.6)
         let wide = 1.0 / q.sqrt()
-        let size: f32 = match b.kind { .Bao => 0.085, .Gyoza => 0.095, .Soup => 0.1 }
+        let size: f32 = match b.kind { .Bao => 0.085, .Gyoza => 0.095, _ => 0.1 }
         let at = p.before.lerp(p.at, between)
-        let wobble = if b.mood is .Flee | .Charge { (clock * 26.0 + b.seed).sin() * 0.16 } else { (clock * 3.0 + b.seed).sin() * 0.05 }
+        let wobble = if b.mood is .Flee | .Charge { (clock * 26.0 + b.seed).sin() * 0.16 } else { (clock * 3.0 + b.seed).sin() * 0.05 } + (clock * 55.0).sin() * 0.07 * fear
         let turn = math.Quat.from_rotation_y(p.yaw).mul(math.Quat.from_rotation_z(wobble)).mul(math.Quat.from_rotation_x(match b.mood { .Charge => -0.35, .Tossed => b.time * 9.0, _ => 0.0 }))
         // It turns over around its middle, and else on its feet.
         if b.mood is .Tossed { at = at.add(v(0.0, 0.5, 0.0)).sub(turn.mul_vec3(v(0.0, 0.5, 0.0))) }
         let paint = bve.render.Paint { outline: s.outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
-        let part = match b.kind { .Bao => m.bao, .Gyoza => m.gyoza, .Soup => m.soup }
+        let part = match b.kind { .Bao => m.bao, .Gyoza => m.gyoza, _ => m.soup }
         r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0)))), paint)
         if !(b.kind is .Soup) {
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)

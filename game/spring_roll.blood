@@ -1,0 +1,238 @@
+/// The spring roll: long, crisp, and all spring. Whatever falls on it bounces off, so the only way to its filling is to hook it
+/// and to whirl its crust off, a band for each turn. One on the ground hops after the panda, and slams. One under a leaf of
+/// lettuce only hangs there, for whoever whirls from one island to the next.
+namespace rooLickthegame
+
+/// How far one is unrolled.
+@derive(Copy) pub struct Wrap {
+    /// The bands that are off, and how much of the next one is.
+    pub off: u32 = 0
+    pub wound: f32 = 0.0
+    /// Where around it that one began to come off, and which way it went on.
+    priv first: f32 = 0.0
+    priv side: f32 = 1.0
+    pub is_held: bool = false
+}
+
+fn Kind.is_rolled(k: Kind) -> bool { k is .Spring | .Kite }
+/// The turns that it takes to get its crust off.
+fn Kind.turns(k: Kind) -> u32 { if k is .Spring { 3 } else { 1 } }
+fn Bun.is_bare(b: Bun) -> bool { b.wrap.off >= b.kind.turns() }
+
+/// How far it is from its place to its lower end, and from there to the top.
+priv fn Kind.foot(k: Kind) -> f32 { if k is .Kite { -0.6 } else { 0.0 } }
+priv const TALL: f32 = 3.0
+/// How long a hop is in the air, and how far it goes.
+priv const HOP: f32 = 0.9
+priv const HOP_FAR: f32 = 8.0
+priv const PULL: f32 = 32.0
+/// How much faster the panda gets each second while the crust comes off.
+priv const UNWINDING: f32 = 8.0
+priv const LONG_BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.42, height: 2.6 }
+
+/// Where the stick can take it.
+fn Bun.post(b: Bun, at: math.Vec3, who: bve.ecs.Entity) -> Post {
+    let (low, high): (f32, f32) = if b.kind is .Kite { (0.3, 1.6) } else { (1.7, 2.9) }
+    Post { at, low: at.y + low, high: at.y + high, who }
+}
+
+fn Bun.live_rolled(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+    let was_held = b.wrap.is_held
+    b.wrap.is_held = p.mode is .Sling && p.hold.who == who
+    if b.wrap.is_held {
+        b.unwind(mut at, mut p, mut out)
+        return
+    }
+    if was_held {
+        if b.kind is .Kite || b.is_bare() {
+            // Whoever lets go now is flung as far as all that was wound up.
+            b.burst(at.at.add(v(0.0, 1.2, 0.0)), mut p, tune, mut out)
+            p.bounce(19.0, tune)
+            return
+        }
+        b.turn_to(.Dizzy)
+    }
+    b.fend_off(at.at, mut p, tune, mut out)
+    if b.kind is .Kite {
+        at.at = bve.motion.ease3(at.at, b.home.add(b.sway(clock)), 2.0, DT)
+        at.yaw += (clock * 0.5 + b.seed).sin() * 0.6 * DT
+        return
+    }
+    b.hop(mut at, mut p, clock, mut out)
+    b.speed.y -= PULL * DT
+    if land.terrain.move_body(LONG_BODY, mut at.at, b.speed.scale(DT)).wall is .Some(n) { b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0))) }
+    if b.speed.y <= 0.0 { if land.terrain.ground(at.at, 0.7, 0.12) is .Some(g) {
+        at.at.y = g.y
+        b.speed.y = 0.0
+        if b.mood is .Charge {
+            b.turn_to(.Dizzy)
+            b.speed = math.Vec3.ZERO
+            b.squash.speed -= 14.0
+            out.push(.Slam(at.at))
+        } else if bve.motion.flat_length(b.speed) > 0.5 {
+            b.speed.y = 3.6
+            b.squash.speed += 2.5
+        }
+    } }
+    if at.at.y < b.home.y - 40.0 { b.turn_to(.Gone) }
+}
+
+/// The panda goes around it, and the crust cracks off where it comes by.
+priv fn Bun.unwind(mut b: Bun, mut at: Place, mut p: Panda, mut out: Vec<Affair>) {
+    b.speed = math.Vec3.ZERO
+    if b.is_bare() {
+        at.yaw += p.hold.side * 15.0 * DT
+        return
+    }
+    let d = p.at.sub(at.at)
+    let was = b.wrap.wound
+    if was == 0.0 {
+        b.wrap.first = std.f32.atan2(d.z, d.x) + at.yaw
+        b.wrap.side = p.hold.side
+    }
+    p.hold.speed += UNWINDING * DT
+    b.wrap.wound += p.hold.speed / p.hold.radius * DT / TURN
+    let (low, high) = b.band()
+    let from = at.at.add(bve.motion.flat(d).normalize_or_zero().scale(0.5)).add(v(0.0, (low + high) * 0.5, 0.0))
+    if b.wrap.wound >= 1.0 {
+        b.wrap.wound = 0.0
+        b.wrap.off += 1
+        b.squash.speed += 6.0
+        out.push(.Peel { at: from, left: b.kind.turns() - b.wrap.off })
+    } else if (was * CRUMBS.to_f32()).floor() != (b.wrap.wound * CRUMBS.to_f32()).floor() { out.push(.Chip(from)) }
+}
+
+/// Nothing that runs into it or falls on it hurts it.
+priv fn Bun.fend_off(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
+    let d = p.at.sub(at)
+    let low = b.kind.foot()
+    if b.puff > 0.0 || bve.motion.flat_length(d) > 1.0 || d.y < low - 1.3 || d.y > low + TALL || p.mode is .Vault | .Sling | .Spear | .Rail { return }
+    if p.speed.y < -2.0 && d.y > low + TALL - 1.2 { p.bounce(14.0, tune) } else if p.is_fierce() {
+        p.fling(bve.motion.flat(d).normalize_or_zero(), 7.0)
+        p.bounce(8.0, tune)
+    } else { return }
+    b.puff = 0.35
+    b.squash.speed -= 13.0
+    out.push(.Boing(at.add(v(0.0, 1.5, 0.0))))
+}
+
+/// What one on the ground is up to: it winds itself up, leaps at the panda, and has to find itself again after that.
+priv fn Bun.hop(mut b: Bun, mut at: Place, mut p: Panda, clock: f32, mut out: Vec<Affair>) {
+    let to = p.at.sub(at.at)
+    let near = bve.motion.flat(to)
+    let far = bve.motion.flat_length(near)
+    match b.mood {
+        .Aim => {
+            b.walk(math.Vec3.ZERO, 40.0)
+            at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(near), 12.0 * DT)
+            b.squash.at = bve.motion.ease(b.squash.at, 0.6, 14.0, DT)
+            if b.time > 0.6 {
+                b.turn_to(.Charge)
+                b.speed = near.normalize_or_zero().scale(far.min(HOP_FAR) / HOP).add(v(0.0, PULL * HOP * 0.5, 0.0))
+                b.squash.speed += 12.0
+                out.push(.Boing(at.at))
+            }
+        }
+        .Charge => if b.speed.y < 0.0 && far < 1.1 && to.y > -1.5 && to.y < 1.0 { let _ = p.hurt(near) },
+        .Dizzy => b.reel(mut at),
+        _ => {
+            let back = bve.motion.flat(b.home.sub(at.at))
+            let is_strolling = (clock * 0.5 + b.seed * 3.0).sin() > 0.2
+            let go = if back.length() > 3.0 { back.normalize_or_zero() } else if is_strolling { bve.motion.way_of(b.seed + (clock * 0.35 + b.seed).sin() * 2.5) } else { math.Vec3.ZERO }
+            b.walk(go.scale(2.0), 20.0)
+            if go != math.Vec3.ZERO { at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(go), 5.0 * DT) }
+            // It does not go far from home, whoever is there.
+            if far < 12.0 && to.y.abs() < 5.0 && b.time > 0.7 && bve.motion.flat_length(p.at.sub(b.home)) < 16.0 {
+                b.turn_to(.Aim)
+                out.push(.Squeal(at.at))
+            }
+        }
+    }
+}
+
+// ---- Where it came down ----
+
+/// The ring that runs from a slam. It is there to be jumped over.
+fn slam_of(at: math.Vec3) -> bve.motion.Ripple { bve.motion.Ripple { at, most: 7.0, pace: 12.0, high: 0.7, tint: bve.render.hex(0xFF7A2E).extend(0.85), glow: 0.35 } }
+
+fn Things.run_slams(mut t: Things, mut p: Panda) {
+    for q in mut t.slams {
+        q.step(DT)
+        let d = p.at.sub(q.at)
+        let past = q.far - bve.motion.flat_length(d)
+        // At its end it is only a tremble.
+        if p.mode is .Run | .Roll | .Surf && p.is_down && past > -0.2 && past < 0.8 && d.y.abs() < 1.5 && q.far < q.most * 0.75 { let _ = p.hurt(d) }
+    }
+    t.slams = t.slams.filter { q => !q.is_over() }
+}
+
+// ---- How it looks ----
+
+/// The crust is there twice: in one, and in the pieces that it breaks into, which are bands from the top down.
+const ROLL_PARTS: [str; 28] = [
+    "skin", "filling", "coil", "canopy",
+    "crust00", "crust01", "crust02", "crust03", "crust04", "crust05", "crust06", "crust07",
+    "crust10", "crust11", "crust12", "crust13", "crust14", "crust15", "crust16", "crust17",
+    "crust20", "crust21", "crust22", "crust23", "crust24", "crust25", "crust26", "crust27",
+]
+priv const SKIN: u64 = 0
+priv const FILLING: u64 = 1
+priv const COIL: u64 = 2
+priv const CANOPY: u64 = 3
+priv const CRUST: u64 = 4
+priv const CUTS: u64 = 3
+/// Pieces in a band.
+priv const CRUMBS: u64 = 8
+priv const TURN: f32 = 6.2831855
+/// Blocks to a voxel of it.
+priv const GRAIN: f32 = 0.09
+/// How much thicker the crust is than its model.
+priv const CRISP: f32 = 1.2
+
+fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, r: bve.motion.Rig, at: math.Vec3, yaw: f32, clock: f32) {
+    let q = b.squash.at.clamp(0.4, 1.7)
+    let anger: f32 = if b.mood is .Aim | .Charge { 0.25 } else { 0.0 }
+    let paint = bve.render.Paint { outline: s.outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: anger } }
+    let reel = if b.mood is .Dizzy { (clock * 10.0).sin() * 0.22 * (1.0 - b.time / 1.6).max(0.0) } else { (clock * 2.4 + b.seed).sin() * 0.05 }
+    let turn = math.Quat.from_rotation_y(yaw).mul(math.Quat.from_rotation_z(reel)).mul(math.Quat.from_rotation_x(if b.mood is .Charge { -b.speed.y * 0.012 } else { 0.0 }))
+    let foot = at.add(v(0.0, b.kind.foot(), 0.0))
+    let up: f32 = 0.0
+    if b.kind is .Spring {
+        // Most of what it does it does with its spring.
+        let c = (1.0 + (q - 1.0) * 2.2).clamp(0.3, 2.4)
+        r.draw_part(mut s, COIL, math.Transform.from_scale_rotation_translation(v(GRAIN, GRAIN * c, GRAIN), turn, foot), paint)
+        up = 8.0 * GRAIN * c
+    }
+    let tall = 1.0 + (q - 1.0) * 0.4
+    let wide = GRAIN / tall.sqrt()
+    let body = foot.add(turn.mul_vec3(v(0.0, up, 0.0)))
+    let crust = math.Transform.from_scale_rotation_translation(v(wide * CRISP, GRAIN * tall, wide * CRISP), turn, body)
+    if b.wrap.off == 0 && b.wrap.wound == 0.0 { r.draw_part(mut s, SKIN, crust, paint) } else {
+        r.draw_part(mut s, FILLING, math.Transform.from_scale_rotation_translation(v(wide, GRAIN * tall, wide), turn, body), paint)
+        for i in 0..CUTS * CRUMBS {
+            let loose = b.looseness(i / CRUMBS, i % CRUMBS)
+            if loose >= 1.0 { continue }
+            // It bends outward before it breaks.
+            let way = (i % CRUMBS).to_f32() * TURN / CRUMBS.to_f32() + TURN / 16.0
+            let out = turn.mul_vec3(v(way.cos(), 0.15, way.sin())).scale(0.3 * loose * loose)
+            r.draw_part(mut s, CRUST + i, math.Transform { translation: crust.translation.add(out), ..crust }, paint)
+        }
+    }
+    if b.kind is .Kite { r.draw_part(mut s, CANOPY, bve.motion.placed(body.add(v(0.0, 31.0 * GRAIN, 0.0)), clock * 1.3 + b.seed, GRAIN), paint) }
+}
+
+/// How far a piece of the crust is off: 0 is not at all, and from 1 on it is gone.
+priv fn Bun.looseness(b: Bun, band: u64, piece: u64) -> f32 {
+    // Whoever only takes one turn loses all bands at once.
+    let is_next = b.kind.turns() == 1 || band == b.wrap.off.to_u64()
+    if !is_next { return if band < b.wrap.off.to_u64() { 1.0 } else { 0.0 } }
+    if b.is_bare() { return 1.0 }
+    if b.wrap.wound == 0.0 { return 0.0 }
+    let past = b.wrap.side * ((piece.to_f32() + 0.5) / CRUMBS.to_f32() - b.wrap.first / TURN)
+    ((b.wrap.wound - (past - past.floor())) * CRUMBS.to_f32() + 0.5).clamp(0.0, 1.0)
+}
+/// Where the band is that comes off now, from its place up.
+priv fn Bun.band(b: Bun) -> (f32, f32) {
+    if b.kind is .Kite { return (-0.4, 1.6) }
+    match b.wrap.off { 0 => (2.6, 3.1), 1 => (1.7, 2.6), _ => (0.7, 1.7) }
+}

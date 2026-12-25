@@ -251,7 +251,7 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
     for i in 0..(part(e.hash, 71) * 3.4).to_u32() {
         let .Some(p) = e.spot(0.2 + 0.4 * part(e.hash, 72 + i), part(e.hash, 76 + i) * 6.283) else { continue }
         let n = t.put(p)
-        t.buns.set(n, Bun { kind: if part(e.hash, 80 + i) < 0.35 { .Gyoza } else { .Bao }, home: p, seed: part(e.hash, 84 + i) * 6.0 })
+        t.buns.set(n, Bun { kind: if part(e.hash, 80 + i) < 0.2 { .Spring } else if part(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }, home: p, seed: part(e.hash, 84 + i) * 6.0 })
         out.push(n)
     }
     // Far away there is a light now and then, too.
@@ -271,7 +271,7 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
     } }
     out
 }
-/// Dumplings that hang in the gap between two islands, to whirl across it.
+/// What hangs in the gap between two islands, to whirl and bounce across it.
 pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
     let out: Vec<bve.ecs.Entity> = []
     let (p, q) = (v(a.x.to_f32(), a.y.to_f32() + 6.0, a.z.to_f32()), v(b.x.to_f32(), b.y.to_f32() + 6.0, b.z.to_f32()))
@@ -283,7 +283,7 @@ pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
     for i in 1..n + 1 {
         let at = from.lerp(to, i.to_f32() / (n + 1).to_f32())
         let e = t.put(at)
-        t.buns.set(e, Bun { kind: .Soup, home: at, seed: at.x * 0.7 })
+        t.buns.set(e, Bun { kind: if i % 2 == 1 { .Kite } else { .Soup }, home: at, seed: at.x * 0.7 })
         out.push(e)
     }
     out
