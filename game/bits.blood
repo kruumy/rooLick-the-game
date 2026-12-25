@@ -1,0 +1,145 @@
+/// Bits of voxels that fly about: what is left of dumplings, dust, steam and sparks.
+namespace panda
+
+@derive(Copy) pub struct Bit {
+    pub at: math.Vec3
+    pub speed: math.Vec3
+    pub color: math.Vec3
+    pub size: f32
+    pub left: f32
+    pub life: f32
+    /// How much it falls: steam rises.
+    pub weight: f32 = 1.0
+    pub glow: f32 = 0.0
+    pub drag: f32 = 0.0
+    pub turn: f32 = 0.0
+    pub is_solid: bool = false
+}
+
+pub struct Bits { pub all: Vec<Bit> = [], priv seed: u32 = 1 }
+priv const MOST_BITS: u64 = 1400
+
+/// A number from -1 to 1. It only decides about looks.
+pub fn Bits.dice(mut b: Bits) -> f32 {
+    b.seed = scrambled(b.seed)
+    (b.seed >> 8).to_f32() / 8388608.0 - 1.0
+}
+@overflow(wrap) priv fn scrambled(x: u32) -> u32 { x * 1664525 + 1013904223 }
+
+pub fn Bits.push(mut b: Bits, x: Bit) { if b.all.len() < MOST_BITS { b.all.push(x) } }
+
+/// Many at once, away from a place.
+pub fn Bits.spray(mut b: Bits, count: u64, at: math.Vec3, along: math.Vec3, wild: f32, one: Bit) {
+    for _ in 0..count {
+        let r = v(b.dice(), b.dice(), b.dice())
+        let life = one.left * (0.7 + 0.3 * b.dice().abs())
+        let size = one.size * (0.75 + 0.35 * b.dice())
+        let turn = b.dice() * 9.0
+        b.push(Bit { at: at.add(r.scale(one.size * 2.0)), speed: along.add(r.scale(wild)), size, left: life, life, turn, ..one })
+    }
+}
+
+pub fn Bits.step(mut b: Bits, land: Land) {
+    for x in mut b.all {
+        x.left -= DT
+        x.speed.y -= 30.0 * x.weight * DT
+        if x.drag > 0.0 { x.speed = x.speed.scale(1.0 - x.drag * DT) }
+        let next = x.at.add(x.speed.scale(DT))
+        if x.is_solid {
+            // Real voxels: they bounce on what they meet, and come to lie there.
+            if is_filled(land, v(next.x, x.at.y, x.at.z)) {
+                x.speed.x *= -0.45
+                next.x = x.at.x
+            }
+            if is_filled(land, v(x.at.x, x.at.y, next.z)) {
+                x.speed.z *= -0.45
+                next.z = x.at.z
+            }
+            if is_filled(land, v(next.x, next.y - x.size, next.z)) {
+                if x.speed.y < 0.0 { next.y = (next.y - x.size).floor() + 1.0 + x.size }
+                x.speed = v(x.speed.x * 0.72, x.speed.y * -0.42, x.speed.z * 0.72)
+                x.turn *= 0.6
+            }
+        }
+        x.at = next
+    }
+    let k: u64 = 0
+    while k < b.all.len() {
+        if b.all[k].left > 0.0 {
+            k += 1
+            continue
+        }
+        b.all[k] = b.all[b.all.len() - 1]
+        b.all.truncate(b.all.len() - 1)
+    }
+}
+priv fn is_filled(land: Land, at: math.Vec3) -> bool { land.palette.is_solid(land.grid.at(at.x.floor().to_i32(), at.y.floor().to_i32(), at.z.floor().to_i32())) }
+
+pub fn Bits.draw(b: Bits, mut s: bve.render.Scene, cube: bve.render.Mesh) {
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    for x in b.all {
+        let u = x.left / x.life
+        let size = x.size * 0.5 * if x.weight <= 0.05 { (u * 3.0).min(1.0) * (1.6 - u * 0.7) } else { (u * 4.0).min(1.0) }
+        let a = x.turn * (x.life - x.left)
+        let turn = math.Quat.from_rotation_y(a).mul(math.Quat.from_rotation_x(a * 0.7))
+        s.draw(cube, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, x.at), corner), bve.render.Paint { tint: x.color.extend(1.0), glow: x.glow })
+    }
+}
+
+fn hex(c: u32) -> math.Vec3 { v(((c >> 16) & 255).to_f32() / 255.0, ((c >> 8) & 255).to_f32() / 255.0, (c & 255).to_f32() / 255.0) }
+
+/// Dust, sparks and leaves for what the panda does.
+pub fn Bits.follow(mut b: Bits, p: Panda, land: Land, clock: f32) {
+    let feet = p.at.add(v(0.0, 0.1, 0.0))
+    let ground = hex(land.palette.material(p.ground).color)
+    let dust = Bit { at: feet, speed: math.Vec3.ZERO, color: ground.lerp(v(1.0, 1.0, 1.0), 0.45), size: 0.2, left: 0.45, life: 0.45, weight: -0.03, drag: 4.0 }
+    let spark = Bit { at: feet, speed: math.Vec3.ZERO, color: hex(0xFFE9A0), size: 0.09, left: 0.4, life: 0.4, weight: 0.5, glow: 1.2 }
+    let sprig = Bit { at: feet, speed: math.Vec3.ZERO, color: hex(0x8FD65A), size: 0.12, left: 0.7, life: 0.7, weight: 0.35, drag: 1.5 }
+    let back = p.speed.scale(-0.15)
+    for e in p.events {
+        match e {
+            .Step => if p.pace() > 8.0 { b.spray(2, feet, back.add(v(0.0, 1.2, 0.0)), 1.0, dust) },
+            .Jump | .Ollie => b.spray(8, feet, v(0.0, 0.8, 0.0), 3.0, dust),
+            .Skid => b.spray(10, feet, p.speed.scale(0.5).add(v(0.0, 2.0, 0.0)), 2.0, dust),
+            .Land { power } => b.spray(6 + (power * 16.0).to_u64(), feet, v(0.0, 1.0, 0.0), 3.0 + power * 6.0, dust),
+            .Plant => b.spray(6, p.vault.plant, v(0.0, 2.0, 0.0), 2.0, dust),
+            .Stride => b.spray(14, p.vault.plant, v(0.0, 3.0, 0.0), 4.0, spark),
+            .Snap => b.spray(6, p.middle(), math.Vec3.ZERO, 3.0, spark),
+            .Launch { power } => b.spray(6 + (power * 20.0).to_u64(), p.middle(), p.speed.scale(0.25), 4.0 + power * 3.0, if power > 0.9 { spark } else { sprig }),
+            .Hook | .Twirl => b.spray(8, p.middle(), math.Vec3.ZERO, 4.0, sprig),
+            .Spear => b.spray(12, p.hold.at, p.hold.normal.scale(3.0), 3.0, Bit { color: hex(0xB9B4AC), size: 0.14, weight: 1.0, is_solid: true, ..sprig }),
+            .Release { .. } => b.spray(14, p.middle(), p.speed.scale(0.2), 4.0, spark),
+            .Copter => b.spray(8, p.middle().add(v(0.0, 1.3, 0.0)), math.Vec3.ZERO, 5.0, sprig),
+            .Board | .Rail | .Dive | .Tuck => b.spray(8, feet, back, 3.0, spark),
+            .Splash => b.spray(20, feet, v(0.0, 6.0, 0.0), 4.0, Bit { color: hex(0xBFE6FF), ..sprig }),
+            .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, Bit { color: v(1.0, 1.0, 1.0), ..dust }),
+        }
+    }
+    // What it leaves behind while it slides.
+    let is_beat = (clock * 60.0).floor() != ((clock - DT) * 60.0).floor()
+    if !is_beat { return }
+    if p.is_down && p.pace() > 6.0 {
+        if p.is_on_water { b.spray(3, feet, p.speed.scale(0.15).add(v(0.0, 4.5, 0.0)), 2.2, Bit { color: hex(0xCFEBFF), size: 0.16, left: 0.5, life: 0.5, weight: 0.7, ..dust }) } else if p.mode is .Roll | .Surf {
+            b.spray(2, feet, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 1.6, dust)
+        }
+    }
+    if p.mode is .Rail { b.spray(2, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark) }
+    // Flow shows as a trail.
+    if p.flow > 0.35 && p.pace() > 8.0 {
+        let c = hex(0x8FE36A).lerp(hex(0xFFD65A), ((p.flow - 0.35) * 1.6).min(1.0))
+        b.spray(1, p.middle(), math.Vec3.ZERO, 0.6, Bit { at: feet, speed: math.Vec3.ZERO, color: c, size: 0.13, left: 0.5, life: 0.5, weight: 0.0, glow: 0.8 })
+    }
+}
+
+/// A dumpling comes apart: into its dough, its filling and its steam.
+pub fn Bits.burst(mut b: Bits, at: math.Vec3, kind: Kind, speed: math.Vec3) {
+    let dough = Bit { at, speed: math.Vec3.ZERO, color: match kind { .Bao => hex(0xF6EBDA), .Gyoza => hex(0xE8BE78), .Soup => hex(0xFFF4E6) }, size: 0.16, left: 2.4, life: 2.4, is_solid: true }
+    let along = speed.scale(0.35).add(v(0.0, 5.5, 0.0))
+    b.spray(34, at, along, 5.5, dough)
+    b.spray(12, at, along, 4.0, Bit { color: hex(0xC46A3C), size: 0.13, ..dough })
+    b.spray(8, at, along, 5.0, Bit { color: hex(0x6FBF4A), size: 0.11, ..dough })
+    b.steam(at, 14, 4.5)
+}
+pub fn Bits.steam(mut b: Bits, at: math.Vec3, count: u64, wild: f32) {
+    b.spray(count, at, v(0.0, 2.5, 0.0), wild, Bit { at, speed: math.Vec3.ZERO, color: v(1.0, 1.0, 1.0), size: 0.34, left: 0.8, life: 0.8, weight: -0.08, drag: 4.0 })
+}

@@ -1,0 +1,114 @@
+/// What is written over the picture.
+namespace panda
+
+priv const WHITE: math.Vec4 = math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }
+priv const GOLD: math.Vec4 = math.Vec4 { x: 1.0, y: 0.76, z: 0.25, w: 1.0 }
+priv const GREEN: math.Vec4 = math.Vec4 { x: 0.45, y: 0.85, z: 0.3, w: 1.0 }
+priv const DARK: math.Vec4 = math.Vec4 { x: 0.03, y: 0.03, z: 0.06, w: 0.55 }
+priv fn fainter(c: math.Vec4, a: f32) -> math.Vec4 { math.Vec4 { w: c.w * a, ..c } }
+
+/// The button of an action, as whoever plays has it.
+priv fn button(name: str, is_pad: bool) -> str {
+    match name {
+        "jump" => if is_pad { "A" } else { "SPACE" },
+        "stick" => if is_pad { "X" } else { "LEFT CLICK" },
+        "tuck" => if is_pad { "B" } else { "SHIFT" },
+        "surf" => if is_pad { "Y" } else { "E" },
+        "move" => if is_pad { "LEFT STICK" } else { "WASD" },
+        "look" => if is_pad { "RIGHT STICK" } else { "MOUSE" },
+        "center" => if is_pad { "LB" } else { "Q" },
+        "again" => if is_pad { "BACK" } else { "R" },
+        _ => if is_pad { "START" } else { "ESC" },
+    }
+}
+/// What a signpost says. `[name]` stands for a button.
+priv fn advice(name: str) -> [str; 2] {
+    match name {
+        "move" => ["[move] runs, [look] looks, [jump] jumps.", "Jump again in the air and hold: the stick is a copter."],
+        "vault" => ["Run and press [stick]: the bamboo bends, and flings you.", "Let go early to go far, late to go high. When it glows: both."],
+        "stride" => ["Press [stick] again just before you land: a stride.", "Each stride is faster than the last."],
+        "dumpling" => ["Slow pandas get burned. Fast pandas get lunch.", "Roll, dive, vault or drop through dumplings."],
+        "sling" => ["In the air near a stalk, hold [stick] to whirl around it.", "Let go to leave that way, and catch the next one."],
+        "spear" => ["In the air at a wall, press [stick] to stick in it.", "Let go to spring off. Lean on the wall to climb it."],
+        "slide" => ["Press [surf] to ride the bamboo. It loves slopes and water.", "Or hold [tuck] to be a ball."],
+        "copter" => ["Steam lifts a copter: jump, then hold [jump] over the vent.", "Tuck a fall with [tuck], and it turns into speed."],
+        "rail" => ["Fall onto a pole to ride it. [jump] hops off.", "[stick] in the air also catches dumplings."],
+        _ => ["", ""],
+    }
+}
+priv fn filled(text: str, is_pad: bool) -> str {
+    let out = text.clone()
+    for name in ["jump", "stick", "tuck", "surf", "move", "look"] { out = out.replace("[$name]", button(name, is_pad)) }
+    out
+}
+
+/// In the middle of a line.
+priv fn centered(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, text: str) { ui.label(x - text.len().to_f32() * 6.0 * dot * 0.5, y, dot, c, text) }
+
+fn Adventure.show(g: Adventure, mut s: bve.render.Scene) {
+    let (w, h) = (s.width, s.height)
+    // Letters have whole dots.
+    let k = (h / 360.0).floor().max(1.0)
+    let p = g.panda
+    if g.is_paused {
+        s.ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.02, y: 0.03, z: 0.06, w: 0.62 })
+        centered(mut s.ui, w * 0.5, h * 0.12, k * 3.0, GOLD, "BAMBOOZLE")
+        let y = h * 0.28
+        for (name, what) in [("move", "run"), ("look", "look around"), ("jump", "jump, and copter in the air"), ("stick", "vault, stride, whirl, spear"), ("tuck", "roll, dive"), ("surf", "ride the bamboo"), ("center", "look ahead"), ("again", "back to the start"), ("pause", "go on")] {
+            let b = button(name, g.is_pad)
+            s.ui.label(w * 0.5 - (b.len().to_f32() * 6.0 + 8.0) * k * 1.0 - 4.0 * k, y, k, GOLD, b)
+            s.ui.label(w * 0.5 + 4.0 * k, y, k, WHITE, what)
+            y += 15.0 * k
+        }
+        centered(mut s.ui, w * 0.5, h * 0.88, k, WHITE, "shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${p.chain_best}   farthest ${g.farthest.to_u64()}")
+        return
+    }
+    // The title goes as soon as the panda does.
+    if g.title > 0.0 {
+        let a = (g.title * 1.2).min(1.0)
+        centered(mut s.ui, w * 0.5, h * 0.2, k * 5.0, fainter(GOLD, a), "BAMBOOZLE")
+        centered(mut s.ui, w * 0.5, h * 0.2 + 48.0 * k, k, fainter(WHITE, a), "a panda, a stick, and no plan")
+    }
+    let edge = 10.0 * k
+    s.ui.label(edge, edge, k * 1.5, GREEN, "${g.leaves}")
+    s.ui.label(edge + "${g.leaves}".len().to_f32() * 9.0 * k + 3.0 * k, edge + 3.0 * k, k, WHITE, if g.leaves == 1 { "leaf" } else { "leaves" })
+    for i in 0..g.things.shards.len() {
+        let c = if g.things.shards.items[i].is_taken { GOLD } else { math.Vec4 { x: 0.1, y: 0.1, z: 0.15, w: 0.45 } }
+        s.ui.rect(edge + i.to_f32() * 7.0 * k, edge + 18.0 * k, 4.0 * k, 9.0 * k, c, 1.5 * k)
+    }
+    // The flow is a stick of bamboo that grows.
+    if p.flow > 0.02 {
+        let long = 130.0 * k
+        let (x, y) = (w * 0.5 - long * 0.5, h - 22.0 * k)
+        s.ui.rect(x - 2.0 * k, y - 2.0 * k, long + 4.0 * k, 9.0 * k, DARK, 4.0 * k)
+        let c = if p.flow > 0.8 { GOLD } else { GREEN }
+        for i in 0..8u64 {
+            let u = (p.flow * 8.0 - i.to_f32()).clamp(0.0, 1.0)
+            if u > 0.0 { s.ui.rect(x + i.to_f32() * long / 8.0, y, (long / 8.0 - k) * u, 5.0 * k, c, 1.5 * k) }
+        }
+    }
+    if p.chain > 1 {
+        let big = 1.0 + g.chain_beat
+        centered(mut s.ui, w * 0.5, h - (44.0 + 8.0 * big) * k, k * (1.0 + (p.chain.to_f32() * 0.06).min(1.0)) * big, if p.flow > 0.8 { GOLD } else { WHITE }, "x${p.chain}")
+    }
+    if g.races.now is .Some(i) {
+        let r = g.races.all[i]
+        centered(mut s.ui, w * 0.5, edge, k * 2.0, WHITE, clock_text(g.races.time))
+        centered(mut s.ui, w * 0.5, edge + 20.0 * k, k, GOLD, "${g.races.next}/${r.gates.len()}${if r.best > 0.0 { "   best ${clock_text(r.best)}" } else { "" }}")
+    }
+    if g.races.told_left > 0.0 { centered(mut s.ui, w * 0.5, h * 0.24, k * 2.0, fainter(GOLD, g.races.told_left.min(1.0)), g.races.told) }
+    if g.told_left > 0.0 {
+        centered(mut s.ui, w * 0.5, h * 0.3, k * 2.0, fainter(GOLD, g.told_left.min(1.0)), g.told)
+        centered(mut s.ui, w * 0.5, h * 0.3 + 22.0 * k, k, fainter(WHITE, g.told_left.min(1.0)), g.told_more)
+    }
+    if flat_length(p.at) > HOME - 40.0 { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${flat_length(p.at).to_u64()} from home") }
+    if g.hint_left > 0.0 && g.races.now is .None {
+        let a = (g.hint_left * 4.0).min(1.0)
+        let lines = advice(g.hint)
+        let (one, two) = (filled(lines[0], g.is_pad), filled(lines[1], g.is_pad))
+        let wide = std.num.max(one.len(), two.len()).to_f32() * 6.0 * k + 20.0 * k
+        s.ui.rect(w * 0.5 - wide * 0.5, h * 0.72, wide, 32.0 * k, fainter(DARK, a), 5.0 * k)
+        centered(mut s.ui, w * 0.5, h * 0.72 + 6.0 * k, k, fainter(WHITE, a), one)
+        centered(mut s.ui, w * 0.5, h * 0.72 + 18.0 * k, k, fainter(WHITE, a), two)
+    }
+}

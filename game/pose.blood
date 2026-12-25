@@ -421,8 +421,8 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
 }
 
 /// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint) {
-    let n: u64 = 9
+pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
+    let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
     let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
     let from = stick.a
     for i in 0..n {
@@ -431,7 +431,7 @@ pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, pa
         let far = way.length()
         if far > 0.001 {
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
-            let place = math.Transform.from_scale_rotation_translation(v(SMALL, far / 4.0, SMALL), turn, from)
+            let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
             s.draw(rig.bones[if i == n - 1 { 1u64 } else { 0 }].mesh, math.Transform.mul(place, corner), paint)
         }
         from = to

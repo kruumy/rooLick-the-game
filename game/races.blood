@@ -1,0 +1,129 @@
+/// Races against the clock: a flag starts one, and rings lead to its end.
+namespace panda
+
+pub struct Race {
+    pub name: str
+    pub flag: math.Vec3
+    pub gates: Vec<math.Vec3> = []
+    /// Seconds for each medal.
+    pub gold: f32
+    pub silver: f32
+    pub bronze: f32
+    /// 0 if it was never finished.
+    pub best: f32 = 0.0
+    /// Where the panda was in its best run, twenty times a second.
+    pub ghost: Vec<math.Vec3> = []
+}
+
+pub struct Races {
+    pub all: Vec<Race> = []
+    /// The one that is on.
+    pub now: Option<u64> = .None
+    pub next: u64 = 0
+    pub time: f32 = 0.0
+    priv path: Vec<math.Vec3> = []
+    /// What to tell when one is over, for a while.
+    pub told: str = ""
+    pub told_left: f32 = 0.0
+    priv wait: f32 = 0.0
+}
+@derive(Copy) pub enum RaceEvent { None, Start, Gate, Finish { is_best: bool }, Off }
+pub const RING: f32 = 3.2
+
+fn Races.find(r: Races, name: str) -> Option<u64> {
+    for i in 0..r.all.len() { if r.all[i].name == name { return .Some(i) } }
+    .None
+}
+pub fn Race.medal(r: Race, t: f32) -> str { if t <= 0.0 { "" } else if t <= r.gold { "GOLD" } else if t <= r.silver { "SILVER" } else if t <= r.bronze { "BRONZE" } else { "FINISHED" } }
+fn clock_text(t: f32) -> str {
+    let n = (t.max(0.0) * 100.0).round().to_u64()
+    let (s, c) = (n / 100, n % 100)
+    if c < 10 { "$s.0$c" } else { "$s.$c" }
+}
+
+fn Races.step(mut r: Races, p: Panda, gives_up: bool) -> RaceEvent {
+    r.told_left = (r.told_left - DT).max(0.0)
+    r.wait = (r.wait - DT).max(0.0)
+    let at = p.middle()
+    let .Some(i) = r.now else {
+        if r.wait > 0.0 { return .None }
+        for i in 0..r.all.len() {
+            if r.all[i].gates.is_empty() || at.distance(r.all[i].flag.add(v(0.0, 1.0, 0.0))) > 2.2 { continue }
+            r.now = .Some(i)
+            r.next = 0
+            r.time = 0.0
+            r.path = []
+            r.told = "${r.all[i].name}: go!"
+            r.told_left = 1.5
+            return .Start
+        }
+        return .None
+    }
+    r.time += DT
+    if (r.time * 20.0).to_u64() >= r.path.len() { r.path.push(p.at) }
+    if gives_up || r.time > r.all[i].bronze * 2.5 {
+        r.now = .None
+        r.wait = 2.0
+        r.told = "race over"
+        r.told_left = 2.0
+        return .Off
+    }
+    // Through the ring, however fast.
+    let ring = r.all[i].gates[r.next]
+    let was = p.before.add(v(0.0, 0.8, 0.0))
+    let way = at.sub(was)
+    let u = if way.length_sq() > 0.00001 { (ring.sub(was).dot(way) / way.length_sq()).clamp(0.0, 1.0) } else { 0.0 }
+    if was.add(way.scale(u)).distance(ring) > RING { return .None }
+    r.next += 1
+    if r.next < r.all[i].gates.len() { return .Gate }
+    let (time, best) = (r.time, r.all[i].best)
+    let is_best = best <= 0.0 || time < best
+    r.told = "${clock_text(time)}  ${r.all[i].medal(time)}${if is_best { "  new best!" } else { "" }}"
+    r.told_left = 5.0
+    if is_best {
+        r.all[i].best = time
+        r.all[i].ghost = r.path.clone()
+    }
+    r.now = .None
+    r.wait = 3.0
+    .Finish { is_best }
+}
+
+/// Where the best run was at this time.
+pub fn Races.ghost(r: Races) -> Option<math.Vec3> {
+    let .Some(i) = r.now else { return .None }
+    let x = r.time * 20.0
+    let k = x.to_u64()
+    let g = r.all[i].ghost
+    if k + 1 >= g.len() { return .None }
+    .Some(g[k].lerp(g[k + 1], x - k.to_f32()))
+}
+
+fn Races.draw(r: Races, mut s: bve.render.Scene, rig: bve.motion.Rig, m: Models, clock: f32) {
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    for i in 0..r.all.len() {
+        if r.now is .Some(_) { continue }
+        let at = r.all[i].flag
+        if at.distance_sq(s.camera.eye) > 40000.0 { continue }
+        s.draw(rig.bones[m.flag].mesh, placed(at, 0.0, 0.16).mul(corner), bve.render.Paint { outline: 7.0 })
+        s.draw(rig.bones[m.cloth].mesh, placed(at.add(v(0.1, 1.6, 0.0)), (clock * 2.0).sin() * 0.5, 0.16).mul(corner), bve.render.Paint { outline: 7.0, glow: 0.15 })
+    }
+    let .Some(i) = r.now else { return }
+    let race = r.all[i]
+    for k in r.next..std.num.min(r.next + 2, race.gates.len()) {
+        let from = if k == 0 { race.flag } else { race.gates[k - 1] }
+        // A ring stands across the way that leads through it.
+        let to = if k + 1 < race.gates.len() { race.gates[k + 1] } else { race.gates[k] }
+        let way = flat(to.sub(from)).normalize_or_zero()
+        let side = v(-way.z, 0.0, way.x)
+        let is_next = k == r.next
+        let color = if is_next { math.Vec4 { x: 1.0, y: 0.78, z: 0.25, w: 1.0 } } else { math.Vec4 { x: 0.6, y: 0.8, z: 0.9, w: 1.0 } }
+        let n: u64 = 24
+        for j in 0..n {
+            let a = j.to_f32() / n.to_f32() * 6.2831855 + clock * if is_next { 1.2 } else { 0.3 }
+            let at = race.gates[k].add(side.scale(a.cos() * RING * 0.92)).add(v(0.0, a.sin() * RING * 0.92, 0.0))
+            let turn = math.Quat.from_rotation_y(yaw_of(way)).mul(math.Quat.from_rotation_z(a))
+            s.draw(rig.bones[m.cube].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(0.12, 0.2, 0.1), turn, at), corner), bve.render.Paint { tint: color, glow: if is_next { 0.9 } else { 0.1 } })
+        }
+    }
+}

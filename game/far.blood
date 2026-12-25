@@ -1,0 +1,281 @@
+/// What lies beyond the home islands: islands without an end. The first ones are only strange to each other. Farther out the
+/// world forgets how it goes, and repeats what it remembers of home, wrongly.
+namespace panda
+
+/// Home is within this many blocks of the middle, and nothing else is.
+pub const HOME: f32 = 262.0
+/// How far apart the islands are.
+pub const PITCH: i32 = 74
+const LOWEST: i32 = -3
+const HIGHEST: i32 = 5
+priv const FAR: noise.Noise = noise.Noise { seed: 77 }
+
+@derive(Copy, Eq, Show) pub enum Shape { Grown, Cloud, Copied }
+@derive(Copy) pub struct Isle {
+    pub shape: Shape
+    pub x: i32
+    pub y: i32
+    pub z: i32
+    pub radius: f32
+    pub hill: f32
+    /// How wrong it is, from 0 to 1.
+    pub wrong: f32
+    pub hash: u32
+    /// What it is a copy of.
+    pub from: [i32; 3] = [0, 0, 0]
+}
+
+/// How far the world has come apart at a place, from 0 to 1.
+pub fn wrongness(x: f32, z: f32) -> f32 { (((x * x + z * z).sqrt() - HOME - 160.0) / 1100.0).clamp(0.0, 1.0) }
+
+/// Divides, and rounds down below 0 too.
+fn down(a: i32, b: i32) -> i32 { if a >= 0 { a / b } else { -((-a + b - 1) / b) } }
+
+/// A number from 0 to 1 of a hash, another for each `n`.
+priv fn part(h: u32, n: u32) -> f32 { (FAR.hash(h.to_i32(), n.to_i32(), 5, 0) & 0xFFFF).to_f32() / 65535.0 }
+
+/// Places at home that the far islands are made of: a middle and a radius.
+priv const MEMORIES: [[i32; 4]; 10] = [
+    [-90, 22, 150, 26], [0, 8, 122, 20], [150, 20, 14, 24], [122, 30, -128, 26], [-90, 22, 150, 22], [-138, 42, -118, 28], [-162, 28, 30, 26], [6, 74, -206, 20], [-4, 20, -104, 16], [0, 6, 58, 16],
+]
+
+/// The island of a cell, if it has one.
+pub fn isle(cx: i32, cz: i32, shape: Shape) -> Option<Isle> {
+    let layer: i32 = if shape is .Cloud { 1 } else { 0 }
+    let h = FAR.hash(cx, cz, layer, 1)
+    let (ex, ez) = (cx * PITCH + PITCH / 2 * layer, cz * PITCH + PITCH / 2 * layer)
+    let x = ex + ((part(h, 1) - 0.5) * 26.0).to_i32()
+    let z = ez + ((part(h, 2) - 0.5) * 26.0).to_i32()
+    let (fx, fz) = (x.to_f32(), z.to_f32())
+    let wrong = wrongness(fx, fz)
+    let level = 12.0 + FAR.perlin2(cx.to_f32() * 0.31 + 0.5, cz.to_f32() * 0.31 + 0.5).value * 34.0 + (part(h, 3) - 0.5) * 9.0
+    let is_copy = !(shape is .Cloud) && part(h, 4) < 0.12 + wrong * 0.7
+    let radius: f32 = if shape is .Cloud { 6.0 + part(h, 5) * 4.0 } else { 13.0 + part(h, 5) * 13.0 }
+    if (fx * fx + fz * fz).sqrt() < HOME + 42.0 { return .None }
+    if shape is .Cloud && part(h, 6) < 0.35 { return .None }
+    let out = Isle { shape: if is_copy { .Copied } else { shape }, x, y: level.to_i32() - layer * 7, z, radius, hill: part(h, 7) * part(h, 7) * 13.0, wrong, hash: h }
+    if is_copy {
+        let m = MEMORIES[(part(h, 8) * 9.99).to_u64()]
+        out.from = [m[0], m[1], m[2]]
+        out.radius = m[3].to_f32()
+    }
+    .Some(out)
+}
+
+/// The highest and the lowest voxel of an island that grew, or of a cloud.
+pub fn Isle.column(e: Isle, x: i32, z: i32) -> Option<(i32, i32)> {
+    let (dx, dz) = ((x - e.x).to_f32(), (z - e.z).to_f32())
+    let edge = e.radius * (0.86 + 0.3 * FAR.perlin2(x.to_f32() * 0.055, z.to_f32() * 0.055 + e.hash.to_f32() * 0.0000001).value)
+    let u = (dx * dx + dz * dz).sqrt() / edge
+    if u >= 1.0 { return .None }
+    if e.shape is .Cloud {
+        let k = (1.0 - u * u).sqrt()
+        return .Some((e.y + (k * 2.4).round().to_i32(), e.y - (k * 1.8).round().to_i32()))
+    }
+    let bump = FAR.perlin2(x.to_f32() * 0.09, z.to_f32() * 0.09).value
+    let top = e.y + (e.hill * (1.0 - u * u) * (1.0 - u * u) + bump * 1.6 * (1.0 - u)).round().to_i32()
+    let rough = FAR.perlin2(x.to_f32() * 0.16 + 40.0, z.to_f32() * 0.16).value
+    .Some((top, e.y - 2 - ((1.0 - u * u.sqrt()) * e.radius * 1.15 * (0.75 + rough * 0.6)).to_i32()))
+}
+
+/// The stalks on an island: where they stand, and how high they are.
+pub fn Isle.stalks(e: Isle) -> Vec<([i32; 3], i32)> {
+    let out: Vec<([i32; 3], i32)> = []
+    if !(e.shape is .Grown) { return out }
+    for i in 0..(2.0 + part(e.hash, 20) * 5.0).to_u32() {
+        let a = part(e.hash, 21 + i) * 6.283
+        let r = e.radius * (0.25 + 0.5 * part(e.hash, 31 + i))
+        let (x, z) = (e.x + (a.cos() * r).to_i32(), e.z + (a.sin() * r).to_i32())
+        if e.column(x, z) is .Some((top, _)) { out.push(([x, top + 1, z], 11 + (part(e.hash, 41 + i) * 9.0).to_i32())) }
+    }
+    out
+}
+
+/// What the far islands are made of, by the names at home.
+@derive(Copy) pub struct Stuff { pub grass: [u16; 3], pub dirt: [u16; 2], pub rock: [u16; 3], pub cloud: [u16; 2], pub bamboo: u16, pub node: u16, pub leaf: [u16; 2], pub bark: u16, pub null: [u16; 2] }
+pub fn Stuff.of(p: bve.voxel.Palette) -> Stuff {
+    Stuff {
+        grass: [p.named("grass"), p.named("bright"), p.named("lush")], dirt: [p.named("dirt"), p.named("loam")], rock: [p.named("rock"), p.named("slate"), p.named("pale")],
+        cloud: [p.named("cloud"), p.named("puff")], bamboo: p.named("bamboo"), node: p.named("node"), leaf: [p.named("leaf"), p.named("crown")], bark: p.named("bark"), null: [p.named("null"), p.named("nil")],
+    }
+}
+priv fn bve.voxel.Palette.named(p: bve.voxel.Palette, name: str) -> u16 { p.find(name) ?? 1 }
+
+/// How far a layer of the world has slipped to the side.
+priv fn slip(e: Isle, y: i32) -> (i32, i32) {
+    if e.wrong < 0.08 { return (0, 0) }
+    let slab = (y + 512) / (3 + (e.hash % 5).to_i32())
+    let h = FAR.hash(slab, e.x, e.z, 9)
+    if part(h, 1) > e.wrong * 1.1 { return (0, 0) }
+    let most = 2.0 + e.wrong * 15.0
+    (((part(h, 2) - 0.5) * most).to_i32(), ((part(h, 3) - 0.5) * most).to_i32())
+}
+
+/// Holes in the world, and voxels that never got their color.
+priv fn spoil(v: u16, x: i32, y: i32, z: i32, wrong: f32, s: Stuff) -> u16 {
+    if wrong < 0.12 || v == bve.voxel.AIR { return v }
+    let h = (FAR.hash(x >> 2, y >> 2, z >> 2, 3) & 1023).to_f32() / 1023.0
+    if h < wrong * 0.13 { bve.voxel.AIR } else if h < wrong * 0.19 { s.null[((x + y + z) & 1).to_u64()] } else { v }
+}
+
+priv fn any(of: [u16], x: i32, y: i32, z: i32) -> u16 { of[FAR.hash(x, y, z, 0).to_u64() % of.len()] }
+
+/// Makes a chunk of the far world. `home` is what it remembers.
+pub fn far_chunk(at: bve.voxel.ChunkAt, home: bve.voxel.Grid, s: Stuff) -> bve.voxel.Chunk {
+    let c = bve.voxel.Chunk.empty()
+    let (x0, y0, z0) = (at.x * 32, at.y * 32, at.z * 32)
+    let (cx, cz) = (down(x0 + 16, PITCH), down(z0 + 16, PITCH))
+    for shape in [Shape.Grown, Shape.Cloud] {
+        for iz in cz - 1..cz + 3 {
+            for ix in cx - 1..cx + 3 {
+                let .Some(e) = isle(ix, iz, shape) else { continue }
+                // It may slip a little out of its own room.
+                let r = e.radius.to_i32() + 9
+                if e.x + r < x0 || e.x - r > x0 + 31 || e.z + r < z0 || e.z - r > z0 + 31 { continue }
+                if e.shape is .Copied { c.remember(e, home, x0, y0, z0, s) } else { c.grow(e, x0, y0, z0, s) }
+            }
+        }
+    }
+    let (mx, mz) = ((x0 + 16).to_f32(), (z0 + 16).to_f32())
+    if (mx * mx + mz * mz).sqrt() > HOME + 1300.0 { c.wall(x0, y0, z0, s) }
+    c.recount()
+    c
+}
+
+priv fn bve.voxel.Chunk.grow(mut c: bve.voxel.Chunk, e: Isle, x0: i32, y0: i32, z0: i32, s: Stuff) {
+    let y = y0
+    while y < y0 + 32 {
+        // Its top stays in place, so that whatever stands there does.
+        let (dx, dz) = if y >= e.y - 3 { (0i32, 0i32) } else { slip(e, y) }
+        let end = y + 1
+        while end < y0 + 32 && end != e.y - 3 && (end >= e.y - 3 || slip(e, end) == (dx, dz)) { end += 1 }
+        for z in z0..z0 + 32 {
+            for x in x0..x0 + 32 {
+                let .Some((top, low)) = e.column(x + dx, z + dz) else { continue }
+                for k in std.num.max(y, low)..std.num.min(end, top + 1) {
+                    let v = if e.shape is .Cloud { any(s.cloud, x, k, z) } else if k == top { any(s.grass, x, k, z) } else if k > top - 3 { any(s.dirt, x, k, z) } else { any(s.rock, x, k, z) }
+                    c.cells[bve.voxel.cell_index(x, k, z)] = if k > top - 2 { v } else { spoil(v, x, k, z, e.wrong, s) }
+                }
+            }
+        }
+        y = end
+    }
+    for (p, high) in e.stalks() {
+        for k in p[1]..p[1] + high { c.dot(x0, y0, z0, p[0], k, p[2], if (k - p[1]) % 5 == 4 { s.node } else { s.bamboo }) }
+        for (dx, dy, dz) in [(1i32, -1i32, 0i32), (2, -1, 0), (-1, -2, 0), (0, -3, 1), (0, 0, -1), (0, -1, -2)] { c.dot(x0, y0, z0, p[0] + dx, p[1] + high + dy, p[2] + dz, s.leaf[1]) }
+    }
+}
+priv fn bve.voxel.Chunk.dot(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, x: i32, y: i32, z: i32, v: u16) {
+    if x >= x0 && x < x0 + 32 && y >= y0 && y < y0 + 32 && z >= z0 && z < z0 + 32 { c.cells[bve.voxel.cell_index(x, y, z)] = v }
+}
+
+/// Puts a piece of home here, as well as it is remembered.
+priv fn bve.voxel.Chunk.remember(mut c: bve.voxel.Chunk, e: Isle, home: bve.voxel.Grid, x0: i32, y0: i32, z0: i32, s: Stuff) {
+    let r = e.radius.to_i32()
+    let turns = e.hash & 3
+    let is_over = part(e.hash, 50) < e.wrong * 0.7
+    let is_tall = part(e.hash, 51) < e.wrong * 0.6
+    // It comes back to the same few blocks again and again.
+    let again: i32 = if part(e.hash, 52) < e.wrong * 0.5 { 5 + (e.hash >> 8 & 7).to_i32() } else { 0 }
+    for y in y0..y0 + 32 {
+        let up = y - e.y
+        if up < -2 * r || up > 2 * r { continue }
+        let (sx, sz) = slip(e, y)
+        for z in std.num.max(z0, e.z - r - 8)..std.num.min(z0 + 32, e.z + r + 9) {
+            for x in std.num.max(x0, e.x - r - 8)..std.num.min(x0 + 32, e.x + r + 9) {
+                let (dx, dz) = (x - e.x + sx, z - e.z + sz)
+                if dx * dx + dz * dz > r * r { continue }
+                let (hx, hz) = match turns { 0 => (dx, dz), 1 => (dz, -dx), 2 => (-dx, -dz), _ => (-dz, dx) }
+                let hy = if is_over { -up } else { up }
+                if is_tall { hy = down(hy, 2) }
+                if again > 0 && hx > 0 { hx = hx % again }
+                let v = home.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
+                if v != bve.voxel.AIR { c.cells[bve.voxel.cell_index(x, y, z)] = spoil(v, x, y, z, e.wrong, s) }
+            }
+        }
+    }
+}
+
+/// The end of it: a wall of what was never meant to be seen.
+priv fn bve.voxel.Chunk.wall(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, s: Stuff) {
+    for y in y0..y0 + 32 {
+        for z in z0..z0 + 32 {
+            for x in x0..x0 + 32 {
+                let far = (x.to_f32() * x.to_f32() + z.to_f32() * z.to_f32()).sqrt() - HOME - 1330.0
+                if far < 0.0 { continue }
+                let v = FAR.perlin3((x - x % 6).to_f32() * 0.021, y.to_f32() * 0.075, (z - z % 3).to_f32() * 0.017).value
+                if v > 0.16 - (far * 0.002).min(0.16) { c.cells[bve.voxel.cell_index(x, y, z)] = if v < 0.2 { s.grass[0] } else if y % 9 == 0 { s.null[(x & 1).to_u64()] } else { s.rock[(down(y, 3) & 1).to_u64()] } }
+            }
+        }
+    }
+}
+
+/// The pole from one island to the next along x or z, if there is one.
+pub fn far_rail(a: Isle, b: Isle) -> Option<Rail> {
+    if part(a.hash ^ b.hash, 60) > 0.4 || a.shape is .Copied || b.shape is .Copied { return .None }
+    let (p, q) = (v(a.x.to_f32(), a.y.to_f32() + 3.5, a.z.to_f32()), v(b.x.to_f32(), b.y.to_f32() + 3.5, b.z.to_f32()))
+    let way = flat(q.sub(p)).normalize_or_zero()
+    let (from, to) = (p.add(way.scale(a.radius * 0.8)), q.sub(way.scale(b.radius * 0.8)))
+    let points: Vec<math.Vec3> = []
+    let side = v(-way.z, 0.0, way.x).scale((part(a.hash, 61) - 0.5) * 22.0)
+    for i in 0..9u64 {
+        let u = i.to_f32() / 8.0
+        let bow = 4.0 * u * (1.0 - u)
+        points.push(from.lerp(to, u).add(side.scale(bow)).add(v(0.0, -2.5 * bow, 0.0)))
+    }
+    .Some(Rail { points: move points })
+}
+
+/// A place on top of it, so much of the way out.
+priv fn Isle.spot(e: Isle, u: f32, a: f32) -> Option<math.Vec3> {
+    let (x, z) = (e.x + (a.cos() * u * e.radius).to_i32(), e.z + (a.sin() * u * e.radius).to_i32())
+    if e.column(x, z) is .Some((top, _)) { .Some(v(x.to_f32() + 0.5, top.to_f32() + 1.0, z.to_f32() + 0.5)) } else { .None }
+}
+
+/// Fills an island with things, and tells which.
+pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
+    let out: Vec<bve.ecs.Entity> = []
+    for i in 0..5u32 {
+        let a = part(e.hash, 70) * 6.283 + i.to_f32() * 0.5
+        let at: Option<math.Vec3> = if e.shape is .Grown { e.spot(0.55, a) } else { .Some(v(e.x.to_f32() + a.cos() * 9.0, e.y.to_f32() + 7.0 + i.to_f32(), e.z.to_f32() + a.sin() * 9.0)) }
+        if at is .Some(p) {
+            let n = t.put(p.add(v(0.0, 0.9, 0.0)))
+            t.leaves.set(n, Leaf {})
+            out.push(n)
+        }
+    }
+    if !(e.shape is .Grown) { return out }
+    for i in 0..(part(e.hash, 71) * 3.4).to_u32() {
+        let .Some(p) = e.spot(0.2 + 0.4 * part(e.hash, 72 + i), part(e.hash, 76 + i) * 6.283) else { continue }
+        let n = t.put(p)
+        t.buns.set(n, Bun { kind: if part(e.hash, 80 + i) < 0.35 { .Gyoza } else { .Bao }, home: p, seed: part(e.hash, 84 + i) * 6.0 })
+        out.push(n)
+    }
+    if part(e.hash, 90) < 0.4 { if e.spot(0.62, part(e.hash, 91) * 6.283) is .Some(p) {
+        let n = t.put(p)
+        t.drums.set(n, Drum { up: 23.0 })
+        out.push(n)
+    } } else if part(e.hash, 90) < 0.65 { if e.spot(0.5, part(e.hash, 91) * 6.283) is .Some(p) {
+        let n = t.put(p)
+        t.vents.set(n, Vent { high: 24.0, up: 15.0 })
+        out.push(n)
+    } }
+    out
+}
+/// Dumplings that hang in the gap between two islands, to whirl across it.
+pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
+    let out: Vec<bve.ecs.Entity> = []
+    let (p, q) = (v(a.x.to_f32(), a.y.to_f32() + 6.0, a.z.to_f32()), v(b.x.to_f32(), b.y.to_f32() + 6.0, b.z.to_f32()))
+    let gap = flat_length(q.sub(p)) - a.radius - b.radius
+    if gap < 14.0 { return out }
+    let way = flat(q.sub(p)).normalize_or_zero()
+    let (from, to) = (p.add(way.scale(a.radius)), q.sub(way.scale(b.radius)))
+    let n = (gap / 13.0).to_u64()
+    for i in 1..n + 1 {
+        let at = from.lerp(to, i.to_f32() / (n + 1).to_f32())
+        let e = t.put(at)
+        t.buns.set(e, Bun { kind: .Soup, home: at, seed: at.x * 0.7 })
+        out.push(e)
+    }
+    out
+}

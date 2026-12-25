@@ -1,0 +1,4 @@
+// The bot plays the race "slide".
+0 !tell bot slide
+4 !trace 60 panda.mode panda.x panda.y panda.z panda.pace panda.speed.y race.next race.time
++6000 !trace 0

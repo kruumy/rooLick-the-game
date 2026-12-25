@@ -1,0 +1,251 @@
+/// The ground: what of it is there, and what is drawn. Home is always there; the rest is made around the panda as it goes.
+namespace panda
+
+/// How many chunks around the panda are made.
+priv const VIEW: i32 = 7
+
+@derive(Copy) priv struct Piece { mesh: bve.render.Mesh, age: f32 }
+@derive(Copy) pub struct Tuft { pub at: math.Vec3, pub kind: u64, pub turn: f32 }
+
+/// What stands on the far islands near the panda.
+priv struct Cell { x: i32, z: i32, things: Vec<bve.ecs.Entity> }
+
+pub struct World {
+    pub land: Land = Land { grid: bve.voxel.Grid.new(), palette: bve.voxel.Palette.new() }
+    pub tufts: Vec<Tuft> = []
+    pub posts: Vec<Post> = []
+    priv stuff: Option<Stuff> = .None
+    priv home_rails: u64 = 0
+    priv pieces: Map<bve.voxel.ChunkAt, Piece> = Map.new()
+    priv meshed: Vec<(bve.voxel.ChunkAt, bve.voxel.Mesh)> = []
+    priv gone: Vec<bve.render.Mesh> = []
+    priv dirty: Vec<bve.voxel.ChunkAt> = []
+    /// Far chunks that were made, even if there is nothing in them.
+    priv made: Set<bve.voxel.ChunkAt> = Set.new()
+    /// Those to make, the nearest last.
+    priv due: Vec<bve.voxel.ChunkAt> = []
+    priv here: Option<bve.voxel.ChunkAt> = .None
+    priv cells: Vec<Cell> = []
+    priv cell: Option<(i32, i32)> = .None
+}
+
+/// Takes the ground of a sculpture for its home.
+pub fn World.settle(mut w: World, s: bve.voxel.Sculpture, move p: bve.voxel.Palette) {
+    for m in w.pieces.values_view() { w.gone.push(m.mesh) }
+    w.pieces = Map.new()
+    w.made = Set.new()
+    w.here = .None
+    w.cell = .None
+    w.posts.clear()
+    w.tufts.clear()
+    w.stuff = .Some(Stuff.of(p))
+    w.land = Land { grid: s.grid.clone(), palette: move p }
+    let rails: Map<str, u64> = Map.new()
+    for m in s.marks {
+        match m.name {
+            "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0) }),
+            "rail" => {
+                let name = m.word("name", "-")
+                if rails.lookup(name) is .Some(i) { w.land.rails[i].points.push(m.at) } else {
+                    rails.insert(name, w.land.rails.len())
+                    w.land.rails.push(Rail { points: [m.at] })
+                }
+            }
+            "tuft" => w.tufts.push(Tuft { at: m.at, kind: 0, turn: m.at.x * 1.7 + m.at.z }),
+            "flower" => w.tufts.push(Tuft { at: m.at, kind: 1 + (m.at.x.abs() * 3.1 + m.at.z.abs() * 1.3).to_u64() % 2, turn: m.at.x * 2.3 + m.at.z }),
+            _ => (),
+        }
+    }
+    for r in mut w.land.rails { r.points = rounded(r.points) }
+    w.home_rails = w.land.rails.len()
+}
+
+priv fn World.is_full(w: World, x: i32, y: i32, z: i32) -> bool { w.land.palette.is_solid(w.land.grid.at(x, y, z)) }
+
+/// Where whoever stands about here would stand.
+pub fn World.stand(w: World, at: math.Vec3) -> math.Vec3 {
+    let (x, y, z) = (at.x.floor().to_i32(), at.y.floor().to_i32(), at.z.floor().to_i32())
+    for d in 0i32..16 {
+        for s in [d, -d] { if w.is_full(x, y + s - 1, z) && !w.is_full(x, y + s, z) && !w.is_full(x, y + s + 1, z) { return v(at.x, (y + s).to_f32(), at.z) } }
+    }
+    at
+}
+
+/// A smooth way through all of these points.
+priv fn rounded(p: [math.Vec3]) -> Vec<math.Vec3> {
+    if p.len() < 3 { return p.to_vec() }
+    let out: Vec<math.Vec3> = []
+    for i in 0..p.len() - 1 {
+        let (a, b, c, d) = (if i == 0 { p[0] } else { p[i - 1] }, p[i], p[i + 1], if i + 2 < p.len() { p[i + 2] } else { p[i + 1] })
+        for k in 0..6u64 {
+            let u = k.to_f32() / 6.0
+            let (u2, u3) = (u * u, u * u * u)
+            out.push(a.scale(-0.5 * u3 + u2 - 0.5 * u).add(b.scale(1.5 * u3 - 2.5 * u2 + 1.0)).add(c.scale(-1.5 * u3 + 2.0 * u2 + 0.5 * u)).add(d.scale(0.5 * u3 - 0.5 * u2)))
+        }
+    }
+    out.push(p[p.len() - 1])
+    out
+}
+
+priv fn is_home(at: bve.voxel.ChunkAt) -> bool {
+    let (x, z) = ((at.x * 32 + 16).to_f32(), (at.z * 32 + 16).to_f32())
+    (x * x + z * z).sqrt() < HOME - 24.0
+}
+priv fn World.is_made(w: World, at: bve.voxel.ChunkAt) -> bool { at.y < LOWEST || at.y > HIGHEST || is_home(at) || w.made.contains(at) }
+
+/// Sees to it that there is a world around this place.
+pub fn World.follow(mut w: World, mut t: Things, at: math.Vec3, is_on_rail: bool) {
+    let here = bve.voxel.ChunkAt.of(at.x.floor().to_i32(), 0, at.z.floor().to_i32())
+    if w.here != .Some(here) {
+        w.here = .Some(here)
+        w.due.clear()
+        let ways: Vec<(i32, bve.voxel.ChunkAt)> = []
+        for dz in -VIEW..VIEW + 1 {
+            for dx in -VIEW..VIEW + 1 {
+                let far = dx * dx + dz * dz
+                if far > VIEW * VIEW { continue }
+                for y in LOWEST..HIGHEST + 1 {
+                    let c = bve.voxel.ChunkAt { x: here.x + dx, y, z: here.z + dz }
+                    if !w.is_made(c) { ways.push((far * 16 + (y - 1).abs(), c)) }
+                }
+            }
+        }
+        ways.sort_by { a, b => if a.0 > b.0 { .Less } else if a.0 < b.0 { .Greater } else { .Equal } }
+        for (_, c) in ways { w.due.push(c) }
+        // What is far behind is forgotten, and it will be the same when it is made again.
+        let most = (VIEW + 2) * (VIEW + 2)
+        for c in w.made.items_view().to_vec() {
+            let (dx, dz) = (c.x - here.x, c.z - here.z)
+            if dx * dx + dz * dz <= most { continue }
+            w.made.remove(c)
+            w.land.grid.remove_chunk(c)
+            if w.pieces.remove(c) is .Some(p) { w.gone.push(p.mesh) }
+        }
+    }
+    let cell = ((at.x / PITCH.to_f32()).round().to_i32(), (at.z / PITCH.to_f32()).round().to_i32())
+    if w.cell != .Some(cell) && !is_on_rail {
+        w.cell = .Some(cell)
+        w.people(mut t, cell)
+    }
+}
+
+/// Puts things on the islands around this cell, and takes them from those that are left.
+priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
+    let kept: Vec<Cell> = []
+    for c in std.mem.replace(mut w.cells, []) {
+        if (c.x - cell.0).abs() <= 2 && (c.z - cell.1).abs() <= 2 { kept.push(c.clone()) } else { for e in c.things { t.all.despawn(e) } }
+    }
+    t.tidy()
+    w.cells = move kept
+    w.land.rails.truncate(w.home_rails)
+    w.posts = w.posts.filter { p => !p.is_far }
+    for z in cell.1 - 2..cell.1 + 3 {
+        for x in cell.0 - 2..cell.0 + 3 {
+            let .Some(e) = isle(x, z, .Grown) else { continue }
+            let is_new = true
+            for c in w.cells { if c.x == x && c.z == z { is_new = false } }
+            for (p, high) in e.stalks() {
+                let at = v(p[0].to_f32() + 0.5, p[1].to_f32(), p[2].to_f32() + 0.5)
+                w.posts.push(Post { at, low: at.y, high: at.y + high.to_f32() - 2.0, is_far: true })
+            }
+            let things: Vec<bve.ecs.Entity> = if is_new { t.settle(e) } else { [] }
+            for (dx, dz) in [(1i32, 0i32), (0, 1)] {
+                let .Some(o) = isle(x + dx, z + dz, .Grown) else { continue }
+                if far_rail(e, o) is .Some(r) { w.land.rails.push(r.clone()) } else if is_new { for n in t.span(e, o) { things.push(n) } }
+            }
+            if is_new { w.cells.push(Cell { x, z, things: move things }) }
+        }
+    }
+}
+
+/// Whether a pole below may still catch whoever falls here.
+pub fn World.is_near_rail(w: World, at: math.Vec3) -> bool {
+    for r in w.land.rails { for p in r.points { if p.y < at.y && flat_length(p.sub(at)) < 14.0 { return true } } }
+    false
+}
+
+/// The posts near a place, and all that serve as posts.
+pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
+    w.land.posts = t.posts(at)
+    for p in w.posts { if (p.at.x - at.x).abs() < 14.0 && (p.at.z - at.z).abs() < 14.0 { w.land.posts.push(p) } }
+}
+
+pub fn World.errands(mut w: World) -> Vec<bve.app.Errand> {
+    let out: Vec<bve.app.Errand> = []
+    while out.len() < 8 {
+        let c = w.due.pop() ?? break
+        if !w.is_made(c) { out.push(.Fill(c)) }
+    }
+    for at in w.land.grid.take_dirty() { w.dirty.push(at) }
+    // All of home at once; later on only a few in each step.
+    let most: u64 = if w.pieces.len() == 0 { 100000 } else { 10 }
+    let left: Vec<bve.voxel.ChunkAt> = []
+    let n: u64 = 0
+    for at in std.mem.replace(mut w.dirty, []) {
+        if !w.land.grid.has_chunk(at) { continue }
+        if n < most && w.is_settled(at) {
+            n += 1
+            out.push(.Mesh(at))
+        } else { left.push(at) }
+    }
+    w.dirty = move left
+    out
+}
+/// Whether all is there that its faces depend on.
+priv fn World.is_settled(w: World, at: bve.voxel.ChunkAt) -> bool {
+    if is_home(at) { return true }
+    for y in at.y - 1..at.y + 2 {
+        for z in at.z - 1..at.z + 2 {
+            for x in at.x - 1..at.x + 2 { if !w.is_made(bve.voxel.ChunkAt { x, y, z }) { return false } }
+        }
+    }
+    true
+}
+pub fn World.go(w: World, e: bve.app.Errand) -> bve.app.Fetched {
+    match e {
+        .Fill(at) => .Filled(at, if w.stuff is .Some(s) { far_chunk(at, w.land.grid, s) } else { bve.voxel.Chunk.empty() }),
+        .Mesh(at) => .Meshed(at, bve.voxel.mesh(w.land.grid.padded(at), w.land.palette)),
+    }
+}
+pub fn World.fetch(mut w: World, move f: bve.app.Fetched) {
+    match move f {
+        .Filled(at, c) => {
+            w.made.insert(at)
+            if c.filled > 0 { w.land.grid.put_chunk(at, move c) }
+        }
+        .Meshed(at, m) => w.meshed.push((at, move m)),
+    }
+}
+
+pub fn World.draw(mut w: World, mut meshes: bve.render.Store, mut s: bve.render.Scene) {
+    for m in std.mem.replace(mut w.gone, []) { meshes.free(m) }
+    for (at, m) in std.mem.replace(mut w.meshed, []) {
+        if !w.land.grid.has_chunk(at) { continue }
+        let was = w.pieces.lookup(at)
+        if was is .Some(p) { meshes.free(p.mesh) }
+        w.pieces.insert(at, Piece { mesh: meshes.add(m), age: if was is .Some(p) { p.age } else { s.time } })
+    }
+    for i in 0..w.pieces.len() {
+        let at = w.pieces.keys_view()[i]
+        let p = w.pieces.values_view()[i]
+        let corner = math.Vec3.new((at.x * 32).to_f32(), (at.y * 32).to_f32(), (at.z * 32).to_f32())
+        let middle = corner.add(math.Vec3.splat(16.0))
+        // New ground comes up into its place.
+        let u = if is_home(at) { 1.0 } else { ((s.time - p.age) * 1.3).clamp(0.0, 1.0) }
+        let up = (1.0 - u) * (1.0 - u) * (1.0 - u) * -46.0
+        s.draw_ground(p.mesh, corner.add(v(0.0, up, 0.0)), middle.distance(s.camera.eye) < 220.0, s.camera.sees(middle, 28.0, 1.8))
+    }
+}
+/// The grass that stands up, near the camera only.
+pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models) {
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    for kind in 0..3u64 {
+        let mesh = r.bones[match kind { 0 => m.tuft, 1 => m.flower, _ => m.poppy }].mesh
+        for t in w.tufts {
+            if t.kind != kind { continue }
+            let far = t.at.distance_sq(s.camera.eye)
+            if far > 5600.0 || !s.camera.sees(t.at, 1.0, 1.8) { continue }
+            s.draw(mesh, placed(t.at, t.turn, 0.1 * ((5600.0 - far) / 900.0).min(1.0)).mul(corner), bve.render.Paint { seed: t.turn })
+        }
+    }
+}

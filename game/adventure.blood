@@ -14,26 +14,97 @@ priv const CENTER: u64 = 8
 priv const AGAIN: u64 = 9
 priv const PAUSE: u64 = 10
 
-/// A piece of the land that is drawn.
-@derive(Copy) struct Piece { at: bve.voxel.ChunkAt, mesh: bve.render.Mesh }
-
 pub struct Adventure {
     tuning: Option<Tuning> = .None
-    land: Land
+    world: World = World {}
+    things: Things = Things {}
+    races: Races = Races {}
+    bits: Bits = Bits {}
+    sounds: Sounds = Sounds {}
     start: math.Vec3 = math.Vec3.ZERO
     panda: Panda
     pose: Pose = Pose {}
     eye: Eye = Eye {}
-    pieces: Vec<Piece> = []
     /// Models as they were read, until they can be drawn.
     models: Map<str, str> = Map.new()
     panda_rig: bve.motion.Rig = bve.motion.Rig {}
     bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
+    small_rig: bve.motion.Rig = bve.motion.Rig {}
+    small: Models = Models {}
     is_paused: bool = false
+    is_pad: bool = true
     clock: f32 = 0.0
+    /// The world holds its breath for a moment when something is hit.
+    stop: f32 = 0.0
+    shake: f32 = 0.0
+    leaves: u64 = 0
+    farthest: f32 = 0.0
+    wrong: f32 = 0.0
+    hint: str = "", hint_left: f32 = 0.0
+    told: str = "", told_more: str = "", told_left: f32 = 0.0
+    title: f32 = 6.0
+    chain_beat: f32 = 0.0, chain_was: u32 = 0
+    flash: f32 = 0.0
+    /// What was saved, until there is a world to put it into.
+    saved: Option<Saved> = .None
+    is_changed: bool = false
+    bot: Bot = Bot {}
 }
 
-pub fn Adventure.new() -> Adventure { Adventure { land: Land { grid: bve.voxel.Grid.new(), palette: bve.voxel.Palette.new() }, panda: Panda.new(math.Vec3.ZERO, 0.0) } }
+pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
+
+/// What is kept from one time to the next.
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64 }
+
+fn Adventure.save(g: Adventure) -> str {
+    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves }
+    for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_names[x.number].clone()) } }
+    for r in g.races.all {
+        s.races.push(r.name.clone())
+        s.bests.push(r.best)
+        let ghost: Vec<f32> = []
+        for p in r.ghost { for x in [p.x, p.y, p.z] { ghost.push((x * 100.0).round() / 100.0) } }
+        s.ghosts.push(move ghost)
+    }
+    std.json.encode(s)
+}
+priv fn Adventure.remember(mut g: Adventure) {
+    let .Some(s) = std.mem.replace(mut g.saved, .None) else { return }
+    for x in mut g.things.shards.items { x.is_taken = s.shards.contains(g.things.shard_names[x.number]) }
+    for i in 0..s.races.len() {
+        let .Some(k) = g.races.find(s.races[i]) else { continue }
+        g.races.all[k].best = s.bests[i]
+        g.races.all[k].ghost.clear()
+        for j in 0..s.ghosts[i].len() / 3 { g.races.all[k].ghost.push(v(s.ghosts[i][j * 3], s.ghosts[i][j * 3 + 1], s.ghosts[i][j * 3 + 2])) }
+    }
+    g.panda.chain_best = s.chain
+    g.farthest = s.farthest
+    g.leaves = s.leaves
+}
+
+fn Adventure.shards_found(g: Adventure) -> u64 {
+    let n: u64 = 0
+    for x in g.things.shards.items { if x.is_taken { n += 1 } }
+    n
+}
+
+/// What the shards that were found do for the panda.
+fn Tuning.with(t: Tuning, shards: u64, all: u64) -> Tuning {
+    let out = t
+    if shards >= all / 3 { out.copter_time *= 2.0 }
+    if shards >= all * 2 / 3 {
+        out.snap_from -= 0.08
+        out.snap_to += 0.12
+    }
+    if shards >= all && all > 0 {
+        out.copter_time = 9999.0
+        out.copter_fall = -4.0
+    }
+    out
+}
+priv fn gift(shards: u64, all: u64) -> str {
+    if shards == all { "The copter flies! Where the world ends is up to you." } else if shards == all * 2 / 3 { "A golden stick: it glows for longer." } else if shards == all / 3 { "The copter lasts twice as long." } else { "" }
+}
 
 fn model(text: str, mut meshes: bve.render.Store) -> bve.motion.Rig {
     let p = bve.voxel.Palette.new()
@@ -45,23 +116,24 @@ fn model(text: str, mut meshes: bve.render.Store) -> bve.motion.Rig {
 fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError } {
     let p = bve.voxel.Palette.new()
     let s = bve.voxel.sculpt(text, mut p)?
-    let was_empty = g.land.grid.chunk_count() == 0
-    g.land = Land { grid: s.grid.clone(), palette: move p }
-    let rails: Map<str, u64> = Map.new()
-    for m in s.marks {
+    let was_empty = g.world.land.grid.chunk_count() == 0
+    if !was_empty { if (try std.json.decode<Saved>(g.save())) is .Ok(x) { g.saved = .Some(x) } }
+    g.world.settle(s, move p)
+    g.things = Things {}
+    g.races = Races {}
+    for m in mut s.marks {
+        // What stands on the ground need not be told how high that is.
+        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || (m.name == "bun" && m.word("kind", "") != "soup") { m.at = g.world.stand(m.at) }
+        g.things.make(m)
+        let name = m.word("name", "")
         match m.name {
             "start" => g.start = m.at,
-            "post" => g.land.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0) }),
-            "rail" => {
-                let name = m.word("name", "-")
-                if rails.lookup(name) is .Some(i) { g.land.rails[i].points.push(m.at) } else {
-                    rails.insert(name, g.land.rails.len())
-                    g.land.rails.push(Rail { points: [m.at] })
-                }
-            }
+            "flag" => g.races.all.push(Race { name, flag: m.at, gold: m.number("gold", 20.0), silver: m.number("silver", 30.0), bronze: m.number("bronze", 45.0) }),
+            "gate" => if g.races.find(name) is .Some(i) { g.races.all[i].gates.push(m.at) },
             _ => (),
         }
     }
+    g.remember()
     if was_empty {
         g.panda = Panda.new(g.start, 0.0)
         g.eye.jump_to(0.0)
@@ -79,6 +151,12 @@ impl bve.app.Game for Adventure {
             }
         } else if path == "data/island.txt" {
             try { g.settle(text)? } catch { e => return e.text() }
+        } else if path == "save" {
+            match try std.json.decode<Saved>(text) {
+                .Ok(x) => g.saved = .Some(x),
+                .Err(e) => return "$e",
+            }
+            g.remember()
         } else if path.starts_with("data/models/") {
             let p = bve.voxel.Palette.new()
             if (try bve.voxel.sculpt(text, mut p)) is .Err(e) { return e.text() }
@@ -99,19 +177,54 @@ impl bve.app.Game for Adventure {
                 g.eye.yaw = g.panda.yaw + number_at(words, 1)
                 g.eye.pitch = number_at(words, 2)
             }
+            // `view X Y Z YAW PITCH` looks from there, and `view` alone goes back.
+            "view" => {
+                let (yaw, pitch) = (number_at(words, 4), number_at(words, 5))
+                g.eye.fixed = if words.len() < 2 { .None } else {
+                    .Some(bve.render.Camera { eye: math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)), way: way_of(yaw).scale(pitch.cos()).add(v(0.0, pitch.sin(), 0.0)) })
+                }
+            }
             // `push X Y Z`
             "push" => g.panda.speed = math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)),
             "flow" => g.panda.flow = number_at(words, 1),
-            _ => return "it knows go, look, push and flow, not `${words[0]}`",
+            "shards" => for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < number_at(words, 1) },
+            // `bot X Y Z ..` plays by itself along these points, and `bot NAME` plays a race.
+            "bot" => {
+                let path: Vec<math.Vec3> = []
+                if words.len() == 2 {
+                    let .Some(i) = g.races.find(words[1]) else { return "there is no race `${words[1]}`" }
+                    g.panda = Panda.new(g.races.all[i].flag.add(v(0.0, 0.5, 0.0)), 0.0)
+                    path = g.races.all[i].gates.clone()
+                } else { for i in 0..words.len() / 3 { path.push(v(number_at(words, i * 3 + 1), number_at(words, i * 3 + 2), number_at(words, i * 3 + 3))) } }
+                g.races.now = .None
+                g.bot = Bot { path: move path, is_on: true, is_race: words.len() == 2 }
+            }
+            _ => return "it knows go, look, view, push, flow, shards and bot, not `${words[0]}`",
         }
         ""
     }
 
     fn step(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) {
-        let .Some(t) = g.tuning else { return }
+        let .Some(plain) = g.tuning else { return }
+        if !g.sounds.is_ready { g.sounds.prepare(mut m) }
+        g.is_pad = a.is_pad
         if a.is_pressed(PAUSE) { g.is_paused = !g.is_paused }
+        m.gain = if g.is_paused { 0.25 } else { 0.8 }
+        g.sounds.music(mut m, g.panda.flow, g.wrong)
         if g.is_paused { return }
         g.clock += DT
+        g.told_left = (g.told_left - DT).max(0.0)
+        g.hint_left = (g.hint_left - DT).max(0.0)
+        g.flash = (g.flash - DT * 2.5).max(0.0)
+        g.shake = (g.shake - DT * 4.0).max(0.0)
+        g.chain_beat = bve.motion.ease(g.chain_beat, 0.0, 9.0, DT)
+        g.bits.step(g.world.land)
+        if g.stop > 0.0 {
+            g.stop -= DT
+            g.panda.before = g.panda.at
+            return
+        }
+        let t = plain.with(g.shards_found(), g.things.shards.len())
         let ahead = way_of(g.eye.yaw)
         let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
         let way = ahead.scale(a.value(MOVE_Y)).add(right.scale(a.value(MOVE_X)))
@@ -120,23 +233,70 @@ impl bve.app.Game for Adventure {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, jump: a.is_down(JUMP), jump_now: a.is_pressed(JUMP), stick: a.is_down(STICK), stick_now: a.is_pressed(STICK),
             tuck: a.is_down(TUCK), tuck_now: a.is_pressed(TUCK), surf_now: a.is_pressed(SURF),
         }
+        if g.bot.is_on { w = g.bot.wish(g.panda, g.world.land, t) }
+        if g.title > 1.0 && (far > 0.1 || w.jump || w.stick) { g.title = 1.0 }
+        if g.title <= 1.0 { g.title = (g.title - DT).max(0.0) }
+        let middle = g.panda.middle()
+        g.world.gather(g.things, middle)
         g.panda.events.clear()
-        g.panda.step(w, g.land, t)
+        g.panda.step(w, g.world.land, t)
+        g.soften(mut m, t, w.way)
+        let affairs: Vec<Affair> = []
+        g.things.step(mut g.panda, g.world.land, t, g.clock, mut affairs)
+        for x in affairs { g.heed(x, mut m) }
         g.pose.step(g.panda, t)
         for e in g.panda.events {
             match e {
-                .Land { power } => if power > 0.55 { g.eye.jolt(power * 0.5) },
-                .Launch { power } => g.eye.punch(-power * 7.0),
-                .Hook | .Spear => g.eye.jolt(0.3),
+                .Land { power } => if power > 0.55 {
+                    g.eye.jolt(power * 0.5)
+                    g.shake = g.shake.max(power * 0.6)
+                },
+                .Launch { power } => {
+                    g.eye.punch(-power * 7.0)
+                    g.shake = g.shake.max(power * 0.5)
+                }
+                .Hook | .Spear => {
+                    g.eye.jolt(0.3)
+                    g.shake = g.shake.max(0.45)
+                }
+                .Snap => g.shake = g.shake.max(0.25),
+                .Lost => {
+                    g.eye.jolt(0.8)
+                    g.shake = 1.0
+                }
                 _ => (),
             }
         }
-        g.eye.step(g.panda, a.value(LOOK_X), a.value(LOOK_Y), a.is_down(CENTER), g.land)
-        if g.panda.at.y < -30.0 || a.is_pressed(AGAIN) {
+        if g.panda.chain > g.chain_was { g.chain_beat = 0.5 }
+        g.chain_was = g.panda.chain
+        g.bits.follow(g.panda, g.world.land, g.clock)
+        g.sounds.follow(mut m, g.panda)
+        g.race(a.is_pressed(AGAIN), mut m)
+        if g.bot.is_race { if g.races.now is .Some(_) { g.bot.go_on(g.races.next) } else if g.races.told_left > 0.0 && g.bot.next > 0 { g.bot.is_on = false } }
+        for i in 0..g.things.hints.len() {
+            if g.things.at(g.things.hints.entity_at(i)).distance(g.panda.at) < 6.0 {
+                g.hint = g.things.hints.items[i].name.clone()
+                g.hint_left = 0.6
+            }
+        }
+        g.eye.step(g.panda, a.value(LOOK_X), a.value(LOOK_Y), a.is_down(CENTER), g.world.land)
+        // Far away it is all a little off.
+        g.wrong = wrongness(g.panda.at.x, g.panda.at.z)
+        g.panda.weight = 1.0 - g.wrong * 0.28
+        m.dull = g.wrong * 0.55
+        m.echo = 0.12 + g.wrong * 0.45
+        let away = flat_length(g.panda.at)
+        if away > g.farthest && away > HOME { g.farthest = away }
+        // Whoever falls past everything need not wait for the end of it.
+        let is_lost = g.panda.speed.y < -28.0 && g.panda.at.y < g.panda.safe.y - 12.0 && g.world.land.grid.ground(g.world.land.palette, g.panda.at, 0.0, 90.0) is .None && !g.world.is_near_rail(g.panda.at)
+        if g.panda.at.y < -60.0 || is_lost || (a.is_pressed(AGAIN) && g.races.now is .None) {
+            if !a.is_pressed(AGAIN) { g.sounds.play(mut m, "lost", 0.6) }
             let to = if a.is_pressed(AGAIN) { g.start } else { g.panda.safe }
             g.panda.return_to(to.add(math.Vec3.new(0.0, 3.0, 0.0)))
             g.eye.jump_to(g.panda.yaw)
+            g.is_changed = true
         }
+        g.world.follow(mut g.things, g.panda.at, g.panda.mode is .Rail)
     }
 
     fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, between: f32) {
@@ -149,38 +309,58 @@ impl bve.app.Game for Adventure {
                 g.bamboo_rig.free(mut meshes)
                 g.bamboo_rig = model(text, mut meshes)
             }
-        }
-        let dirty = g.land.grid.take_dirty()
-        if !dirty.is_empty() {
-            for x in g.pieces { if dirty.contains(x.at) || !g.land.grid.has_chunk(x.at) { meshes.free(x.mesh) } }
-            g.pieces = g.pieces.filter { x => !dirty.contains(x.at) && g.land.grid.has_chunk(x.at) }
-            for at in dirty {
-                if !g.land.grid.has_chunk(at) { continue }
-                g.pieces.push(Piece { at, mesh: meshes.add(bve.voxel.mesh(g.land.grid.padded(at), g.land.palette)) })
+            if g.models.remove("data/models/small.txt") is .Some(text) {
+                g.small_rig.free(mut meshes)
+                g.small_rig = model(text, mut meshes)
+                g.small = Models.of(g.small_rig)
             }
         }
         s.camera = g.eye.camera(between)
-        for x in g.pieces {
-            let corner = math.Vec3.new((x.at.x * 32).to_f32(), (x.at.y * 32).to_f32(), (x.at.z * 32).to_f32())
-            let middle = corner.add(math.Vec3.splat(16.0))
-            s.draw_ground(x.mesh, corner, middle.distance(s.camera.eye) < 220.0, s.camera.sees(middle, 28.0, 1.8))
-        }
+        let cube = g.small_rig.bones[g.small.cube].mesh
+        g.world.draw(mut meshes, mut s)
+        g.world.draw_tufts(mut s, g.small_rig, g.small)
         let at = g.panda.before.lerp(g.panda.at, between)
         let stick = g.pose.stick_before.between(g.pose.stick, between)
-        let places = g.pose.places(g.panda_rig, at, g.panda.yaw, stick)
-        g.panda_rig.draw(mut s, places, bve.render.Paint { outline: 1.0 })
-        draw_stick(g.bamboo_rig, mut s, stick, bve.render.Paint { outline: 2.0, glow: g.pose.glow * 1.2 })
-        for r in g.land.rails {
-            for i in 1..r.points.len() { draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}) }
+        let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
+        let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
+        g.panda_rig.draw(mut s, g.pose.places(g.panda_rig, at, g.panda.yaw, stick), bve.render.Paint { outline: 1.0 })
+        draw_stick(g.bamboo_rig, mut s, stick, bve.render.Paint { outline: 2.0, glow: g.pose.glow * 1.2, tint: bamboo })
+        for r in g.world.land.rails {
+            for i in 1..r.points.len() {
+                if r.points[i].distance_sq(s.camera.eye) > 62500.0 { continue }
+                draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
+            }
         }
-        s.look.rush = ((g.panda.pace() - 17.0) / 12.0).clamp(0.0, 1.0)
+        g.things.draw(mut s, g.small_rig, g.small, s.time, between)
+        g.races.draw(mut s, g.small_rig, g.small, s.time)
+        if g.races.ghost() is .Some(p) {
+            // The best run runs along.
+            let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }
+            s.draw(g.panda_rig.bones[HEAD].mesh, placed(p.add(v(0.0, 1.0, 0.0)), s.time * 5.0, SMALL).mul(math.Transform.from_translation(math.Vec3.splat(-16.0))), ghost)
+        }
+        g.bits.draw(mut s, cube)
+        for i in 0..g.things.vents.len() {
+            // Steam that shows where it goes up.
+            let foot = g.things.at(g.things.vents.entity_at(i))
+            if foot.distance_sq(s.camera.eye) > 19600.0 { continue }
+            for k in 0..9u64 {
+                let u = (s.time * 0.55 + k.to_f32() / 9.0) % 1.0
+                let a = k.to_f32() * 2.4 + s.time * 0.8
+                let size = 0.05 + 0.05 * (u * 3.1415927).sin()
+                s.draw(cube, placed(foot.add(v(a.cos() * 1.3, u * g.things.vents.items[i].high * 0.75, a.sin() * 1.3)), a, size).mul(math.Transform.from_translation(math.Vec3.splat(-16.0))), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.3 })
+            }
+        }
+        s.look = bve.render.Look {
+            rush: ((g.panda.pace() - 17.0) / 12.0).clamp(0.0, 1.0), flash: g.flash, glitch: g.wrong, saturation: 1.0 - g.wrong * 0.45,
+            air: 0.0018 + g.wrong * 0.004, sky_high: v(0.10, 0.33, 0.86).lerp(v(0.12, 0.10, 0.20), g.wrong), sky_low: v(0.55, 0.80, 0.98).lerp(v(0.55, 0.50, 0.58), g.wrong),
+            mist: v(0.70, 0.84, 0.97).lerp(v(0.48, 0.44, 0.52), g.wrong), vignette: 0.35 + g.wrong * 0.4,
+        }
+        if g.eye.fixed is .None { g.show(mut s) }
     }
 
-    fn errands(mut g: Adventure) -> Vec<bve.app.Errand> { [] }
-    fn go(g: Adventure, e: bve.app.Errand) -> bve.app.Fetched {
-        match e { .Fill(at) => .Filled(at, bve.voxel.Chunk.empty()), .Mesh(at) => .Meshed(at, bve.voxel.mesh(g.land.grid.padded(at), g.land.palette)) }
-    }
-    fn fetch(mut g: Adventure, move f: bve.app.Fetched) {}
+    fn errands(mut g: Adventure) -> Vec<bve.app.Errand> { g.world.errands() }
+    fn go(g: Adventure, e: bve.app.Errand) -> bve.app.Fetched { g.world.go(e) }
+    fn fetch(mut g: Adventure, move f: bve.app.Fetched) { g.world.fetch(move f) }
 
     fn facts(g: Adventure, mut f: bve.app.Facts) {
         let p = g.panda
@@ -193,13 +373,119 @@ impl bve.app.Game for Adventure {
         f.number("panda.flow", p.flow)
         f.number("panda.chain", p.chain.to_f32())
         f.number("panda.time", p.time)
+        f.whether("panda.is_copter", p.is_copter)
+        f.number("shards", g.shards_found().to_f32())
+        f.number("leaves", g.leaves.to_f32())
+        f.number("wrong", g.wrong)
+        f.number("race.next", if g.races.now is .Some(_) { g.races.next.to_f32() } else { -1.0 })
+        f.number("race.time", g.races.time)
+        f.number("bot.next", if g.bot.is_on { g.bot.next.to_f32() } else { -1.0 })
+        f.number("bot.time", g.bot.time)
+        f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
+        f.number("chunks", g.world.land.grid.chunk_count().to_f32())
         f.vector("eye", g.eye.now.eye)
     }
 
     fn point(g: Adventure, eye: math.Vec3, way: math.Vec3) -> str {
-        let .Some(h) = g.land.grid.cast(g.land.palette, eye, way, 300.0) else { return "nothing" }
+        let .Some(h) = g.world.land.grid.cast(g.world.land.palette, eye, way, 300.0) else { return "nothing" }
         "ground of voxel ${h.voxel} at ${h.cell[0]} ${h.cell[1]} ${h.cell[2]}"
     }
 
-    fn wishes(mut g: Adventure) -> bve.app.Wishes { bve.app.Wishes { mouse: !g.is_paused } }
+    fn wishes(mut g: Adventure) -> bve.app.Wishes { 
+        let shake = g.shake
+        let text: Option<str> = if g.is_changed { .Some(g.save()) } else { .None }
+        g.is_changed = false
+        bve.app.Wishes { mouse: !g.is_paused, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail { 0.12 } else { 0.0 }, save: move text }
+     }
+}
+
+/// Clouds are soft: they throw back whoever falls on them.
+priv fn Adventure.soften(mut g: Adventure, mut m: bve.sound.Mixer, t: Tuning, way: math.Vec3) {
+    if !(g.panda.mode is .Run | .Roll) || g.panda.time > 0.0 { return }
+    let p = g.world.land.palette
+    let ground = g.panda.ground
+    if ground != (p.find("cloud") ?? 0) && ground != (p.find("puff") ?? 0) { return }
+    for e in g.panda.events {
+        if e is .Land { power } {
+            // And on, wherever the panda wants to.
+            g.panda.bounce(17.0 + power * 9.0, t)
+            g.panda.fling(way, 14.0)
+            g.panda.earn(.Air, 0.06)
+            g.bits.steam(g.panda.at, 12, 5.0)
+            g.sounds.play(mut m, "cloud", 0.6, 1.2 - power * 0.4)
+            return
+        }
+    }
+}
+
+/// Makes what happened heard and seen.
+priv fn Adventure.heed(mut g: Adventure, x: Affair, mut m: bve.sound.Mixer) {
+    match x {
+        .Leaf(at) => {
+            g.leaves += 1
+            g.sounds.leaf(mut m)
+            g.bits.spray(5, at, v(0.0, 2.0, 0.0), 2.5, Bit { at, speed: math.Vec3.ZERO, color: hex(0x7DE08A), size: 0.09, left: 0.5, life: 0.5, weight: 0.3, glow: 0.8 })
+        }
+        .Shard { at, .. } => {
+            let (n, all) = (g.shards_found(), g.things.shards.len())
+            g.sounds.play(mut m, "shard", 0.8)
+            g.bits.spray(70, at, v(0.0, 4.0, 0.0), 9.0, Bit { at, speed: math.Vec3.ZERO, color: hex(0xFFCB4A), size: 0.15, left: 1.2, life: 1.2, weight: 0.5, glow: 1.0 })
+            g.told = "shard $n of $all"
+            g.told_more = gift(n, all)
+            g.told_left = if g.told_more.is_empty() { 2.5 } else { 5.0 }
+            g.flash = 0.5
+            g.stop = 0.12
+            g.shake = 1.0
+            g.is_changed = true
+        }
+        .Boom(at) => {
+            g.sounds.play(mut m, "boom", 0.9)
+            g.bits.steam(at.add(v(0.0, 0.8, 0.0)), 14, 7.0)
+            g.eye.jolt(0.4)
+            g.shake = 0.9
+        }
+        .Burst { at, kind } => {
+            g.bits.burst(at, kind, g.panda.speed)
+            g.sounds.play(mut m, "burst", 0.9, 0.9 + (g.panda.chain % 8).to_f32() * 0.05)
+            g.stop = 0.045
+            g.eye.jolt(0.35)
+            g.shake = 0.8
+        }
+        .Squeal(at) => g.sounds.play(mut m, "squeal", g.near(at) * 0.6, 0.9 + (at.x.abs() % 1.0) * 0.3),
+        .Puff(at) => {
+            g.sounds.play(mut m, "puff", 0.7)
+            g.bits.steam(at.add(v(0.0, 0.6, 0.0)), 18, 6.0)
+        }
+        .Charge(at) => {
+            g.sounds.play(mut m, "charge", g.near(at) * 0.8)
+            g.bits.steam(at, 6, 3.0)
+        }
+    }
+}
+/// How loud something at this place is.
+priv fn Adventure.near(g: Adventure, at: math.Vec3) -> f32 { (1.0 - at.distance(g.panda.at) / 30.0).clamp(0.0, 1.0) }
+
+priv fn Adventure.race(mut g: Adventure, gives_up: bool, mut m: bve.sound.Mixer) {
+    let flag: Option<math.Vec3> = if g.races.now is .Some(i) { .Some(g.races.all[i].flag) } else { .None }
+    match g.races.step(g.panda, gives_up) {
+        .None => (),
+        .Start => g.sounds.play(mut m, "gate", 0.7, 0.75),
+        .Gate => {
+            g.sounds.play(mut m, "gate", 0.6, 1.0 + g.races.next.to_f32() * 0.04)
+            g.panda.earn(g.panda.mode, 0.1)
+            g.bits.spray(16, g.panda.middle(), g.panda.speed.scale(0.5), 6.0, Bit { at: g.panda.at, speed: math.Vec3.ZERO, color: hex(0xFFCB4A), size: 0.12, left: 0.6, life: 0.6, weight: 0.3, glow: 1.0 })
+        }
+        .Finish { is_best } => {
+            g.sounds.play(mut m, "finish", 0.8)
+            g.flash = if is_best { 0.5 } else { 0.2 }
+            g.is_changed = true
+        }
+        .Off => {
+            g.sounds.play(mut m, "off", 0.6)
+            if gives_up { if flag is .Some(at) {
+                g.panda.return_to(at.add(v(0.0, 1.0, 4.5)))
+                g.eye.jump_to(0.0)
+            } }
+        }
+    }
 }

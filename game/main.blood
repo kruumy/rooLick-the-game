@@ -3,8 +3,8 @@ namespace panda
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let g = Adventure.new()
     let s = bve.app.Setup {
-        title: "Panda", actions: ACTIONS.to_vec(), bindings: "data/bindings.txt",
-        files: ["data/tuning.json", "data/models/panda.txt", "data/models/bamboo.txt", "data/island.txt"], save: .Some("save.txt"),
+        title: "Bamboozle", actions: ACTIONS.to_vec(), bindings: "data/bindings.txt",
+        files: ["data/tuning.json", "data/models/panda.txt", "data/models/bamboo.txt", "data/models/small.txt", "data/island.txt"], save: .Some("save.txt"),
     }
     provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run(mut g, s) } }
 }

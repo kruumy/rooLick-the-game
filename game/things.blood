@@ -1,0 +1,388 @@
+/// All that is in the world besides the land and the panda, as entities.
+namespace panda
+
+/// Where something is. Everything that is drawn or touched has one.
+@derive(Copy) pub struct Place { pub at: math.Vec3, pub before: math.Vec3, pub yaw: f32 = 0.0 }
+@derive(Copy) pub struct Leaf { pub away: f32 = 0.0 }
+@derive(Copy) pub struct Shard { pub number: u64, pub is_taken: bool = false }
+@derive(Copy) pub struct Drum { pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {} }
+@derive(Copy) pub struct Vent { pub high: f32, pub up: f32 }
+pub struct Hint { pub name: str }
+
+@derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup }
+@derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Gone }
+/// A dumpling. It would rather not be eaten.
+@derive(Copy) pub struct Bun {
+    pub kind: Kind
+    pub home: math.Vec3
+    pub speed: math.Vec3 = math.Vec3.ZERO
+    pub mood: Mood = .Idle
+    pub time: f32 = 0.0
+    pub squash: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    pub step: f32 = 0.0
+    pub seed: f32 = 0.0
+    pub puff: f32 = 0.0
+}
+
+pub struct Things {
+    pub all: bve.ecs.Entities = bve.ecs.Entities.new()
+    pub places: bve.ecs.Pool<Place> = bve.ecs.Pool.new<Place>()
+    pub leaves: bve.ecs.Pool<Leaf> = bve.ecs.Pool.new<Leaf>()
+    pub shards: bve.ecs.Pool<Shard> = bve.ecs.Pool.new<Shard>()
+    /// By their numbers.
+    pub shard_names: Vec<str> = []
+    pub drums: bve.ecs.Pool<Drum> = bve.ecs.Pool.new<Drum>()
+    pub vents: bve.ecs.Pool<Vent> = bve.ecs.Pool.new<Vent>()
+    pub hints: bve.ecs.Pool<Hint> = bve.ecs.Pool.new<Hint>()
+    pub buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>()
+}
+
+/// What happened among them, for sounds and dust.
+@derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3) }
+
+fn Things.put(mut t: Things, at: math.Vec3) -> bve.ecs.Entity {
+    let e = t.all.spawn()
+    t.places.set(e, Place { at, before: at })
+    e
+}
+fn Things.at(t: Things, e: bve.ecs.Entity) -> math.Vec3 { if t.places.get(e) is .Some(p) { p.at } else { math.Vec3.ZERO } }
+
+/// Forgets those that are gone.
+fn Things.tidy(mut t: Things) {
+    let gone = t.all.take_doomed()
+    t.places.remove_all(gone)
+    t.leaves.remove_all(gone)
+    t.drums.remove_all(gone)
+    t.vents.remove_all(gone)
+    t.buns.remove_all(gone)
+}
+
+/// Makes what a mark of the island stands for, if it stands for one of these.
+fn Things.make(mut t: Things, m: bve.voxel.Mark) {
+    match m.name {
+        "leaves" => {
+            let n = m.number("n", 1.0)
+            let by = math.Vec3.new(m.number("dx", 0.0), m.number("dy", 0.0), m.number("dz", 0.0))
+            for i in 0..n.to_u64() {
+                let u = if n > 1.0 { i.to_f32() / (n - 1.0) } else { 0.0 }
+                let at = m.at.add(by.scale(u)).add(v(0.0, 0.9 + m.number("arc", 0.0) * 4.0 * u * (1.0 - u), 0.0))
+                let e = t.put(at)
+                t.leaves.set(e, Leaf {})
+            }
+        }
+        "shard" => {
+            let number = t.shards.len()
+            let e = t.put(m.at.add(v(0.0, 0.8, 0.0)))
+            t.shards.set(e, Shard { number })
+            t.shard_names.push(m.word("at", "$number"))
+        }
+        "drum" => {
+            let e = t.put(m.at)
+            t.drums.set(e, Drum { up: m.number("up", 22.0) })
+        }
+        "vent" => {
+            let e = t.put(m.at)
+            t.vents.set(e, Vent { high: m.number("high", 20.0), up: m.number("up", 14.0) })
+        }
+        "hint" => {
+            let e = t.put(m.at)
+            t.hints.set(e, Hint { name: m.word("name", "") })
+        }
+        "bun" => {
+            let e = t.put(m.at)
+            let kind: Kind = match m.word("kind", "bao") { "gyoza" => .Gyoza, "soup" => .Soup, _ => .Bao }
+            t.buns.set(e, Bun { kind, home: m.at, seed: (m.at.x * 1.7 + m.at.z * 0.9).abs() % 6.28 })
+        }
+        _ => (),
+    }
+}
+
+/// How hard the panda is to those it runs into.
+fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air) || p.is_tucked || p.pace() > 13.5 || p.twirl > 0.0 }
+
+fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
+    let middle = p.middle()
+    // Leaves come to the panda when it is near.
+    for i in 0..t.leaves.len() {
+        let e = t.leaves.entity_at(i)
+        if t.leaves.items[i].away > 0.0 {
+            t.leaves.items[i].away -= DT
+            continue
+        }
+        let .Some(k) = t.places.slot(e) else { continue }
+        let at = t.places.items[k].at
+        let far = at.distance(middle)
+        t.places.items[k].before = at
+        if far < 1.1 {
+            // They grow again.
+            t.leaves.items[i].away = 45.0
+            p.flow = (p.flow + 0.035).min(1.0)
+            out.push(.Leaf(at))
+        } else if far < 3.4 { t.places.items[k].at = at.add(middle.sub(at).scale(DT * 16.0 / far)) }
+    }
+    for i in 0..t.shards.len() {
+        if t.shards.items[i].is_taken { continue }
+        let at = t.at(t.shards.entity_at(i))
+        if at.distance(middle) < 1.7 {
+            t.shards.items[i].is_taken = true
+            p.flow = 1.0
+            p.refresh(tune)
+            out.push(.Shard { at, number: t.shards.items[i].number })
+        }
+    }
+    for i in 0..t.drums.len() {
+        t.drums.items[i].beat.step(0.0, 5.0, 0.15, DT)
+        let at = t.at(t.drums.entity_at(i))
+        let d = p.at.sub(at)
+        if flat_length(d) < 1.9 && d.y > -0.4 && d.y < 1.0 && p.speed.y <= 0.0 {
+            t.drums.items[i].beat.speed = -12.0
+            p.at.y = at.y + 0.9
+            p.bounce(t.drums.items[i].up, tune)
+            p.earn(.Air, 0.12)
+            out.push(.Boom(at))
+        }
+    }
+    p.wind = 0.0
+    for i in 0..t.vents.len() {
+        let d = p.at.sub(t.at(t.vents.entity_at(i)))
+        let w = t.vents.items[i]
+        if flat_length(d) < 2.6 && d.y > -1.0 && d.y < w.high { p.wind = w.up * (1.0 - (d.y / w.high) * 0.55) }
+    }
+    for i in 0..t.buns.len() {
+        let .Some(k) = t.places.slot(t.buns.entity_at(i)) else { continue }
+        let (b, at) = (t.buns.items[i], t.places.items[k])
+        // Those that are far away wait.
+        if at.at.distance_sq(p.at) > 8100.0 { continue }
+        b.live(mut at, mut p, land, tune, clock, t.buns.entity_at(i), mut out)
+        t.buns.items[i] = b
+        t.places.items[k] = at
+    }
+}
+
+priv const SMALL_BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.42, height: 0.9 }
+
+priv fn Bun.turn_to(mut b: Bun, m: Mood) {
+    b.mood = m
+    b.time = 0.0
+}
+
+priv fn Bun.live(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+    at.before = at.at
+    b.time += DT
+    b.puff = (b.puff - DT).max(0.0)
+    let to = p.at.sub(at.at)
+    let far = to.length()
+    let near = flat(to)
+    if b.mood is .Gone {
+        // There is always more dough.
+        if b.time > 14.0 && far > 22.0 {
+            at.at = b.home
+            at.before = b.home
+            b.speed = math.Vec3.ZERO
+            b.turn_to(.Idle)
+        }
+        return
+    }
+    b.squash.step(1.0, 4.0, 0.25, DT)
+    let is_hooked = p.mode is .Sling && p.hold.who == who
+    // Whoever is hit hard bursts, and whoever is landed on.
+    let is_under = p.speed.y < -2.0 && p.at.y > at.at.y + 0.35
+    let reach: f32 = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { 1.35 }
+    let was_flung = b.mood is .Dizzy && b.puff > 5.0
+    if (far < reach && !is_hooked && (p.is_fierce() || is_under)) || was_flung {
+        out.push(.Burst { at: at.at.add(v(0.0, 0.5, 0.0)), kind: b.kind })
+        p.earn(p.mode, 0.18)
+        p.refresh(tune)
+        if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.speed = p.speed.scale(1.06) }
+        b.turn_to(.Gone)
+        return
+    }
+    match b.kind {
+        .Soup => {
+            // It hangs on its own steam. Whoever whirls around it takes its breath away, and it bursts when they let go.
+            if is_hooked { b.puff = 9.0 } else if b.puff > 5.0 { b.turn_to(.Dizzy) }
+            let sway = v((clock * 0.7 + b.seed).sin() * 1.2, (clock * 1.3 + b.seed).sin() * 0.7, (clock * 0.6 + b.seed * 2.0).cos() * 1.2)
+            if !is_hooked { at.at = bve.motion.ease3(at.at, b.home.add(sway), 2.0, DT) }
+            if far < 16.0 { at.yaw = bve.motion.turn_toward(at.yaw, yaw_of(near), 3.0 * DT) }
+            return
+        }
+        .Bao => {
+            match b.mood {
+                .Idle => {
+                    // It strolls around its home.
+                    let way = way_of(b.seed + (clock * 0.35 + b.seed).sin() * 2.5)
+                    let back = flat(b.home.sub(at.at))
+                    let go = if back.length() > 4.0 { back.normalize_or_zero() } else { way }
+                    let is_strolling = (clock * 0.5 + b.seed * 3.0).sin() > 0.1
+                    b.walk(go.scale(if is_strolling { 2.2 } else { 0.0 }), 20.0)
+                    if far < 9.0 && to.y.abs() < 5.0 {
+                        b.turn_to(.Aim)
+                        b.speed.y = 5.0
+                        b.squash.speed += 6.0
+                        out.push(.Squeal(at.at))
+                    }
+                }
+                // It has seen you.
+                .Aim => {
+                    b.walk(math.Vec3.ZERO, 40.0)
+                    at.yaw = bve.motion.turn_toward(at.yaw, yaw_of(near), 14.0 * DT)
+                    if b.time > 0.4 { b.turn_to(.Flee) }
+                }
+                _ => {
+                    let back = flat(b.home.sub(at.at))
+                    let zig = way_of(yaw_of(near.neg()) + (b.time * 5.0 + b.seed).sin() * 0.7)
+                    let go = zig.add(back.normalize_or_zero().scale((back.length() / 11.0).min(1.4))).normalize_or_zero()
+                    b.walk(go.scale(8.6), 46.0)
+                    if far > 15.0 { b.turn_to(.Idle) }
+                    // Too hot to touch for a slow panda.
+                    if far < 1.15 && b.puff <= 0.0 {
+                        b.puff = 1.0
+                        b.squash.speed -= 7.0
+                        p.knock(near)
+                        out.push(.Puff(at.at))
+                    }
+                }
+            }
+        }
+        .Gyoza => {
+            match b.mood {
+                .Idle | .Flee => {
+                    let back = flat(b.home.sub(at.at))
+                    b.walk(if back.length() > 2.0 { back.normalize_or_zero().scale(3.0) } else { math.Vec3.ZERO }, 20.0)
+                    if far < 13.0 && to.y.abs() < 4.0 && b.time > 0.8 {
+                        b.turn_to(.Aim)
+                        out.push(.Squeal(at.at))
+                    }
+                }
+                .Aim => {
+                    // It scrapes its foot first, so that there is time to plan something mean.
+                    b.walk(math.Vec3.ZERO, 40.0)
+                    at.yaw = bve.motion.turn_toward(at.yaw, yaw_of(near), 7.0 * DT)
+                    b.squash.speed += (b.time * 40.0).sin() * 1.2
+                    if b.time > 0.65 {
+                        b.turn_to(.Charge)
+                        b.speed = way_of(at.yaw).scale(17.0)
+                        out.push(.Charge(at.at))
+                    }
+                }
+                .Charge => {
+                    b.speed = steered(b.speed, near, 0.8 * DT)
+                    if b.time > 0.9 { b.turn_to(.Dizzy) }
+                    if far < 1.3 {
+                        p.knock(flat(b.speed))
+                        b.turn_to(.Dizzy)
+                        out.push(.Puff(at.at))
+                    }
+                }
+                _ => {
+                    b.walk(math.Vec3.ZERO, 14.0)
+                    at.yaw += DT * 9.0 * (1.0 - b.time / 1.6).max(0.0)
+                    if b.time > 1.6 { b.turn_to(.Idle) }
+                }
+            }
+        }
+    }
+    // On its feet.
+    b.speed.y -= 32.0 * DT
+    let touch = land.grid.move_body(land.palette, SMALL_BODY, mut at.at, b.speed.scale(DT))
+    if touch.wall is .Some(n) {
+        if b.mood is .Charge { b.turn_to(.Dizzy) }
+        b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0)))
+    }
+    if b.speed.y <= 0.0 { if land.grid.ground(land.palette, at.at, 0.7, 0.12) is .Some(g) {
+        at.at.y = g.y
+        b.speed.y = 0.0
+        let pace = flat_length(b.speed)
+        if pace > 1.0 {
+            // It goes by little hops.
+            b.speed.y = 1.6 + pace * 0.28
+            b.squash.speed += 2.0 + pace * 0.25
+            b.step = -b.step.max(-1.0).min(1.0)
+            if b.step == 0.0 { b.step = 1.0 }
+        }
+    } }
+    if !(b.mood is .Aim) && flat_length(b.speed) > 0.6 { at.yaw = bve.motion.turn_toward(at.yaw, yaw_of(b.speed), 12.0 * DT) }
+    if at.at.y < b.home.y - 40.0 { b.turn_to(.Gone) }
+}
+priv fn Bun.walk(mut b: Bun, to: math.Vec3, push: f32) {
+    b.speed.x = bve.motion.toward(b.speed.x, to.x, push * DT)
+    b.speed.z = bve.motion.toward(b.speed.z, to.z, push * DT)
+}
+
+/// What the stick can hook on besides what stands in the ground.
+fn Things.posts(t: Things, near: math.Vec3) -> Vec<Post> {
+    let out: Vec<Post> = []
+    for i in 0..t.buns.len() {
+        let b = t.buns.items[i]
+        if b.mood is .Gone { continue }
+        let e = t.buns.entity_at(i)
+        let at = t.at(e)
+        // Those on the ground can only be hooked from above them.
+        if at.distance_sq(near) < 144.0 { out.push(Post { at: at.add(v(0.0, 0.7, 0.0)), low: at.y + 0.3, high: at.y + 1.6, who: e }) }
+    }
+    out
+}
+
+fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, clock: f32, between: f32) {
+    let eye = s.camera.eye
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    for i in 0..t.leaves.len() {
+        if t.leaves.items[i].away > 0.0 { continue }
+        let .Some(p) = t.places.get(t.leaves.entity_at(i)) else { continue }
+        if p.at.distance_sq(eye) > 10000.0 { continue }
+        let at = p.before.lerp(p.at, between).add(v(0.0, (clock * 2.4 + p.at.x).sin() * 0.12, 0.0))
+        s.draw(r.bones[m.leaf].mesh, placed(at, clock * 2.6 + p.at.z, 0.1).mul(corner), bve.render.Paint { outline: 3.0, glow: 0.22 })
+    }
+    for i in 0..t.shards.len() {
+        let x = t.shards.items[i]
+        if x.is_taken { continue }
+        let at = t.at(t.shards.entity_at(i)).add(v(0.0, (clock * 1.7).sin() * 0.2, 0.0))
+        s.draw(r.bones[m.shard].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.11), math.Quat.from_rotation_y(clock * 1.9).mul(math.Quat.from_rotation_z(0.3)), at), corner), bve.render.Paint { outline: 4.0, glow: 0.35 })
+        for k in 0..4u64 {
+            let a = clock * 2.2 + k.to_f32() * 1.5707964
+            s.draw(r.bones[m.cube].mesh, placed(at.add(v(a.cos() * 1.1, (a * 1.3).sin() * 0.8, a.sin() * 1.1)), a, 0.035).mul(corner), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.4, w: 1.0 }, glow: 1.0 })
+        }
+    }
+    for i in 0..t.drums.len() {
+        let at = t.at(t.drums.entity_at(i))
+        let beat = t.drums.items[i].beat.at
+        s.draw(r.bones[m.drum].mesh, placed(at, 0.0, 0.13).mul(corner), bve.render.Paint { outline: 5.0 })
+        s.draw(r.bones[m.head].mesh, placed(at.add(v(0.0, 0.78 + beat, 0.0)), 0.0, 0.13).mul(corner), bve.render.Paint { outline: 5.0 })
+    }
+    for i in 0..t.buns.len() {
+        let b = t.buns.items[i]
+        if b.mood is .Gone { continue }
+        let .Some(p) = t.places.get(t.buns.entity_at(i)) else { continue }
+        if p.at.distance_sq(eye) > 14400.0 { continue }
+        let q = b.squash.at.clamp(0.5, 1.6)
+        let wide = 1.0 / q.sqrt()
+        let size: f32 = match b.kind { .Bao => 0.085, .Gyoza => 0.095, .Soup => 0.1 }
+        let at = p.before.lerp(p.at, between)
+        let wobble = if b.mood is .Flee | .Charge { (clock * 26.0 + b.seed).sin() * 0.16 } else { (clock * 3.0 + b.seed).sin() * 0.05 }
+        let turn = math.Quat.from_rotation_y(p.yaw).mul(math.Quat.from_rotation_z(wobble)).mul(math.Quat.from_rotation_x(if b.mood is .Charge { -0.35 } else { 0.0 }))
+        let paint = bve.render.Paint { outline: 6.0 + i.to_f32() * 0.1, tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
+        let part = match b.kind { .Bao => m.bao, .Gyoza => m.gyoza, .Soup => m.soup }
+        s.draw(r.bones[part].mesh, math.Transform.mul(math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(v(0.0, 0.10, 0.0))), corner), paint)
+        if !(b.kind is .Soup) {
+            let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (flat_length(b.speed) / 5.0).min(1.0)
+            for side in [-0.22f32, 0.22] {
+                let foot = at.add(math.Quat.from_rotation_y(p.yaw).mul_vec3(v(side, 0.09, if side > 0.0 { kick } else { -kick })))
+                s.draw(r.bones[m.foot].mesh, placed(foot, p.yaw, 0.085).mul(corner), paint)
+            }
+        }
+    }
+}
+/// A model at a place, turned around and of this size.
+fn placed(at: math.Vec3, yaw: f32, size: f32) -> math.Transform { math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), math.Quat.from_rotation_y(yaw), at) }
+
+/// Where the small models are in `data/models/small.txt`.
+@derive(Copy) pub struct Models {
+    pub tuft: u64 = 0, pub flower: u64 = 0, pub poppy: u64 = 0, pub leaf: u64 = 0, pub shard: u64 = 0, pub bao: u64 = 0, pub gyoza: u64 = 0, pub soup: u64 = 0, pub foot: u64 = 0
+    pub drum: u64 = 0, pub head: u64 = 0, pub cube: u64 = 0, pub flag: u64 = 0, pub cloth: u64 = 0
+}
+fn Models.of(r: bve.motion.Rig) -> Models {
+    Models {
+        tuft: r.find("tuft"), flower: r.find("flower"), poppy: r.find("poppy"), leaf: r.find("leaf"), shard: r.find("shard"), bao: r.find("bao"), gyoza: r.find("gyoza"), soup: r.find("soup"),
+        foot: r.find("foot"), drum: r.find("drum"), head: r.find("head"), cube: r.find("cube"), flag: r.find("flag"), cloth: r.find("cloth"),
+    }
+}

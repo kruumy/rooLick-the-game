@@ -35,7 +35,7 @@ pub const DT: f32 = 1.0 / 120.0
 }
 
 /// Something to hook in the air: a post, or an enemy.
-@derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
+@derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
 /// A pole to slide along.
 pub struct Rail { pub points: Vec<math.Vec3> }
 
@@ -87,6 +87,8 @@ pub struct Panda {
     priv has_popped: bool = false
     priv idle: f32 = 0.0
     priv last_move: Mode = .Run
+    /// Whether letting go of the button ends the way up: only for jumps, and not for what flings it.
+    priv is_short: bool = false
     priv climb: f32 = 1.0
     priv last_wall: math.Vec3 = math.Vec3.ZERO
     priv lift: f32 = 0.0
@@ -118,6 +120,7 @@ pub fn Panda.pace(p: Panda) -> f32 { flat_length(p.speed) }
 pub fn Panda.middle(p: Panda) -> math.Vec3 { p.at.add(math.Vec3.new(0.0, 0.8, 0.0)) }
 
 priv fn Panda.enter(mut p: Panda, m: Mode) {
+    if !(p.mode is .Run | .Roll | .Rail) && m is .Air { p.is_short = false }
     p.mode = m
     p.time = 0.0
     p.is_copter = false
@@ -254,6 +257,7 @@ priv fn Panda.try_jump(mut p: Panda, t: Tuning, up: f32, e: Event) -> bool {
     // Running uphill helps.
     p.speed.y = up + p.lift.clamp(0.0, 14.0) * 0.55
     p.leave_ground()
+    p.is_short = true
     p.events.push(e)
     true
 }
@@ -428,10 +432,12 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         if !is_near || p.speed.y > 0.0 {
             p.is_copter = true
             p.since_jump = 9.0
-            if !p.has_popped { p.speed.y = p.speed.y.max(t.copter_pop) }
+            if !p.has_popped {
+                p.speed.y = p.speed.y.max(t.copter_pop)
+                p.earn(.Air, 0.05)
+            }
             p.has_popped = true
             p.events.push(.Copter)
-            p.earn(.Air, 0.05)
         }
     }
     if p.is_copter && (!w.jump || (p.copter_left <= 0.0 && p.wind <= 0.0)) { p.is_copter = false }
@@ -444,8 +450,7 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             p.speed.y = if p.speed.y > -t.copter_fall { p.speed.y - 16.0 * DT } else { bve.motion.toward(p.speed.y, -t.copter_fall, 90.0 * DT) }
         }
     } else {
-        let pull = if p.speed.y > 0.0 { if w.jump || p.speed.y > t.jump || p.time > 0.5 { t.rise } else { t.cut } } else { t.fall }
-        if !w.jump && p.speed.y > 0.0 && p.last_move is .Vault { pull = t.rise }
+        let pull = if p.speed.y <= 0.0 { t.fall } else if p.is_short && !w.jump { t.cut } else { t.rise }
         p.speed.y = (p.speed.y - pull * DT * p.weight * if p.is_tucked { 1.35 } else { 1.0 }).max(-t.fall_most * if p.is_tucked { 1.3 } else { 1.0 })
         if p.wind > 0.0 { p.speed.y = bve.motion.toward(p.speed.y, p.wind * 0.6, 55.0 * DT) }
     }
@@ -701,7 +706,7 @@ priv fn Panda.try_rail(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.rail_wait > 0.0 || p.speed.y > 1.0 || p.is_down { return }
     for i in 0..land.rails.len() {
         let (far, away) = land.rails[i].nearest(p.at)
-        if away > 0.75 + p.speed.length() * DT { continue }
+        if away > 1.2 + p.speed.length() * DT { continue }
         let (_, along) = land.rails[i].at(far)
         let v = p.speed.dot(along)
         let side: f32 = if v.abs() > 0.5 { if v > 0.0 { 1.0 } else { -1.0 } } else { if way_of(p.yaw).dot(along) >= 0.0 { 1.0 } else { -1.0 } }
@@ -756,8 +761,16 @@ pub fn Panda.bounce(mut p: Panda, up: f32, t: Tuning) {
     p.speed.y = p.speed.y.max(0.0) * 0.3 + up
     p.leave_ground()
     p.refresh(t)
+    p.is_short = false
     p.is_tucked = false
     if !(p.mode is .Surf) { p.enter(.Air) }
+}
+
+/// Gives it at least so much speed, the way it wants to go.
+pub fn Panda.fling(mut p: Panda, way: math.Vec3, least: f32) {
+    let pace = p.pace().max(least)
+    let to = if way.length() > 0.3 { way.normalize_or_zero() } else { flat(p.speed).normalize_or_zero() }
+    if to.length() > 0.5 && (way.length() > 0.3 || p.pace() > 2.0) { p.set_flat(to.scale(pace)) }
 }
 
 /// Back to where it stood last.

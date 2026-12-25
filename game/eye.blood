@@ -13,6 +13,8 @@ pub struct Eye {
     priv kick: bve.motion.Spring = bve.motion.Spring {}
     priv clock: f32 = 0.0
     priv is_new: bool = true
+    /// A camera that stands somewhere, for whoever looks at the world itself.
+    pub fixed: Option<bve.render.Camera> = .None
     pub now: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
     pub before: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
 }
@@ -52,7 +54,7 @@ pub fn Eye.step(mut e: Eye, p: Panda, turn: f32, tilt: f32, does_center: bool, l
     e.focus.z = bve.motion.ease(e.focus.z, to.z, 13.0, DT)
     // Small hops do not move it.
     let rise = to.y - e.focus.y
-    let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 } else if rise > 2.2 { 7.0 } else { 1.6 }
+    let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
     e.focus.y = bve.motion.ease(e.focus.y, to.y, rate, DT)
     e.far = bve.motion.ease(e.far, 8.2 + pace * 0.13 + p.flow * 0.8, 2.5, DT)
     e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013, 4.0, DT)
@@ -76,6 +78,7 @@ pub fn Eye.step(mut e: Eye, p: Panda, turn: f32, tilt: f32, does_center: bool, l
 }
 
 pub fn Eye.camera(e: Eye, between: f32) -> bve.render.Camera {
+    if e.fixed is .Some(c) { return c }
     let (a, b) = (e.before, e.now)
     bve.render.Camera { eye: a.eye.lerp(b.eye, between), way: a.way.lerp(b.way, between).normalize_or_zero(), angle: a.angle.lerp(b.angle, between) }
 }

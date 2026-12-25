@@ -1,0 +1,4 @@
+// The bot plays the race "grove".
+0 !tell bot grove
+4 !trace 60 panda.mode panda.x panda.y panda.z panda.pace panda.speed.y race.next race.time
++6000 !trace 0
