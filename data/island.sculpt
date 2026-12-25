@@ -254,8 +254,6 @@ stamp cherry -22 1 -30
 strew boulder 14 0 0 68 56 3 grass|lush|bright
 strew bush 40 0 0 72 60 5 grass|lush|bright
 strew pebble 26 0 0 72 60 9 grass|lush|bright
-strew tufts 760 0 0 76 64 6 grass|lush|bright
-strew flowers 210 0 0 74 62 8 grass|lush|bright
 
 // The playground: logs to vault over, each higher than the last, and drums at the edges.
 box -24 1 -6  2 2 8 plank
@@ -285,8 +283,6 @@ stamp lantern -8 1 137
 stamp lantern 8 1 137
 stamp cherry -17 -1 124
 stamp tree 15 -1 130
-strew tufts 60 0 80 68 17 12 grass|lush|bright
-strew flowers 24 0 80 68 17 13 grass|lush|bright
 mark start 0.5 0 132
 
 // ---- The grove ----
@@ -310,7 +306,6 @@ stamp short 153 9 1
 stamp short 172 5 -8
 stamp short 134 5 35
 stamp short 163 5 37
-strew tufts 240 150 8 32 22 21 grass|lush
 strew bush 12 150 8 30 20 22 grass|lush
 strew boulder 5 150 8 28 18 23 grass|lush
 stamp lantern 128 5 15
@@ -361,11 +356,9 @@ stamp oak 92 15 -140
 stamp tree 144 15 -108
 stamp tree 104 15 -102
 stamp tree 152 15 -128
-strew tufts 150 122 -78 -16 30 31 grass|lush|bright
-strew bush 14 122 -78 -17 29 32 grass|lush|bright
-strew flowers 40 122 -78 -17 29 33 grass|lush|bright
 box 130 -20 -98 5 35 2 water
 trail 138 -112 132 -97 2.6 water
+strew bush 14 122 -128 36 36 32 grass|lush|bright
 
 // ---- The canyon: two walls, close enough to spring from one to the other ----
 
@@ -401,8 +394,6 @@ cone 6 69 -208 5 4 1 tile
 box 5 70 -209 2 1 2 gold
 stamp cherry -7 67 -196
 stamp cherry 19 67 -196
-strew tufts 70 6 -116 -63 17 41 bright|grass
-strew flowers 40 6 -116 -63 17 42 bright|grass
 
 // ---- The temple of columns ----
 
@@ -431,8 +422,6 @@ stamp tree -164 31 -108
 stamp tree -114 31 -104
 stamp oak -152 31 -98
 stamp cherry -158 31 -98
-strew tufts 120 -138 -64 -17 25 51 grass|lush|bright
-strew flowers 36 -138 -64 -17 25 52 grass|lush|bright
 
 // ---- The slide: a high hill, and a groove that winds down from its top ----
 
@@ -443,8 +432,6 @@ stamp lantern -171 36 17
 stamp tree -182 11 42
 stamp tree -176 11 54
 stamp cherry -176 11 52
-strew tufts 170 -162 18 39 31 61 grass|lush|bright
-strew flowers 60 -162 18 39 31 62 grass|lush|bright
 strew boulder 6 -162 30 34 18 63 grass|lush
 ramp -166 34 24 -152 27 32 7 sand|tile|sand
 ramp -152 27 32 -146 20 44 7 sand|tile|sand
@@ -528,8 +515,6 @@ stamp broken -68 9 158
 stamp tree -106 9 168
 stamp cherry -70 9 168
 strew bush 14 -90 150 27 24 71 grass|lush|moss
-strew tufts 170 -90 150 27 24 72 grass|lush|moss
-strew flowers 40 -90 150 27 24 73 grass|lush|moss
 mark drum -89.5 12 139.5 up=45
 
 // ---- The drums ----
@@ -542,8 +527,6 @@ stamp column 108 13 104
 stamp column 80 13 120
 stamp column 108 13 120
 stamp cherry 104 13 126
-strew tufts 110 94 112 19 17 81 grass|lush|bright
-strew flowers 40 94 112 19 17 82 grass|lush|bright
 mark drum 94.5 14 112.5 up=36
 mark drum 82.5 13 112.5 up=26
 mark drum 106.5 13 112.5 up=26
@@ -815,19 +798,39 @@ mark hill 172.5 3 92.5 wide=30 sod=12
 mark hint 141.5 3 80.5 name=goal
 mark hint -7.5 0 119.5 name=pound
 
-// Tips of leaves stick out of the ground here. A pound gets the rest out.
+// ---- What grows, last of all, so that none of it is under a bridge or a stone ----
+
+strew tufts 760 0 0 76 64 6 grass|lush|bright
+strew flowers 210 0 0 74 62 8 grass|lush|bright
+strew tufts 240 150 8 32 22 21 grass|lush
+strew tufts 210 122 -128 37 37 31 grass|lush|bright
+strew flowers 55 122 -128 36 36 33 grass|lush|bright
+strew tufts 70 6 -206 21 19 41 bright|grass
+strew flowers 40 6 -206 21 19 42 bright|grass
+strew tufts 190 -138 -118 33 35 51 grass|lush|bright
+strew flowers 50 -138 -118 33 35 52 grass|lush|bright
+strew tufts 170 -162 18 39 31 61 grass|lush|bright
+strew flowers 60 -162 18 39 31 62 grass|lush|bright
+strew tufts 90 0 126 23 18 12 grass|lush|bright
+strew flowers 30 0 126 23 18 13 grass|lush|bright
+strew tufts 170 -90 150 27 24 72 grass|lush|moss
+strew flowers 40 -90 150 27 24 73 grass|lush|moss
+strew tufts 110 94 112 19 17 81 grass|lush|bright
+strew flowers 40 94 112 19 17 82 grass|lush|bright
+
+// Leaves are in the ground here, under grass that trembles. A pound gets them out.
 mark stash -7.5 0 114.5
 mark stash 10.5 0 100.5
 mark stash -3.5 2 52.5
 mark stash 60.5 1 26.5
-mark stash 22.5 1 8.5
+mark stash 24.5 1 5.5
 mark stash -76.5 1 2.5
 mark stash 126.5 5 8.5
 mark stash 94.5 12 96.5
 mark stash -154.5 11 40.5
-mark stash -112.5 29 -66.5
-mark stash 126.5 15 -118.5
-mark stash -84.5 9 146.5
+mark stash -119.5 31 -92.5
+mark stash 124.5 15 -104.5
+mark stash -83.5 9 136.5
 mark hint 60.5 1 30.5 name=goal
 
 // What it is made of.
