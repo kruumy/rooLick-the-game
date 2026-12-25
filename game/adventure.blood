@@ -1,0 +1,205 @@
+/// The game as a whole.
+namespace panda
+
+const ACTIONS: [str; 11] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause"]
+priv const MOVE_X: u64 = 0
+priv const MOVE_Y: u64 = 1
+priv const LOOK_X: u64 = 2
+priv const LOOK_Y: u64 = 3
+priv const JUMP: u64 = 4
+priv const STICK: u64 = 5
+priv const TUCK: u64 = 6
+priv const SURF: u64 = 7
+priv const CENTER: u64 = 8
+priv const AGAIN: u64 = 9
+priv const PAUSE: u64 = 10
+
+/// A piece of the land that is drawn.
+@derive(Copy) struct Piece { at: bve.voxel.ChunkAt, mesh: bve.render.Mesh }
+
+pub struct Adventure {
+    tuning: Option<Tuning> = .None
+    land: Land
+    start: math.Vec3 = math.Vec3.ZERO
+    panda: Panda
+    pose: Pose = Pose {}
+    eye: Eye = Eye {}
+    pieces: Vec<Piece> = []
+    /// Models as they were read, until they can be drawn.
+    models: Map<str, str> = Map.new()
+    panda_rig: bve.motion.Rig = bve.motion.Rig {}
+    bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
+    is_paused: bool = false
+    clock: f32 = 0.0
+}
+
+pub fn Adventure.new() -> Adventure { Adventure { land: Land { grid: bve.voxel.Grid.new(), palette: bve.voxel.Palette.new() }, panda: Panda.new(math.Vec3.ZERO, 0.0) } }
+
+fn model(text: str, mut meshes: bve.render.Store) -> bve.motion.Rig {
+    let p = bve.voxel.Palette.new()
+    let s = bve.voxel.sculpt(text, mut p) ?? return bve.motion.Rig {}
+    bve.motion.Rig.new(s, p, mut meshes)
+}
+
+/// Takes the island in, and what is marked on it.
+fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError } {
+    let p = bve.voxel.Palette.new()
+    let s = bve.voxel.sculpt(text, mut p)?
+    let was_empty = g.land.grid.chunk_count() == 0
+    g.land = Land { grid: s.grid.clone(), palette: move p }
+    let rails: Map<str, u64> = Map.new()
+    for m in s.marks {
+        match m.name {
+            "start" => g.start = m.at,
+            "post" => g.land.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0) }),
+            "rail" => {
+                let name = m.word("name", "-")
+                if rails.lookup(name) is .Some(i) { g.land.rails[i].points.push(m.at) } else {
+                    rails.insert(name, g.land.rails.len())
+                    g.land.rails.push(Rail { points: [m.at] })
+                }
+            }
+            _ => (),
+        }
+    }
+    if was_empty {
+        g.panda = Panda.new(g.start, 0.0)
+        g.eye.jump_to(0.0)
+    }
+}
+
+priv fn number_at(words: [str], i: u64) -> f32 { if i < words.len() { (std.num.parse_f64(words[i]) ?? 0.0).to_f32() } else { 0.0 } }
+
+impl bve.app.Game for Adventure {
+    fn take(mut g: Adventure, path: str, text: str) -> str {
+        if path == "data/tuning.json" {
+            match try std.json.decode<Tuning>(text) {
+                .Ok(t) => g.tuning = .Some(t),
+                .Err(e) => return "$e",
+            }
+        } else if path == "data/island.txt" {
+            try { g.settle(text)? } catch { e => return e.text() }
+        } else if path.starts_with("data/models/") {
+            let p = bve.voxel.Palette.new()
+            if (try bve.voxel.sculpt(text, mut p)) is .Err(e) { return e.text() }
+            g.models.insert(path.clone(), text.clone())
+        }
+        ""
+    }
+
+    fn tell(mut g: Adventure, words: [str]) -> str {
+        match words[0] {
+            // `go X Y Z [YAW]`
+            "go" => {
+                g.panda = Panda.new(math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)), number_at(words, 4))
+                g.eye.jump_to(number_at(words, 4))
+            }
+            // `look YAW PITCH`, against the way the panda looks.
+            "look" => {
+                g.eye.yaw = g.panda.yaw + number_at(words, 1)
+                g.eye.pitch = number_at(words, 2)
+            }
+            // `push X Y Z`
+            "push" => g.panda.speed = math.Vec3.new(number_at(words, 1), number_at(words, 2), number_at(words, 3)),
+            "flow" => g.panda.flow = number_at(words, 1),
+            _ => return "it knows go, look, push and flow, not `${words[0]}`",
+        }
+        ""
+    }
+
+    fn step(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) {
+        let .Some(t) = g.tuning else { return }
+        if a.is_pressed(PAUSE) { g.is_paused = !g.is_paused }
+        if g.is_paused { return }
+        g.clock += DT
+        let ahead = way_of(g.eye.yaw)
+        let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
+        let way = ahead.scale(a.value(MOVE_Y)).add(right.scale(a.value(MOVE_X)))
+        let far = way.length()
+        let w = Wish {
+            way: if far > 1.0 { way.scale(1.0 / far) } else { way }, jump: a.is_down(JUMP), jump_now: a.is_pressed(JUMP), stick: a.is_down(STICK), stick_now: a.is_pressed(STICK),
+            tuck: a.is_down(TUCK), tuck_now: a.is_pressed(TUCK), surf_now: a.is_pressed(SURF),
+        }
+        g.panda.events.clear()
+        g.panda.step(w, g.land, t)
+        g.pose.step(g.panda, t)
+        for e in g.panda.events {
+            match e {
+                .Land { power } => if power > 0.55 { g.eye.jolt(power * 0.5) },
+                .Launch { power } => g.eye.punch(-power * 7.0),
+                .Hook | .Spear => g.eye.jolt(0.3),
+                _ => (),
+            }
+        }
+        g.eye.step(g.panda, a.value(LOOK_X), a.value(LOOK_Y), a.is_down(CENTER), g.land)
+        if g.panda.at.y < -30.0 || a.is_pressed(AGAIN) {
+            let to = if a.is_pressed(AGAIN) { g.start } else { g.panda.safe }
+            g.panda.return_to(to.add(math.Vec3.new(0.0, 3.0, 0.0)))
+            g.eye.jump_to(g.panda.yaw)
+        }
+    }
+
+    fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, between: f32) {
+        if g.models.len() > 0 {
+            if g.models.remove("data/models/panda.txt") is .Some(text) {
+                g.panda_rig.free(mut meshes)
+                g.panda_rig = model(text, mut meshes)
+            }
+            if g.models.remove("data/models/bamboo.txt") is .Some(text) {
+                g.bamboo_rig.free(mut meshes)
+                g.bamboo_rig = model(text, mut meshes)
+            }
+        }
+        let dirty = g.land.grid.take_dirty()
+        if !dirty.is_empty() {
+            for x in g.pieces { if dirty.contains(x.at) || !g.land.grid.has_chunk(x.at) { meshes.free(x.mesh) } }
+            g.pieces = g.pieces.filter { x => !dirty.contains(x.at) && g.land.grid.has_chunk(x.at) }
+            for at in dirty {
+                if !g.land.grid.has_chunk(at) { continue }
+                g.pieces.push(Piece { at, mesh: meshes.add(bve.voxel.mesh(g.land.grid.padded(at), g.land.palette)) })
+            }
+        }
+        s.camera = g.eye.camera(between)
+        for x in g.pieces {
+            let corner = math.Vec3.new((x.at.x * 32).to_f32(), (x.at.y * 32).to_f32(), (x.at.z * 32).to_f32())
+            let middle = corner.add(math.Vec3.splat(16.0))
+            s.draw_ground(x.mesh, corner, middle.distance(s.camera.eye) < 220.0, s.camera.sees(middle, 28.0, 1.8))
+        }
+        let at = g.panda.before.lerp(g.panda.at, between)
+        let stick = g.pose.stick_before.between(g.pose.stick, between)
+        let places = g.pose.places(g.panda_rig, at, g.panda.yaw, stick)
+        g.panda_rig.draw(mut s, places, bve.render.Paint { outline: 1.0 })
+        draw_stick(g.bamboo_rig, mut s, stick, bve.render.Paint { outline: 2.0, glow: g.pose.glow * 1.2 })
+        for r in g.land.rails {
+            for i in 1..r.points.len() { draw_stick(g.bamboo_rig, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}) }
+        }
+        s.look.rush = ((g.panda.pace() - 17.0) / 12.0).clamp(0.0, 1.0)
+    }
+
+    fn errands(mut g: Adventure) -> Vec<bve.app.Errand> { [] }
+    fn go(g: Adventure, e: bve.app.Errand) -> bve.app.Fetched {
+        match e { .Fill(at) => .Filled(at, bve.voxel.Chunk.empty()), .Mesh(at) => .Meshed(at, bve.voxel.mesh(g.land.grid.padded(at), g.land.palette)) }
+    }
+    fn fetch(mut g: Adventure, move f: bve.app.Fetched) {}
+
+    fn facts(g: Adventure, mut f: bve.app.Facts) {
+        let p = g.panda
+        f.word("panda.mode", "${p.mode}")
+        f.vector("panda", p.at)
+        f.vector("panda.speed", p.speed)
+        f.number("panda.pace", p.pace())
+        f.number("panda.yaw", p.yaw)
+        f.whether("panda.is_down", p.is_down)
+        f.number("panda.flow", p.flow)
+        f.number("panda.chain", p.chain.to_f32())
+        f.number("panda.time", p.time)
+        f.vector("eye", g.eye.now.eye)
+    }
+
+    fn point(g: Adventure, eye: math.Vec3, way: math.Vec3) -> str {
+        let .Some(h) = g.land.grid.cast(g.land.palette, eye, way, 300.0) else { return "nothing" }
+        "ground of voxel ${h.voxel} at ${h.cell[0]} ${h.cell[1]} ${h.cell[2]}"
+    }
+
+    fn wishes(mut g: Adventure) -> bve.app.Wishes { bve.app.Wishes { mouse: !g.is_paused } }
+}

@@ -1,0 +1,67 @@
+/// The numbers that make the panda feel as it does. They are in `data/tuning.json`, and a change there counts at once.
+namespace panda
+
+/// Lengths are in blocks, and times in seconds.
+@derive(Copy, std.Json) pub struct Tuning {
+    // Running.
+    pub run: f32
+    /// How much flow adds to it.
+    pub run_flow: f32
+    pub run_push: f32
+    pub run_stop: f32
+    /// How fast speed beyond running fades on foot.
+    pub run_fade: f32
+    /// Turns in radians a second, at a stand and at 20.
+    pub turn_slow: f32
+    pub turn_fast: f32
+    // Jumping.
+    pub jump: f32
+    pub rise: f32
+    /// After the button is let go.
+    pub cut: f32
+    pub fall: f32
+    pub fall_most: f32
+    pub air_push: f32
+    pub buffer: f32
+    pub coyote: f32
+    // The vault.
+    pub vault_time: f32
+    pub vault_low: f32
+    pub vault_high: f32
+    pub vault_least: f32
+    pub snap_from: f32
+    pub snap_to: f32
+    pub snap_speed: f32
+    pub stride_time: f32
+    pub stride_speed: f32
+    // The spear.
+    pub spear_reach: f32
+    pub spear_up: f32
+    pub spear_climb: f32
+    pub spear_least: f32
+    // The slingshot.
+    pub sling_reach: f32
+    pub sling_radius: f32
+    pub sling_least: f32
+    pub sling_gain: f32
+    pub sling_up: f32
+    // The ball.
+    pub roll_start: f32
+    pub roll_slope: f32
+    pub roll_fade: f32
+    pub roll_turn: f32
+    pub dive: f32
+    pub dive_keep: f32
+    // The board.
+    pub surf_start: f32
+    pub surf_slope: f32
+    pub surf_fade: f32
+    pub surf_turn: f32
+    pub ollie: f32
+    pub rail_least: f32
+    // The copter.
+    pub copter_time: f32
+    pub copter_fall: f32
+    pub copter_pop: f32
+    pub most: f32
+}

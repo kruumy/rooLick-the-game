@@ -1,0 +1,21 @@
+/// The game: a panda with a bamboo stick.
+Package {
+    name: "panda"
+    entry: "panda.main"
+    deps: [
+        Dep { name: "bve.app", allow_ffi: true, caps: [.Stdio, .Env, .Fs, .Clock, .Scheduler] }
+        Dep { name: "bve.ecs" }
+        Dep { name: "bve.input" }
+        Dep { name: "bve.motion", allow_ffi: true, caps: [.Env] }
+        Dep { name: "bve.sound" }
+        Dep { name: "bve.voxel" }
+        Dep { name: "bve.render", allow_ffi: true, caps: [.Env] }
+        Dep { name: "bve.platform", allow_ffi: true, caps: [.Env] }
+        Dep { name: "bgpu", allow_ffi: true, caps: [.Env] }
+        Dep { name: "bgpu_window", allow_ffi: true, caps: [.Env] }
+        Dep { name: "math", source: .Blood }
+        Dep { name: "noise", source: .Blood }
+    ]
+    caps: [.Stdio, .Env, .Fs, .Clock, .Scheduler]
+    ffi: Ffi {}
+}

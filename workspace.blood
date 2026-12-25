@@ -1,0 +1,18 @@
+/// The game, and the engine that is made alongside it.
+Workspace {
+    members: [
+        "game"
+        "engine/pkg/*"
+        "engine/vendor/bgpu/pkg/bgpu"
+        "engine/vendor/bgpu/pkg/bgpu-core"
+        "engine/vendor/bgpu/pkg/bgpu-hal"
+        "engine/vendor/bgpu/pkg/bgpu-types"
+        "engine/vendor/bgpu/pkg/bgpu-vk"
+        "engine/vendor/bgpu/pkg/bgpu-d3d12"
+        "engine/vendor/bgpu/pkg/bgpu-metal"
+        "engine/vendor/bgpu/pkg/bgpu-gl"
+        "engine/vendor/bgpu/pkg/bgpu-window"
+        "engine/vendor/bgpu/pkg/bnaga"
+    ]
+    toolchain: "0.0.22"
+}

@@ -1,0 +1,12 @@
+// What does what. The game is made for a pad; keys and the mouse do all of it too. Saved changes count at once.
+move.x = pad.left.x +key.d -key.a
+move.y = pad.left.y +key.w -key.s
+look.x = pad.right.x mouse.x*0.055 +key.right -key.left
+look.y = pad.right.y mouse.y*-0.055 +key.up -key.down
+jump   = pad.a key.space
+stick  = pad.x pad.rt mouse.left key.j
+tuck   = pad.b pad.lt key.shift key.k
+surf   = pad.y pad.rb mouse.right key.e key.l
+center = pad.lb key.q
+again  = pad.back key.r
+pause  = pad.start key.escape

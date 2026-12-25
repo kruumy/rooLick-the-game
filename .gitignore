@@ -1,1 +1,7 @@
 .reference_art
+.blood/
+out/
+reports/
+save.txt
+*.exe
+*.pdb

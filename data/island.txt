@@ -1,0 +1,20 @@
+// A yard to try the moves in.
+color grass 74B84E
+color lush  5FA648
+color dirt  8A5A3A
+color rock  8E8A94
+color stem  8FCB52
+seed 4
+box -60 -4 -60 120 4 120 grass|grass|lush
+box -6 0 -20 12 4 6 rock
+box 14 0 -30 2 14 24 rock
+box 22 0 -30 2 14 24 rock
+hill -34 0 -10 22 22 14 grass|lush dirt rock
+box -20 0 20 1 9 1 stem
+mark post -19.5 0 20.5 high=9
+box -20 0 34 1 9 1 stem
+mark post -19.5 0 34.5 high=9
+mark rail 4 3 10 name=a
+mark rail 4 5 24 name=a
+mark rail 14 7 36 name=a
+mark start 0 1 0

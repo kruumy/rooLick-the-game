@@ -1,0 +1,439 @@
+/// How the panda moves its body. Nothing here is recorded: each part goes after what it should do on a spring, late and past
+/// it, which is what makes a goof of it.
+namespace panda
+
+// The parts of `data/models/panda.txt`, in their order there.
+priv const BODY_PART: u64 = 0
+priv const NECK: u64 = 1
+priv const SCARF: u64 = 2
+priv const HEAD: u64 = 5
+priv const MOUTH: u64 = 6
+priv const TONGUE: u64 = 7
+priv const EAR_L: u64 = 9
+priv const EAR_R: u64 = 10
+priv const EYE_L: u64 = 11
+priv const EYE_R: u64 = 12
+priv const PUPIL_L: u64 = 13
+priv const PUPIL_R: u64 = 14
+priv const ARM_L: u64 = 15
+priv const ARM_R: u64 = 16
+priv const LEG_L: u64 = 17
+priv const LEG_R: u64 = 18
+pub const PARTS: u64 = 19
+/// How large a voxel of the panda is.
+pub const SMALL: f32 = 0.07
+
+/// The stick: from one end to the other, and how far its middle is bent away.
+@derive(Copy) pub struct Stick { pub a: math.Vec3 = math.Vec3.ZERO, pub b: math.Vec3 = math.Vec3.Y, pub bend: math.Vec3 = math.Vec3.ZERO }
+pub fn Stick.point(s: Stick, u: f32) -> math.Vec3 { s.a.lerp(s.b, u).add(s.bend.scale(4.0 * u * (1.0 - u))) }
+pub fn Stick.between(a: Stick, b: Stick, u: f32) -> Stick { Stick { a: a.a.lerp(b.a, u), b: a.b.lerp(b.b, u), bend: a.bend.lerp(b.bend, u) } }
+
+pub struct Pose {
+    priv turns: [bve.motion.Spring3; 19] = [bve.motion.Spring3 {}; 19]
+    priv squash: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    priv lean: bve.motion.Spring3 = bve.motion.Spring3 {}
+    priv offset: bve.motion.Spring3 = bve.motion.Spring3 {}
+    /// Whole turns, for balls and flips: it goes back to 0 by the way it went.
+    priv spin: f32 = 0.0
+    priv spin_left: f32 = 0.0
+    priv stride: f32 = 0.0
+    priv clock: f32 = 0.0
+    priv blink: f32 = 2.0
+    priv eye: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    priv pupil: bve.motion.Spring3 = bve.motion.Spring3 {}
+    priv pupil_size: f32 = 1.0
+    priv mouth: bve.motion.Spring = bve.motion.Spring {}
+    priv tongue: bve.motion.Spring = bve.motion.Spring {}
+    priv arms: [bve.motion.Spring; 2] = [bve.motion.Spring {}; 2]
+    pub stick: Stick = Stick {}
+    pub stick_before: Stick = Stick {}
+    priv grips: [f32; 2] = [0.5, -1.0]
+    priv whirl: f32 = 0.0
+    priv speed_before: math.Vec3 = math.Vec3.ZERO
+    priv shove: math.Vec3 = math.Vec3.ZERO
+    /// How much of a ball it is.
+    priv ball: f32 = 0.0
+    pub glow: f32 = 0.0
+}
+
+priv fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3 { x, y, z } }
+
+/// Goes a step on, after the panda did.
+pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
+    a.clock += DT
+    let pace = p.pace()
+    let fast = (pace / 20.0).min(1.3)
+    for e in p.events { a.react(e) }
+
+    // What pushes it about, as it feels it: forward, up and to the right.
+    let ahead = way_of(p.yaw)
+    let right = v(-ahead.z, 0.0, ahead.x)
+    let push = p.speed.sub(a.speed_before).scale(1.0 / DT)
+    a.speed_before = p.speed
+    a.shove = bve.motion.ease3(a.shove, v(push.dot(right), push.y, push.dot(ahead)).clamp(math.Vec3.splat(-60.0), math.Vec3.splat(60.0)), 14.0, DT)
+
+    let to: [math.Vec3; 19] = [math.Vec3.ZERO; 19]
+    let (lean, offset, squash) = (v(0.0, 0.0, 0.0), v(0.0, 0.0, 0.0), 1.0f32)
+    let (limb_pace, limb_calm): (f32, f32) = (5.0, 0.45)
+    let mouth: f32 = 0.15 + p.flow * 0.5
+    let tongue: f32 = if p.flow > 0.3 { 0.5 + p.flow * 0.9 } else { 0.0 }
+    let eye: f32 = 1.0 + p.flow * 0.22
+    let pupil: f32 = 1.0
+    let look = v(0.0, 0.0, 0.0)
+    let stick = Stick {}
+    let grips: [f32; 2] = [0.5, -1.0]
+    let stick_rate: f32 = 24.0
+    let mid = p.at.add(v(0.0, 0.75, 0.0))
+
+    match p.mode {
+        .Run => {
+            if pace > 0.8 {
+                a.stride += (pace * 0.42 + 0.6) * DT * 3.1415927
+                let (s, c) = (a.stride.sin(), a.stride.cos())
+                let wide = 0.45 + fast * 1.0
+                to[LEG_L] = v(s * wide, 0.0, -0.06)
+                to[LEG_R] = v(-s * wide, 0.0, 0.06)
+                // Faster than it can count, the arms just fly.
+                let wild = ((pace - 11.0) / 7.0).clamp(0.0, 1.0)
+                to[ARM_L] = v((-s * wide * 0.9).lerp(-1.6 + c * 0.35, wild), 0.0, (-0.25f32).lerp(-1.1 + s * 0.5, wild))
+                to[ARM_R] = v((s * wide * 0.6 + 0.3).lerp(-0.9, wild), 0.0, 0.35)
+                to[BODY_PART] = v(0.0, s * 0.16, c * 0.05)
+                to[HEAD] = v(0.05 + fast * 0.22 + (a.stride * 2.0).sin() * 0.07, -s * 0.12, c * 0.10)
+                lean = v(-0.10 - fast * 0.34, 0.0, 0.0)
+                offset.y = (a.stride * 2.0).cos().abs() * 0.05 * (0.5 + fast)
+                squash = 1.0 + (a.stride * 2.0).sin() * 0.035
+            } else {
+                let breath = (a.clock * 2.2).sin()
+                squash = 1.0 + breath * 0.018
+                to[ARM_L] = v(0.1 + breath * 0.04, 0.0, -0.32)
+                to[ARM_R] = v(1.1, 0.0, 0.25)
+                to[HEAD] = v(breath * 0.025, 0.0, 0.0)
+                a.fool_around(p.time, mut to, mut look, mut tongue, mut mouth)
+            }
+            let back = ahead.scale(-1.0).lerp(math.Vec3.Y, if pace > 0.8 { 0.45 } else { 1.3 }).normalize_or_zero()
+            let hand = mid.add(right.scale(0.46)).add(ahead.scale(if pace > 0.8 { -0.05 } else { 0.30 }))
+            stick = Stick { a: hand.sub(back.scale(if pace > 0.8 { 0.55 } else { 0.74 })), b: hand.add(back.scale(1.5)) }
+            grips = [0.30, -1.0]
+        }
+        .Air => {
+            let up = (p.speed.y / 14.0).clamp(-1.5, 1.5)
+            if p.is_tucked {
+                a.curl(mut to)
+                a.spin -= DT * 20.0
+                stick = Stick { a: mid.sub(right.scale(1.05)), b: mid.add(right.scale(1.05)) }
+                grips = [0.62, 0.38]
+                eye = 1.25
+            } else if p.is_copter {
+                a.whirl += DT * 30.0
+                let round = v(a.whirl.cos(), 0.12 * (a.whirl * 0.5).sin(), a.whirl.sin())
+                let hub = mid.add(v(0.0, 1.42, 0.0))
+                stick = Stick { a: hub.sub(round.scale(1.15)), b: hub.add(round.scale(1.15)), bend: v(0.0, 0.12, 0.0) }
+                stick_rate = 400.0
+                grips = [0.5, 0.5]
+                to[LEG_L] = v(0.5 + (a.clock * 13.0).sin() * 0.6, 0.0, -0.25)
+                to[LEG_R] = v(0.5 - (a.clock * 13.0).sin() * 0.6, 0.0, 0.25)
+                to[BODY_PART] = v(0.0, (a.clock * 9.0).sin() * 0.2, 0.0)
+                to[HEAD] = v(0.25, 0.0, (a.clock * 9.0).sin() * 0.14)
+                lean = v(-fast * 0.25, 0.0, 0.0)
+                squash = 1.07
+                mouth = 1.0
+                eye = 1.2
+            } else {
+                // Up: everything trails below. Down: everything trails above, and it is not amused.
+                let flail = (-up).max(0.0)
+                to[LEG_L] = v(0.75 * up.max(0.0) - 0.5 * flail + (a.clock * 17.0).sin() * 0.55 * flail, 0.0, -0.2 - 0.3 * flail)
+                to[LEG_R] = v(-0.55 * up.max(0.0) + 0.3 * flail - (a.clock * 17.0).sin() * 0.55 * flail, 0.0, 0.2 + 0.3 * flail)
+                to[ARM_L] = v(0.6 * up.max(0.0), 0.0, -0.5 - 1.9 * flail + (a.clock * 19.0).sin() * 0.45 * flail)
+                to[ARM_R] = v(0.8, 0.0, 0.5 + 1.5 * flail)
+                to[HEAD] = v(0.28 * up, 0.0, 0.0)
+                lean = v(-0.12 - fast * 0.2 * up.max(0.0) + 0.1 * flail, 0.0, 0.0)
+                squash = 1.0 + up.abs() * 0.085
+                look.y = up * 0.4
+                if flail > 0.8 {
+                    mouth = 1.2
+                    eye = 1.3
+                    pupil = 0.55
+                }
+                let across = right.add(ahead.scale(0.25)).add(v(0.0, 0.2 + up * 0.25, 0.0)).normalize_or_zero()
+                let hand = mid.add(v(0.0, 0.30 + flail * 0.55, 0.0)).add(ahead.scale(0.42))
+                stick = Stick { a: hand.sub(across.scale(1.15)), b: hand.add(across.scale(1.15)), bend: v(0.0, -up * 0.16, 0.0) }
+                grips = [0.68, 0.32]
+                if p.twirl > 0.0 {
+                    a.whirl += DT * 34.0
+                    let round = right.scale(a.whirl.cos()).add(ahead.scale(a.whirl.sin()))
+                    stick = Stick { a: mid.sub(round.scale(0.35)), b: mid.add(round.scale(1.95)) }
+                    stick_rate = 400.0
+                    grips = [0.2, 0.2]
+                    lean.y = p.twirl * 6.2831855
+                }
+            }
+        }
+        .Vault => {
+            let u = p.vault_part(t)
+            // The legs go first, and over the head.
+            lean = v(0.3 + u * 1.7, 0.0, 0.0)
+            to[LEG_L] = v(0.9 + u * 0.5, 0.0, -0.15 - u * 0.2)
+            to[LEG_R] = v(1.3 - u * 0.4, 0.0, 0.15 + u * 0.2)
+            to[HEAD] = v(-0.5 * u, 0.0, 0.0)
+            squash = 0.93 + u * 0.22
+            let hands = mid.add(v(0.0, 0.35 - u * 0.2, 0.0)).add(ahead.scale(0.35 - u * 0.3))
+            let along = hands.sub(p.vault.plant)
+            stick = Stick { a: p.vault.plant, b: p.vault.plant.add(along.scale(1.35)), bend: ahead.scale(-0.2).add(v(0.0, -0.3, 0.0)).add(ahead.scale((1.0 - u) * 1.0)).scale((u * 3.1415927).sin() * 0.95) }
+            stick_rate = 60.0
+            grips = [0.80, 0.68]
+            limb_pace = 7.0
+            mouth = 0.9
+            eye = 1.15 + u * 0.15
+        }
+        .Spear => {
+            let n = p.hold.normal
+            let shake = (p.time * 34.0).sin() * (-p.time * 6.0).exp()
+            let hands = p.hold.at.add(n.scale(1.0)).add(v(0.0, -0.22 + shake * 0.12, 0.0))
+            stick = Stick { a: p.hold.at.sub(n.scale(0.35)), b: p.hold.at.add(n.scale(1.75)).add(v(0.0, -0.25 + shake * 0.35, 0.0)), bend: v(0.0, -0.10 - shake * 0.12, 0.0) }
+            stick_rate = 60.0
+            grips = [0.70, 0.52]
+            // It swings on underneath, toward the wall, and back.
+            lean = v(1.15 * (-p.time * 3.0).exp() + (p.time * 11.0).sin() * 0.3 * (-p.time * 2.0).exp(), 0.0, 0.0)
+            to[LEG_L] = v(0.5 + shake, 0.0, -0.3)
+            to[LEG_R] = v(0.2 - shake, 0.0, 0.3)
+            to[HEAD] = v(0.35, 0.0, shake * 0.3)
+            squash = 1.13
+            eye = 1.2
+            mouth = 0.7
+            offset.y = hands.y - (p.at.y + 1.05)
+        }
+        .Sling => {
+            let out = flat(p.at.sub(p.hold.at)).normalize_or_zero()
+            stick = Stick { a: p.hold.at.sub(out.scale(0.2)), b: mid.add(v(0.0, 0.55, 0.0)).add(out.scale(0.1)), bend: ahead.scale(-0.35) }
+            stick_rate = 80.0
+            grips = [0.96, 0.84]
+            // The feet fly outward.
+            let side = out.dot(right)
+            lean = v(-0.25, 0.0, side * 1.15)
+            to[LEG_L] = v(-0.5 + (a.clock * 20.0).sin() * 0.35, 0.0, -0.25)
+            to[LEG_R] = v(-0.5 - (a.clock * 20.0).sin() * 0.35, 0.0, 0.25)
+            to[HEAD] = v(0.3, 0.0, -side * 0.5)
+            squash = 1.2
+            mouth = 1.2
+            eye = 1.3
+            tongue = 1.2
+        }
+        .Roll => {
+            a.curl(mut to)
+            a.spin -= pace * DT / 0.62
+            stick = Stick { a: mid.sub(right.scale(1.05)).sub(v(0.0, 0.12, 0.0)), b: mid.add(right.scale(1.05)).sub(v(0.0, 0.12, 0.0)) }
+            grips = [0.62, 0.38]
+            stick_rate = 90.0
+            eye = 1.2
+        }
+        .Surf | .Rail => {
+            let is_rail = p.mode is .Rail
+            // Sideways on the stick, as on a board, with the knees bent and the face where it goes.
+            let carve = (a.shove.x / 40.0).clamp(-1.0, 1.0)
+            let air = if p.is_down || is_rail { 0.0f32 } else { 1.0 }
+            lean = v(-0.12, 1.15, 0.0).add(v(carve * 0.75 + (a.clock * 3.1).sin() * 0.05, 0.0, 0.10 + (if is_rail { (a.clock * 8.0).sin() * 0.2 } else { 0.0 })))
+            to[HEAD] = v(0.0, -1.0, 0.0)
+            to[LEG_L] = v(0.35, 0.0, -0.55 - air * 0.3)
+            to[LEG_R] = v(0.35, 0.0, 0.55 + air * 0.3)
+            to[ARM_L] = v(0.4, 0.0, -1.35 + (a.clock * 7.0).sin() * 0.18 - carve * 0.5)
+            to[ARM_R] = v(0.2, 0.0, 1.35 + (a.clock * 7.0 + 1.0).sin() * 0.18 - carve * 0.5)
+            squash = 0.94 + air * 0.12
+            offset.y = 0.10
+            let nose = p.speed.normalize_or_zero()
+            let foot = p.at.add(v(0.0, 0.10, 0.0))
+            let tip = v(0.0, if p.is_down { 0.12 } else { 0.0 }, 0.0)
+            stick = Stick { a: foot.sub(nose.scale(1.2)).add(tip), b: foot.add(nose.scale(1.3)).add(tip), bend: v(0.0, if p.is_down { -0.12 } else { 0.1 }, 0.0) }
+            stick_rate = 90.0
+            grips = [-1.0, -1.0]
+            mouth = 0.8
+        }
+    }
+
+    // Turning leans it over, and braking throws it forward.
+    if !(p.mode is .Surf) {
+        lean.z += (-a.shove.x * 0.010).clamp(-0.5, 0.5)
+        lean.x += (-a.shove.z * 0.004).clamp(-0.3, 0.3)
+    }
+    let is_ball = p.mode is .Roll || (p.mode is .Air && p.is_tucked)
+    if !is_ball {
+        // What is left of a turn comes to an end the way it went.
+        if a.spin.abs() > 6.2831855 { a.spin = a.spin % 6.2831855 }
+        if a.spin_left > 0.0 {
+            let by = std.num.min(a.spin_left, DT * 15.0)
+            a.spin_left -= by
+            a.spin += by
+            if a.spin_left <= 0.0 { a.spin = 0.0 }
+        } else { a.spin = bve.motion.ease(a.spin, if a.spin < -3.1415927 { -6.2831855 } else if a.spin > 3.1415927 { 6.2831855 } else { 0.0 }, 16.0, DT) }
+    }
+    a.ball = bve.motion.ease(a.ball, if is_ball { 1.0 } else { 0.0 }, 22.0, DT)
+    a.lean.step(lean, 4.2, 0.55, DT)
+    a.offset.step(offset, 9.0, 0.8, DT)
+    a.squash.step(squash, 3.4, 0.28, DT)
+    a.squash.at = a.squash.at.clamp(0.55, 1.6)
+    for i in [BODY_PART, HEAD, ARM_L, ARM_R, LEG_L, LEG_R] { a.turns[i].step(to[i], limb_pace, limb_calm, DT) }
+    // Ears flop, and the scarf flies.
+    a.turns[EAR_L].step(v(a.shove.z * 0.012 + pace * 0.02, 0.0, a.shove.y * 0.008 + 0.1), 6.0, 0.18, DT)
+    a.turns[EAR_R].step(v(a.shove.z * 0.012 + pace * 0.02, 0.0, -a.shove.y * 0.008 - 0.1), 6.0, 0.18, DT)
+    let wind = (p.speed.length() / 14.0).min(1.0)
+    for i in 0..3u64 {
+        let k = i.to_f32()
+        let flap = (a.clock * (9.0 + wind * 14.0) - k * 1.3).sin() * (0.08 + wind * 0.22)
+        let droop = if i == 0 { 1.25 - wind * 1.05 + p.speed.y * 0.05 } else { 0.10 - wind * 0.05 }
+        a.turns[SCARF + i].step(v(droop.clamp(-1.2, 1.4) + flap * 0.6, flap - a.shove.x * 0.012, 0.0), 4.0, 0.3, DT)
+    }
+    a.mouth.step(mouth, 5.0, 0.4, DT)
+    a.tongue.step(tongue, 3.5, 0.3, DT)
+    // The tongue hangs, or streams to the side.
+    a.turns[TONGUE].step(v((-0.9f32).lerp(0.25, wind) + a.shove.y * 0.01, (a.clock * 11.0).sin() * 0.35 * wind + wind * 0.9, 0.0), 3.5, 0.2, DT)
+    a.turns[TONGUE + 1].step(v((-0.5f32).lerp(0.2, wind), (a.clock * 11.0 - 1.2).sin() * 0.7 * wind + wind * 0.5, 0.0), 3.5, 0.2, DT)
+
+    a.blink -= DT
+    if a.blink < 0.0 { a.blink = 1.2 + ((a.clock * 7.7).sin() + 1.0) * 1.7 }
+    a.eye.step(eye, 4.0, 0.35, DT)
+    a.pupil_size = bve.motion.ease(a.pupil_size, pupil, 12.0, DT)
+    a.pupil.step(look.add(v((a.shove.x * 0.02).clamp(-0.8, 0.8), (p.speed.y * 0.03).clamp(-0.7, 0.7), 0.0)), 5.0, 0.6, DT)
+
+    a.stick_before = a.stick
+    // It comes along with the panda, and only what is left has to catch up.
+    let moved = p.at.sub(p.before)
+    let near = 1.0 - (-stick_rate * DT).exp()
+    a.stick = Stick { a: a.stick.a.add(moved).lerp(stick.a, near), b: a.stick.b.add(moved).lerp(stick.b, near), bend: a.stick.bend.lerp(stick.bend, near) }
+    a.grips = grips
+    for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
+    a.glow = bve.motion.ease(a.glow, if p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
+}
+
+/// Rolls up into a ball.
+priv fn Pose.curl(mut a: Pose, mut to: [math.Vec3; 19]) {
+    to[HEAD] = v(-1.0, 0.0, 0.0)
+    to[LEG_L] = v(1.9, 0.0, 0.1)
+    to[LEG_R] = v(1.9, 0.0, -0.1)
+}
+
+/// What it does when nobody asks anything of it.
+priv fn Pose.fool_around(mut a: Pose, time: f32, mut to: [math.Vec3; 19], mut look: math.Vec3, mut tongue: f32, mut mouth: f32) {
+    if time < 2.0 { return }
+    let u = (time - 2.0) % 13.0
+    if u < 2.4 {
+        // Looks around.
+        to[HEAD] = v(0.1, (u * 2.6).sin() * 0.9, 0.08)
+        look.x = (u * 2.6).sin() * 1.2
+    } else if u > 4.0 && u < 6.6 {
+        // Tries to lick its own nose.
+        tongue = 1.5
+        mouth = 0.9
+        to[HEAD] = v(0.35, 0.0, (u * 7.0).sin() * 0.16)
+        look = v(0.9, 0.9, 0.0)
+    } else if u > 8.5 && u < 11.0 {
+        // Scratches its belly.
+        to[ARM_L] = v(1.35 + (u * 26.0).sin() * 0.28, 0.0, 0.55)
+        to[HEAD] = v(-0.12, 0.35, 0.22)
+        to[LEG_R] = v((u * 26.0).sin() * 0.12, 0.0, 0.1)
+        tongue = 0.8
+    }
+}
+
+priv fn Pose.react(mut a: Pose, e: Event) {
+    match e {
+        .Jump => a.squash.speed += 6.5,
+        .Land { power } => a.squash.speed -= 4.0 + power * 9.0,
+        .Plant | .Stride => a.squash.speed -= 6.0,
+        .Launch { power } => {
+            a.squash.speed += 6.0 + power * 6.0
+            // It goes over once, out of joy or by accident.
+            if power > 0.9 {
+                a.spin = 0.0
+                a.spin_left = 6.2831855
+            }
+        }
+        .Release { power } => {
+            a.squash.speed += 5.0
+            if power > 0.9 {
+                a.spin = -0.01
+                a.spin_left = 0.0
+            }
+        }
+        .Hook | .Spear => a.squash.speed += 5.0,
+        .Tuck | .Dive => a.squash.speed -= 5.0,
+        .Ollie => {
+            a.squash.speed += 7.0
+        }
+        .Skid => {
+            a.lean.speed.x += 5.0
+            a.squash.speed -= 2.0
+        }
+        .Lost => {
+            a.spin = 0.0
+            a.spin_left = 12.566371
+            a.squash.speed -= 9.0
+        }
+        _ => (),
+    }
+}
+
+priv fn turn_of(e: math.Vec3) -> math.Quat { math.Quat.from_rotation_y(e.y).mul(math.Quat.from_rotation_x(e.x)).mul(math.Quat.from_rotation_z(e.z)) }
+
+/// Where everything is, and the stick with it.
+pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick: Stick) -> Vec<math.Transform> {
+    let bends: [bve.motion.Bend; 19] = [bve.motion.Bend {}; 19]
+    for i in 0..PARTS { bends[i].turn = turn_of(a.turns[i].at) }
+    // The neck stays while the body wobbles.
+    bends[NECK].turn = turn_of(a.turns[BODY_PART].at.scale(-0.6))
+    let eye = a.eye.at.clamp(0.7, 1.7)
+    let open: f32 = if a.blink < 0.11 { 0.12 } else { 1.0 }
+    for i in [EYE_L, EYE_R] { bends[i].size = v(eye, eye * open, eye) }
+    for i in [PUPIL_L, PUPIL_R] {
+        bends[i].by = v(a.pupil.at.x.clamp(-1.3, 1.3), a.pupil.at.y.clamp(-1.3, 1.3), 0.0)
+        bends[i].size = v(a.pupil_size, a.pupil_size, 1.0)
+    }
+    bends[MOUTH].size = v(1.0, a.mouth.at.clamp(0.1, 2.2) * 2.2, 1.0)
+    let tongue = a.tongue.at.clamp(0.0, 1.9)
+    bends[TONGUE].size = v(if tongue < 0.08 { 0.01 } else { 1.0 }, 1.0 / bends[MOUTH].size.y, tongue.max(0.02))
+
+    let s = a.squash.at
+    let wide = 1.0 / s.sqrt()
+    // As a ball it has its head in its belly.
+    bends[HEAD].by = v(0.0, -8.5, -1.0).scale(a.ball)
+    bends[HEAD].size = math.Vec3.splat(1.0 - a.ball * 0.12)
+    for i in [LEG_L, LEG_R] { bends[i].by = v(0.0, 2.0, -1.5).scale(a.ball) }
+    // It turns around its middle.
+    let middle = v(0.0, 0.78 - 0.04 * a.ball, 0.0)
+    let turn = math.Quat.from_rotation_y(yaw + a.lean.at.y).mul(math.Quat.from_rotation_x(a.lean.at.x + a.spin)).mul(math.Quat.from_rotation_z(a.lean.at.z))
+    let pivot = middle.sub(turn.mul_vec3(middle))
+    let feet = at.add(a.offset.at).add(pivot)
+    let root = math.Transform.from_scale_rotation_translation(v(wide, s, wide).scale(SMALL), turn, feet)
+    root = math.Transform.mul(root, math.Transform.from_translation(v(0.0, 2.8, 0.0)))
+    let places = rig.pose(root, bends)
+    // Arms are of rubber, and reach the stick wherever it is.
+    let from_world = places[BODY_PART].try_inverse() ?? return places
+    let is_reaching = false
+    for k in 0..2u64 {
+        let (part, much) = (if k == 0 { ARM_R } else { ARM_L }, a.arms[k].at.clamp(0.0, 1.0))
+        if much < 0.02 || a.grips[k] < 0.0 { continue }
+        let to = from_world.transform_point3(stick.point(a.grips[k])).sub(rig.bones[part].joint)
+        let far = to.length()
+        if far < 0.5 { continue }
+        is_reaching = true
+        bends[part].turn = bends[part].turn.slerp(math.Quat.from_rotation_arc(v(0.0, -1.0, 0.0), to.scale(1.0 / far)), much)
+        bends[part].size = v(1.0, 1.0f32.lerp((far / 6.8).clamp(0.6, 2.6), much), 1.0)
+    }
+    if is_reaching { rig.pose(root, bends) } else { places }
+}
+
+/// Draws the stick in pieces, each a little turned from the last.
+pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint) {
+    let n: u64 = 9
+    let corner = math.Transform.from_translation(math.Vec3.splat(-16.0))
+    let from = stick.a
+    for i in 0..n {
+        let to = stick.point((i + 1).to_f32() / n.to_f32())
+        let way = to.sub(from)
+        let far = way.length()
+        if far > 0.001 {
+            let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
+            let place = math.Transform.from_scale_rotation_translation(v(SMALL, far / 4.0, SMALL), turn, from)
+            s.draw(rig.bones[if i == n - 1 { 1u64 } else { 0 }].mesh, math.Transform.mul(place, corner), paint)
+        }
+        from = to
+    }
+}
