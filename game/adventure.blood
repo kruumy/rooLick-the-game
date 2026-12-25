@@ -17,7 +17,7 @@ const PAUSE: u64 = 10
 const CHOOSE: u64 = 13
 const BACK: u64 = 14
 
-pub struct Adventure {
+@derive(bve.inspect.Inspect) pub struct Adventure {
     tuning: Option<Tuning> = .None
     world: World = World {}
     things: Things = Things {}
@@ -459,47 +459,14 @@ impl bve.app.Game for Adventure {
 
     fn facts(g: Adventure, mut f: bve.app.Facts) {
         let p = g.panda
-        f.word("panda.mode", "${p.mode}")
-        f.vector("panda", p.at)
-        f.vector("panda.speed", p.speed)
         f.number("panda.pace", p.pace())
-        f.number("panda.yaw", p.yaw)
-        f.whether("panda.is_down", p.is_down)
-        f.number("panda.flow", p.flow)
-        f.number("panda.chain", p.chain.to_f32())
-        f.number("panda.time", p.time)
-        f.whether("panda.is_copter", p.is_copter)
         f.number("shards", g.shards_found().to_f32())
-        f.number("leaves", g.leaves.to_f32())
-        f.number("wrong", g.wrong)
-        f.number("race.next", if g.races.now is .Some(_) { g.races.next.to_f32() } else { -1.0 })
-        f.number("race.time", g.races.time)
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", g.world.land.terrain.grid.chunk_count().to_f32())
-        for r in g.races.all { f.number("best.${r.name}", r.best) }
-        f.word("emperor.act", "${g.emperor.act}")
-        f.number("emperor.time", g.emperor.time)
-        f.number("emperor.stage", g.emperor.stage.to_f32())
-        f.number("emperor.left", g.emperor.left.to_f32())
-        f.number("emperor.clock", g.emperor.clock)
-        f.vector("emperor", g.emperor.place.at)
-        f.number("emperor.far", bve.motion.flat_length(g.panda.at.sub(g.emperor.place.at)))
+        f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
-        f.number("emperor.close", g.emperor.close)
-        f.number("hearts", p.hearts.to_f32())
-        f.vector("camp", g.camp)
-        f.number("fastest", g.fastest)
-        f.whether("hill", g.hill.is_up)
         f.whether("dough", g.hill.is_dough())
-        f.word("reel", "${g.reel}")
-        f.number("reel.time", g.reel_time)
-        f.vector("eye", g.eye.now.eye)
         f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
-        f.number("menu.row", g.menu.at().to_f32())
-        f.number("music", g.settings.music)
-        f.number("sound", g.settings.sound)
-        f.number("look", g.settings.look)
-        f.whether("is_over", g.is_over)
     }
 
     fn wishes(mut g: Adventure) -> bve.app.Wishes {

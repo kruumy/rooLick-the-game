@@ -86,7 +86,7 @@ islands there are more, without an end. They get worse.
 
 ```sh
 blood build rooLickthegame.dev.main
-./dev                      # the game, where F5 stops the time, F6 steps, F7 slows, and F9 shows the numbers
+./dev                      # the game, with the inspector on F9: see the README of the engine
 ./dev help                 # what else it can do, such as playing scripts that check the game
 ```
 
