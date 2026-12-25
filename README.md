@@ -6,8 +6,8 @@ A panda, a stick, and no plan: an open-world 3D platformer in [Blood](https://gi
 ## Play
 
 ```sh
-git clone --recursive https://github.com/kruumy/panda-3d-platformer-demo
-cd panda-3d-platformer-demo
+git clone --recursive https://github.com/kruumy/rooLick-the-game
+cd rooLick-the-game
 blood build rooLickthegame.main
 ./rooLickthegame
 ```
