@@ -96,8 +96,10 @@ cone 0 5 0  13 13 1 hide
 paint box -14 3 -14 28 1 28 red|gold
 part head - 0 0 0
 cone 0 0 0  12 12 1 hide
-box -2 0 -7  4 1 14 red
-box -7 0 -2  14 1 4 red
+// A leaf of bamboo, painted on.
+paint box -1 0 -8  2 1 16 leafy
+paint box -3 0 -5  6 1 8 leafy
+paint box -4 0 -3  8 1 4 leafy
 
 part cube - 0 0 0
 box -1 -1 -1  2 2 2 plain

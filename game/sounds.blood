@@ -80,36 +80,36 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.keep(mut m, "land", dull(make(0.24, |t: f32, n: f32| -> f32 { slide(t, 120.0, 55.0, 0.24) * fade(t, 16.0) * 0.9 + n * fade(t, 30.0) * 0.55 }), 0.3))
     s.keep(mut m, "plant", make(0.2, |t: f32, n: f32| -> f32 { knock(t, 420.0) + n * fade(t, 160.0) * 0.4 }))
     s.keep(mut m, "stride", make(0.35, |t: f32, n: f32| -> f32 { knock(t, 520.0) + bell(t, 784.0, 9.0) * 0.7 + n * fade(t, 160.0) * 0.3 }))
-    s.keep(mut m, "snap", make(0.4, |t: f32, n: f32| -> f32 { bell(t, 1568.0, 11.0) * 0.6 + bell(t, 2349.0, 14.0) * 0.4 }))
+    s.keep(mut m, "snap", make(0.4, |t: f32, _n: f32| -> f32 { bell(t, 1568.0, 11.0) * 0.6 + bell(t, 2349.0, 14.0) * 0.4 }))
     // The spring of the bamboo.
     s.keep(mut m, "launch", make(0.5, |t: f32, n: f32| -> f32 { (TAU * (190.0 * t + 340.0 * t * t) + 3.4 * (TAU * 17.0 * t).sin() * fade(t, 5.0)).sin() * fade(t, 6.5) * 0.6 + n * fade(t, 26.0) * 0.16 }))
     s.keep(mut m, "whoosh", dull(make(0.36, |t: f32, n: f32| -> f32 { n * (0.5 - 0.5 * (t / 0.36 * TAU).cos()) * 0.8 }), 0.16))
-    s.keep(mut m, "hook", make(0.22, |t: f32, n: f32| -> f32 { knock(t, 640.0) * 0.8 + slide(t, 400.0, 900.0, 0.22) * fade(t, 18.0) * 0.3 }))
+    s.keep(mut m, "hook", make(0.22, |t: f32, _n: f32| -> f32 { knock(t, 640.0) * 0.8 + slide(t, 400.0, 900.0, 0.22) * fade(t, 18.0) * 0.3 }))
     s.keep(mut m, "spear", make(0.35, |t: f32, n: f32| -> f32 { slide(t, 210.0, 90.0, 0.3) * fade(t, 15.0) * 0.8 + n * fade(t, 55.0) * 0.6 + sine(t, 61.0) * (TAU * 24.0 * t).sin() * fade(t, 8.0) * 0.4 }))
-    s.keep(mut m, "tuck", make(0.16, |t: f32, n: f32| -> f32 { slide(t, 620.0, 260.0, 0.16) * fade(t, 14.0) * 0.45 }))
+    s.keep(mut m, "tuck", make(0.16, |t: f32, _n: f32| -> f32 { slide(t, 620.0, 260.0, 0.16) * fade(t, 14.0) * 0.45 }))
     s.keep(mut m, "board", make(0.28, |t: f32, n: f32| -> f32 { knock(t, 300.0) + n * fade(t, 18.0) * 0.25 + slide(t, 260.0, 520.0, 0.28) * fade(t, 12.0) * 0.3 }))
     s.keep(mut m, "skid", dull(make(0.24, |t: f32, n: f32| -> f32 { n * fade(t, 9.0) * (0.6 + 0.4 * sine(t, 46.0)) * 0.6 }), 0.4))
     s.keep(mut m, "leaf", make(0.7, |t: f32, n: f32| -> f32 { bell(t, 523.25, 7.0) * 0.75 + n * fade(t, 220.0) * 0.12 }))
     s.keep(mut m, "burst", sum(make(0.45, |t: f32, n: f32| -> f32 { slide(t, 460.0, 60.0, 0.2) * fade(t, 17.0) * 0.9 + n * fade(t, 32.0) * 0.7 }), dull(make(0.45, |t: f32, n: f32| -> f32 { n * fade(t, 7.0) }), 0.5), 0.35))
-    s.keep(mut m, "squeal", make(0.3, |t: f32, n: f32| -> f32 { (TAU * (880.0 * t + 1100.0 * t * t) + 4.0 * (TAU * 19.0 * t).sin()).sin() * (t / 0.3 * 3.1415927).sin() * 0.4 }))
-    s.keep(mut m, "charge", make(0.6, |t: f32, n: f32| -> f32 { (slide(t, 130.0, 240.0, 0.6) * 2.2).clamp(-0.6, 0.6) * (t / 0.6 * 3.1415927).sin() * 0.6 }))
+    s.keep(mut m, "squeal", make(0.3, |t: f32, _n: f32| -> f32 { (TAU * (880.0 * t + 1100.0 * t * t) + 4.0 * (TAU * 19.0 * t).sin()).sin() * (t / 0.3 * 3.1415927).sin() * 0.4 }))
+    s.keep(mut m, "charge", make(0.6, |t: f32, _n: f32| -> f32 { (slide(t, 130.0, 240.0, 0.6) * 2.2).clamp(-0.6, 0.6) * (t / 0.6 * 3.1415927).sin() * 0.6 }))
     s.keep(mut m, "puff", dull(make(0.4, |t: f32, n: f32| -> f32 { n * fade(t, 8.0) }), 0.45))
     s.keep(mut m, "boom", make(0.9, |t: f32, n: f32| -> f32 { (TAU * (62.0 * t + 5.0 * (1.0 - fade(t, 18.0)))).sin() * fade(t, 4.6) * 0.95 + n * fade(t, 70.0) * 0.4 }))
     s.keep(mut m, "cloud", make(0.4, |t: f32, n: f32| -> f32 { slide(t, 160.0, 420.0, 0.4) * (t / 0.4 * 3.1415927).sin() * 0.45 + n * fade(t, 14.0) * 0.08 }))
     s.keep(mut m, "splash", thin(make(0.5, |t: f32, n: f32| -> f32 { n * fade(t, 8.0) * 0.6 }), 0.12))
-    s.keep(mut m, "lost", make(0.7, |t: f32, n: f32| -> f32 { (TAU * (900.0 * t - 480.0 * t * t) + 2.0 * (TAU * 9.0 * t).sin()).sin() * fade(t, 2.5) * 0.35 }))
-    s.keep(mut m, "gate", make(0.6, |t: f32, n: f32| -> f32 { bell(t, 987.77, 8.0) * 0.5 + if t > 0.07 { bell(t - 0.07, 1318.5, 7.0) * 0.6 } else { 0.0 } }))
+    s.keep(mut m, "lost", make(0.7, |t: f32, _n: f32| -> f32 { (TAU * (900.0 * t - 480.0 * t * t) + 2.0 * (TAU * 9.0 * t).sin()).sin() * fade(t, 2.5) * 0.35 }))
+    s.keep(mut m, "gate", make(0.6, |t: f32, _n: f32| -> f32 { bell(t, 987.77, 8.0) * 0.5 + if t > 0.07 { bell(t - 0.07, 1318.5, 7.0) * 0.6 } else { 0.0 } }))
     s.keep(mut m, "shard", song([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0], 0.095, 2.0))
     s.keep(mut m, "finish", song([783.99, 783.99, 1046.5, 1318.5, 1046.5, 1568.0], 0.12, 1.8))
     s.keep(mut m, "off", song([392.0, 329.63, 261.63], 0.14, 0.9))
     // Instruments, all on C.
     s.keep(mut m, "marimba", make(0.8, |t: f32, n: f32| -> f32 { sine(t, 261.63) * fade(t, 7.5) * 0.7 + sine(t, 1046.5) * fade(t, 26.0) * 0.25 + n * fade(t, 300.0) * 0.1 }))
-    s.keep(mut m, "bass", make(0.9, |t: f32, n: f32| -> f32 { (sine(t, 65.41) + sine(t, 130.81) * 0.4 + sine(t, 196.2) * 0.12) * fade(t, 3.6) * 0.62 }))
+    s.keep(mut m, "bass", make(0.9, |t: f32, _n: f32| -> f32 { (sine(t, 65.41) + sine(t, 130.81) * 0.4 + sine(t, 196.2) * 0.12) * fade(t, 3.6) * 0.62 }))
     s.keep(mut m, "flute", make(0.9, |t: f32, n: f32| -> f32 { ((TAU * 523.25 * t + 0.35 * (TAU * 5.2 * t).sin()).sin() + sine(t, 1046.5) * 0.16 + n * 0.05) * (t * 14.0).min(1.0) * fade(t, 2.6) * 0.45 }))
     s.keep(mut m, "shaker", thin(make(0.07, |t: f32, n: f32| -> f32 { n * fade(t, 55.0) * 0.5 }), 0.5))
     s.keep(mut m, "tom", make(0.3, |t: f32, n: f32| -> f32 { slide(t, 130.0, 70.0, 0.3) * fade(t, 13.0) * 0.8 + n * fade(t, 90.0) * 0.15 }))
     let loops = [
-        looped(dull(make(2.0, |t: f32, n: f32| -> f32 { n }), 0.05)),
+        looped(dull(make(2.0, |_t: f32, n: f32| -> f32 { n }), 0.05)),
         looped(dull(make(1.0, |t: f32, n: f32| -> f32 { n * (0.35 + 0.65 * sine(t, 16.0).max(0.0)) }), 0.18)),
         looped(make(1.0, |t: f32, n: f32| -> f32 { (sine(t, 622.0) + sine(t, 934.0) * 0.6 + sine(t, 1390.0) * 0.3) * 0.16 * (0.8 + 0.2 * sine(t, 28.0)) + n * 0.08 })),
         looped(dull(make(1.5, |t: f32, n: f32| -> f32 { n * (0.7 + 0.3 * sine(t, 12.0)) }), 0.11)),
@@ -119,7 +119,7 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
 
 /// Bells one after the other.
 priv fn song(notes: [f32], apart: f32, long: f32) -> Vec<f32> {
-    make(long, |t: f32, n: f32| -> f32 {
+    make(long, |t: f32, _n: f32| -> f32 {
         let all: f32 = 0.0
         for i in 0..notes.len() {
             let at = t - i.to_f32() * apart
