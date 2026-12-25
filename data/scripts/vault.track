@@ -1,9 +1,0 @@
-0 !tell go 6.5 0 132 0
-0 !trace 6 panda.mode panda.x panda.y panda.z panda.speed.y panda.pace panda.flow
-0 !tell look 1.4 -0.1
-0 move.y 0
-1 move.x -1
-90 stick 1
-90 !film vault 16 5
-+26 stick 0
-+100 !say done

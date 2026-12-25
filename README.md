@@ -51,11 +51,6 @@ islands there are more, without an end. They get worse.
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
 | `game/far.blood` | the endless part, and how it goes wrong |
 
-```sh
-./play.sh moves tour       # plays data/scripts/NAME.track without a window, into out/NAME/
-./races.sh                 # a bot plays all races, to see that the land can still be played
-```
-
 In the window F5 stops the time, F6 steps, F7 slows, and F9 shows the numbers.
 
 ## Give it to players
