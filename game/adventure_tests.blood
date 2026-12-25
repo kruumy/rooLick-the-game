@@ -11,18 +11,18 @@ mark gate 5 3 -5 name=short"
 
 test "what was saved comes back, even if the island was built anew" {
     let g = Adventure.new()
-    assert g.take("data/island.txt", SCRAP) == ""
+    assert g.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
     g.things.shards.items[1].is_taken = true
     g.races.all[0].best = 1.5
     g.races.all[0].ghost = [v(1.0, 2.0, 3.25)]
     g.leaves = 7
     let text = g.save()
     let h = Adventure.new()
-    assert h.take("data/island.txt", SCRAP) == "" && h.take("save", text) == ""
+    assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.take("save", std.bytes.of_str(text)) == ""
     assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7
     assert h.races.all[0].best == 1.5 && h.races.all[0].ghost == [v(1.0, 2.0, 3.25)]
     // Changing the island while it is played keeps it too.
-    assert h.take("data/island.txt", SCRAP) == "" && h.shards_found() == 1
+    assert h.take("data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.shards_found() == 1
 }
 
 test "the far world is the same each time, and leaves home alone" {

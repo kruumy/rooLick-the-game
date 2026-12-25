@@ -2,7 +2,7 @@
 /// it, which is what makes a goof of it.
 namespace panda
 
-// The parts of `data/models/panda.txt`, in their order there.
+// The parts of `data/models/panda.vox`, by number.
 priv const BODY_PART: u64 = 0
 priv const NECK: u64 = 1
 priv const SCARF: u64 = 2
@@ -20,6 +20,9 @@ priv const ARM_R: u64 = 16
 priv const LEG_L: u64 = 17
 priv const LEG_R: u64 = 18
 pub const PARTS: u64 = 19
+const PANDA_PARTS: [str; 19] = [
+    "body", "neck", "scarf1", "scarf2", "scarf3", "head", "mouth", "tongue1", "tongue2", "ear_l", "ear_r", "eye_l", "eye_r", "pupil_l", "pupil_r", "arm_l", "arm_r", "leg_l", "leg_r",
+]
 /// How large a voxel of the panda is.
 pub const SMALL: f32 = 0.07
 

@@ -1,4 +1,4 @@
-0 !tell go 0 0 0 0
+0 !tell go 0.5 0 113 0
 0 !tell look 3.5 -0.08
 60 !film face 1 1 4
 +0 !tell look 2.4 -0.3

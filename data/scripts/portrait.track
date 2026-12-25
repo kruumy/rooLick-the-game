@@ -1,4 +1,4 @@
-0 !tell go 0 0 0 0
+0 !tell go 0.5 0 113 0
 0 !tell look 3.7 -0.1
 60 !shot front
 +0 !tell look 0.6 -0.25

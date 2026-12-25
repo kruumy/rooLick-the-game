@@ -2,6 +2,6 @@
 .blood/
 out/
 reports/
-save.txt
+save.json
 *.exe
 *.pdb

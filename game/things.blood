@@ -375,14 +375,9 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
 /// A model at a place, turned around and of this size.
 fn placed(at: math.Vec3, yaw: f32, size: f32) -> math.Transform { math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), math.Quat.from_rotation_y(yaw), at) }
 
-/// Where the small models are in `data/models/small.txt`.
+/// The small models of `data/models/small.vox`, by number.
 @derive(Copy) pub struct Models {
-    pub tuft: u64 = 0, pub flower: u64 = 0, pub poppy: u64 = 0, pub leaf: u64 = 0, pub shard: u64 = 0, pub bao: u64 = 0, pub gyoza: u64 = 0, pub soup: u64 = 0, pub foot: u64 = 0
-    pub drum: u64 = 0, pub head: u64 = 0, pub cube: u64 = 0, pub flag: u64 = 0, pub cloth: u64 = 0
+    pub tuft: u64 = 0, pub flower: u64 = 1, pub poppy: u64 = 2, pub leaf: u64 = 3, pub shard: u64 = 4, pub bao: u64 = 5, pub gyoza: u64 = 6, pub soup: u64 = 7, pub foot: u64 = 8
+    pub drum: u64 = 9, pub head: u64 = 10, pub cube: u64 = 11, pub flag: u64 = 12, pub cloth: u64 = 13
 }
-fn Models.of(r: bve.motion.Rig) -> Models {
-    Models {
-        tuft: r.find("tuft"), flower: r.find("flower"), poppy: r.find("poppy"), leaf: r.find("leaf"), shard: r.find("shard"), bao: r.find("bao"), gyoza: r.find("gyoza"), soup: r.find("soup"),
-        foot: r.find("foot"), drum: r.find("drum"), head: r.find("head"), cube: r.find("cube"), flag: r.find("flag"), cloth: r.find("cloth"),
-    }
-}
+const SMALL_PARTS: [str; 14] = ["tuft", "flower", "poppy", "leaf", "shard", "bao", "gyoza", "soup", "foot", "drum", "head", "cube", "flag", "cloth"]

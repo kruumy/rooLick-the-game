@@ -21,7 +21,7 @@ blood build panda.main -o out/bamboozle.exe
 | Surf on the bamboo | Y or RB | E or right click |
 | Look ahead, start over, pause | LB, Back, Start | Q, R, Esc |
 
-`data/bindings.txt` has them all, and can be changed while the game runs, as can everything else in `data/`.
+`data/bindings.json` has them all, and can be changed while the game runs, as can everything else in `data/`.
 
 ## The bamboo is a spring
 
@@ -41,14 +41,15 @@ islands there are more, without an end. They get worse.
 
 | | |
 |---|---|
-| `data/island.txt` | the home islands, and all that is on them |
+| `data/island.sculpt` | the home islands, and all that is on them |
+| `data/models/*.vox` | the panda, the bamboo and all small things, for [MagicaVoxel](https://ephtracy.github.io): each part is a named group |
 | `data/tuning.json` | every number of how the panda moves |
 | `game/panda.blood` | what the panda can do |
 | `game/pose.blood` | how it looks while doing it: springs, no recordings |
 | `game/far.blood` | the endless part, and how it goes wrong |
 
 ```sh
-./play.sh moves tour       # plays data/scripts/NAME.txt without a window, into out/NAME/
+./play.sh moves tour       # plays data/scripts/NAME.track without a window, into out/NAME/
 ./races.sh                 # a bot plays all races, to see that the land can still be played
 ```
 

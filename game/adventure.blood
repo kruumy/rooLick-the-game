@@ -26,7 +26,7 @@ pub struct Adventure {
     pose: Pose = Pose {}
     eye: Eye = Eye {}
     /// Models as they were read, until they can be drawn.
-    models: Map<str, str> = Map.new()
+    models: Map<str, Model> = Map.new()
     panda_rig: bve.motion.Rig = bve.motion.Rig {}
     bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
     small_rig: bve.motion.Rig = bve.motion.Rig {}
@@ -106,10 +106,17 @@ priv fn gift(shards: u64, all: u64) -> str {
     if shards == all { "The copter flies! Where the world ends is up to you." } else if shards == all * 2 / 3 { "A golden stick: it glows for longer." } else if shards == all / 3 { "The copter lasts twice as long." } else { "" }
 }
 
-fn model(text: str, mut meshes: bve.render.Store) -> bve.motion.Rig {
-    let p = bve.voxel.Palette.new()
-    let s = bve.voxel.sculpt(text, mut p) ?? return bve.motion.Rig {}
-    bve.motion.Rig.new(s, p, mut meshes)
+/// A model with its parts in the order that the game knows them by.
+struct Model { shape: bve.voxel.Sculpture, palette: bve.voxel.Palette }
+fn Model.read(path: str, bytes: [u8]) -> Model fails { bve.voxel.VoxError } {
+    let palette = bve.voxel.Palette.new()
+    let shape = bve.voxel.read_vox(bytes, mut palette)?
+    match path {
+        "data/models/panda.vox" => shape.arrange(PANDA_PARTS)?,
+        "data/models/bamboo.vox" => shape.arrange(["piece", "tip"])?,
+        _ => shape.arrange(SMALL_PARTS)?,
+    }
+    Model { shape: move shape, palette: move palette }
 }
 
 /// Takes the island in, and what is marked on it.
@@ -143,13 +150,21 @@ fn Adventure.settle(mut g: Adventure, text: str) fails { bve.voxel.SculptError }
 priv fn number_at(words: [str], i: u64) -> f32 { if i < words.len() { (std.num.parse_f64(words[i]) ?? 0.0).to_f32() } else { 0.0 } }
 
 impl bve.app.Game for Adventure {
-    fn take(mut g: Adventure, path: str, text: str) -> str {
+    fn take(mut g: Adventure, path: str, bytes: [u8]) -> str {
+        if path.starts_with("data/models/") {
+            match try Model.read(path, bytes) {
+                .Ok(m) => g.models.insert(path.clone(), m),
+                .Err(e) => return e.message,
+            }
+            return ""
+        }
+        let text = std.text.from_utf8_slice(bytes) ?? return "it is no text"
         if path == "data/tuning.json" {
             match try std.json.decode<Tuning>(text) {
                 .Ok(t) => g.tuning = .Some(t),
                 .Err(e) => return "$e",
             }
-        } else if path == "data/island.txt" {
+        } else if path == "data/island.sculpt" {
             try { g.settle(text)? } catch { e => return e.text() }
         } else if path == "save" {
             match try std.json.decode<Saved>(text) {
@@ -157,10 +172,6 @@ impl bve.app.Game for Adventure {
                 .Err(e) => return "$e",
             }
             g.remember()
-        } else if path.starts_with("data/models/") {
-            let p = bve.voxel.Palette.new()
-            if (try bve.voxel.sculpt(text, mut p)) is .Err(e) { return e.text() }
-            g.models.insert(path.clone(), text.clone())
         }
         ""
     }
@@ -301,18 +312,17 @@ impl bve.app.Game for Adventure {
 
     fn draw(mut g: Adventure, mut meshes: bve.render.Store, mut s: bve.render.Scene, between: f32) {
         if g.models.len() > 0 {
-            if g.models.remove("data/models/panda.txt") is .Some(text) {
+            if g.models.remove("data/models/panda.vox") is .Some(m) {
                 g.panda_rig.free(mut meshes)
-                g.panda_rig = model(text, mut meshes)
+                g.panda_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
             }
-            if g.models.remove("data/models/bamboo.txt") is .Some(text) {
+            if g.models.remove("data/models/bamboo.vox") is .Some(m) {
                 g.bamboo_rig.free(mut meshes)
-                g.bamboo_rig = model(text, mut meshes)
+                g.bamboo_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
             }
-            if g.models.remove("data/models/small.txt") is .Some(text) {
+            if g.models.remove("data/models/small.vox") is .Some(m) {
                 g.small_rig.free(mut meshes)
-                g.small_rig = model(text, mut meshes)
-                g.small = Models.of(g.small_rig)
+                g.small_rig = bve.motion.Rig.new(m.shape, m.palette, mut meshes)
             }
         }
         s.camera = g.eye.camera(between)
