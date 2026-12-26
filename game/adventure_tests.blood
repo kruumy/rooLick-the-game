@@ -100,7 +100,7 @@ priv fn press(mut g: Adventure, mut a: bve.input.Actions, name: str, value: f32)
 
 test "settings are saved once, when the menu is closed" {
     let g = Adventure.new()
-    let a = bve.input.Actions.new(ACTIONS.to_vec())
+    let a = bve.input.Actions.bound(ACTIONS)?
     g.menu = bve.ui.Menu.open(a, "main")
     // Down to the music, a step quieter, and out.
     press(mut g, mut a, "menu.y", -1.0)

@@ -2,7 +2,26 @@
 namespace rooLickthegame
 
 /// Those of the menu are at the end.
-const ACTIONS: [str; 18] = ["move.x", "move.y", "look.x", "look.y", "jump", "stick", "tuck", "surf", "center", "again", "pause", "menu.x", "menu.y", "menu.choose", "menu.back", "menu.at.x", "menu.at.y", "menu.press"]
+const ACTIONS: [(str, str); 18] = [
+    ("move.x", "pad.left.x +key.d -key.a"),
+    ("move.y", "pad.left.y +key.w -key.s"),
+    ("look.x", "pad.right.x mouse.x*0.055 +key.right -key.left"),
+    ("look.y", "pad.right.y mouse.y*-0.055 +key.up -key.down"),
+    ("jump", "pad.a key.space"),
+    ("stick", "pad.x pad.rt mouse.left key.j"),
+    ("tuck", "pad.b pad.lt key.shift key.k"),
+    ("surf", "pad.y pad.rb key.e mouse.right key.l"),
+    ("center", "pad.lb key.q"),
+    ("again", "pad.back key.r"),
+    ("pause", "pad.start key.escape"),
+    ("menu.x", "pad.left.x +pad.right -pad.left +key.right -key.left +key.d -key.a"),
+    ("menu.y", "pad.left.y +pad.up -pad.down +key.up -key.down +key.w -key.s"),
+    ("menu.choose", "pad.a key.enter key.space"),
+    ("menu.back", "pad.b pad.start key.escape key.backspace"),
+    ("menu.at.x", "mouse.at.x"),
+    ("menu.at.y", "mouse.at.y"),
+    ("menu.press", "mouse.left"),
+]
 priv const MOVE_X: u64 = 0
 priv const MOVE_Y: u64 = 1
 priv const LOOK_X: u64 = 2

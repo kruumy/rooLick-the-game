@@ -1,4 +1,5 @@
-/// The numbers that make the panda feel as it does. They are in `data/tuning.json`, and a change there counts at once.
+/// The numbers that make the panda feel as it does. They are in `data/tuning.json`, which the
+/// inspector can reload.
 namespace rooLickthegame
 
 /// Lengths are in blocks, and times in seconds.
