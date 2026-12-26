@@ -2,27 +2,31 @@
 /// it, which is what makes a goof of it.
 namespace rooLickthegame
 
-// The parts of `data/models/panda.vox`, by number.
-priv const BODY_PART: u64 = 0
-priv const NECK: u64 = 1
-priv const SCARF: u64 = 2
-priv const HEAD: u64 = 5
-priv const MOUTH: u64 = 6
-priv const TONGUE: u64 = 7
-priv const EAR_L: u64 = 9
-priv const EAR_R: u64 = 10
-priv const EYE_L: u64 = 11
-priv const EYE_R: u64 = 12
-priv const PUPIL_L: u64 = 13
-priv const PUPIL_R: u64 = 14
-priv const ARM_L: u64 = 15
-priv const ARM_R: u64 = 16
-priv const LEG_L: u64 = 17
-priv const LEG_R: u64 = 18
-pub const PARTS: u64 = 19
+/// The parts of `data/models/panda.vox`, in the order in which they are bent. The numbers below come from here.
 const PANDA_PARTS: [str; 19] = [
     "body", "neck", "scarf1", "scarf2", "scarf3", "head", "mouth", "tongue1", "tongue2", "ear_l", "ear_r", "eye_l", "eye_r", "pupil_l", "pupil_r", "arm_l", "arm_r", "leg_l", "leg_r",
 ]
+priv const PARTS: u64 = PANDA_PARTS.len()
+priv fn number_of(name: str) -> u64 {
+    let .Some(i) = PANDA_PARTS.find_index({ x => x == name }) else { assert false }
+    i
+}
+priv const BODY_PART: u64 = number_of("body")
+priv const NECK: u64 = number_of("neck")
+priv const SCARF: u64 = number_of("scarf1")
+const HEAD: u64 = number_of("head")
+priv const MOUTH: u64 = number_of("mouth")
+priv const TONGUE: u64 = number_of("tongue1")
+priv const EAR_L: u64 = number_of("ear_l")
+priv const EAR_R: u64 = number_of("ear_r")
+priv const EYE_L: u64 = number_of("eye_l")
+priv const EYE_R: u64 = number_of("eye_r")
+priv const PUPIL_L: u64 = number_of("pupil_l")
+priv const PUPIL_R: u64 = number_of("pupil_r")
+priv const ARM_L: u64 = number_of("arm_l")
+priv const ARM_R: u64 = number_of("arm_r")
+priv const LEG_L: u64 = number_of("leg_l")
+priv const LEG_R: u64 = number_of("leg_r")
 /// How large a voxel of the panda is.
 pub const SMALL: f32 = 0.07
 
@@ -458,7 +462,7 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
     for k in 0..2u64 {
         let (part, much) = (if k == 0 { ARM_R } else { ARM_L }, a.arms[k].at.clamp(0.0, 1.0))
         if much < 0.02 || a.grips[k] < 0.0 { continue }
-        let to = from_world.transform_point3(stick.point(a.grips[k])).sub(rig.bones[part].joint)
+        let to = from_world.transform_point3(stick.point(a.grips[k])).sub(rig.parts[part].joint)
         let far = to.length()
         if far < 0.5 { continue }
         is_reaching = true
@@ -469,7 +473,7 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
 }
 
 /// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
+pub fn draw_stick(m: Models, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
     let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
     let from = stick.a
     for i in 0..n {
@@ -479,7 +483,7 @@ pub fn draw_stick(rig: bve.motion.Rig, mut s: bve.render.Scene, stick: Stick, pa
         if far > 0.001 {
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
             let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            rig.draw_part(mut s, if i == n - 1 { 1u64 } else { 0 }, place, paint)
+            (if i == n - 1 { m.tip } else { m.piece }).draw(mut s, place, paint)
         }
         from = to
     }

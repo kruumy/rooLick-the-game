@@ -34,16 +34,16 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
 }
 
 /// Lets the menu go on, and does what is chosen in it.
-fn Adventure.attend(mut g: Adventure, mut a: bve.input.Actions, mut m: bve.sound.Mixer) {
-    let rows = g.rows(a)
-    match g.menu.step(rows, mut a, DT) {
+fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
+    let rows = g.rows(e.actions)
+    match g.menu.step(rows, mut e.actions, DT) {
         .Nothing => return,
         .Moved => {
-            g.sounds.play(mut m, "plant", 0.25, 1.5)
+            g.sounds.play(mut e.sound, "plant", 0.25, 1.5)
             return
         }
         .Turned => {
-            g.sounds.play(mut m, "plant", 0.5)
+            g.sounds.play(mut e.sound, "plant", 0.5)
             return
         }
         .Set(id, x) => {
@@ -51,22 +51,22 @@ fn Adventure.attend(mut g: Adventure, mut a: bve.input.Actions, mut m: bve.sound
                 "music" => g.settings.music = x, "sound" => g.settings.sound = x, "look" => g.settings.look = x, "full" => g.settings.is_full = x > 0.5, "sync" => g.settings.is_synced = x > 0.5,
                 "shadows" => g.settings.shadows = x.to_u64(), _ => g.settings.detail = x,
             }
-            g.sounds.play(mut m, "hook", 0.5)
+            g.sounds.play(mut e.sound, "hook", 0.5)
             return
         }
         .Chosen("forget") => {
-            a.forget_own()
-            g.sounds.play(mut m, "hook", 0.5)
+            e.actions.forget_own()
+            g.sounds.play(mut e.sound, "hook", 0.5)
             return
         }
         .Chosen("again") => g.is_again = true,
         .Chosen(_) => g.is_over = true,
         .Left => (),
     }
-    g.sounds.play(mut m, "plant", 0.5)
+    g.sounds.play(mut e.sound, "plant", 0.5)
     g.menu.close()
     // Once, and not for each step of a slider.
-    if g.settings != g.settings_were || g.is_over { g.is_changed = true }
+    if g.settings != g.settings_were || g.is_over { e.save(g.save()) }
 }
 
 fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {

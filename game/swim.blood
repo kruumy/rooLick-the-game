@@ -120,7 +120,7 @@ fn Panda.swim(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 }
 
 /// The waves that the panda makes, and the drops.
-fn Adventure.make_waves(mut g: Adventure) {
+fn Adventure.make_waves(mut g: Adventure, mut t: bve.terrain.Terrain) {
     let p = g.panda
     let drop = bve.motion.Bit { color: bve.render.hex(0xD8F2FF), size: 0.12, left: 0.6, weight: 0.8, is_solid: false }
     let deep = if p.wet is .Some(q) { q.deep } else { 0.0 }
@@ -129,12 +129,12 @@ fn Adventure.make_waves(mut g: Adventure) {
     for e in p.events {
         match e {
             .Splash { power } => {
-                g.world.land.terrain.splash(top, 0.35 + power * 0.65, 0.7 + power * 1.2)
+                t.splash(top, 0.35 + power * 0.65, 0.7 + power * 1.2)
                 g.bits.spray(8 + (power * 44.0).to_u64(), top, v(0.0, 3.5 + power * 7.0, 0.0), 1.6 + power * 3.0, bve.motion.Bit { size: 0.1 + power * 0.08, ..drop })
                 if power > 0.4 { g.bits.steam(top, (power * 10.0).to_u64(), 2.5, bve.render.hex(0xEAF8FF)) }
             }
             .Step => if deep > 0.0 {
-                g.world.land.terrain.splash(top.add(ahead.scale(0.4)), 0.22, 0.5)
+                t.splash(top.add(ahead.scale(0.4)), 0.22, 0.5)
                 g.bits.spray(3, top.add(ahead.scale(0.4)), p.speed.scale(0.25).add(v(0.0, 2.4, 0.0)), 1.2, drop)
             },
             _ => (),
@@ -144,10 +144,10 @@ fn Adventure.make_waves(mut g: Adventure) {
     if p.is_on_water && pace > 5.0 {
         // The board cuts through it, and throws it up behind on both sides.
         let side = v(-ahead.z, 0.0, ahead.x)
-        g.world.land.terrain.splash(p.at.add(ahead.scale(0.9)), 0.10, 0.5)
+        t.splash(p.at.add(ahead.scale(0.9)), 0.10, 0.5)
         if g.count % 3 == 0 { for s in [-1.0f32, 1.0] { g.bits.spray(1 + (pace * 0.05).to_u64(), p.at.sub(ahead.scale(0.9)).add(side.scale(0.35 * s)), side.scale(s * (1.5 + pace * 0.10)).add(p.speed.scale(0.25)).add(v(0.0, 2.0 + pace * 0.12, 0.0)), 0.9, drop) } }
     } else if deep > 0.1 && deep < 2.2 && pace > 0.8 {
-        g.world.land.terrain.splash(top.add(ahead.scale(0.35)), (pace * 0.005).min(0.05), 0.5)
+        t.splash(top.add(ahead.scale(0.35)), (pace * 0.005).min(0.05), 0.5)
         if pace > 7.0 && g.count % 5 == 0 { g.bits.spray(2, top, p.speed.scale(0.3).add(v(0.0, 3.2, 0.0)), 2.0, drop) }
     }
 }

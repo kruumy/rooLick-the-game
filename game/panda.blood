@@ -15,9 +15,8 @@
 /// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
 namespace rooLickthegame
 
-/// Steps in a second, and how long one takes. All of the game counts on it.
-pub const STEPS: u32 = 120
-pub const DT: f32 = 1.0 / STEPS.to_f32()
+/// How long a step takes. All of the game counts on it.
+const DT: f32 = bve.app.DT
 
 @derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound, Swim }
 
@@ -119,17 +118,14 @@ pub struct Panda {
 pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 
 /// What the panda moves in.
-pub struct Land {
-    pub terrain: bve.terrain.Terrain
-    pub posts: Vec<Post> = []
+@derive(Copy) pub struct Land {
+    pub terrain: view bve.terrain.Terrain
+    pub posts: [Post]
     /// Whoever can be dived onto.
-    pub prey: Vec<Prey> = []
+    pub prey: [Prey]
     /// Poles to slide along.
-    pub rails: Vec<bve.motion.Path> = []
+    pub rails: [bve.motion.Path]
 }
-
-/// Nothing yet, but as far around the panda as it will go.
-pub fn Land.new() -> Land { Land { terrain: bve.terrain.Terrain.new(AROUND) } }
 
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
 

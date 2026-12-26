@@ -36,7 +36,7 @@ fn Bun.post(b: Bun, who: bve.ecs.Entity) -> Post {
     Post { at: b.place.at, low: b.place.at.y + low, high: b.place.at.y + high, who }
 }
 
-fn Bun.live_rolled(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+fn Bun.live_rolled(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
     let was_held = b.wrap.is_held
     b.wrap.is_held = p.mode is .Sling && p.hold.who == who
     if b.wrap.is_held {
@@ -60,8 +60,8 @@ fn Bun.live_rolled(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f3
     }
     b.hop(mut p, clock, mut out)
     b.speed.y -= PULL * DT
-    if land.terrain.move_body(LONG_BODY, mut b.place.at, b.speed.scale(DT)).wall is .Some(n) { b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0))) }
-    if b.speed.y <= 0.0 { if land.terrain.ground(b.place.at, 0.7, 0.12) is .Some(g) {
+    if ground.move_body(LONG_BODY, mut b.place.at, b.speed.scale(DT)).wall is .Some(n) { b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0))) }
+    if b.speed.y <= 0.0 { if ground.ground(b.place.at, 0.7, 0.12) is .Some(g) {
         b.place.at.y = g.y
         b.speed.y = 0.0
         if b.mood is .Charge {
@@ -168,31 +168,19 @@ fn Things.run_slams(mut t: Things, mut p: Panda) {
 
 // ---- How it looks ----
 
-/// The crust is there twice: in one, and in the pieces that it breaks into, which are bands from the top down.
-const ROLL_PARTS: [str; 28] = [
-    "skin", "filling", "coil", "canopy",
-    "crust00", "crust01", "crust02", "crust03", "crust04", "crust05", "crust06", "crust07",
-    "crust10", "crust11", "crust12", "crust13", "crust14", "crust15", "crust16", "crust17",
-    "crust20", "crust21", "crust22", "crust23", "crust24", "crust25", "crust26", "crust27",
-]
-priv const SKIN: u64 = 0
-priv const FILLING: u64 = 1
-priv const COIL: u64 = 2
-priv const CANOPY: u64 = 3
-priv const CRUST: u64 = 4
-priv const CUTS: u64 = 3
-/// Pieces in a band.
-priv const CRUMBS: u64 = 8
+/// The bands of the crust, and the pieces in one.
+const CUTS: u64 = 3
+const CRUMBS: u64 = 8
 priv const TURN: f32 = 6.2831855
 /// Blocks to a voxel of it.
 priv const GRAIN: f32 = 0.09
 /// How much thicker the crust is than its model.
 priv const CRISP: f32 = 1.2
 
-fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, r: bve.motion.Rig, at: math.Vec3, yaw: f32, clock: f32) {
+fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, m: Roll, at: math.Vec3, yaw: f32, clock: f32) {
     let q = b.squash.at.clamp(0.4, 1.7)
     let anger: f32 = if b.mood is .Aim | .Charge { 0.25 } else { 0.0 }
-    let paint = bve.render.Paint { outline: s.outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: anger } }
+    let paint = bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: anger } }
     let reel = if b.mood is .Dizzy { (clock * 10.0).sin() * 0.22 * (1.0 - b.time / 1.6).max(0.0) } else { (clock * 2.4 + b.seed).sin() * 0.05 }
     let turn = math.Quat.from_rotation_y(yaw).mul(math.Quat.from_rotation_z(reel)).mul(math.Quat.from_rotation_x(if b.mood is .Charge { -b.speed.y * 0.012 } else { 0.0 }))
     let foot = at.add(v(0.0, b.kind.foot(), 0.0))
@@ -200,25 +188,25 @@ fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, r: bve.motion.Rig, at: math.
     if b.kind is .Spring {
         // Most of what it does it does with its spring.
         let c = (1.0 + (q - 1.0) * 2.2).clamp(0.3, 2.4)
-        r.draw_part(mut s, COIL, math.Transform.from_scale_rotation_translation(v(GRAIN, GRAIN * c, GRAIN), turn, foot), paint)
+        m.coil.draw(mut s, math.Transform.from_scale_rotation_translation(v(GRAIN, GRAIN * c, GRAIN), turn, foot), paint)
         up = 8.0 * GRAIN * c
     }
     let tall = 1.0 + (q - 1.0) * 0.4
     let wide = GRAIN / tall.sqrt()
     let body = foot.add(turn.mul_vec3(v(0.0, up, 0.0)))
     let crust = math.Transform.from_scale_rotation_translation(v(wide * CRISP, GRAIN * tall, wide * CRISP), turn, body)
-    if b.wrap.off == 0 && b.wrap.wound == 0.0 { r.draw_part(mut s, SKIN, crust, paint) } else {
-        r.draw_part(mut s, FILLING, math.Transform.from_scale_rotation_translation(v(wide, GRAIN * tall, wide), turn, body), paint)
+    if b.wrap.off == 0 && b.wrap.wound == 0.0 { m.skin.draw(mut s, crust, paint) } else {
+        m.filling.draw(mut s, math.Transform.from_scale_rotation_translation(v(wide, GRAIN * tall, wide), turn, body), paint)
         for i in 0..CUTS * CRUMBS {
             let loose = b.looseness(i / CRUMBS, i % CRUMBS)
             if loose >= 1.0 { continue }
             // It bends outward before it breaks.
             let way = (i % CRUMBS).to_f32() * TURN / CRUMBS.to_f32() + TURN / 16.0
             let out = turn.mul_vec3(v(way.cos(), 0.15, way.sin())).scale(0.3 * loose * loose)
-            r.draw_part(mut s, CRUST + i, math.Transform { translation: crust.translation.add(out), ..crust }, paint)
+            m.crust[i].draw(mut s, math.Transform { translation: crust.translation.add(out), ..crust }, paint)
         }
     }
-    if b.kind is .Kite { r.draw_part(mut s, CANOPY, bve.motion.placed(body.add(v(0.0, 31.0 * GRAIN, 0.0)), clock * 1.3 + b.seed, GRAIN), paint) }
+    if b.kind is .Kite { m.canopy.draw(mut s, bve.motion.placed(body.add(v(0.0, 31.0 * GRAIN, 0.0)), clock * 1.3 + b.seed, GRAIN), paint) }
 }
 
 /// How far a piece of the crust is off: 0 is not at all, and from 1 on it is gone.

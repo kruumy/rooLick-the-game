@@ -24,7 +24,7 @@ fn Adventure.begin_reel(mut g: Adventure, r: Reel) {
 }
 
 /// Goes on with what plays by itself. Answers whether the panda has to wait for it.
-fn Adventure.unreel(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mixer) -> bool {
+fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
     let was = g.reel_time
     g.reel_time += DT
     let t = g.reel_time
@@ -48,15 +48,15 @@ fn Adventure.unreel(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mix
         }
         .Woken => {
             if was < 0.5 && t >= 0.5 {
-                g.sounds.play(mut m, "doom", 0.9)
-                g.sounds.play(mut m, "breath", 0.7, 0.6)
+                g.sounds.play(mut e.sound, "doom", 0.9)
+                g.sounds.play(mut e.sound, "breath", 0.7, 0.6)
                 g.shake = 0.7
                 g.hill.eye.lid = 0.0
                 g.hill.eye.wait = -20.0
             }
             // It is somebody.
             if t < 2.6 { g.hill.eye.lid = 0.0 }
-            if was < 2.6 && t >= 2.6 { g.sounds.play(mut m, "growl", 0.6, 0.7) }
+            if was < 2.6 && t >= 2.6 { g.sounds.play(mut e.sound, "growl", 0.6, 0.7) }
             g.hill.eye.at = math.Vec2 { x: bve.motion.yaw_of(v(-0.2, 0.0, 1.0)), y: 0.42 }
             if t > 2.6 { g.hill.eye.lid = bve.motion.toward(g.hill.eye.lid, 1.0, 2.0 * DT) }
             g.panda.before = g.panda.at
@@ -69,7 +69,7 @@ fn Adventure.unreel(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mix
         }
         .Eaten => {
             for (x, name, gain, rate) in [(0.6f32, "doom", 0.8f32, 0.8f32), (AWAY, "breath", 0.5, 0.6), (8.0, "doom", 0.9, 0.6), (BACK_TO, "creak", 0.7, 0.7), (PINCH, "stab", 0.7, 0.8), (PINCH + 0.2, "squeal", 0.6, 0.8), (LIFT, "whoosh", 0.9, 0.5), (CUT, "bite", 1.0, 0.7), (NAMES, "doom", 0.5, 1.0)] {
-                if was < x && t >= x { g.sounds.play(mut m, name, gain, rate) }
+                if was < x && t >= x { g.sounds.play(mut e.sound, name, gain, rate) }
             }
             if was == 0.0 {
                 g.panda.return_to(floor.add(v(0.0, 0.1, 0.0)))
@@ -83,46 +83,46 @@ fn Adventure.unreel(mut g: Adventure, a: bve.input.Actions, mut m: bve.sound.Mix
             g.panda.before = g.panda.at
             g.panda.at = floor.add(v(0.0, 26.0 * ((t - LIFT) / 1.5).max(0.0) * ((t - LIFT) / 1.5).max(0.0), 0.0))
             if g.tuning is .Some(tune) { g.pose.step(g.panda, tune) }
-            let is_bored = t > NAMES + 1.5 && (a.is_pressed(JUMP) || a.is_pressed(CHOOSE) || a.is_pressed(STICK) || a.is_pressed(BACK))
-            if t > LAST || is_bored { g.wake_up() }
+            let is_bored = t > NAMES + 1.5 && [JUMP, STICK, bve.ui.CHOOSE, bve.ui.BACK].any({ x => e.actions.is_pressed(x) })
+            if t > LAST || is_bored { g.wake_up(mut e) }
         }
     }
     true
 }
 
 /// As if it had been a dream: all is as before, but it is known how it ends.
-priv fn Adventure.wake_up(mut g: Adventure) {
+priv fn Adventure.wake_up(mut g: Adventure, mut e: bve.app.Engine) {
     g.reel = .None
-    g.calm()
+    g.calm(mut e)
     g.panda.return_to(g.start)
     g.panda.safe = g.start
     g.panda.hearts = HEARTS
     g.hearts_were = HEARTS
     g.eye.jump_to(0.0)
     g.title = 6.0
-    g.is_changed = true
+    e.save(g.save())
 }
 
 /// The Emperor goes back to sleep, and pulls the grass over its head.
-fn Adventure.calm(mut g: Adventure) {
+fn Adventure.calm(mut g: Adventure, mut e: bve.app.Engine) {
     g.emperor.rest(mut g.things)
-    g.hill.knead(mut g.world.land, 0.0)
-    g.hill.cover(mut g.world.land.terrain, true)
+    g.hill.knead(mut e.terrain, 0.0)
+    g.hill.cover(mut e.terrain, true)
 }
 
 /// Lets the hill and whoever lies under it go one step on.
-fn Adventure.dine(mut g: Adventure, t: Tuning, mut m: bve.sound.Mixer) {
+fn Adventure.dine(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     if !g.hill.is_there() { return }
     let at = g.panda.at
     let is_in = g.hill.holds(at)
     if g.emperor.act is .Asleep {
         g.hill.step(g.eye.now, at, g.bits.dice())
         if !g.is_awake() { g.hill.eye.lid = 0.0 }
-        if g.is_awake() && is_in && g.reel is .None && bve.motion.flat_length(at.sub(g.hill.floor)) < 20.0 { g.serve(1, mut m) }
+        if g.is_awake() && is_in && g.reel is .None && bve.motion.flat_length(at.sub(g.hill.floor)) < 20.0 { g.serve(mut e, 1) }
     } else {
         // Whoever only falls off has not left.
         if !is_in && g.emperor.is_fighting() && !g.emperor.is_decided() && at.y > g.hill.floor.y - 3.0 {
-            g.calm()
+            g.calm(mut e)
             // Where it last stood there may be the hill again.
             g.panda.safe = g.camp
             g.told = "It goes back to sleep."
@@ -130,37 +130,37 @@ fn Adventure.dine(mut g: Adventure, t: Tuning, mut m: bve.sound.Mixer) {
             g.told_left = 3.0
         }
         let all: Vec<Dread> = []
-        g.emperor.step(mut g.panda, mut g.things, g.world.land, t, mut all)
-        for x in all { g.shudder(x, mut m) }
-        g.foretell(mut m)
+        g.emperor.step(mut g.panda, mut g.things, e.terrain, t, mut all)
+        for x in all { g.shudder(mut e, x) }
+        g.foretell(mut e)
         g.emperor.wander(g.eye.now, mut g.bits)
         // The field goes with it, in a few rings: each has to be drawn anew.
-        g.hill.knead(mut g.world.land, (g.emperor.flat * 9.0).floor() / 9.0 * (g.hill.wide + 9.0))
+        g.hill.knead(mut e.terrain, (g.emperor.flat * 9.0).floor() / 9.0 * (g.hill.wide + 9.0))
         g.draw_breath()
         g.advise()
         if g.emperor.act is .Fed && g.emperor.time > 2.2 {
-            g.calm()
+            g.calm(mut e)
             g.come_to()
         }
         if g.emperor.act is .Gone && g.emperor.time > 4.5 { g.begin_reel(.Eaten) }
     }
-    let e = g.emperor
-    g.quarry = if !e.is_fighting() || e.act is .Unfold { .None } else if e.is_wrapper() { if e.nearest_pin(at) is .Some(i) { .Some(e.pins[i].at) } else { .None } } else { .Some(e.place.at.add(v(0.0, e.up, 0.0))) }
-    g.dread = bve.motion.ease(g.dread, if e.is_fighting() { 1.0 } else if is_in && g.is_awake() && e.act is .Asleep { 0.35 } else { 0.0 }, 1.6, DT)
-    g.inside = bve.motion.ease(g.inside, if e.is_wrapper() { 1.0 } else { 0.0 }, 2.2, DT)
-    g.focus = bve.motion.ease(g.focus, if e.act is .Gape | .Inhale { 1.0 } else { 0.0 }, 6.0, DT)
+    let lord = g.emperor
+    g.quarry = if !lord.is_fighting() || lord.act is .Unfold { .None } else if lord.is_wrapper() { if lord.nearest_pin(at) is .Some(i) { .Some(lord.pins[i].at) } else { .None } } else { .Some(lord.place.at.add(v(0.0, lord.up, 0.0))) }
+    g.dread = bve.motion.ease(g.dread, if lord.is_fighting() { 1.0 } else if is_in && g.is_awake() && lord.act is .Asleep { 0.35 } else { 0.0 }, 1.6, DT)
+    g.inside = bve.motion.ease(g.inside, if lord.is_wrapper() { 1.0 } else { 0.0 }, 2.2, DT)
+    g.focus = bve.motion.ease(g.focus, if lord.act is .Gape | .Inhale { 1.0 } else { 0.0 }, 6.0, DT)
 }
 
 /// Wakes the Emperor for the panda.
-fn Adventure.serve(mut g: Adventure, stage: u32, mut m: bve.sound.Mixer) {
+fn Adventure.serve(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
     if !g.emperor.is_known {
         g.begin_reel(.Met)
         g.panda.return_to(g.hill.floor.add(v(0.0, 0.1, 18.0)))
         g.panda.yaw = 0.0
     }
-    g.rouse(stage)
-    g.sounds.play(mut m, "crack", 0.9, 0.5)
-    g.sounds.play(mut m, "boom", 0.8, 0.6)
+    g.rouse(mut e, stage)
+    g.sounds.play(mut e.sound, "crack", 0.9, 0.5)
+    g.sounds.play(mut e.sound, "boom", 0.8, 0.6)
     g.shake = 1.0
     g.flash = 0.25
     // From here on it is this light that whoever loses comes back to.
@@ -177,13 +177,13 @@ fn Adventure.serve(mut g: Adventure, stage: u32, mut m: bve.sound.Mixer) {
         // Beside it, so that it is not between the panda and the camera.
         let at = g.things.lanterns.items[i].at
         let way = bve.motion.flat(g.hill.floor.sub(at)).normalize_or_zero()
-        g.camp = g.world.land.terrain.stand(at.add(v(way.z, 0.0, -way.x).scale(4.0)))
+        g.camp = e.terrain.stand(at.add(v(way.z, 0.0, -way.x).scale(4.0)))
     }
 }
 /// Out of the ground, with all of its strength.
-fn Adventure.rouse(mut g: Adventure, stage: u32) {
-    if g.hill.is_up { g.hill.shed(mut g.bits, g.world.land.terrain.palette) }
-    g.hill.cover(mut g.world.land.terrain, false)
+fn Adventure.rouse(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
+    if g.hill.is_up { g.hill.shed(mut g.bits, e.terrain.palette) }
+    g.hill.cover(mut e.terrain, false)
     g.emperor.begin(g.hill.floor, g.hill.wide, stage)
     g.panda.hearts = HEARTS
     g.hearts_were = HEARTS
@@ -199,24 +199,24 @@ fn Adventure.fear(g: Adventure) -> f32 {
 }
 
 /// What is heard and seen of a blow on its way: plates that are laid, earth that is thrown up, and what drips from a tooth.
-priv fn Adventure.foretell(mut g: Adventure, mut m: bve.sound.Mixer) {
-    let e = g.emperor
-    let plates = e.plates()
-    let laid = if e.act is .Crouch | .Leap | .Aim && plates.len() > 0 { plates[0].pieces() } else { 0 }
-    if laid > g.laid { g.sounds.play(mut m, "clink", 0.32, 0.8 + laid.to_f32() * 0.07) }
+priv fn Adventure.foretell(mut g: Adventure, mut e: bve.app.Engine) {
+    let lord = g.emperor
+    let plates = lord.plates()
+    let laid = if lord.act is .Crouch | .Leap | .Aim && plates.len() > 0 { plates[0].pieces() } else { 0 }
+    if laid > g.laid { g.sounds.play(mut e.sound, "clink", 0.32, 0.8 + laid.to_f32() * 0.07) }
     g.laid = laid
     // Each turn around a stick is heard, higher and higher.
-    let notches = (e.winding(g.panda) * 14.0).max(0.0).to_u64()
-    if notches > g.notches { g.sounds.play(mut m, "ratchet", 0.4 + notches.to_f32() * 0.025, 0.8 + notches.to_f32() * 0.075) }
+    let notches = (lord.winding(g.panda) * 14.0).max(0.0).to_u64()
+    if notches > g.notches { g.sounds.play(mut e.sound, "ratchet", 0.4 + notches.to_f32() * 0.025, 0.8 + notches.to_f32() * 0.075) }
     g.notches = notches
     if g.count % 3 != 0 { return }
-    for w in e.waves { w.crumble(mut g.bits, g.world.land, e.middle, e.wide + 6.0) }
+    for w in lord.waves { w.crumble(mut g.bits, e.terrain, lord.middle, lord.wide + 6.0) }
     if g.count % 6 != 0 { return }
-    for t in e.teeth { if t.is_flying() { g.bits.spray(1, t.at(1.0).add(v(0.0, 1.0, 0.0)), math.Vec3.ZERO, 1.2, bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.7, weight: 0.5 }) } }
+    for t in lord.teeth { if t.is_flying() { g.bits.spray(1, t.at(1.0).add(v(0.0, 1.0, 0.0)), math.Vec3.ZERO, 1.2, bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.7, weight: 0.5 }) } }
 }
 /// A plate goes to pieces.
-priv fn Adventure.shatter(mut g: Adventure, at: math.Vec3, wide: f32, mut m: bve.sound.Mixer) {
-    g.sounds.play(mut m, "plate", 0.55 + wide * 0.05, 1.25 - wide * 0.07)
+priv fn Adventure.shatter(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, wide: f32) {
+    g.sounds.play(mut e.sound, "plate", 0.55 + wide * 0.05, 1.25 - wide * 0.07)
     for (color, much) in [(0xF7F1E4u32, 1.0f32), (0xC4231B, 0.6)] {
         let piece = bve.motion.Bit { color: bve.render.hex(color), size: 0.15 + wide * 0.02, left: 1.9, is_solid: true }
         for i in 0..((8.0 + wide * 4.0) * much).to_u64() {
@@ -245,18 +245,18 @@ priv fn Adventure.advise(mut g: Adventure) {
 }
 
 /// Makes what the Emperor does heard and seen.
-priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
+priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
     let dough = bve.motion.Bit { color: bve.render.hex(0xF1E3CA), size: 0.3, left: 2.6, is_solid: true }
     let spit = bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.8, weight: 0.6 }
     let clod = bve.motion.Bit { color: bve.render.hex(0x7A5A3A), size: 0.24, left: 1.0, ..dough }
     let splinter = bve.motion.Bit { color: bve.render.hex(0x9A2320), size: 0.24, ..dough }
     match x {
         .Stir => {
-            g.sounds.play(mut m, "growl", 0.9)
+            g.sounds.play(mut e.sound, "growl", 0.9)
             g.shake = 0.5
         }
         .Roar => {
-            g.sounds.play(mut m, "roar", 1.0)
+            g.sounds.play(mut e.sound, "roar", 1.0)
             g.eye.jolt(0.9)
             g.shake = 1.0
             g.bits.steam(g.emperor.mouth(), 30, 9.0)
@@ -270,18 +270,18 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
                 g.told_left = 3.0
             }
         }
-        .Crouch => g.sounds.play(mut m, "growl", 0.5, 1.6),
+        .Crouch => g.sounds.play(mut e.sound, "growl", 0.5, 1.6),
         .Slam(at) => {
-            g.sounds.play(mut m, "boom", 1.0, 0.62)
+            g.sounds.play(mut e.sound, "boom", 1.0, 0.62)
             g.bits.spray(30, at.add(v(0.0, 0.3, 0.0)), v(0.0, 3.0, 0.0), 11.0, bve.motion.Bit { color: bve.render.hex(0xD9C49A), size: 0.6, left: 0.9, weight: 0.0, drag: 3.0, is_solid: false, ..dough })
-            if g.emperor.stage == 1 { g.shatter(at, LANDING, mut m) }
+            if g.emperor.stage == 1 { g.shatter(mut e, at, LANDING) }
             g.eye.jolt(0.75)
             g.shake = 1.0
         }
-        .Bounce => g.sounds.play(mut m, "cloud", 0.8, 0.7),
+        .Bounce => g.sounds.play(mut e.sound, "cloud", 0.8, 0.7),
         .Struck(at) => {
-            g.sounds.play(mut m, "burst", 1.0, 0.55)
-            g.sounds.play(mut m, "squeal", 0.8, 0.5)
+            g.sounds.play(mut e.sound, "burst", 1.0, 0.55)
+            g.sounds.play(mut e.sound, "squeal", 0.8, 0.5)
             g.bits.spray(60, at, v(0.0, 6.0, 0.0), 9.0, dough)
             g.bits.spray(24, at, v(0.0, 6.0, 0.0), 8.0, bve.motion.Bit { color: bve.render.hex(0x7E1B14), ..dough })
             g.bits.star(at, 34, 26.0, bve.render.hex(0xFFF1C8))
@@ -294,57 +294,57 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
             g.shake = 1.0
         }
         .Bitten => {
-            g.sounds.play(mut m, "bite", 0.9)
+            g.sounds.play(mut e.sound, "bite", 0.9)
             g.shake = 1.0
             g.eye.jolt(0.8)
         }
         .Snap => {
-            g.sounds.play(mut m, "bite", 1.0, 0.7)
+            g.sounds.play(mut e.sound, "bite", 1.0, 0.7)
             g.eye.jolt(0.4)
         }
         .Breath => {
-            g.sounds.play(mut m, "breath", 0.9)
+            g.sounds.play(mut e.sound, "breath", 0.9)
             g.tempo.slow = 0.22
         }
         .Spat(at) => {
-            g.sounds.play(mut m, "spat", 0.8)
-            g.sounds.play(mut m, "crack", 0.4, 1.8)
+            g.sounds.play(mut e.sound, "spat", 0.8)
+            g.sounds.play(mut e.sound, "crack", 0.4, 1.8)
             g.bits.spray(10, at, bve.motion.way_of(g.emperor.place.yaw).scale(5.0).add(v(0.0, 3.0, 0.0)), 3.0, spit)
         }
         .Stuck(at) => {
-            g.sounds.play(mut m, "stab", 0.9, 0.75)
-            g.shatter(at, TOOTH_WIDE, mut m)
+            g.sounds.play(mut e.sound, "stab", 0.9, 0.75)
+            g.shatter(mut e, at, TOOTH_WIDE)
             g.bits.spray(12, at.add(v(0.0, 0.3, 0.0)), v(0.0, 6.0, 0.0), 4.0, clod)
             g.eye.jolt(0.2)
             g.shake = g.shake.max(0.45)
         }
         .Knocked(at) => {
-            g.sounds.play(mut m, "plant", 0.8, 0.7)
+            g.sounds.play(mut e.sound, "plant", 0.8, 0.7)
             g.bits.spray(16, at.add(v(0.0, 1.0, 0.0)), g.panda.speed.scale(0.5).add(v(0.0, 6.0, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xFFF9EC), size: 0.26, left: 1.6, ..dough })
         }
         .Pin(at) => {
-            g.sounds.play(mut m, "stab", 1.0, 0.7)
-            g.sounds.play(mut m, "boom", 0.8, 0.8)
+            g.sounds.play(mut e.sound, "stab", 1.0, 0.7)
+            g.sounds.play(mut e.sound, "boom", 0.8, 0.8)
             g.bits.spray(18, at.add(v(0.0, 0.4, 0.0)), v(0.0, 6.0, 0.0), 6.0, dough)
             g.bits.gust(at.add(v(0.0, 0.2, 0.0)), 20, 7.0, bve.render.hex(0xFFF4E6))
             g.eye.jolt(0.5)
             g.shake = 1.0
         }
         .Chomp(at) => {
-            g.sounds.play(mut m, "bite", 0.9, 0.8)
-            g.shatter(at, g.emperor.gape, mut m)
+            g.sounds.play(mut e.sound, "bite", 0.9, 0.8)
+            g.shatter(mut e, at, g.emperor.gape)
             g.bits.spray(18, at.add(v(0.0, 0.2, 0.0)), v(0.0, 5.0, 0.0), 5.0, bve.motion.Bit { size: 0.2, ..dough })
             g.eye.jolt(0.45)
             g.shake = 0.8
         }
         .Strain => {
-            g.sounds.play(mut m, "creak", 0.9, 0.8)
-            g.sounds.play(mut m, "growl", 0.6, 1.3)
+            g.sounds.play(mut e.sound, "creak", 0.9, 0.8)
+            g.sounds.play(mut e.sound, "growl", 0.6, 1.3)
         }
         .Pull(at) => {
-            g.sounds.play(mut m, "crack", 1.0, 1.2)
-            g.sounds.play(mut m, "launch", 1.0, 0.7)
-            g.sounds.play(mut m, "squeal", 0.9, 0.45)
+            g.sounds.play(mut e.sound, "crack", 1.0, 1.2)
+            g.sounds.play(mut e.sound, "launch", 1.0, 0.7)
+            g.sounds.play(mut e.sound, "squeal", 0.9, 0.45)
             g.bits.spray(50, at.add(v(0.0, 2.0, 0.0)), v(0.0, 8.0, 0.0), 8.0, dough)
             g.bits.spray(16, at.add(v(0.0, 3.0, 0.0)), v(0.0, 7.0, 0.0), 7.0, splinter)
             g.bits.star(at.add(v(0.0, 2.0, 0.0)), 30, 24.0, bve.render.hex(0xFFE27A))
@@ -357,24 +357,24 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
             g.shake = 1.0
         }
         .Melt => {
-            g.sounds.play(mut m, "splash", 1.0, 0.45)
-            g.sounds.play(mut m, "doom", 1.0, 0.8)
+            g.sounds.play(mut e.sound, "splash", 1.0, 0.45)
+            g.sounds.play(mut e.sound, "doom", 1.0, 0.8)
             g.bits.spray(60, g.emperor.place.at.add(v(0.0, 1.0, 0.0)), v(0.0, 6.0, 0.0), 13.0, dough)
             g.eye.jolt(0.7)
             g.shake = 1.0
         }
         .Squeeze => {
-            g.sounds.play(mut m, "bite", 1.0, 0.5)
-            g.sounds.play(mut m, "roar", 0.6, 1.3)
+            g.sounds.play(mut e.sound, "bite", 1.0, 0.5)
+            g.sounds.play(mut e.sound, "roar", 0.6, 1.3)
             g.eye.jolt(1.0)
             g.shake = 1.0
         }
-        .Slump => g.sounds.play(mut m, "breath", 0.8, 1.8),
-        .Swell => g.sounds.play(mut m, "breath", 1.0, 1.6),
+        .Slump => g.sounds.play(mut e.sound, "breath", 0.8, 1.8),
+        .Swell => g.sounds.play(mut e.sound, "breath", 1.0, 1.6),
         .Burst(at) => {
-            g.sounds.play(mut m, "boom", 1.0, 0.45)
-            g.sounds.play(mut m, "burst", 1.0, 0.4)
-            g.sounds.play(mut m, "finish", 0.9)
+            g.sounds.play(mut e.sound, "boom", 1.0, 0.45)
+            g.sounds.play(mut e.sound, "burst", 1.0, 0.4)
+            g.sounds.play(mut e.sound, "finish", 0.9)
             g.bits.spray(260, at, v(0.0, 13.0, 0.0), 19.0, bve.motion.Bit { size: 0.5, left: 4.0, ..dough })
             g.bits.spray(120, at, v(0.0, 13.0, 0.0), 15.0, bve.motion.Bit { color: bve.render.hex(0xC46A3C), size: 0.4, left: 4.0, ..dough })
             g.bits.spray(60, at, v(0.0, 12.0, 0.0), 14.0, splinter)
@@ -392,11 +392,11 @@ priv fn Adventure.shudder(mut g: Adventure, x: Dread, mut m: bve.sound.Mixer) {
             g.told = "The Emperor is eaten."
             g.told_more = "${clock_text(time)} seconds${if is_best { ", your best" } else { "" }}"
             g.told_left = 4.0
-            g.is_changed = true
+            e.save(g.save())
         }
         .Swallowed => {
-            g.sounds.play(mut m, "bite", 1.0, 0.45)
-            g.sounds.play(mut m, "growl", 1.0, 0.7)
+            g.sounds.play(mut e.sound, "bite", 1.0, 0.45)
+            g.sounds.play(mut e.sound, "growl", 1.0, 0.7)
         }
     }
 }
@@ -496,11 +496,11 @@ fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
 }
 
 /// The hill, the Emperor, and what all of it is in.
-fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, between: f32) {
+fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terrain.Terrain, between: f32) {
     let panda = g.panda.before.lerp(g.panda.at, between)
     let is_awake = g.is_awake() && !(g.reel is .Woken && g.reel_time < 0.5)
-    g.hill.draw(mut s, g.emperor_rig, g.world.land.terrain.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
-    g.emperor.draw(mut s, g.emperor_rig, g.world.land, panda.add(v(0.0, 1.0, 0.0)), between)
+    g.hill.draw(mut s, g.models.lord, terrain.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
+    g.emperor.draw(mut s, g.models.lord, terrain, panda.add(v(0.0, 1.0, 0.0)), between)
     if !(g.reel is .Eaten) { return }
     let t = g.reel_time + between * DT
     let floor = g.hill.floor
@@ -508,7 +508,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, between: f32) {
         // The bowl was not sculpted around its joint.
         let foot = v(0.0, -9.0, 0.0)
         let bowl = math.Transform.from_scale_rotation_translation(math.Vec3.splat(BOWL), math.Quat.IDENTITY, foot.add(v(16.0, 0.0, 16.0).scale(BOWL)))
-        for b in 0..g.table_rig.bones.len() { g.table_rig.draw_part(mut s, b, bowl) }
+        for x in g.models.table.parts { x.draw(mut s, bowl) }
         // And the table under it: a cube is two blocks wide.
         for i in 0..24u64 {
             let at = v((i.to_f32() - 11.5) * 172.0, foot.y - 16.0 * BOWL - 40.0, 0.0)
@@ -518,7 +518,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, between: f32) {
         let near = bve.motion.part_of(t, 7.4, BACK_TO)
         for side in [-1.0f32, 1.0] {
             let tip = floor.add(v(side * (150.0 - 118.0 * near), 620.0 - 590.0 * near, 0.0))
-            draw_chop(mut s, g.emperor_rig, tip, tip.add(v(side * 90.0 + 420.0, 1150.0, 330.0)), 11.0, bve.render.Paint {})
+            draw_chop(mut s, g.models.lord, tip, tip.add(v(side * 90.0 + 420.0, 1150.0, 330.0)), 11.0, bve.render.Paint {})
         }
     }
     if t >= BACK_TO {
@@ -526,7 +526,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, between: f32) {
         let near = bve.motion.part_of(t, BACK_TO, PINCH)
         for side in [-1.0f32, 1.0] {
             let tip = panda.add(v(side * (1.2 + 19.0 * (1.0 - near)), -0.4 + 9.0 * (1.0 - near), 0.0))
-            draw_chop(mut s, g.emperor_rig, tip, tip.add(v(side * 13.0, 74.0, -26.0)), 0.75, bve.render.Paint {})
+            draw_chop(mut s, g.models.lord, tip, tip.add(v(side * 13.0, 74.0, -26.0)), 0.75, bve.render.Paint {})
         }
     }
 }

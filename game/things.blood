@@ -106,7 +106,7 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
 /// How hard the panda is to those it runs into.
 fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air) || p.is_tucked || p.pace() > 13.5 || p.twirl > 0.0 }
 
-fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
+fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()
     // Leaves come to the panda when it is near.
     for i in 0..t.leaves.len() {
@@ -115,7 +115,7 @@ fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32
             continue
         }
         t.leaves.items[i].place.before = t.leaves.items[i].place.at
-        if !t.leaves.items[i].fly(land.terrain) {
+        if !t.leaves.items[i].fly(ground) {
             t.all.despawn(t.leaves.entity_at(i))
             continue
         }
@@ -158,7 +158,7 @@ fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32
     }
     for i in 0..t.buns.len() {
         // Those that are far away wait.
-        if t.buns.items[i].place.at.distance_sq(p.at) <= 8100.0 { t.buns.items[i].live(mut p, land, tune, clock, t.buns.entity_at(i), mut out) }
+        if t.buns.items[i].place.at.distance_sq(p.at) <= 8100.0 { t.buns.items[i].live(mut p, ground, tune, clock, t.buns.entity_at(i), mut out) }
     }
     for x in out { if x is .Slam(at) { t.slams.push(slam_of(at)) } }
     t.run_slams(mut p)
@@ -173,7 +173,7 @@ fn Bun.turn_to(mut b: Bun, m: Mood) {
     b.time = 0.0
 }
 
-priv fn Bun.live(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
     b.place.before = b.place.at
     b.time += DT
     b.puff = (b.puff - DT).max(0.0)
@@ -192,7 +192,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f32,
     }
     b.squash.step(1.0, 4.0, 0.25, DT)
     if b.kind.is_rolled() {
-        b.live_rolled(mut p, land, tune, clock, who, mut out)
+        b.live_rolled(mut p, ground, tune, clock, who, mut out)
         return
     }
     // Whoever is hit hard bursts, and whoever is landed on.
@@ -286,12 +286,12 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f32,
     }
     // On its feet.
     b.speed.y -= 32.0 * DT
-    let touch = land.terrain.move_body(SMALL_BODY, mut b.place.at, b.speed.scale(DT))
+    let touch = ground.move_body(SMALL_BODY, mut b.place.at, b.speed.scale(DT))
     if touch.wall is .Some(n) {
         if b.mood is .Charge { b.turn_to(.Dizzy) }
         b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0)))
     }
-    if b.speed.y <= 0.0 { if land.terrain.ground(b.place.at, 0.7, 0.12) is .Some(g) {
+    if b.speed.y <= 0.0 { if ground.ground(b.place.at, 0.7, 0.12) is .Some(g) {
         b.place.at.y = g.y
         b.speed.y = 0.0
         if b.mood is .Tossed {
@@ -341,20 +341,20 @@ fn Things.posts(t: Things, near: math.Vec3) -> Vec<Post> {
     out
 }
 
-fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models, lantern: bve.motion.Rig, rolls: bve.motion.Rig, wreath: Wreath, clock: f32, between: f32) {
+fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, clock: f32, between: f32) {
     let eye = s.camera.eye
-    let leaf = bve.render.Paint { outline: s.outline(), glow: 0.22 }
+    let leaf = bve.render.Paint { outline: s.new_outline(), glow: 0.22 }
     for l in t.leaves.items {
         let p = l.place
         if l.away > 0.0 || p.at.distance_sq(eye) > 10000.0 { continue }
         let at = p.before.lerp(p.at, between).add(v(0.0, (clock * 2.4 + p.at.x).sin() * 0.12, 0.0))
-        r.draw_part(mut s, m.leaf, bve.motion.placed(at, clock * 2.6 + p.at.z, 0.1), leaf)
+        m.small.leaf.draw(mut s, bve.motion.placed(at, clock * 2.6 + p.at.z, 0.1), leaf)
     }
     for x in t.shards.items {
         if x.is_taken { continue }
         let at = x.at.add(v(0.0, (clock * 1.7).sin() * 0.2, 0.0))
-        let gold = bve.render.Paint { outline: s.outline(), glow: 0.35 }
-        r.draw_part(mut s, m.shard, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.11), math.Quat.from_rotation_y(clock * 1.9).mul(math.Quat.from_rotation_z(0.3)), at), gold)
+        let gold = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
+        m.small.shard.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.11), math.Quat.from_rotation_y(clock * 1.9).mul(math.Quat.from_rotation_z(0.3)), at), gold)
         for k in 0..4u64 {
             let a = clock * 2.2 + k.to_f32() * 1.5707964
             s.cube(bve.motion.placed(at.add(v(a.cos() * 1.1, (a * 1.3).sin() * 0.8, a.sin() * 1.1)), a, 0.035), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.4, w: 1.0 }, glow: 1.0 })
@@ -364,13 +364,13 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         let at = l.at
         if at.distance_sq(eye) > 26000.0 { continue }
         // Those at home stand on the island already.
-        let line = s.outline()
-        if l.is_far { lantern.draw_still(mut s, bve.motion.placed(at.sub(v(0.0, 2.0, 0.0)), 0.0, SMALL), bve.render.Paint { outline: line }) }
+        let line = s.new_outline()
+        if l.is_far { m.lantern.draw_still(mut s, bve.motion.placed(at.sub(v(0.0, 2.0, 0.0)), 0.0, SMALL), bve.render.Paint { outline: line }) }
         if !l.is_lit { continue }
         let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
         let flame = math.Transform.from_scale_rotation_translation(v(1.0, flicker, 1.0).scale(SMALL * (1.0 + l.flare * 0.5)), math.Quat.IDENTITY, at)
         s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale(1.5 * flicker + l.flare * 2.0), reach: 11.0 + l.flare * 6.0 })
-        lantern.draw_part(mut s, FLAME, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0 })
+        m.flame.draw(mut s, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0 })
         // What a light draws.
         for k in 0..5u64 {
             let (a, u) = (clock * (0.7 + 0.13 * k.to_f32()) + k.to_f32() * 1.9 + at.z, (clock * 0.4 + k.to_f32() * 0.2) % 1.0)
@@ -379,9 +379,9 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         }
     }
     for d in t.drums.items {
-        let skin = bve.render.Paint { outline: s.outline() }
-        r.draw_part(mut s, m.drum, bve.motion.placed(d.at, 0.0, 0.13), skin)
-        r.draw_part(mut s, m.head, bve.motion.placed(d.at.add(v(0.0, 0.78 + d.beat.at, 0.0)), 0.0, 0.13), skin)
+        let skin = bve.render.Paint { outline: s.new_outline() }
+        m.small.drum.draw(mut s, bve.motion.placed(d.at, 0.0, 0.13), skin)
+        m.small.head.draw(mut s, bve.motion.placed(d.at.add(v(0.0, 0.78 + d.beat.at, 0.0)), 0.0, 0.13), skin)
     }
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]
@@ -389,7 +389,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         let p = b.place
         if p.at.distance_sq(eye) > 14400.0 { continue }
         if b.kind.is_rolled() {
-            b.draw_rolled(mut s, rolls, p.before.lerp(p.at, between), p.yaw, clock)
+            b.draw_rolled(mut s, m.roll, p.before.lerp(p.at, between), p.yaw, clock)
             continue
         }
         // Whoever is marked knows it, and ducks.
@@ -402,24 +402,16 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         let turn = math.Quat.from_rotation_y(p.yaw).mul(math.Quat.from_rotation_z(wobble)).mul(math.Quat.from_rotation_x(match b.mood { .Charge => -0.35, .Tossed => b.time * 9.0, _ => 0.0 }))
         // It turns over around its middle, and else on its feet.
         if b.mood is .Tossed { at = at.add(v(0.0, 0.5, 0.0)).sub(turn.mul_vec3(v(0.0, 0.5, 0.0))) }
-        let paint = bve.render.Paint { outline: s.outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
-        let part = match b.kind { .Bao => m.bao, .Gyoza => m.gyoza, _ => m.soup }
-        r.draw_part(mut s, part, math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0)))), paint)
+        let paint = bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
+        let part = match b.kind { .Bao => m.small.bao, .Gyoza => m.small.gyoza, _ => m.small.soup }
+        part.draw(mut s, math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0)))), paint)
         if !(b.kind is .Soup) {
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)
             for side in [-0.22f32, 0.22] {
                 let stands = if b.mood is .Tossed { turn } else { math.Quat.from_rotation_y(p.yaw) }
                 let foot = at.add(stands.mul_vec3(v(side, 0.09, if side > 0.0 { kick } else { -kick })))
-                r.draw_part(mut s, m.foot, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.085), stands, foot), paint)
+                m.small.foot.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.085), stands, foot), paint)
             }
         }
     }
 }
-/// The only part of `data/models/lantern.vox`. What is in none is the lantern itself.
-priv const FLAME: u64 = 0
-/// The small models of `data/models/small.vox`, by number.
-@derive(Copy) pub struct Models {
-    pub tuft: u64 = 0, pub flower: u64 = 1, pub poppy: u64 = 2, pub leaf: u64 = 3, pub shard: u64 = 4, pub bao: u64 = 5, pub gyoza: u64 = 6, pub soup: u64 = 7, pub foot: u64 = 8
-    pub drum: u64 = 9, pub head: u64 = 10, pub cube: u64 = 11, pub flag: u64 = 12, pub cloth: u64 = 13
-}
-const SMALL_PARTS: [str; 14] = ["tuft", "flower", "poppy", "leaf", "shard", "bao", "gyoza", "soup", "foot", "drum", "head", "cube", "flag", "cloth"]

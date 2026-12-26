@@ -217,7 +217,7 @@ priv fn Emperor.call(mut e: Emperor, mut t: Things, count: u64) {
     }
 }
 
-pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, land: Land, tune: Tuning, mut out: Vec<Dread>) {
+pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.terrain.Terrain, tune: Tuning, mut out: Vec<Dread>) {
     e.place.before = e.place.at
     if e.act is .Asleep { return }
     let was = e.time
@@ -309,7 +309,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, land: Land, tun
             jaw = 1.0 + (e.time * 47.0).sin() * 0.05
             turn = 0.75
             e.carry(mut p)
-            e.inhale(mut p, mut t, land)
+            e.inhale(mut p, mut t, ground)
             if e.time > 2.8 {
                 e.rounds = 0
                 out.push(.Snap)
@@ -397,7 +397,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, land: Land, tun
     e.tongue = bve.motion.toward(e.tongue, if (e.act is .Gape && e.time > 0.15) || e.act is .Inhale { 1.0 } else { 0.0 }, 3.2 * DT)
     if !(e.act is .Fall) { e.up = bve.motion.ease(e.up, up, 6.0, DT) }
     if e.stage == 3 { e.wrap(mut p, tune, mut out) }
-    e.touch(mut p, land, tune, mut out)
+    e.touch(mut p, ground, tune, mut out)
     e.run_waves(mut p, mut out)
     e.fly_teeth(mut p, mut out)
 }
@@ -498,8 +498,8 @@ priv fn Emperor.pull(e: Emperor, at: math.Vec3) -> math.Vec3 {
     if far < 0.5 || d.scale(-1.0 / far).dot(bve.motion.way_of(e.place.yaw)) < 0.25 { math.Vec3.ZERO } else { d.scale((11.2 - far * 0.1) / far) }
 }
 /// Breathes in, and all that is in front of it comes nearer.
-priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, land: Land) {
-    if p.spared < 1.0 && !(p.mode is .Sling) { let _ = land.terrain.move_body(BODY, mut p.at, e.pull(p.at).scale(DT)) }
+priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, ground: bve.terrain.Terrain) {
+    if p.spared < 1.0 && !(p.mode is .Sling) { let _ = ground.move_body(BODY, mut p.at, e.pull(p.at).scale(DT)) }
     for x in e.helpers {
         let .Some(k) = t.buns.slot(x) else { continue }
         let at = t.buns.items[k].place.at
@@ -515,7 +515,7 @@ priv fn Emperor.depth(e: Emperor, at: math.Vec3) -> f32 {
     x * x + y * y
 }
 
-priv fn Emperor.touch(mut e: Emperor, mut p: Panda, land: Land, tune: Tuning, mut out: Vec<Dread>) {
+priv fn Emperor.touch(mut e: Emperor, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, mut out: Vec<Dread>) {
     if e.flat > 0.3 || e.depth(p.middle()) > 1.0 { return }
     let away = bve.motion.flat(p.at.sub(e.place.at))
     let is_over = p.speed.y < -2.0 && p.at.y > e.place.at.y + e.up + MIDDLE * 0.9
@@ -554,7 +554,7 @@ priv fn Emperor.touch(mut e: Emperor, mut p: Panda, land: Land, tune: Tuning, mu
         p.speed.x -= out_of_it.x * into
         p.speed.z -= out_of_it.z * into
     }
-    let _ = land.terrain.move_body(BODY, mut p.at, out_of_it.scale(16.0 * DT))
+    let _ = ground.move_body(BODY, mut p.at, out_of_it.scale(16.0 * DT))
 }
 
 fn Emperor.run_waves(mut e: Emperor, mut p: Panda, mut out: Vec<Dread>) {
@@ -604,21 +604,21 @@ pub fn Emperor.wander(mut e: Emperor, view: bve.render.Camera, mut b: bve.motion
 }
 
 /// A chopstick, whose thin end is at `tip`, turned so far around itself.
-pub fn draw_chop(mut s: bve.render.Scene, r: bve.motion.Rig, tip: math.Vec3, top: math.Vec3, wide: f32, paint: bve.render.Paint, turned: f32 = 0.0) {
+pub fn draw_chop(mut s: bve.render.Scene, m: Lord, tip: math.Vec3, top: math.Vec3, wide: f32, paint: bve.render.Paint, turned: f32 = 0.0) {
     let way = top.sub(tip)
     let long = way.length()
     if long < 0.01 { return }
     let place = math.Transform.from_scale_rotation_translation(v(wide, long / 32.0, wide), math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / long)).mul(math.Quat.from_rotation_y(-turned)), tip.lerp(top, 0.5))
-    r.draw_part(mut s, CHOP, place, paint)
+    m.chop.draw(mut s, place, paint)
 }
 
-pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, land: Land, panda: math.Vec3, between: f32) {
-    if e.act is .Asleep || r.bones.is_empty() { return }
+pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, m: Lord, ground: bve.terrain.Terrain, panda: math.Vec3, between: f32) {
+    if e.act is .Asleep { return }
     // Nothing runs on where there is no ground.
-    for w in e.waves { w.draw(mut s, land, e.middle, e.wide + 6.0, between) }
-    for p in e.plates() { p.draw(mut s, r, s.time) }
-    for t in e.teeth { t.draw(mut s, r, between) }
-    if e.stage == 3 { e.draw_wrapper(mut s, r, panda) }
+    for w in e.waves { w.draw(mut s, ground, e.middle, e.wide + 6.0, between) }
+    for p in e.plates() { p.draw(mut s, m, s.time) }
+    for t in e.teeth { t.draw(mut s, m, between) }
+    if e.stage == 3 { e.draw_wrapper(mut s, m, panda) }
     if e.act is .Gone | .Fed || e.flat > 0.92 { return }
 
     let on = e.shape(between)
@@ -633,18 +633,18 @@ pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, land
     let tint = if e.act is .Hurt && e.time < 0.14 { math.Vec4 { x: 1.0, y: 0.9, z: 0.8, w: 0.85 } } else if is_weak { math.Vec4 { x: 1.0, y: 0.62, z: 0.2, w: 0.12 + 0.22 * beat } } else {
         math.Vec4 { x: 1.0, y: 0.55, z: 0.4, w: if e.act is .Swell { e.time * 0.2 } else { 0.0 } }
     }
-    let skin = bve.render.Paint { outline: s.outline(), tint, glow: if is_weak { 0.1 * beat } else if e.act is .Swell { e.time * 0.5 } else { 0.0 } }
+    let skin = bve.render.Paint { outline: s.new_outline(), tint, glow: if is_weak { 0.1 * beat } else if e.act is .Swell { e.time * 0.5 } else { 0.0 } }
     let is_open = e.jaw > 0.12
-    let whole = if is_open { BODY_OPEN } else { BODY_WHOLE }
-    r.draw_part(mut s, whole, math.Transform.mul(body, math.Transform.from_translation(r.bones[whole].joint)), skin)
+    let whole = if is_open { m.maw } else { m.body }
+    whole.draw(mut s, math.Transform.mul(body, math.Transform.from_translation(whole.joint)), skin)
     if is_open {
         let much = e.jaw.min(1.25)
         // The way in.
         let glow = if e.tongue > 0.0 { 1.0 + 0.7 * (s.time * 9.0).sin() } else { 0.2 + 0.5 * beat }
-        r.draw_part(mut s, CORE, math.Transform.mul(body, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.9 + 0.3 * beat + e.tongue * 0.35), math.Quat.IDENTITY, v(0.0, 7.4, -4.5))), bve.render.Paint { glow })
+        m.core.draw(mut s, math.Transform.mul(body, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.9 + 0.3 * beat + e.tongue * 0.35), math.Quat.IDENTITY, v(0.0, 7.4, -4.5))), bve.render.Paint { glow })
         for half in [0.0f32, 3.1415927] {
             let lip = math.Transform.from_scale_rotation_translation(v(FINE, FINE * much, FINE), math.Quat.from_rotation_z(half), v(0.0, 7.5, -14.7))
-            r.draw_part(mut s, LIP, math.Transform.mul(body, lip), skin)
+            m.lip.draw(mut s, math.Transform.mul(body, lip), skin)
         }
     }
     let shape = Shape3 { turn, ..on }
@@ -662,7 +662,7 @@ pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, r: bve.motion.Rig, land
         // Dizzy eyes go around.
         let prey = if is_weak { let (o, _) = shape.spot(f.at)
             o.add(turn.mul_vec3(v((s.time * 9.0 + f.home.x).cos() * 3.0, (s.time * 9.0 + f.home.x).sin() * 3.0, -1.5))) } else { panda }
-        f.draw(mut s, r, shape, prey, skin)
+        f.draw(mut s, m, shape, prey, skin)
     }
     if e.tongue > 0.01 { e.draw_tongue(mut s) }
 }
@@ -674,7 +674,7 @@ priv fn Emperor.draw_tongue(e: Emperor, mut s: bve.render.Scene) {
     let root = e.place.at.add(ahead.scale(3.4))
     let all = (e.long + 1.6) * e.tongue
     let n: u64 = 34
-    let line = s.outline()
+    let line = s.new_outline()
     let from = tongue_at(0.0, all, s.time)
     for i in 1..n + 1 {
         let u = i.to_f32() / n.to_f32()

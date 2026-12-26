@@ -46,7 +46,7 @@ pub fn Wreath.around(a: Wreath, who: bve.ecs.Entity) -> f32 { if a.prey is .Some
 priv const LEAVES: u64 = 6
 
 /// Leaves that point at the prey from all sides, as whoever plays sees it, and a trail of them that runs there from the panda.
-pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, r: bve.motion.Rig, leaf: u64, panda: math.Vec3, between: f32) {
+pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Part, panda: math.Vec3, between: f32) {
     let .Some(q) = a.prey else { return }
     let at = a.before.lerp(q.at, between)
     let to_eye = s.camera.eye.sub(at)
@@ -57,13 +57,13 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, r: bve.motion.Rig, leaf: 
     let grow = (far / 14.0).clamp(1.0, 2.2)
     let middle = at.add(face.scale((q.size + 0.6).min(far * 0.5)))
     let beat = 0.5 + 0.5 * (s.time * 9.0).sin()
-    let paint = bve.render.Paint { outline: s.outline(), tint: bve.render.hex(0xFFC23A).extend(if a.is_held { 0.95 } else { 0.45 + 0.35 * beat }), glow: 0.25 + 0.2 * beat, casts: false }
+    let paint = bve.render.Paint { outline: s.new_outline(), tint: bve.render.hex(0xFFC23A).extend(if a.is_held { 0.95 } else { 0.45 + 0.35 * beat }), glow: 0.25 + 0.2 * beat, casts: false }
     // Around somebody large it is a wreath on the belly, or half of it would be in the ground.
     let round = ((q.size * 1.25).min(3.0) + 0.65 * grow) * a.wide.at.max(0.3)
     let size = v(0.055, 0.075, 0.055).scale(grow * (0.85 + q.size * 0.3) * a.much)
     for i in 0..LEAVES {
         let turn = to_whom.mul(math.Quat.from_rotation_z(a.turn + i.to_f32() / LEAVES.to_f32() * 6.2831855))
-        r.draw_part(mut s, leaf, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint)
+        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint)
     }
     // Small ones run ahead of the panda, in the bow that it would fly.
     let dot = bve.render.Paint { tint: bve.render.hex(0xFFE9A0).extend(1.0), glow: 0.9, casts: false }
@@ -87,13 +87,13 @@ priv fn leaning(turn: f32, face: math.Vec3) -> math.Vec3 {
 
 /// Leaves that chase each other around what the stick would take, as high as it would. They are pink, as nothing else here
 /// is: the stalks and the meadow are green.
-pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, r: bve.motion.Rig, leaf: u64, between: f32) {
+pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Part, between: f32) {
     let .Some(q) = a.prey else { return }
     let at = a.before.lerp(q.at, between)
     let to_eye = s.camera.eye.sub(at)
     let face = bve.motion.flat(to_eye).normalize_or_zero()
     let grow = (to_eye.length() / 9.0).clamp(1.0, 2.0)
-    let paint = bve.render.Paint { outline: s.outline(), tint: bve.render.hex(0xFF5FB4).extend(0.95), glow: 0.45, casts: false }
+    let paint = bve.render.Paint { outline: s.new_outline(), tint: bve.render.hex(0xFF5FB4).extend(0.95), glow: 0.45, casts: false }
     let far = HOOP * a.wide.at.max(0.3)
     // The wider it is, the smaller they are: whoever whirls is among them, and has to see where to let go.
     let size = v(0.07, 0.1, 0.07).scale(grow * a.much * (1.0 - 1.1 * (a.wide.at - 1.0)).clamp(0.4, 1.0))
@@ -103,6 +103,6 @@ pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, r: bve.motion.Rig, l
         // They point along the way, and inward while that changes.
         let to = leaning(u + 1.5707964, face).scale(a.side).sub(leaning(u, face).scale(1.0 - a.side.abs())).normalize_or_zero()
         let turn = math.Quat.from_rotation_arc(math.Vec3.Y.neg(), to)
-        r.draw_part(mut s, leaf, math.Transform.from_scale_rotation_translation(size, turn, at.add(leaning(u, face).scale(far))), paint)
+        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, at.add(leaning(u, face).scale(far))), paint)
     }
 }

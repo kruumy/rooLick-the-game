@@ -3,7 +3,7 @@ namespace rooLickthegame
 
 /// `turn` and `tilt` are what the player asks of it, up to 1 each on a pad. The quarry is what the panda is after, or what is
 /// after the panda: the camera keeps it in view.
-pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn: f32, tilt: f32, does_center: bool, land: Land) {
+pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn: f32, tilt: f32, does_center: bool, ground: bve.terrain.Terrain) {
     let pace = p.pace()
     e.turn(turn, tilt, DT)
     let ahead = if quarry is .Some(q) { bve.motion.yaw_of(q.sub(p.at)) } else { p.yaw }
@@ -30,5 +30,5 @@ pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn
     // Small hops do not move it.
     let rise = to.y - e.focus.y
     let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
-    e.step(to, v(13.0, rate, 13.0), land.terrain, DT)
+    e.step(to, v(13.0, rate, 13.0), ground, DT)
 }

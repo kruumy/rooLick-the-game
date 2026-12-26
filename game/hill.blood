@@ -30,7 +30,7 @@ priv const SOD: math.Vec2 = math.Vec2 { x: 10.4, y: 8.7 }
 pub fn Hill.is_there(h: Hill) -> bool { h.wide > 0.0 }
 
 /// Finds it on the island, where it lies as if nothing were wrong.
-pub fn Hill.find(marks: [bve.voxel.Mark], land: Land) -> Hill {
+pub fn Hill.find(marks: [bve.voxel.Mark], ground: bve.terrain.Terrain) -> Hill {
     let h = Hill {}
     for m in marks {
         if m.name != "hill" { continue }
@@ -42,15 +42,15 @@ pub fn Hill.find(marks: [bve.voxel.Mark], land: Land) -> Hill {
             for x in cx - n..cx + n + 1 {
                 let (dx, dz) = ((x - cx).to_f32(), (z - cz).to_f32())
                 let far = (dx * dx + dz * dz).sqrt()
-                let top = land.terrain.at(x, y - 1, z)
-                if land.terrain.palette.is_solid(top) && far < h.wide + 8.0 { h.turf.push(Brick { x, y: y - 1, z, voxel: top }) }
+                let top = ground.at(x, y - 1, z)
+                if ground.palette.is_solid(top) && far < h.wide + 8.0 { h.turf.push(Brick { x, y: y - 1, z, voxel: top }) }
                 if far > sod { continue }
                 for up in y..y + 26 {
-                    let voxel = land.terrain.at(x, up, z)
+                    let voxel = ground.at(x, up, z)
                     if voxel == bve.voxel.AIR { continue }
                     h.sod.push(Brick { x, y: up, z, voxel })
                     let is_seen = false
-                    for (i, j, k) in [(1i32, 0i32, 0i32), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)] { if land.terrain.at(x + i, up + j, z + k) == bve.voxel.AIR { is_seen = true } }
+                    for (i, j, k) in [(1i32, 0i32, 0i32), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)] { if ground.at(x + i, up + j, z + k) == bve.voxel.AIR { is_seen = true } }
                     if is_seen { h.skin.push(Brick { x, y: up, z, voxel }) }
                 }
             }
@@ -68,17 +68,17 @@ pub fn Hill.cover(mut h: Hill, mut t: bve.terrain.Terrain, is_there: bool) {
     h.is_up = is_there
 }
 /// Turns the field into dough, so far from its middle.
-pub fn Hill.knead(mut h: Hill, mut land: Land, far: f32) {
-    let dough: [u16; 3] = [land.terrain.palette.find("dough") ?? 1, land.terrain.palette.find("dough") ?? 1, land.terrain.palette.find("skin") ?? 1]
+pub fn Hill.knead(mut h: Hill, mut ground: bve.terrain.Terrain, far: f32) {
+    let dough: [u16; 3] = [ground.palette.find("dough") ?? 1, ground.palette.find("dough") ?? 1, ground.palette.find("skin") ?? 1]
     while h.kneaded < h.turf.len() && h.turf[h.kneaded].away(h.floor) < far {
         let b = h.turf[h.kneaded]
-        land.terrain.set(b.x, b.y, b.z, dough[((b.x * 7 + b.z * 13).abs() % 3).to_u64()])
+        ground.set(b.x, b.y, b.z, dough[((b.x * 7 + b.z * 13).abs() % 3).to_u64()])
         h.kneaded += 1
     }
     while h.kneaded > 0 && h.turf[h.kneaded - 1].away(h.floor) >= far {
         h.kneaded -= 1
         let b = h.turf[h.kneaded]
-        land.terrain.set(b.x, b.y, b.z, b.voxel)
+        ground.set(b.x, b.y, b.z, b.voxel)
     }
 }
 pub fn Hill.is_dough(h: Hill) -> bool { h.kneaded > 0 }
@@ -117,7 +117,7 @@ pub fn Hill.step(mut h: Hill, view: bve.render.Camera, panda: math.Vec3, dice: f
 priv fn Hill.shape(h: Hill, breath: f32) -> Shape3 { Shape3 { at: h.floor, wide: SOD.x * (1.0 + breath), high: SOD.y * (1.0 + breath), grow: BULK } }
 priv fn breath_at(t: f32) -> f32 { 0.022 + 0.022 * (t * 1.5).sin() }
 
-pub fn Hill.draw(h: Hill, mut s: bve.render.Scene, rig: bve.motion.Rig, p: bve.voxel.Palette, is_awake: bool, panda: math.Vec3) {
+pub fn Hill.draw(h: Hill, mut s: bve.render.Scene, m: Lord, p: bve.voxel.Palette, is_awake: bool, panda: math.Vec3) {
     if !h.is_there() || !h.is_up || s.camera.eye.distance_sq(h.floor) > 26000.0 { return }
     let breath = if is_awake { breath_at(s.time) } else { 0.0 }
     if is_awake {
@@ -128,6 +128,6 @@ pub fn Hill.draw(h: Hill, mut s: bve.render.Scene, rig: bve.motion.Rig, p: bve.v
             s.cube(bve.motion.placed(h.floor.add(at.sub(h.floor).scale(1.0 + breath)), 0.0, 0.5 * (1.03 + breath)), bve.render.Paint { tint: color.extend(1.0) })
         }
     }
-    let line = s.outline()
-    h.eye.draw(mut s, rig, h.shape(breath + 0.004), panda, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.42, y: 0.62, z: 0.25, w: 0.0 } })
+    let line = s.new_outline()
+    h.eye.draw(mut s, m, h.shape(breath + 0.004), panda, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.42, y: 0.62, z: 0.25, w: 0.0 } })
 }

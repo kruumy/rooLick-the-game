@@ -1,0 +1,78 @@
+/// The models as they are drawn. Each is taken apart when it is loaded, so that a part that is missing is told then.
+namespace rooLickthegame
+
+/// `data/models/small.vox`: what grows, lies, stands and runs around.
+pub struct Small {
+    pub tuft: bve.motion.Part = .{}, pub flower: bve.motion.Part = .{}, pub poppy: bve.motion.Part = .{}, pub leaf: bve.motion.Part = .{}, pub shard: bve.motion.Part = .{}
+    pub bao: bve.motion.Part = .{}, pub gyoza: bve.motion.Part = .{}, pub soup: bve.motion.Part = .{}, pub foot: bve.motion.Part = .{}
+    pub drum: bve.motion.Part = .{}, pub head: bve.motion.Part = .{}, pub flag: bve.motion.Part = .{}, pub cloth: bve.motion.Part = .{}
+}
+priv fn Small.of(r: bve.motion.Rig) -> Small fails { bve.voxel.VoxError } {
+    Small {
+        tuft: r.part("tuft")?, flower: r.part("flower")?, poppy: r.part("poppy")?, leaf: r.part("leaf")?, shard: r.part("shard")?, bao: r.part("bao")?, gyoza: r.part("gyoza")?,
+        soup: r.part("soup")?, foot: r.part("foot")?, drum: r.part("drum")?, head: r.part("head")?, flag: r.part("flag")?, cloth: r.part("cloth")?,
+    }
+}
+
+/// `data/models/emperor.vox`: it, whole and with its mouth open, what wanders about on it, and what it eats with.
+pub struct Lord {
+    pub body: bve.motion.Part = .{}, pub maw: bve.motion.Part = .{}, pub lip: bve.motion.Part = .{}, pub core: bve.motion.Part = .{}, pub tooth: bve.motion.Part = .{}
+    pub smile: bve.motion.Part = .{}, pub white: bve.motion.Part = .{}, pub iris: bve.motion.Part = .{}, pub nose: bve.motion.Part = .{}, pub ear: bve.motion.Part = .{}
+    /// The two halves of a quarter of a plate, and a quarter of what is under it.
+    pub plate: [bve.motion.Part; 2] = [.{}, .{}], pub mat: bve.motion.Part = .{}, pub chop: bve.motion.Part = .{}
+}
+priv fn Lord.of(r: bve.motion.Rig) -> Lord fails { bve.voxel.VoxError } {
+    Lord {
+        body: r.part("body")?, maw: r.part("maw")?, lip: r.part("lip")?, core: r.part("core")?, tooth: r.part("tooth")?, smile: r.part("smile")?, white: r.part("white")?, iris: r.part("iris")?,
+        nose: r.part("nose")?, ear: r.part("ear")?, plate: [r.part("plate")?, r.part("plate2")?], mat: r.part("mat")?, chop: r.part("chop")?,
+    }
+}
+
+/// `data/models/roll.vox`. Its crust is there twice: in one, and in the pieces that it breaks into, which are bands from the top
+/// down.
+pub struct Roll { pub skin: bve.motion.Part = .{}, pub filling: bve.motion.Part = .{}, pub coil: bve.motion.Part = .{}, pub canopy: bve.motion.Part = .{}, pub crust: Vec<bve.motion.Part> = [] }
+priv fn Roll.of(r: bve.motion.Rig) -> Roll fails { bve.voxel.VoxError } {
+    let crust: Vec<bve.motion.Part> = []
+    for band in 0..CUTS { for piece in 0..CRUMBS { crust.push(r.part("crust$band$piece")?) } }
+    Roll { skin: r.part("skin")?, filling: r.part("filling")?, coil: r.part("coil")?, canopy: r.part("canopy")?, crust }
+}
+
+pub struct Models {
+    pub panda: bve.motion.Rig = .{}
+    /// The stick, and the stalks: a piece of one, and its end.
+    pub piece: bve.motion.Part = .{}, pub tip: bve.motion.Part = .{}
+    pub small: Small = .{}
+    pub lord: Lord = .{}
+    pub roll: Roll = .{}
+    pub lantern: bve.motion.Rig = .{}, pub flame: bve.motion.Part = .{}
+    pub table: bve.motion.Rig = .{}
+    /// All that is in the store, by file.
+    priv rigs: Map<str, bve.motion.Rig> = Map.new()
+}
+
+/// Takes one in, in place of what the file was before.
+fn Models.take(mut m: Models, mut meshes: bve.render.Store, path: str, model: bve.voxel.Model) fails { bve.voxel.VoxError } {
+    let shape = model.shape.clone()
+    if path == "data/models/panda.vox" { shape.arrange(PANDA_PARTS)? }
+    let r = bve.motion.Rig.new(shape, model.palette, mut meshes)
+    errdefer r.free(mut meshes)
+    match path {
+        "data/models/panda.vox" => m.panda = r.clone(),
+        "data/models/bamboo.vox" => {
+            let (piece, tip) = (r.part("piece")?, r.part("tip")?)
+            m.piece = piece
+            m.tip = tip
+        }
+        "data/models/small.vox" => m.small = Small.of(r)?,
+        "data/models/emperor.vox" => m.lord = Lord.of(r)?,
+        "data/models/roll.vox" => m.roll = Roll.of(r)?,
+        "data/models/lantern.vox" => {
+            m.flame = r.part("flame")?
+            m.lantern = r.clone()
+        }
+        "data/models/table.vox" => m.table = r.clone(),
+        _ => (),
+    }
+    if m.rigs.remove(path) is .Some(was) { was.free(mut meshes) }
+    m.rigs.insert(path.clone(), move r)
+}

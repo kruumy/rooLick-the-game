@@ -3,12 +3,11 @@ namespace rooLickthegame
 
 pub fn setup() -> bve.app.Setup {
     bve.app.Setup {
-        title: "rooLick, the game!", actions: ACTIONS.to_vec(), shader: .Some("data/wrong.wgsl"),
-        files: ["data/tuning.json", "data/looks.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/models/emperor.vox", "data/models/table.vox", "data/models/lantern.vox", "data/models/roll.vox", "data/island.sculpt"], save: .Some("save.json"), steps: STEPS,
+        title: "rooLick, the game!", actions: actions(), shader: .Some("data/wrong.wgsl"),
+        files: ["data/tuning.json", "data/looks.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/models/emperor.vox", "data/models/table.vox", "data/models/lantern.vox", "data/models/roll.vox", "data/island.sculpt"], save: .Some("save.json"), reach: AROUND,
     }
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
-    let g = Adventure.new()
-    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run(mut g, setup()) } }
+    provide { std.Unsafe } { provide { bgpu.Gpu, bgpu_window.System, bve.platform.Native, std.Log.Null, std.tasks.PoolTasks } { bve.app.run(Adventure.new(), setup()) } }
 }

@@ -33,15 +33,15 @@ pub fn Emperor.plates(e: Emperor) -> Vec<Plate> {
 }
 
 /// A red mat at once, so that it is clear where not to be, and then the plate on it, piece by piece, as a clock.
-fn Plate.draw(p: Plate, mut s: bve.render.Scene, r: bve.motion.Rig, clock: f32) {
+fn Plate.draw(p: Plate, mut s: bve.render.Scene, m: Lord, clock: f32) {
     let size = p.wide / PLATE_REACH
     let near = ((p.laid - 0.7) / 0.3).clamp(0.0, 1.0)
     let beat = near * (0.5 + 0.5 * (clock * 38.0).sin())
-    let (mat, plate) = (s.outline(), s.outline())
+    let (mat, plate) = (s.new_outline(), s.new_outline())
     let grow = 1.0 - bve.motion.settling(p.laid * 1.4 + 0.05) * 0.5
     for i in 0..4u64 {
         let place = math.Transform.from_scale_rotation_translation(v(size * 1.12 * grow, 0.07, size * 1.12 * grow), math.Quat.from_rotation_y(i.to_f32() * -1.5707964), p.at.add(v(0.0, 0.02, 0.0)))
-        r.draw_part(mut s, MAT, place, bve.render.Paint { outline: mat, tint: math.Vec4 { x: 1.0, y: 0.12, z: 0.06, w: 0.5 * beat }, glow: 0.12 + 0.5 * beat })
+        m.mat.draw(mut s, place, bve.render.Paint { outline: mat, tint: math.Vec4 { x: 1.0, y: 0.12, z: 0.06, w: 0.5 * beat }, glow: 0.12 + 0.5 * beat })
     }
     for i in 0..p.pieces() {
         // Each falls into its place, and rings a little.
@@ -50,7 +50,7 @@ fn Plate.draw(p: Plate, mut s: bve.render.Scene, r: bve.motion.Rig, clock: f32) 
         let ring = bve.motion.settling(since * 0.35) * 0.16
         let turn = math.Quat.from_rotation_y((i / 2).to_f32() * -1.5707964).mul(math.Quat.from_rotation_z(ring))
         let place = math.Transform.from_scale_rotation_translation(v(size, THIN, size), turn, p.at.add(v(0.0, 0.11 + high * high * 2.2, 0.0)))
-        r.draw_part(mut s, PLATE + i % 2, place, bve.render.Paint { outline: plate, tint: math.Vec4 { x: 1.0, y: 0.25, z: 0.14, w: 0.45 * beat }, glow: 0.05 + 0.45 * beat })
+        m.plate[i % 2].draw(mut s, place, bve.render.Paint { outline: plate, tint: math.Vec4 { x: 1.0, y: 0.25, z: 0.14, w: 0.45 * beat }, glow: 0.05 + 0.45 * beat })
     }
 }
 
@@ -66,29 +66,29 @@ priv const HEAVE: f32 = 1.35
 pub fn heave(at: f32, far: f32) -> f32 { bve.motion.crest(at - far, AHEAD, BEHIND.min(0.3 + far * 0.45)) }
 
 /// The blocks of the field themselves jump up, red with anger, and fall back into their places.
-fn Wave.draw(w: Wave, mut s: bve.render.Scene, land: Land, on: math.Vec3, wide: f32, between: f32) {
+fn Wave.draw(w: Wave, mut s: bve.render.Scene, ground: bve.terrain.Terrain, on: math.Vec3, wide: f32, between: f32) {
     let far = w.far + between * WAVE * DT
     // It gets tired at its end, but only there.
     let much = ((w.most - far) / 3.0).clamp(0.0, 1.0)
-    let lines = [s.outline(), s.outline(), s.outline(), s.outline(), s.outline()]
-    land.terrain.heave(mut s, v(w.at.x, on.y, w.at.z), far - BEHIND, far + AHEAD) { at =>
+    let lines = [s.new_outline(), s.new_outline(), s.new_outline(), s.new_outline(), s.new_outline()]
+    ground.heave(mut s, v(w.at.x, on.y, w.at.z), far - BEHIND, far + AHEAD) { at =>
         let u = if bve.motion.flat_length(at.sub(on)) > wide || w.is_broken(at) { 0.0 } else { heave(bve.motion.flat_length(at.sub(w.at)), far) * much }
         // No two of them quite alike.
         let kind = ((at.x.floor() * 7.0 + at.z.floor() * 13.0).abs() % 5.0).to_u64()
         let odd = kind.to_f32() * 0.05
         let red = (u * 1.25).min(1.0)
-        (HEAVE * u * (0.80 + odd * 1.4), bve.render.Paint { tint: v(0.80 + odd, 0.03 + odd * 0.4, 0.03).scale(0.62 + 0.38 * u).extend(0.96 * red), glow: 0.16 * red * u, outline: if u > 0.12 { lines[kind] } else { 0.0 } })
+        (HEAVE * u * (0.80 + odd * 1.4), bve.render.Paint { tint: v(0.80 + odd, 0.03 + odd * 0.4, 0.03).scale(0.62 + 0.38 * u).extend(0.96 * red), glow: 0.16 * red * u, outline: if u > 0.12 { lines[kind] } else { 0 } })
     }
 }
 
 /// Earth and grass that a wave throws up on its way.
-fn Wave.crumble(w: Wave, mut b: bve.motion.Bits, land: Land, on: math.Vec3, wide: f32) {
+fn Wave.crumble(w: Wave, mut b: bve.motion.Bits, ground: bve.terrain.Terrain, on: math.Vec3, wide: f32) {
     for _ in 0..std.num.min(1 + (w.far / 7.0).to_u64(), 5) {
         let way = bve.motion.way_of(b.dice() * 3.1415927)
         let at = w.at.add(way.scale(w.far))
-        let voxel = land.terrain.at(at.x.floor().to_i32(), on.y.floor().to_i32() - 1, at.z.floor().to_i32())
-        if bve.motion.flat_length(at.sub(on)) > wide || w.is_broken(at) || !land.terrain.palette.is_solid(voxel) { continue }
-        let color = land.terrain.color(voxel).lerp(v(0.75, 0.10, 0.06), 0.35 + 0.35 * b.dice())
+        let voxel = ground.at(at.x.floor().to_i32(), on.y.floor().to_i32() - 1, at.z.floor().to_i32())
+        if bve.motion.flat_length(at.sub(on)) > wide || w.is_broken(at) || !ground.palette.is_solid(voxel) { continue }
+        let color = ground.color(voxel).lerp(v(0.75, 0.10, 0.06), 0.35 + 0.35 * b.dice())
         b.spray(1, v(at.x, on.y + 1.1, at.z), way.scale(4.0).add(v(0.0, 6.0, 0.0)), 2.2, bve.motion.Bit { color, size: 0.24, left: 0.7 })
     }
 }
@@ -129,7 +129,7 @@ fn Emperor.fly_teeth(mut e: Emperor, mut p: Panda, mut out: Vec<Dread>) {
     e.teeth = move left
 }
 
-fn Tooth.draw(t: Tooth, mut s: bve.render.Scene, r: bve.motion.Rig, between: f32) {
+fn Tooth.draw(t: Tooth, mut s: bve.render.Scene, m: Lord, between: f32) {
     let time = t.time + between * DT
     let u = (time / TOOTH_TIME).min(1.0)
     // Head over heels, and root first in the end.
@@ -140,6 +140,6 @@ fn Tooth.draw(t: Tooth, mut s: bve.render.Scene, r: bve.motion.Rig, between: f32
     let sink = ((since - STUCK + 0.45) / 0.45).clamp(0.0, 1.0)
     let up = 1.75 - 1.3 * u * u * u * u - sink * sink * 2.6
     let place = math.Transform.from_scale_rotation_translation(math.Vec3.splat(TOOTH * (0.55 + 0.45 * (u * 3.0).min(1.0)) * (1.0 + t.odd * 0.12)), turn, t.at(between).add(v(0.0, up, 0.0)))
-    let line = s.outline()
-    r.draw_part(mut s, MOLAR, place, bve.render.Paint { outline: line })
+    let line = s.new_outline()
+    m.tooth.draw(mut s, place, bve.render.Paint { outline: line })
 }

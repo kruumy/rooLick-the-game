@@ -2,17 +2,17 @@
 namespace rooLickthegame
 
 /// Dust, sparks and leaves for what the panda does.
-pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
+pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, clock: f32) {
     let feet = p.at.add(v(0.0, 0.1, 0.0))
     let is_dry = p.wet is .None && !p.is_on_water
-    let ground = land.terrain.color(p.ground)
-    let dust = bve.motion.Bit { color: ground.lerp(bve.render.hex(0xEADFC8), 0.62), size: 0.2, left: 0.5, weight: -0.03, drag: 4.0 }
+    let dirt = ground.color(p.ground)
+    let dust = bve.motion.Bit { color: dirt.lerp(bve.render.hex(0xEADFC8), 0.62), size: 0.2, left: 0.5, weight: -0.03, drag: 4.0 }
     let spark = bve.motion.Bit { color: bve.render.hex(0xFFE9A0), size: 0.09, left: 0.4, weight: 0.5, glow: 1.2 }
     let sprig = bve.motion.Bit { color: bve.render.hex(0x8FD65A), size: 0.12, left: 0.7, weight: 0.35, drag: 1.5 }
     let back = p.speed.scale(-0.15)
     // What was cut off, where something grows.
-    let is_green = ground.y > ground.x * 1.08 && ground.y > ground.z * 1.4
-    let blade = bve.motion.Bit { color: ground.lerp(bve.render.hex(0xBFE86A), 0.35), size: 0.1, left: 0.6, weight: 0.5, drag: 1.0, ..dust }
+    let is_green = dirt.y > dirt.x * 1.08 && dirt.y > dirt.z * 1.4
+    let blade = bve.motion.Bit { color: dirt.lerp(bve.render.hex(0xBFE86A), 0.35), size: 0.1, left: 0.6, weight: 0.5, drag: 1.0, ..dust }
     if is_green && is_dry { for e in p.events {
         match e {
             .Step => if is_dry && p.pace() > 6.0 { b.spray(2, feet, back.add(v(0.0, 3.6, 0.0)), 1.6, blade) },
@@ -32,7 +32,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
             .Pound { power } => {
                 b.roll_out(feet, 26 + (power * 20.0).to_u64(), 13.0 + power * 13.0, 0.4 + power * 0.18, bve.motion.Bit { left: 0.6 + power * 0.2, ..dust })
                 b.roll_out(feet, 16 + (power * 10.0).to_u64(), 7.0 + power * 6.0, 0.3 + power * 0.12, bve.motion.Bit { left: 0.5 + power * 0.15, ..dust })
-                shake_trees(mut b, land.terrain, p.at, power)
+                shake_trees(mut b, ground, p.at, power)
             }
             .Rebound => b.roll_out(feet, 12, 5.0, 0.3, dust),
             .Poise => (),

@@ -20,13 +20,13 @@ pub fn Panda.hurt(mut p: Panda, away: math.Vec3) -> bool {
 pub fn Panda.heal(mut p: Panda, much: u32) { p.hearts = std.num.min(p.hearts + much, HEARTS) }
 
 /// Sees what became of the hearts in this step, wherever that was.
-fn Adventure.mind(mut g: Adventure, mut m: bve.sound.Mixer) {
+fn Adventure.mind(mut g: Adventure, mut e: bve.app.Engine) {
     let (is, was) = (g.panda.hearts, g.hearts_were)
     g.hearts_were = is
     let at = g.panda.middle()
     if is < was {
         g.heart_lost = 1.0
-        g.sounds.play(mut m, "bite", 0.6, 1.3)
+        g.sounds.play(mut e.sound, "bite", 0.6, 1.3)
         g.bits.star(at, 16, 17.0, bve.render.hex(0xFF5A4A))
         g.bits.spray(14, at, v(0.0, 5.0, 0.0), 5.0, bve.motion.Bit { color: bve.render.hex(0xEB2230), size: 0.16, left: 1.0, glow: 0.4, is_solid: true })
         g.eye.jolt(0.6)
@@ -34,19 +34,19 @@ fn Adventure.mind(mut g: Adventure, mut m: bve.sound.Mixer) {
         g.shake = 1.0
     } else if is > was {
         g.heart_won = 1.0
-        g.sounds.play(mut m, "leaf", 0.5, 1.5)
+        g.sounds.play(mut e.sound, "leaf", 0.5, 1.5)
         g.pops.show_up(at.add(v(0.0, 0.8, 0.0)), .Heart, 1.5)
     }
     // The last one is heard.
     let is_beat = (g.clock * 1.4) % 1.0 < DT * 1.4
-    if is == 1 && is_beat { g.sounds.play(mut m, "heart", 0.7, 1.2) }
+    if is == 1 && is_beat { g.sounds.play(mut e.sound, "heart", 0.7, 1.2) }
     if is == 0 && !g.emperor.is_decided() {
         if g.emperor.is_fighting() { g.emperor.feed() } else if g.reel is .None { g.begin_reel(.Fainted) }
     }
 }
 
 /// Lights the lanterns that it comes by, and remembers the last one. Between two of them only the nearer one counts.
-fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
+fn Adventure.glean(mut g: Adventure, mut e: bve.app.Engine) {
     let (near, least): (Option<u64>, f32) = (.None, LIGHT)
     for i in 0..g.things.lanterns.len() {
         g.things.lanterns.items[i].flare = bve.motion.ease(g.things.lanterns.items[i].flare, 0.0, 3.0, DT)
@@ -57,16 +57,16 @@ fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
     }
     let .Some(i) = near else { return }
     if !g.panda.is_down || g.emperor.is_fighting() { return }
-    let e = g.things.lanterns.entity_at(i)
+    let lantern = g.things.lanterns.entity_at(i)
     let at = g.things.lanterns.items[i].at
     let is_new = !g.things.lanterns.items[i].is_lit
-    if g.camp_of != .Some(e) || is_new || g.panda.hearts < HEARTS {
+    if g.camp_of != .Some(lantern) || is_new || g.panda.hearts < HEARTS {
         g.camp = g.panda.at
-        g.camp_of = .Some(e)
+        g.camp_of = .Some(lantern)
         g.panda.heal(HEARTS)
         g.things.lanterns.items[i].is_lit = true
         g.things.lanterns.items[i].flare = if is_new { 1.0 } else { 0.5 }
-        g.sounds.play(mut m, "gate", if is_new { 0.55 } else { 0.25 }, if is_new { 0.8 } else { 1.0 })
+        g.sounds.play(mut e.sound, "gate", if is_new { 0.55 } else { 0.25 }, if is_new { 0.8 } else { 1.0 })
         let light = at.add(v(0.0, 0.5, 0.0))
         g.bits.spray(if is_new { 26 } else { 8 }, light, v(0.0, 4.0, 0.0), 4.0, bve.motion.Bit { color: bve.render.hex(0xFFC24A), size: 0.11, left: 0.9, weight: 0.15, drag: 1.0, glow: 1.2 })
         if is_new {
