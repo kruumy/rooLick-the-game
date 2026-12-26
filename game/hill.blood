@@ -63,8 +63,8 @@ pub fn Hill.find(marks: [bve.voxel.Mark], land: Land) -> Hill {
 }
 
 /// Takes the grass off, or lays it over whoever is under it again.
-pub fn Hill.cover(mut h: Hill, mut g: bve.voxel.Grid, is_there: bool) {
-    if h.is_up != is_there { for b in h.sod { g.set(b.x, b.y, b.z, if is_there { b.voxel } else { bve.voxel.AIR }) } }
+pub fn Hill.cover(mut h: Hill, mut t: bve.terrain.Terrain, is_there: bool) {
+    if h.is_up != is_there { for b in h.sod { t.set(b.x, b.y, b.z, if is_there { b.voxel } else { bve.voxel.AIR }) } }
     h.is_up = is_there
 }
 /// Turns the field into dough, so far from its middle.

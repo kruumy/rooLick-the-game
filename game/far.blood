@@ -76,25 +76,64 @@ pub fn Isle.column(e: Isle, x: i32, z: i32) -> Option<(i32, i32)> {
     .Some((top, e.y - 2 - ((1.0 - u * u.sqrt()) * e.radius * 1.15 * (0.75 + rough * 0.6)).to_i32()))
 }
 
+/// A brook: a pond on an island, and from there straight to its edge and down. `way` is where it goes, and it is all on one level.
+@derive(Copy) pub struct Brook { pub way: [i32; 2], pub from: i32, pub end: i32, pub level: i32 }
+/// How far along it a place is, and how far beside.
+priv fn Brook.across(b: Brook, e: Isle, x: i32, z: i32) -> (i32, i32) {
+    let (dx, dz) = (x - e.x, z - e.z)
+    (dx * b.way[0] + dz * b.way[1], dx * b.way[1] - dz * b.way[0])
+}
+priv fn Brook.column(b: Brook, e: Isle, along: i32, beside: i32) -> Option<(i32, i32)> { e.column(e.x + along * b.way[0] + beside * b.way[1], e.z + along * b.way[1] - beside * b.way[0]) }
+priv fn Brook.is_pond(b: Brook, along: i32, beside: i32) -> bool { (along - b.from) * (along - b.from) + beside * beside < 12 }
+/// Whether a place is in it, or where it falls.
+fn Brook.holds(b: Brook, along: i32, beside: i32) -> bool { b.is_pond(along, beside) || (beside.abs() <= 1 && along >= b.from) }
+
+/// The brook of an island, if it has one. Only those that the world still remembers well do.
+pub fn Isle.brook(e: Isle) -> Option<Brook> {
+    if !(e.shape is .Grown) || e.wrong >= 0.08 || part(e.hash, 80) > 0.55 { return .None }
+    let way: [i32; 2] = match (part(e.hash, 81) * 3.99).to_u32() { 0 => [1, 0], 1 => [-1, 0], 2 => [0, 1], _ => [0, -1] }
+    let b = Brook { way, from: (e.radius * 0.2).to_i32(), end: 0, level: 0 }
+    // It ends where the first of its banks does.
+    b.end = b.from
+    while [-2i32, -1, 0, 1, 2].all({ k => b.column(e, b.end, k) is .Some(_) }) { b.end += 1 }
+    if b.end < b.from + 6 { return .None }
+    // No bank is lower than the water.
+    b.level = 10000
+    for along in b.from - 4..b.end {
+        for beside in -4i32..5 {
+            let is_bank = b.is_pond(along, beside) || b.is_pond(along - 1, beside) || b.is_pond(along + 1, beside) || b.is_pond(along, beside - 1) || b.is_pond(along, beside + 1) || (beside.abs() <= 2 && along >= b.from)
+            if !is_bank { continue }
+            let .Some((top, _)) = b.column(e, along, beside) else { return .None }
+            b.level = std.num.min(b.level, top)
+        }
+    }
+    .Some(b)
+}
+
 /// The stalks on an island: where they stand, and how high they are.
 pub fn Isle.stalks(e: Isle) -> Vec<([i32; 3], i32)> {
     let out: Vec<([i32; 3], i32)> = []
     if !(e.shape is .Grown) { return out }
+    let brook = e.brook()
     for i in 0..(2.0 + part(e.hash, 20) * 5.0).to_u32() {
         let a = part(e.hash, 21 + i) * 6.283
         let r = e.radius * (0.25 + 0.5 * part(e.hash, 31 + i))
         let (x, z) = (e.x + (a.cos() * r).to_i32(), e.z + (a.sin() * r).to_i32())
+        if brook is .Some(b) {
+            let (along, beside) = b.across(e, x, z)
+            if b.holds(along, beside) { continue }
+        }
         if e.column(x, z) is .Some((top, _)) { out.push(([x, top + 1, z], 11 + (part(e.hash, 41 + i) * 9.0).to_i32())) }
     }
     out
 }
 
 /// What the far islands are made of, by the names at home.
-@derive(Copy) pub struct Stuff { pub grass: [u16; 3], pub dirt: [u16; 2], pub rock: [u16; 3], pub cloud: [u16; 2], pub bamboo: u16, pub node: u16, pub leaf: [u16; 2], pub bark: u16, pub null: [u16; 2] }
+@derive(Copy) pub struct Stuff { pub grass: [u16; 3], pub dirt: [u16; 2], pub rock: [u16; 3], pub cloud: [u16; 2], pub bamboo: u16, pub node: u16, pub leaf: [u16; 2], pub bark: u16, pub null: [u16; 2], pub water: u16, pub sand: u16 }
 pub fn Stuff.of(p: bve.voxel.Palette) -> Stuff {
     Stuff {
         grass: [p.named("grass"), p.named("bright"), p.named("lush")], dirt: [p.named("dirt"), p.named("loam")], rock: [p.named("rock"), p.named("slate"), p.named("pale")],
-        cloud: [p.named("cloud"), p.named("puff")], bamboo: p.named("bamboo"), node: p.named("node"), leaf: [p.named("leaf"), p.named("crown")], bark: p.named("bark"), null: [p.named("null"), p.named("nil")],
+        cloud: [p.named("cloud"), p.named("puff")], bamboo: p.named("bamboo"), node: p.named("node"), leaf: [p.named("leaf"), p.named("crown")], bark: p.named("bark"), null: [p.named("null"), p.named("nil")], water: p.named("water"), sand: p.named("sand"),
     }
 }
 priv fn bve.voxel.Palette.named(p: bve.voxel.Palette, name: str) -> u16 { p.find(name) ?? 1 }
@@ -158,9 +197,26 @@ priv fn bve.voxel.Chunk.grow(mut c: bve.voxel.Chunk, e: Isle, x0: i32, y0: i32, 
         }
         y = end
     }
+    if e.brook() is .Some(b) { c.wash(e, b, x0, y0, z0, s) }
     for (p, high) in e.stalks() {
         for k in p[1]..p[1] + high { c.dot(x0, y0, z0, p[0], k, p[2], if (k - p[1]) % 5 == 4 { s.node } else { s.bamboo }) }
         for (dx, dy, dz) in [(1i32, -1i32, 0i32), (2, -1, 0), (-1, -2, 0), (0, -3, 1), (0, 0, -1), (0, -1, -2)] { c.dot(x0, y0, z0, p[0] + dx, p[1] + high + dy, p[2] + dz, s.leaf[1]) }
+    }
+}
+/// Digs a brook, and fills it as it is once it has settled.
+priv fn bve.voxel.Chunk.wash(mut c: bve.voxel.Chunk, e: Isle, b: Brook, x0: i32, y0: i32, z0: i32, s: Stuff) {
+    for z in z0..z0 + 32 {
+        for x in x0..x0 + 32 {
+            let (along, beside) = b.across(e, x, z)
+            if !b.holds(along, beside) { continue }
+            let deep: i32 = if b.is_pond(along, beside) { 2 } else { 1 }
+            for y in y0..y0 + 32 {
+                let i = bve.voxel.cell_index(x, y, z)
+                if y > b.level || along > b.end { c.pour(i, bve.voxel.AIR, bve.voxel.Wet {}) } else if along == b.end {
+                    c.pour(i, s.water, if y == b.level { bve.voxel.Wet.running(bve.voxel.REACH) } else { bve.voxel.Wet.falling() })
+                } else if y > b.level - deep { c.pour(i, s.water, bve.voxel.Wet {}) } else if y == b.level - deep { c.cells[i] = s.sand }
+            }
+        }
     }
 }
 priv fn bve.voxel.Chunk.dot(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, x: i32, y: i32, z: i32, v: u16) {

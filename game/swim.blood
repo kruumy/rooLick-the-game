@@ -1,0 +1,193 @@
+/// The panda in water, and what that looks like.
+///
+/// It wades where it can stand, and paddles where it cannot, with its head out. The current takes it along, down falls too. A jump
+/// or the board gets it out, and whoever paddles against a bank climbs it.
+namespace rooLickthegame
+
+/// How far below itself the board looks for water that carries it.
+priv const KEEL: f32 = 0.9
+/// How hard it has to fall for a splash.
+priv const PLOP: f32 = 4.0
+
+/// Feels the water, before anything else is done in a step.
+fn Panda.get_wet(mut p: Panda, land: Land, t: Tuning) {
+    let was_dry = p.wet is .None
+    p.wet = land.terrain.pool(p.at)
+    p.current = math.Vec3.ZERO
+    let .Some(q) = p.wet else { return }
+    p.current = q.flow
+    if was_dry && p.speed.y < -PLOP && !q.is_fall { p.events.push(.Splash { power: (-p.speed.y / 26.0).min(1.0) }) }
+    if q.is_fall || q.deep < t.swim_deep || p.pounce is .Some(_) || !(p.mode is .Run | .Roll | .Pound || (p.mode is .Air && p.speed.y < 2.0)) { return }
+    // The water takes most of the fall.
+    if p.speed.y < 0.0 { p.speed.y *= 0.55 }
+    p.is_tucked = false
+    p.leave_ground()
+    p.enter(.Swim)
+}
+
+/// Is taken along by the current.
+fn Panda.drift(mut p: Panda, land: Land, t: Tuning) {
+    if p.wet is .None || !(p.mode is .Run | .Roll | .Swim) { return }
+    let _ = land.terrain.move_body(BODY, mut p.at, bve.motion.flat(p.current).scale(t.swim_drift * DT))
+}
+
+/// Floats on the board. Answers whether there is water to float on.
+fn Panda.float(mut p: Panda, land: Land) -> bool {
+    // One that came down from a bank is under water at first.
+    let from = if p.wet is .Some(_) { p.at } else { p.at.sub(v(0.0, KEEL, 0.0)) }
+    let .Some(q) = land.terrain.pool(from) else { return false }
+    let top = from.y + q.deep
+    if q.is_fall || p.pace() < 5.0 || p.speed.y > 0.0 || p.at.y > top + 0.12 - p.speed.y * DT { return false }
+    // A bank that is higher is ground.
+    if land.terrain.ground(p.at, 0.72, 0.2) is .Some(g) { if g.y > top { return false } }
+    if !p.is_down && p.speed.y < -PLOP { p.events.push(.Splash { power: (-p.speed.y / 34.0).min(0.8) }) }
+    let _ = land.terrain.move_body(BODY, mut p.at, v(0.0, bve.motion.ease(p.at.y, top, if top > p.at.y + 0.3 { 10.0 } else { 30.0 }, DT) - p.at.y, 0.0))
+    p.speed = bve.motion.flat(p.speed).add(bve.motion.flat(q.flow).scale(1.6 * DT))
+    p.normal = math.Vec3.Y
+    p.slope = math.Vec2.ZERO
+    p.is_down = true
+    p.is_on_water = true
+    p.since_down = 0.0
+    p.lift = 0.0
+    true
+}
+
+fn Panda.swim(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    let .Some(q) = p.wet else {
+        p.enter(.Air)
+        return
+    }
+    if q.is_fall {
+        p.enter(.Air)
+        return
+    }
+    p.refresh(t)
+    // It wants to have its head out, and bobs.
+    let up = (q.deep - t.swim_float) * 30.0 - p.speed.y * 5.0 + (p.time * 2.7).sin() * 2.2
+    p.speed.y = (p.speed.y + up * DT).clamp(-t.fall_most, 7.0)
+    let want = w.way.length()
+    p.set_flat(bve.motion.ease3(bve.motion.flat(p.speed), w.way.scale(t.swim * (1.0 + 0.4 * p.flow)), t.swim_push, DT))
+    if want > 0.1 {
+        p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 7.0 * DT)
+        p.stepped += DT * 1.9
+        if p.stepped > 1.0 {
+            p.stepped = 0.0
+            p.events.push(.Step)
+        }
+    }
+    let wall = p.go(land)
+    let floor = land.terrain.ground(p.at, 0.72, 0.05 + (-p.speed.y * DT).max(0.0))
+    if floor is .Some(g) {
+        if q.deep < t.swim_deep * 0.85 {
+            p.enter(.Run)
+            let _ = p.feel(land, t)
+            return
+        }
+        if p.at.y < g.y {
+            p.at.y = g.y
+            p.speed.y = p.speed.y.max(0.0)
+        }
+    }
+    if w.surf_now {
+        p.at.y += q.deep
+        p.speed.y = 0.0
+        p.board(w, t)
+        return
+    }
+    let is_up = q.deep < t.swim_float + 0.7
+    if is_up { p.since_down = 0.0 }
+    if is_up && p.try_jump(t, t.jump * 0.95, .Jump) {
+        p.events.push(.Splash { power: 0.2 })
+        p.enter(.Air)
+        p.is_short = true
+        return
+    }
+    if p.since_stick == 0.0 && p.post is .Some(_) {
+        p.reach_out(w, land, t, .None)
+        return
+    }
+    // Out over a bank.
+    if is_up && wall is .Some(n) { if w.way.dot(n) < -0.3 && land.terrain.ground(p.at.sub(n.scale(0.8)), 1.7, 0.0) is .Some(_) {
+        p.speed.y = t.swim_climb
+        p.enter(.Air)
+    } }
+}
+
+/// The waves that the panda makes, and the drops.
+fn Adventure.make_waves(mut g: Adventure) {
+    let p = g.panda
+    let drop = bve.motion.Bit { color: bve.render.hex(0xD8F2FF), size: 0.12, left: 0.6, weight: 0.8, is_solid: false }
+    let deep = if p.wet is .Some(q) { q.deep } else { 0.0 }
+    let top = p.at.add(v(0.0, deep, 0.0))
+    let ahead = bve.motion.flat(p.speed).normalize_or_zero()
+    for e in p.events {
+        match e {
+            .Splash { power } => {
+                g.world.land.terrain.splash(top, 0.35 + power * 0.65, 0.7 + power * 1.2)
+                g.bits.spray(8 + (power * 44.0).to_u64(), top, v(0.0, 3.5 + power * 7.0, 0.0), 1.6 + power * 3.0, bve.motion.Bit { size: 0.1 + power * 0.08, ..drop })
+                if power > 0.4 { g.bits.steam(top, (power * 10.0).to_u64(), 2.5, bve.render.hex(0xEAF8FF)) }
+            }
+            .Step => if deep > 0.0 {
+                g.world.land.terrain.splash(top.add(ahead.scale(0.4)), 0.22, 0.5)
+                g.bits.spray(3, top.add(ahead.scale(0.4)), p.speed.scale(0.25).add(v(0.0, 2.4, 0.0)), 1.2, drop)
+            },
+            _ => (),
+        }
+    }
+    let pace = p.pace()
+    if p.is_on_water && pace > 5.0 {
+        // The board cuts through it, and throws it up behind on both sides.
+        let side = v(-ahead.z, 0.0, ahead.x)
+        g.world.land.terrain.splash(p.at.add(ahead.scale(0.9)), 0.10, 0.5)
+        if g.count % 3 == 0 { for s in [-1.0f32, 1.0] { g.bits.spray(1 + (pace * 0.05).to_u64(), p.at.sub(ahead.scale(0.9)).add(side.scale(0.35 * s)), side.scale(s * (1.5 + pace * 0.10)).add(p.speed.scale(0.25)).add(v(0.0, 2.0 + pace * 0.12, 0.0)), 0.9, drop) } }
+    } else if deep > 0.1 && deep < 2.2 && pace > 0.8 {
+        g.world.land.terrain.splash(top.add(ahead.scale(0.35)), (pace * 0.005).min(0.05), 0.5)
+        if pace > 7.0 && g.count % 5 == 0 { g.bits.spray(2, top, p.speed.scale(0.3).add(v(0.0, 3.2, 0.0)), 2.0, drop) }
+    }
+}
+
+/// Mist where water lands after a long way.
+fn draw_mist(mut s: bve.render.Scene, t: bve.terrain.Terrain) {
+    let color = bve.render.hex(0xF0FAFF)
+    let n: u64 = 0
+    for f in t.falls() {
+        n += 1
+        if f.is_open || f.high < 3.0 { continue }
+        let far = f.at.distance(s.camera.eye)
+        // Of wide falls, and of those far away, not every block.
+        if far > 130.0 || n % (if far < 40.0 { 2 } else { 4 }) != 0 || !s.sees(f.at, 3.0) { continue }
+        let seed = (n.to_f32() * 0.618) % 1.0
+        let much = (f.high / 14.0).min(1.0)
+        for k in 0..3u64 {
+            let u = (s.time * 0.45 + seed + k.to_f32() / 3.0) % 1.0
+            let a = seed * 40.0 + k.to_f32() * 2.1 + (s.time * 0.45 + seed + k.to_f32() / 3.0).floor() * 2.4
+            let wide = 0.7 + u * (1.1 + much)
+            s.puff(f.at.add(v(a.cos() * u * 1.4, 0.15 + u * (0.6 + much * 1.6), a.sin() * u * 1.4)), v(wide, wide * 0.65, wide), color, (u * 6.0).min(1.0) * (1.0 - u) * (0.5 + 0.3 * much), 0.0, a)
+        }
+    }
+}
+
+/// What water is to be heard: how loud a fall and how loud a stream, and where they are.
+@derive(Copy) pub struct Heard { pub fall: f32 = 0.0, pub fall_at: math.Vec3 = math.Vec3.ZERO, pub stream: f32 = 0.0, pub stream_at: math.Vec3 = math.Vec3.ZERO }
+fn listen_for_water(t: bve.terrain.Terrain, at: math.Vec3) -> Heard {
+    let h = Heard {}
+    for f in t.falls() {
+        // What falls out of the world is heard where it leaves.
+        let from = if f.is_open { f.at.add(v(0.0, f.high, 0.0)) } else { f.at }
+        let far = from.distance(at)
+        if far > FALL_REACH { continue }
+        let loud = (0.25 + f.high * 0.07).min(1.0)
+        if f.high < 3.0 {
+            if loud * (1.0 - far / FALL_REACH) > h.stream * (1.0 - h.stream_at.distance(at) / FALL_REACH) {
+                h.stream = loud * 1.3
+                h.stream_at = from
+            }
+        } else if loud * (1.0 - far / FALL_REACH) > h.fall * (1.0 - h.fall_at.distance(at) / FALL_REACH) {
+            h.fall = loud
+            h.fall_at = from
+        }
+    }
+    h
+}
+/// From how far away water is heard.
+pub const FALL_REACH: f32 = 42.0

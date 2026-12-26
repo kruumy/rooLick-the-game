@@ -107,7 +107,7 @@ priv fn Adventure.wake_up(mut g: Adventure) {
 fn Adventure.calm(mut g: Adventure) {
     g.emperor.rest(mut g.things)
     g.hill.knead(mut g.world.land, 0.0)
-    g.hill.cover(mut g.world.land.terrain.grid, true)
+    g.hill.cover(mut g.world.land.terrain, true)
 }
 
 /// Lets the hill and whoever lies under it go one step on.
@@ -183,7 +183,7 @@ fn Adventure.serve(mut g: Adventure, stage: u32, mut m: bve.sound.Mixer) {
 /// Out of the ground, with all of its strength.
 fn Adventure.rouse(mut g: Adventure, stage: u32) {
     if g.hill.is_up { g.hill.shed(mut g.bits, g.world.land.terrain.palette) }
-    g.hill.cover(mut g.world.land.terrain.grid, false)
+    g.hill.cover(mut g.world.land.terrain, false)
     g.emperor.begin(g.hill.floor, g.hill.wide, stage)
     g.panda.hearts = HEARTS
     g.hearts_were = HEARTS

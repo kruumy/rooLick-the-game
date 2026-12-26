@@ -69,6 +69,15 @@ namespace rooLickthegame
     pub surf_fade: f32
     pub surf_turn: f32
     pub ollie: f32
+    // Water: how much slower it wades, how deep it has to be to swim, and how deep the feet are then.
+    pub wade: f32
+    pub swim_deep: f32
+    pub swim_float: f32
+    pub swim: f32
+    pub swim_push: f32
+    /// How much of the current takes it along, and how fast it climbs out.
+    pub swim_drift: f32
+    pub swim_climb: f32
     pub rail_least: f32
     // The copter.
     pub copter_time: f32

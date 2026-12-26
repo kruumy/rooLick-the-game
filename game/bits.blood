@@ -4,6 +4,7 @@ namespace rooLickthegame
 /// Dust, sparks and leaves for what the panda does.
 pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     let feet = p.at.add(v(0.0, 0.1, 0.0))
+    let is_dry = p.wet is .None && !p.is_on_water
     let ground = land.terrain.color(p.ground)
     let dust = bve.motion.Bit { color: ground.lerp(bve.render.hex(0xEADFC8), 0.62), size: 0.2, left: 0.5, weight: -0.03, drag: 4.0 }
     let spark = bve.motion.Bit { color: bve.render.hex(0xFFE9A0), size: 0.09, left: 0.4, weight: 0.5, glow: 1.2 }
@@ -12,16 +13,16 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     // What was cut off, where something grows.
     let is_green = ground.y > ground.x * 1.08 && ground.y > ground.z * 1.4
     let blade = bve.motion.Bit { color: ground.lerp(bve.render.hex(0xBFE86A), 0.35), size: 0.1, left: 0.6, weight: 0.5, drag: 1.0, ..dust }
-    if is_green { for e in p.events {
+    if is_green && is_dry { for e in p.events {
         match e {
-            .Step => if p.pace() > 6.0 { b.spray(2, feet, back.add(v(0.0, 3.6, 0.0)), 1.6, blade) },
+            .Step => if is_dry && p.pace() > 6.0 { b.spray(2, feet, back.add(v(0.0, 3.6, 0.0)), 1.6, blade) },
             .Skid | .Plant | .Stride => b.spray(10, feet, p.speed.scale(0.3).add(v(0.0, 4.0, 0.0)), 3.0, blade),
             _ => (),
         }
     } }
     for e in p.events {
         match e {
-            .Step => if p.pace() > 8.0 { b.spray(2, feet, back.add(v(0.0, 1.2, 0.0)), 1.0, dust) },
+            .Step => if is_dry && p.pace() > 8.0 { b.spray(2, feet, back.add(v(0.0, 1.2, 0.0)), 1.0, dust) },
             .Jump | .Ollie => b.spray(8, feet, v(0.0, 0.8, 0.0), 3.0, dust),
             .Skid => b.spray(10, feet, p.speed.scale(0.5).add(v(0.0, 2.0, 0.0)), 2.0, dust),
             .Land { power } => {
@@ -51,7 +52,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
                 b.star(p.middle(), 12, 16.0, bve.render.hex(0xFFE27A))
                 b.spray(10, p.middle(), back, 4.0, sprig)
             }
-            .Splash => b.spray(20, feet, v(0.0, 6.0, 0.0), 4.0, bve.motion.Bit { color: bve.render.hex(0xBFE6FF), ..sprig }),
+            .Splash => (),
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
         }
     }
@@ -59,13 +60,9 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, land: Land, clock: f32) {
     let is_beat = (clock * 60.0).floor() != ((clock - DT) * 60.0).floor()
     if !is_beat { return }
     if p.is_down && p.pace() > 6.0 {
-        if p.is_on_water { b.spray(3, feet, p.speed.scale(0.15).add(v(0.0, 4.5, 0.0)), 2.2, bve.motion.Bit { color: bve.render.hex(0xCFEBFF), size: 0.16, left: 0.5, weight: 0.7, ..dust }) } else if p.mode is .Roll | .Surf {
-            b.spray(2, feet, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 1.6, dust)
-        }
+        if is_dry && p.mode is .Roll | .Surf { b.spray(2, feet, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 1.6, dust) }
     }
     if p.mode is .Rail { b.spray(2, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark) }
-    // Water does not like to be run through.
-    if is_wet(land, p.at, 0.2) && p.pace() > 3.0 { b.spray(3, feet.add(v(0.0, 0.4, 0.0)), p.speed.scale(0.3).add(v(0.0, 4.0, 0.0)), 2.4, bve.motion.Bit { color: bve.render.hex(0xCFEBFF), size: 0.14, left: 0.5, weight: 0.7, ..dust }) }
     // Only great speed shows in the air, and only a little.
     if p.speed.length() > 26.0 && b.dice() > 0.6 {
         let side = v(b.dice(), b.dice(), b.dice()).scale(2.8)

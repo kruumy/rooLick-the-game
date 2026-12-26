@@ -252,6 +252,25 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             pupil = 0.6
             look.y = -0.6
         },
+        .Swim => {
+            // Head out, and all four paws go; on its belly when it goes somewhere, and upright when it does not.
+            let go = (pace / t.swim).min(1.0)
+            a.stride += DT * (4.5 + 7.0 * go)
+            let (s, c) = (a.stride.sin(), a.stride.cos())
+            lean = v(-0.12 - go * 0.85, s * 0.10 * go, s * 0.08)
+            to[HEAD] = v(0.10 + go * 0.75, -s * 0.10 * go, 0.0)
+            to[ARM_L] = v(0.9 + s * (0.5 + go * 0.8), 0.0, -0.7 + c * 0.35)
+            to[LEG_L] = v(-0.1 - go * 0.5 + c * 0.6, 0.0, -0.25)
+            to[LEG_R] = v(-0.1 - go * 0.5 - c * 0.6, 0.0, 0.25)
+            squash = 1.0 + (a.stride * 2.0).sin() * 0.03
+            // The stick floats beside it, and one paw is on it.
+            let hand = mid.add(right.scale(0.55)).add(v(0.0, 0.32, 0.0)).add(ahead.scale(0.25))
+            stick = Stick { a: hand.sub(ahead.scale(1.0)).add(v(0.0, s * 0.05, 0.0)), b: hand.add(ahead.scale(1.05)).sub(v(0.0, s * 0.05, 0.0)) }
+            grips = [0.55, -1.0]
+            limb_pace = 6.0
+            mouth = 0.5 + 0.3 * go
+            eye = 1.15
+        }
         .Surf | .Rail => {
             let is_rail = p.mode is .Rail
             // Sideways on the stick, as on a board, with the knees bent and the face where it goes.

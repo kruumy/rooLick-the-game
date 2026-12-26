@@ -9,6 +9,7 @@
 /// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed.
 /// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles.
+/// - In deep water it swims: see `swim.blood`.
 /// - Jumping again in the air spins the stick, to float.
 ///
 /// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
@@ -18,11 +19,11 @@ namespace rooLickthegame
 pub const STEPS: u32 = 120
 pub const DT: f32 = 1.0 / STEPS.to_f32()
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound, Swim }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash, Lost, Poise, Pound { power: f32 }, Rebound,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Rebound,
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -68,6 +69,9 @@ pub struct Panda {
     pub ground: u16 = 0
     pub is_down: bool = false
     pub is_on_water: bool = false
+    /// The water that its feet are in, and where that takes it.
+    pub wet: Option<bve.terrain.Pool> = .None
+    pub current: math.Vec3 = math.Vec3.ZERO
     pub flow: f32 = 0.0
     /// How many moves in a row.
     pub chain: u32 = 0
@@ -132,7 +136,7 @@ pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, saf
 pub fn Panda.pace(p: Panda) -> f32 { bve.motion.flat_length(p.speed) }
 pub fn Panda.middle(p: Panda) -> math.Vec3 { p.at.add(math.Vec3.new(0.0, 0.8, 0.0)) }
 
-priv fn Panda.enter(mut p: Panda, m: Mode) {
+fn Panda.enter(mut p: Panda, m: Mode) {
     if !(p.mode is .Run | .Roll | .Rail) && m is .Air { p.is_short = false }
     p.end_pounce()
     p.mode = m
@@ -156,7 +160,7 @@ pub fn Panda.refresh(mut p: Panda, t: Tuning) {
     p.has_popped = false
 }
 
-priv fn Panda.set_flat(mut p: Panda, v: math.Vec3) {
+fn Panda.set_flat(mut p: Panda, v: math.Vec3) {
     p.speed.x = v.x
     p.speed.z = v.z
 }
@@ -171,8 +175,9 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_pound += DT
     p.rail_wait -= DT
     p.spared = (p.spared - DT).max(0.0)
+    p.get_wet(land, t)
     p.look_for_prey(w, land, t)
-    p.post = if p.pounce is .None && (p.mode is .Air | .Pound || p.mode is .Surf && !p.is_down) { p.find_post(w, land, t) } else { .None }
+    p.post = if p.pounce is .None && (p.mode is .Air | .Pound | .Swim || p.mode is .Surf && !p.is_down) { p.find_post(w, land, t) } else { .None }
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
     match p.mode {
         .Run => p.run(w, land, t),
@@ -184,7 +189,9 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Surf => p.surf(w, land, t),
         .Rail => p.grind(w, land, t),
         .Pound => p.pound(w, land, t),
+        .Swim => p.swim(w, land, t),
     }
+    p.drift(land, t)
     // Flow fades slowly in a chain, and fast on slow feet.
     let is_slow = p.mode is .Run && p.pace() < t.run * 0.8
     p.idle += DT
@@ -195,29 +202,14 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 }
 
 /// Finds the ground, and stays on it. While it goes along the ground it follows it down, but not over an edge.
-priv fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
+fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     let was_down = p.is_down
     let pace = p.pace()
     let down = if was_down { 0.22 + pace * DT * 1.3 } else { 0.05 + (-p.speed.y * DT).max(0.0) }
-    let found = land.terrain.ground(p.at, 0.72, down)
     p.is_on_water = false
-    if found is .None && (p.mode is .Surf || p.mode is .Air) && p.speed.y <= 0.0 {
-        // The board floats, as long as it is fast.
-        let y = p.at.y.floor()
-        let is_water = is_wet(land, p.at, -0.1) || is_wet(land, p.at, 0.4)
-        if is_water && p.mode is .Surf && pace > 5.0 {
-            let top = if is_wet(land, p.at, 0.4) { y + 1.0 } else { (p.at.y - 0.1).floor() + 1.0 }
-            p.at.y = bve.motion.ease(p.at.y, top, 30.0, DT)
-            p.speed.y = 0.0
-            p.normal = math.Vec3.Y
-            p.slope = math.Vec2.ZERO
-            p.is_down = true
-            p.is_on_water = true
-            p.since_down = 0.0
-            p.lift = 0.0
-            return true
-        }
-    }
+    // The board floats, as long as it is fast.
+    if p.mode is .Surf && p.float(land) { return true }
+    let found = land.terrain.ground(p.at, 0.72, down)
     let .Some(g) = found else {
         p.is_down = false
         return false
@@ -241,13 +233,9 @@ priv fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     p.refresh(t)
     true
 }
-fn is_wet(land: Land, at: math.Vec3, up: f32) -> bool {
-    let v = land.terrain.at(at.x.floor().to_i32(), (at.y + up).floor().to_i32(), at.z.floor().to_i32())
-    v != bve.voxel.AIR && !land.terrain.palette.is_solid(v)
-}
 
 /// Moves by its speed, and slides along walls. Answers the way out of the wall it met.
-priv fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
+fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
     let touch = land.terrain.move_body(BODY, mut p.at, p.speed.scale(DT))
     if touch.is_ceiling { p.speed.y = p.speed.y.min(0.0) }
     let .Some(n) = touch.wall else { return .None }
@@ -263,13 +251,13 @@ priv fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
     .Some(n)
 }
 
-priv fn Panda.leave_ground(mut p: Panda) {
+fn Panda.leave_ground(mut p: Panda) {
     p.is_down = false
     p.lift = 0.0
 }
 
 /// A jump, if one is wanted and there is something to jump from.
-priv fn Panda.try_jump(mut p: Panda, t: Tuning, up: f32, e: Event) -> bool {
+fn Panda.try_jump(mut p: Panda, t: Tuning, up: f32, e: Event) -> bool {
     if p.since_jump > t.buffer || p.since_down > t.coyote { return false }
     p.since_jump = 9.0
     p.since_down = 9.0
@@ -299,7 +287,7 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
 }
 
 priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
-    let most = t.run + t.run_flow * p.flow
+    let most = (t.run + t.run_flow * p.flow) * if p.wet is .Some(q) { 1.0 - t.wade * q.deep.min(1.0) } else { 1.0 }
     let v = bve.motion.flat(p.speed)
     let pace = p.pace()
     let want = w.way.length()
@@ -339,7 +327,7 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.events.push(.Step)
     }
     p.safe_time += DT
-    if p.safe_time > 0.4 && p.slope.length() < 0.5 {
+    if p.safe_time > 0.4 && p.wet is .None && p.slope.length() < 0.5 {
         p.safe = p.at
         p.safe_time = 0.0
     }
@@ -369,7 +357,7 @@ priv fn Panda.tuck(mut p: Panda, t: Tuning) {
     p.enter(.Roll)
 }
 
-priv fn Panda.board(mut p: Panda, w: Wish, t: Tuning) {
+fn Panda.board(mut p: Panda, w: Wish, t: Tuning) {
     let pace = p.pace()
     let way = if pace > 2.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }
     p.set_flat(way.scale(pace.max(t.surf_start)))
@@ -597,7 +585,7 @@ pub fn Panda.hooked(p: Panda) -> Option<(Prey, f32)> {
 }
 
 /// The stick in the air: it takes a post, or else a wall, or else it only whirls.
-priv fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
+fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
     let (from, ahead) = (p.middle(), p.ahead(w))
     if p.find_post(w, land, t) is .Some(q) {
         let far = bve.motion.flat_length(p.at.sub(q.at))

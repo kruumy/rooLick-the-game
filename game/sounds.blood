@@ -11,6 +11,8 @@ pub struct Sounds {
     levels: [f32; 5] = [0.0; 5]
     /// The next leaf sounds higher, if it comes soon.
     note: u64 = 0, note_left: f32 = 0.0, count: u64 = 0
+    /// A fall and a stream, wherever they are nearest.
+    waters: Vec<bve.sound.Voice> = []
     // Music.
     beat: u64 = 0, beat_left: f32 = 1.0, tune_at: i32 = 4, heat: f32 = 0.0
 }
@@ -43,6 +45,9 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.keep(mut m, "boom", bve.sound.make(0.9, |t: f32, n: f32| -> f32 { (TAU * (62.0 * t + 5.0 * (1.0 - bve.sound.fade(t, 18.0)))).sin() * bve.sound.fade(t, 4.6) * 0.95 + n * bve.sound.fade(t, 70.0) * 0.4 }))
     s.keep(mut m, "cloud", bve.sound.make(0.4, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 160.0, 420.0, 0.4) * (t / 0.4 * 3.1415927).sin() * 0.45 + n * bve.sound.fade(t, 14.0) * 0.08 }))
     s.keep(mut m, "splash", bve.sound.thin(bve.sound.make(0.5, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 8.0) * 0.6 }), 0.12))
+    // A small one, with a drop that rings, and the hollow sound of a big one.
+    s.keep(mut m, "plash", bve.sound.make(0.22, |t: f32, n: f32| -> f32 { n * bve.sound.fade(t, 26.0) * 0.35 + bve.sound.slide(t, 520.0, 1150.0, 0.16) * bve.sound.fade(t, 24.0) * 0.28 }))
+    s.keep(mut m, "plunge", bve.sound.dull(bve.sound.make(0.8, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 190.0, 62.0, 0.35) * bve.sound.fade(t, 7.0) * 0.8 + n * bve.sound.fade(t, 5.0) * 0.5 }), 0.25))
     s.keep(mut m, "lost", bve.sound.make(0.7, |t: f32, _n: f32| -> f32 { (TAU * (900.0 * t - 480.0 * t * t) + 2.0 * (TAU * 9.0 * t).sin()).sin() * bve.sound.fade(t, 2.5) * 0.35 }))
     s.keep(mut m, "gate", bve.sound.make(0.6, |t: f32, _n: f32| -> f32 { bve.sound.bell(t, 987.77, 8.0) * 0.5 + if t > 0.07 { bve.sound.bell(t - 0.07, 1318.5, 7.0) * 0.6 } else { 0.0 } }))
     s.keep(mut m, "shard", bve.sound.song([523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0], 0.095, 2.0))
@@ -82,6 +87,19 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
         bve.sound.looped(bve.sound.dull(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { ((bve.sound.sine(t, 110.0) + bve.sound.sine(t, 166.0) * 0.7 + bve.sound.sine(t, 221.0) * 0.4) * 1.5).clamp(-0.7, 0.7) * (0.55 + 0.45 * bve.sound.sine(t, 14.0)) + n * 0.18 }), 0.3)),
     ]
     for x in loops { s.loops.push(m.play(m.add(x.clone()), bve.sound.How { gain: 0.0, is_loop: true })) }
+    let waters = [
+        bve.sound.looped(bve.sound.dull(bve.sound.make(2.6, |t: f32, n: f32| -> f32 { n * (0.85 + 0.15 * bve.sound.sine(t, 5.0)) }), 0.22)),
+        // Bubbles of all sizes, one after the other.
+        bve.sound.looped(bve.sound.make(3.0, |t: f32, n: f32| -> f32 {
+            let sum = n * 0.05
+            for (every, hz, off) in [(0.11f32, 640.0f32, 0.0f32), (0.17, 880.0, 0.05), (0.23, 520.0, 0.11), (0.31, 1180.0, 0.02)] {
+                let u = (t + off) % every
+                sum += bve.sound.sine(u, hz * (1.0 + u * 5.0 + 0.25 * ((t + off) / every).floor().sin())) * bve.sound.fade(u, 32.0) * 0.16
+            }
+            sum
+        })),
+    ]
+    for x in waters { s.waters.push(m.play(m.add(x.clone()), bve.sound.How { gain: 0.0, is_loop: true })) }
 }
 
 pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { s.start(mut m, name, bve.sound.How { gain, rate }) }
@@ -92,12 +110,23 @@ priv fn Sounds.strike(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32, r
 priv fn Sounds.start(s: Sounds, mut m: bve.sound.Mixer, name: str, how: bve.sound.How) { if s.one.lookup_str(name) is .Some(x) { let _ = m.play(x, how) } }
 
 /// Quiets what goes on all the time, until the panda is followed again.
-fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) { for x in s.loops { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
+fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
+    for x in s.loops { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
+    for x in s.waters { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
+}
 
 /// Steps of the scale that all of the music and all of the leaves are on.
 priv fn pitch(n: i32) -> f32 {
     let steps: [f32; 5] = [0.0, 2.0, 4.0, 7.0, 9.0]
     bve.sound.half_tones((down(n, 5) * 12).to_f32() + steps[(n - down(n, 5) * 5).to_u64()])
+}
+
+/// The water around a place.
+pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
+    if s.count % 12 != 0 { return }
+    let h = listen_for_water(t, at)
+    m.change(s.waters[0], bve.sound.How { gain: h.fall * 0.75, is_loop: true, at: .Some(h.fall_at), reach: FALL_REACH })
+    m.change(s.waters[1], bve.sound.How { gain: h.stream * 0.5, is_loop: true, at: .Some(h.stream_at), reach: FALL_REACH * 0.7 })
 }
 
 /// What the panda does, as it sounds. `wound` is how far it has wound a chopstick out, or less than 0.
@@ -106,7 +135,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
     let odd = 0.94 + (s.count % 7).to_f32() * 0.02
     for e in p.events {
         match e {
-            .Step => { let _ = m.play(s.step[s.count % 3], bve.sound.How { gain: 0.16 + (p.pace() * 0.008).min(0.14), rate: odd }) },
+            .Step => if p.wet is .Some(_) { s.play(mut m, "plash", 0.35, odd) } else { let _ = m.play(s.step[s.count % 3], bve.sound.How { gain: 0.16 + (p.pace() * 0.008).min(0.14), rate: odd }) },
             .Jump => s.play(mut m, "jump", 0.4, odd),
             .Ollie => s.play(mut m, "jump", 0.4, 1.25),
             .Skid => s.play(mut m, "skid", 0.4),
@@ -129,7 +158,10 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
                 s.play(mut m, "whoosh", 0.8, 1.35)
             }
             .Board | .Rail => s.play(mut m, "board", 0.6, odd),
-            .Splash => s.play(mut m, "splash", 0.6),
+            .Splash { power } => {
+                s.play(mut m, "splash", 0.35 + power * 0.5, 1.25 - power * 0.45)
+                if power > 0.35 { s.play(mut m, "plunge", power * 0.8, odd) }
+            }
             .Lost => s.play(mut m, "lost", 0.6),
             .Poise => s.play(mut m, "whoosh", 0.45, 1.7),
             .Pound { power } => {

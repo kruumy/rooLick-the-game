@@ -8,5 +8,6 @@
   "pounce": 30, "pounce_turn": 22, "pounce_reach": 15,
   "pound": 36, "pound_wait": 0.17, "pound_full": 14, "pound_time": 0.25, "pound_jump": 18.5,
   "surf_start": 13, "surf_slope": 26, "surf_fade": 0.35, "surf_turn": 3.4, "ollie": 14.5, "rail_least": 14,
+  "wade": 0.3, "swim_deep": 1.05, "swim_float": 0.95, "swim": 6.2, "swim_push": 4.5, "swim_drift": 0.8, "swim_climb": 10.5,
   "copter_time": 1.15, "copter_fall": 2.4, "copter_pop": 5.5, "most": 38
 }

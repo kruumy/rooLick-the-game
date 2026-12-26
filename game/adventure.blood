@@ -382,8 +382,10 @@ impl bve.app.Game for Adventure {
         if g.panda.chain > g.chain_was { g.chain_beat = 0.5 }
         g.chain_was = g.panda.chain
         stir_up(mut g.bits, g.panda, g.world.land, g.clock)
+        g.make_waves()
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         g.sounds.follow(mut m, g.panda, g.emperor.winding(g.panda))
+        g.sounds.waters(mut m, g.world.land.terrain, g.panda.middle())
         g.race(again, mut m)
         for i in 0..g.things.hints.len() {
             if g.things.at(g.things.hints.entity_at(i)).distance(g.panda.at) < 6.0 {
@@ -464,6 +466,7 @@ impl bve.app.Game for Adventure {
         for q in g.quakes { q.draw(mut s, g.world.land.terrain) }
         for q in g.things.slams { q.draw(mut s, g.world.land.terrain) }
         g.bits.draw(mut s, g.world.land.terrain, if g.menu.is_open() { 1.0 } else { between })
+        draw_mist(mut s, g.world.land.terrain)
         g.lay_table(mut s, part)
         for i in 0..g.things.vents.len() {
             // Steam that shows where it goes up.

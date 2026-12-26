@@ -39,6 +39,41 @@ test "the far world is the same each time, and leaves home alone" {
     assert n > 100 && isle(9, 2, .Grown) is .Some(_)
 }
 
+priv fn wet_count(t: bve.terrain.Terrain) -> u64 {
+    let n: u64 = 0
+    t.grid.each() { _, voxel => if t.palette.is_liquid(voxel) { n += 1 } }
+    n
+}
+test "the brooks of the far world stay as they are made" {
+    let around = bve.terrain.Reach { chunks: 2, lowest: -3, highest: 2, home: 0.0 }
+    let n: u64 = 0
+    for z in -6i32..7 {
+        for x in -6i32..7 {
+            let .Some(e) = isle(x, z, .Grown) else { continue }
+            let .Some(b) = e.brook() else { continue }
+            n += 1
+            if n > 2 { continue }
+            let t = bve.terrain.Terrain.new(around)
+            for (name, kind) in [("stone", bve.voxel.Kind.Solid), ("sand", .Solid), ("water", .Water)] { let _ = t.palette.define(name, bve.voxel.Material { color: 0x808080, kind }) }
+            let s = Stuff.of(t.palette)
+            for cy in -3i32..3 { for cz in down(e.z - 40, 32)..down(e.z + 40, 32) + 1 { for cx in down(e.x - 40, 32)..down(e.x + 40, 32) + 1 {
+                let at = bve.voxel.ChunkAt { x: cx, y: cy, z: cz }
+                t.fetch(.Filled(at, far_chunk(at, t, s)))
+            } } }
+            let end: [i32; 2] = [e.x + b.end * b.way[0], e.z + b.end * b.way[1]]
+            // As if someone had touched it.
+            t.set(end[0], b.level + 1, end[1], 1)
+            t.set(end[0], b.level + 1, end[1], 0)
+            let before = wet_count(t)
+            for _ in 0..60 { t.flow(0.1) }
+            let near = t.falls().to_vec().filter { f => (f.at.x.floor().to_i32() - end[0]).abs() + (f.at.z.floor().to_i32() - end[1]).abs() <= 1 }
+            assert before > 300 && wet_count(t) == before && near.len() == 3
+            assert t.at(end[0], -96, end[1]) == s.water
+        }
+    }
+    assert n > 8
+}
+
 test "what was saved before there were settings is still read" {
     let g = Adventure.new()
     assert g.load(r#"{"shards":[],"races":[],"bests":[],"ghosts":[],"chain":3,"farthest":0,"leaves":7}"#) == ""
@@ -543,5 +578,35 @@ test "each spring roll of the home islands has room for a whirl, and nothing els
         }
         for (at, what) in crowded { dbg("${at.x} ${at.y} ${at.z}: ${what.x} ${what.y} ${what.z}") }
         assert n > 8 && crowded.is_empty()
+    }
+}
+
+/// Water between two banks, three deep, that falls out of the world where x is 9.
+priv const DITCH: str = "
+color grass 00FF00
+color sand FFEEAA
+color water 3E9FDB water
+box -8 -6 -8 17 7 17 grass
+stream -4 0  12 0  3 3 water sand
+mark start 0 1 6"
+
+test "the panda swims where it cannot stand, is carried along, and climbs out" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let g = Adventure.new()
+        assert g.take("data/island.sculpt", std.bytes.of_str(DITCH)) == ""
+        g.panda = Panda.new(v(0.5, 3.0, 0.5), 0.0)
+        for _ in 0..240 { g.panda.step(Wish { way: math.Vec3.ZERO }, g.world.land, t) }
+        assert g.panda.mode == .Swim && g.panda.at.x > 1.5
+        let .Some(q) = g.panda.wet else { assert false }
+        assert (q.deep - t.swim_float).abs() < 0.2
+        // Up the bank.
+        g.panda.at.x = 0.5
+        for _ in 0..300 { if g.panda.at.z < 5.0 { g.panda.step(Wish { way: v(0.0, 0.0, 1.0) }, g.world.land, t) } }
+        assert g.panda.wet is .None && g.panda.at.y > 0.9 && g.panda.at.z > 3.0
+        // Whoever only drifts goes down with it.
+        g.panda = Panda.new(v(0.5, 1.0, 0.5), 0.0)
+        for _ in 0..1200 { if g.panda.at.y > -8.0 { g.panda.step(Wish { way: math.Vec3.ZERO }, g.world.land, t) } }
+        assert g.panda.at.y <= -8.0 && g.panda.at.x > 8.0
     }
 }

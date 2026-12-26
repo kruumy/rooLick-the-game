@@ -203,17 +203,17 @@ carve ball 26 9 32  14 10 13
 trail 14 32  38 32  2.4 sand|tile|sand
 trail 26 21  26 43  2.4 sand|tile|sand
 
-// The spring, and the stream from it: it winds through the meadow and falls over the edge.
-box -47 9 -44  8 1 8 water
-box -49 10 -46  2 2 3 rock|pale
+// The spring, and the stream from it: it comes down the hill into a pond, winds through the meadow, and falls over the edge.
+stream -43 -41  -43 -41  4.5 2 water sand|rock
+stream -43 -38  -28 -20  2.6 1 water rock|slate|sand
+stream -24 -14  -24 -14  8 5 water sand|sand|rock
+stream -20 -12  -10 -10  3.4 2 water sand|dirt|sand
+stream -10 -10  2 4  3.4 2 water sand|sand|rock
+stream 2 4  -6 24  3.6 2 water sand
+stream -6 24  -24 40  3.6 2 water sand|dirt|sand
+stream -24 40  -30 68  4 2 water sand|rock
+box -47 10 -46  2 2 3 rock|pale
 box -40 10 -45  2 1 3 rock
-trail -43 -38  -28 -18  3 water
-trail -28 -18  -10 -10  3 water
-trail -10 -10  2 4  3.4 water
-trail 2 4  -6 24  3.6 water
-trail -6 24  -24 40  3.6 water
-trail -24 40  -30 68  4 water
-box -34 -44 60  8 45 2 water
 
 // Paths of old tiles.
 trail 0 68  4 44  2.8 tile|tile|worn
@@ -223,10 +223,14 @@ trail 12 -26  -3 -68  2.6 tile|tile|worn
 trail 10 10  78 8  2.4 tile|worn|grass
 trail 4 44  -48 10  2 sand|grass|sand
 trail -48 10  -80 12  2 sand|sand|grass
-// A bridge of stone over the stream.
-box -8 1 11  13 1 5 stone|worn
-box -8 2 11  13 1 1 worn
-box -8 2 15  13 1 1 worn
+// A bridge of stone over the stream, high enough to float through below.
+box -9 1 11  2 1 5 stone|worn
+box -8 2 11  1 1 5 stone|worn
+box 4 1 11  2 1 5 stone|worn
+box 4 2 11  1 1 5 stone|worn
+box -7 3 11  11 1 5 stone|worn
+box -7 4 11  11 1 1 worn
+box -7 4 15  11 1 1 worn
 
 stamp torii 0 1 60
 stamp lantern -7 1 54
@@ -289,6 +293,9 @@ mark start 0.5 0 132
 
 island 150 4 14 37 33 30 lush|grass dirt|loam rock|slate|pale
 hill 156 5 8 19 17 5 lush|grass dirt rock
+stream 150 0  150 0  3.4 2 water sand|rock
+stream 148 -1  141 -8  2.2 1 water sand|rock|dirt
+stream 141 -8  126 -17  2.2 1 water sand|rock|dirt
 stamp stalk 124 5 9
 stamp stalk 132 5 18
 stamp stalk 140 5 8
@@ -314,6 +321,9 @@ stamp lantern 128 5 7
 // ---- The ziggurat ----
 
 island 122 14 -128 38 34 38 grass|bright|lush dirt|loam rock|slate|pale
+stream 128.5 -107  128.5 -107  3.4 2 water sand|rock
+stream 129 -104  131 -98  2.4 1 water sand|rock
+stream 131 -98  131 -88  2.4 1 water sand|rock
 box 102 15 -148 40 3 38 stone|worn|worn
 box 106 18 -144 32 3 30 worn|stone|moss
 box 110 21 -140 24 3 22 stone|worn
@@ -326,6 +336,17 @@ stamp column 124 28 -128
 box 115 38 -135 14 1 12 stone|worn
 box 117 39 -133 10 1 8 worn
 box 120 40 -131 4 2 4 gold
+// Water from under its roof, down the front from one tier to the next, between low walls.
+box 126 27 -126 1 1 4 stone|worn
+box 127 27 -126 3 1 1 stone|worn
+box 130 24 -126 1 4 4 stone|worn
+box 127 27 -125 3 1 3 water
+box 126 24 -122 1 1 4 stone|moss
+box 130 24 -122 1 1 4 stone|moss
+box 126 21 -118 1 1 4 stone|moss
+box 130 21 -118 1 1 4 stone|moss
+box 126 18 -114 1 1 4 stone|moss
+box 130 18 -114 1 1 4 stone|moss
 // Steps up the front, for feet, and a smooth way beside them, for bellies.
 define flight
 box 0 0 0  6 1 12 tile|worn
@@ -347,7 +368,7 @@ stamp flight 119 15 -122
 box 117 15 -122 2 2 12 stone
 box 125 15 -122 2 2 12 stone
 stamp lantern 116 15 -108
-stamp lantern 127 15 -108
+stamp lantern 135 15 -108
 stamp arch 96 15 -120 1
 stamp column 148 15 -120
 stamp broken 148 15 -134
@@ -356,8 +377,6 @@ stamp oak 92 15 -140
 stamp tree 144 15 -108
 stamp tree 104 15 -102
 stamp tree 152 15 -128
-box 130 -20 -98 5 35 2 water
-trail 138 -112 132 -97 2.6 water
 strew bush 14 122 -128 36 36 32 grass|lush|bright
 
 // ---- The canyon: two walls, close enough to spring from one to the other ----
@@ -398,6 +417,9 @@ stamp cherry 19 67 -196
 // ---- The temple of columns ----
 
 island -138 30 -118 34 28 36 grass|lush|bright dirt|loam rock|slate|pale
+stream -113 -130  -113 -130  3.4 2 water sand|rock
+stream -113 -130  -108 -118  2.4 1 water sand|rock
+stream -108 -118  -98 -110  2.4 1 water sand|rock
 box -156 31 -134 36 1 28 worn|stone
 box -154 32 -132 32 1 24 stone|worn|tile
 box -152 33 -130 28 1 20 tile|worn
