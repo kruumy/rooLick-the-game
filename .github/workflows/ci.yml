@@ -42,6 +42,8 @@ jobs:
           submodules: recursive
       - name: Install Blood
         run: sh engine/vendor/bgpu/tools/install-blood.sh "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      # `math` and `noise` come from the repository of Blood.
+      - run: blood pkg fetch
       - run: blood check
       - run: blood test game
       - run: blood build rooLickthegame.main -o rooLickthegame${{ matrix.exe }}
