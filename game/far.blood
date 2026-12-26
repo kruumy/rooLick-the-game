@@ -60,9 +60,17 @@ pub fn isle(cx: i32, cz: i32, shape: Shape) -> Option<Isle> {
     .Some(out)
 }
 
+/// The edge of an island is ragged, but never so many times as far from its middle as `radius` says.
+priv const EDGE: f32 = 1.17
+/// How far a layer of it slips at most. Those that the world still remembers well stay in place.
+priv fn Isle.slack(e: Isle) -> f32 { if e.wrong < 0.08 { 0.0 } else { 1.0 + e.wrong * 7.5 } }
+/// How far from its middle anything of it can be. A brook falls one voxel beside its edge.
+priv fn Isle.reach(e: Isle) -> i32 { (e.radius * EDGE).ceil().to_i32() + 1 + e.slack().to_i32() }
 /// The highest and the lowest voxel of an island that grew, or of a cloud.
 pub fn Isle.column(e: Isle, x: i32, z: i32) -> Option<(i32, i32)> {
     let (dx, dz) = ((x - e.x).to_f32(), (z - e.z).to_f32())
+    // Most places are nowhere near, and noise takes its time.
+    if dx * dx + dz * dz > e.radius * e.radius * EDGE * EDGE { return .None }
     let edge = e.radius * (0.86 + 0.3 * FAR.perlin2(x.to_f32() * 0.055, z.to_f32() * 0.055 + e.hash.to_f32() * 0.0000001).value)
     let u = (dx * dx + dz * dz).sqrt() / edge
     if u >= 1.0 { return .None }
@@ -140,12 +148,12 @@ priv fn bve.voxel.Palette.named(p: bve.voxel.Palette, name: str) -> u16 { p.find
 
 /// How far a layer of the world has slipped to the side.
 priv fn slip(e: Isle, y: i32) -> (i32, i32) {
-    if e.wrong < 0.08 { return (0, 0) }
+    let most = e.slack()
+    if most == 0.0 { return (0, 0) }
     let slab = (y + 512) / (3 + (e.hash % 5).to_i32())
     let h = FAR.hash(slab, e.x, e.z, 9)
     if part(h, 1) > e.wrong * 1.1 { return (0, 0) }
-    let most = 2.0 + e.wrong * 15.0
-    (((part(h, 2) - 0.5) * most).to_i32(), ((part(h, 3) - 0.5) * most).to_i32())
+    (((part(h, 2) - 0.5) * 2.0 * most).to_i32(), ((part(h, 3) - 0.5) * 2.0 * most).to_i32())
 }
 
 /// Holes in the world, and voxels that never got their color.
@@ -157,86 +165,93 @@ priv fn spoil(v: u16, x: i32, y: i32, z: i32, wrong: f32, s: Stuff) -> u16 {
 
 priv fn any(of: [u16], x: i32, y: i32, z: i32) -> u16 { of[FAR.hash(x, y, z, 0).to_u64() % of.len()] }
 
-/// Makes a chunk of the far world. `home` is what it remembers.
-pub fn far_chunk(at: bve.voxel.ChunkAt, home: bve.terrain.Terrain, s: Stuff) -> bve.voxel.Chunk {
-    let c = bve.voxel.Chunk.empty()
-    let (x0, y0, z0) = (at.x * 32, at.y * 32, at.z * 32)
-    let (cx, cz) = (down(x0 + 16, PITCH), down(z0 + 16, PITCH))
+/// Fills a column of the far world. `home` is what it remembers.
+pub fn fill_far(mut c: bve.voxel.Column, home: bve.terrain.Terrain, s: Stuff) {
+    let (mx, mz) = (c.from[0] + 17, c.from[2] + 17)
+    let (cx, cz) = (down(mx, PITCH), down(mz, PITCH))
     for shape in [Shape.Grown, Shape.Cloud] {
         for iz in cz - 1..cz + 3 {
             for ix in cx - 1..cx + 3 {
                 let .Some(e) = isle(ix, iz, shape) else { continue }
-                // It may slip a little out of its own room.
-                let r = e.radius.to_i32() + 9
-                if e.x + r < x0 || e.x - r > x0 + 31 || e.z + r < z0 || e.z - r > z0 + 31 { continue }
-                if e.shape is .Copied { c.remember(e, home, x0, y0, z0, s) } else { c.grow(e, x0, y0, z0, s) }
+                let r = e.reach()
+                if e.x + r < c.from[0] || e.x - r >= c.end[0] || e.z + r < c.from[2] || e.z - r >= c.end[2] { continue }
+                if e.shape is .Copied { c.remember(e, home, s) } else { c.grow(e, s) }
             }
         }
     }
-    let (mx, mz) = ((x0 + 16).to_f32(), (z0 + 16).to_f32())
-    if (mx * mx + mz * mz).sqrt() > HOME + 1300.0 { c.wall(x0, y0, z0, s) }
-    c.recount()
-    c
+    let (fx, fz) = (mx.to_f32(), mz.to_f32())
+    if (fx * fx + fz * fz).sqrt() > HOME + 1300.0 { c.wall(s) }
 }
 
-priv fn bve.voxel.Chunk.grow(mut c: bve.voxel.Chunk, e: Isle, x0: i32, y0: i32, z0: i32, s: Stuff) {
-    let y = y0
-    while y < y0 + 32 {
+priv fn bve.voxel.Column.grow(mut c: bve.voxel.Column, e: Isle, s: Stuff) {
+    // How it goes up and down below all of the column, and below what can slip into it.
+    let r = e.reach()
+    let slips = e.slack().to_i32()
+    let (x0, x1) = (std.num.max(c.from[0] - slips, e.x - r), std.num.min(c.end[0] + slips, e.x + r + 1))
+    let (z0, z1) = (std.num.max(c.from[2] - slips, e.z - r), std.num.min(c.end[2] + slips, e.z + r + 1))
+    if x0 >= x1 || z0 >= z1 { return }
+    let ups: Vec<(i32, i32)> = Vec.with_capacity(((x1 - x0) * (z1 - z0)).to_u64())
+    let (low, high) = (c.end[1], c.from[1])
+    for z in z0..z1 { for x in x0..x1 {
+        let (top, foot) = e.column(x, z) ?? (0, 1)
+        ups.push((top, foot))
+        if foot > top { continue }
+        low = std.num.min(low, foot)
+        high = std.num.max(high, top + 1)
+    } }
+    let (y, end_y) = (std.num.max(low, c.from[1]), std.num.min(high, c.end[1]))
+    while y < end_y {
         // Its top stays in place, so that whatever stands there does.
         let (dx, dz) = if y >= e.y - 3 { (0i32, 0i32) } else { slip(e, y) }
         let end = y + 1
-        while end < y0 + 32 && end != e.y - 3 && (end >= e.y - 3 || slip(e, end) == (dx, dz)) { end += 1 }
-        for z in z0..z0 + 32 {
-            for x in x0..x0 + 32 {
-                let .Some((top, low)) = e.column(x + dx, z + dz) else { continue }
-                for k in std.num.max(y, low)..std.num.min(end, top + 1) {
+        while end < end_y && end != e.y - 3 && (end >= e.y - 3 || slip(e, end) == (dx, dz)) { end += 1 }
+        for z in std.num.max(c.from[2], z0 - dz)..std.num.min(c.end[2], z1 - dz) {
+            for x in std.num.max(c.from[0], x0 - dx)..std.num.min(c.end[0], x1 - dx) {
+                let (top, foot) = ups[((z + dz - z0) * (x1 - x0) + x + dx - x0).to_u64()]
+                for k in std.num.max(y, foot)..std.num.min(end, top + 1) {
                     let v = if e.shape is .Cloud { any(s.cloud, x, k, z) } else if k == top { any(s.grass, x, k, z) } else if k > top - 3 { any(s.dirt, x, k, z) } else { any(s.rock, x, k, z) }
-                    c.cells[bve.voxel.cell_index(x, k, z)] = if k > top - 2 { v } else { spoil(v, x, k, z, e.wrong, s) }
+                    c.set(x, k, z, if k > top - 2 { v } else { spoil(v, x, k, z, e.wrong, s) })
                 }
             }
         }
         y = end
     }
-    if e.brook() is .Some(b) { c.wash(e, b, x0, y0, z0, s) }
+    if e.brook() is .Some(b) { c.wash(e, b, s) }
     for (p, high) in e.stalks() {
-        for k in p[1]..p[1] + high { c.dot(x0, y0, z0, p[0], k, p[2], if (k - p[1]) % 5 == 4 { s.node } else { s.bamboo }) }
-        for (dx, dy, dz) in [(1i32, -1i32, 0i32), (2, -1, 0), (-1, -2, 0), (0, -3, 1), (0, 0, -1), (0, -1, -2)] { c.dot(x0, y0, z0, p[0] + dx, p[1] + high + dy, p[2] + dz, s.leaf[1]) }
+        for k in p[1]..p[1] + high { c.dot(p[0], k, p[2], if (k - p[1]) % 5 == 4 { s.node } else { s.bamboo }) }
+        for (dx, dy, dz) in [(1i32, -1i32, 0i32), (2, -1, 0), (-1, -2, 0), (0, -3, 1), (0, 0, -1), (0, -1, -2)] { c.dot(p[0] + dx, p[1] + high + dy, p[2] + dz, s.leaf[1]) }
     }
 }
 /// Digs a brook, and fills it as it is once it has settled.
-priv fn bve.voxel.Chunk.wash(mut c: bve.voxel.Chunk, e: Isle, b: Brook, x0: i32, y0: i32, z0: i32, s: Stuff) {
-    for z in z0..z0 + 32 {
-        for x in x0..x0 + 32 {
+priv fn bve.voxel.Column.wash(mut c: bve.voxel.Column, e: Isle, b: Brook, s: Stuff) {
+    for z in c.from[2]..c.end[2] {
+        for x in c.from[0]..c.end[0] {
             let (along, beside) = b.across(e, x, z)
             if !b.holds(along, beside) { continue }
             let deep: i32 = if b.is_pond(along, beside) { 2 } else { 1 }
-            for y in y0..y0 + 32 {
-                let i = bve.voxel.cell_index(x, y, z)
-                if y > b.level || along > b.end { c.pour(i, bve.voxel.AIR, bve.voxel.Wet {}) } else if along == b.end {
-                    c.pour(i, s.water, if y == b.level { bve.voxel.Wet.running(bve.voxel.REACH) } else { bve.voxel.Wet.falling() })
-                } else if y > b.level - deep { c.pour(i, s.water, bve.voxel.Wet {}) } else if y == b.level - deep { c.cells[i] = s.sand }
+            for y in c.from[1]..c.end[1] {
+                if y > b.level || along > b.end { c.pour(x, y, z, bve.voxel.AIR, bve.voxel.Wet {}) } else if along == b.end {
+                    c.pour(x, y, z, s.water, if y == b.level { bve.voxel.Wet.running(bve.voxel.REACH) } else { bve.voxel.Wet.falling() })
+                } else if y > b.level - deep { c.pour(x, y, z, s.water, bve.voxel.Wet {}) } else if y == b.level - deep { c.set(x, y, z, s.sand) }
             }
         }
     }
 }
-priv fn bve.voxel.Chunk.dot(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, x: i32, y: i32, z: i32, v: u16) {
-    if x >= x0 && x < x0 + 32 && y >= y0 && y < y0 + 32 && z >= z0 && z < z0 + 32 { c.cells[bve.voxel.cell_index(x, y, z)] = v }
-}
+priv fn bve.voxel.Column.dot(mut c: bve.voxel.Column, x: i32, y: i32, z: i32, v: u16) { if c.holds(x, y, z) { c.set(x, y, z, v) } }
 
 /// Puts a piece of home here, as well as it is remembered. What stands there as a model of its own is forgotten.
-priv fn bve.voxel.Chunk.remember(mut c: bve.voxel.Chunk, e: Isle, home: bve.terrain.Terrain, x0: i32, y0: i32, z0: i32, s: Stuff) {
-    let r = e.radius.to_i32()
+priv fn bve.voxel.Column.remember(mut c: bve.voxel.Column, e: Isle, home: bve.terrain.Terrain, s: Stuff) {
+    let (r, slips) = (e.radius.to_i32(), e.slack().to_i32())
     let turns = e.hash & 3
     let is_over = part(e.hash, 50) < e.wrong * 0.7
     let is_tall = part(e.hash, 51) < e.wrong * 0.6
     // It comes back to the same few blocks again and again.
     let again: i32 = if part(e.hash, 52) < e.wrong * 0.5 { 5 + (e.hash >> 8 & 7).to_i32() } else { 0 }
-    for y in y0..y0 + 32 {
+    for y in std.num.max(c.from[1], e.y - 2 * r)..std.num.min(c.end[1], e.y + 2 * r + 1) {
         let up = y - e.y
-        if up < -2 * r || up > 2 * r { continue }
         let (sx, sz) = slip(e, y)
-        for z in std.num.max(z0, e.z - r - 8)..std.num.min(z0 + 32, e.z + r + 9) {
-            for x in std.num.max(x0, e.x - r - 8)..std.num.min(x0 + 32, e.x + r + 9) {
+        for z in std.num.max(c.from[2], e.z - r - slips)..std.num.min(c.end[2], e.z + r + slips + 1) {
+            for x in std.num.max(c.from[0], e.x - r - slips)..std.num.min(c.end[0], e.x + r + slips + 1) {
                 let (dx, dz) = (x - e.x + sx, z - e.z + sz)
                 if dx * dx + dz * dz > r * r { continue }
                 let (hx, hz) = match turns { 0 => (dx, dz), 1 => (dz, -dx), 2 => (-dx, -dz), _ => (-dz, dx) }
@@ -244,26 +259,93 @@ priv fn bve.voxel.Chunk.remember(mut c: bve.voxel.Chunk, e: Isle, home: bve.terr
                 if is_tall { hy = down(hy, 2) }
                 if again > 0 && hx > 0 { hx = hx % again }
                 let v = home.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
-                if home.palette.is_shown(v) { c.cells[bve.voxel.cell_index(x, y, z)] = spoil(v, x, y, z, e.wrong, s) }
+                if home.palette.is_shown(v) { c.set(x, y, z, spoil(v, x, y, z, e.wrong, s)) }
             }
         }
     }
 }
 
-/// The end of it: a wall of what was never meant to be seen.
-priv fn bve.voxel.Chunk.wall(mut c: bve.voxel.Chunk, x0: i32, y0: i32, z0: i32, s: Stuff) {
-    for y in y0..y0 + 32 {
-        for z in z0..z0 + 32 {
-            for x in x0..x0 + 32 {
-                let far = (x.to_f32() * x.to_f32() + z.to_f32() * z.to_f32()).sqrt() - HOME - 1330.0
-                if far < 0.0 { continue }
-                let v = FAR.perlin3((x - x % 6).to_f32() * 0.021, y.to_f32() * 0.075, (z - z % 3).to_f32() * 0.017).value
-                if v > 0.16 - (far * 0.002).min(0.16) { c.cells[bve.voxel.cell_index(x, y, z)] = if v < 0.2 { s.grass[0] } else if y % 9 == 0 { s.null[(x & 1).to_u64()] } else { s.rock[(down(y, 3) & 1).to_u64()] } }
+/// The end of it: a wall of what was never meant to be seen. It is made of bricks of 6 by 3 voxels.
+@overflow(wrap)
+priv fn bve.voxel.Column.wall(mut c: bve.voxel.Column, s: Stuff) {
+    let (bricks, places): (Vec<WallBrick>, Vec<[f32; 2]>) = ([], [])
+    for (z0, z1) in bricks_between(c.from[2], c.end[2], 3) { for (x0, x1) in bricks_between(c.from[0], c.end[0], 6) {
+        let b = WallBrick { x: [x0, x1], z: [z0, z1] }
+        for z in z0..z1 { for x in x0..x1 { b.most = b.most.max(least(x, z)) } }
+        bricks.push(b)
+        places.push([(x0 - x0 % 6).to_f32() * 0.021, (z0 - z0 % 3).to_f32() * 0.017])
+    } }
+    let lines = Uprights.new(move places)
+    for y in c.from[1]..c.end[1] {
+        lines.go_to(y.to_f32() * 0.075)
+        let rock = s.rock[(down(y, 3) & 1).to_u64()]
+        for i in 0..bricks.len() {
+            let v = lines.values[i]
+            if v <= 0.0 { continue }
+            let b = bricks[i]
+            if v > b.most && (v < 0.2 || y % 9 != 0) {
+                for z in b.z[0]..b.z[1] { c.set_row(b.x[0], b.x[1], y, z, if v < 0.2 { s.grass[0] } else { rock }) }
+                continue
             }
+            for z in b.z[0]..b.z[1] { for x in b.x[0]..b.x[1] {
+                if v > b.most || v > least(x, z) { c.set(x, y, z, if v < 0.2 { s.grass[0] } else if y % 9 == 0 { s.null[(x & 1).to_u64()] } else { rock }) }
+            } }
         }
     }
 }
-
+/// How much there has to be of the wall for a voxel at a place: less and less farther in.
+priv fn least(x: i32, z: i32) -> f32 {
+    let far = (x.to_f32() * x.to_f32() + z.to_f32() * z.to_f32()).sqrt() - HOME - 1330.0
+    if far < 0.0 { 9.0 } else { 0.16 - (far * 0.002).min(0.16) }
+}
+/// From where to where a brick goes, and the most that any place in it asks for.
+@derive(Copy) priv struct WallBrick { x: [i32; 2], z: [i32; 2], most: f32 = 0.0 }
+/// Where the bricks between two places begin and end. The one around 0 goes to both sides of it.
+priv fn bricks_between(from: i32, end: i32, long: i32) -> Vec<(i32, i32)> {
+    let out: Vec<(i32, i32)> = []
+    let x = from
+    while x < end {
+        let next = std.num.min(x - x % long + if x > -long { long } else { 1 }, end)
+        out.push((x, next))
+        x = next
+    }
+    out
+}
+/// The noise along upright lines, all at one height. What it is at whole heights, and how it goes on from there, says all of what is
+/// between them.
+priv struct Uprights { places: Vec<[f32; 2]>, values: Vec<f32>, cell: f32 = -1.0e9, low: Vec<f32>, low_up: Vec<f32>, high: Vec<f32>, high_up: Vec<f32> }
+/// `places` are where the lines go up, by x and z.
+priv fn Uprights.new(move places: Vec<[f32; 2]>) -> Uprights {
+    // They are worked out eight at once.
+    let none: Vec<f32> = Vec.filled((places.len() + 7) / 8 * 8, 0.0)
+    Uprights { places: move places, values: none.clone(), low: none.clone(), low_up: none.clone(), high: none.clone(), high_up: none }
+}
+/// Works out `values` for a height.
+priv fn Uprights.go_to(mut l: Uprights, y: f32) {
+    let cell = y.floor()
+    if cell != l.cell {
+        let is_next = cell == l.cell + 1.0
+        for i in 0..l.places.len() {
+            let (x, z) = (l.places[i][0], l.places[i][1])
+            let low = if is_next { noise.Sample {} } else { FAR.perlin3(x, cell, z) }
+            let high = FAR.perlin3(x, cell + 1.0, z)
+            l.low[i] = if is_next { l.high[i] } else { low.value }
+            l.low_up[i] = if is_next { l.high_up[i] } else { low.gradient.y }
+            l.high[i] = high.value
+            l.high_up[i] = high.gradient.y
+        }
+        l.cell = cell
+    }
+    let u = y - cell
+    let (up, down, share) = (std.simd.f32x8.splat(u), std.simd.f32x8.splat(u - 1.0), std.simd.f32x8.splat(u * u * u * (u * (u * 6.0 - 15.0) + 10.0)))
+    let i: u64 = 0
+    while i < l.values.len() {
+        let low = std.simd.f32x8.load_slice(l.low, i).add(std.simd.f32x8.load_slice(l.low_up, i).mul(up))
+        let high = std.simd.f32x8.load_slice(l.high, i).add(std.simd.f32x8.load_slice(l.high_up, i).mul(down))
+        low.add(high.sub(low).mul(share)).store_slice(mut l.values, i)
+        i += 8
+    }
+}
 /// The pole from one island to the next along x or z, if there is one.
 pub fn far_rail(a: Isle, b: Isle) -> Option<bve.motion.Path> {
     if part(a.hash ^ b.hash, 60) > 0.4 || a.shape is .Copied || b.shape is .Copied { return .None }
@@ -343,4 +425,14 @@ pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
         out.push(e)
     }
     out
+}
+
+test "noise along an upright line is as it is anywhere" {
+    let (lines, worst): (Uprights, f32) = (Uprights.new([[i.to_f32() * 0.137 - 20.0, i.to_f32() * 0.0931 + 3.0] for i in 0..60]), 0.0)
+    for k in -96i32..190 {
+        let y = k.to_f32() * 0.075
+        lines.go_to(y)
+        for i in 0..60u64 { worst = worst.max((lines.values[i] - FAR.perlin3(lines.places[i][0], y, lines.places[i][1]).value).abs()) }
+    }
+    assert worst < 0.000001
 }

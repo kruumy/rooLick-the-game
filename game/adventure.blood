@@ -502,7 +502,7 @@ impl bve.app.Game for Adventure {
     }
 
     fn swap_terrain(mut g: Adventure, mut t: bve.terrain.Terrain) { std.mem.swap(mut g.world.land.terrain, mut t) }
-    fn fill(g: Adventure, t: bve.terrain.Terrain, at: bve.voxel.ChunkAt) -> bve.voxel.Chunk { g.world.fill(t, at) }
+    fn fill(g: Adventure, t: bve.terrain.Terrain, mut c: bve.voxel.Column) { if g.world.stuff is .Some(s) { fill_far(mut c, t, s) } }
 
     fn facts(g: Adventure, mut f: bve.app.Facts) {
         let p = g.panda

@@ -26,11 +26,11 @@ pub fn draw_life(mut s: bve.render.Scene, tufts: [Tuft], panda: math.Vec3, calm:
         s.block(at, shape, paint, turn)
     }
     // Butterflies stay with their flower, unless somebody runs through it.
-    let n: u64 = 0
+    let (n, sight): (u64, bve.render.Sight) = (0, s.sight())
     for f in tufts {
         if f.kind == 0 { continue }
         n += 1
-        if n % 5 != 0 || f.at.distance_sq(eye) > 2500.0 || !s.sees(f.at, 3.0) { continue }
+        if n % 5 != 0 || f.at.distance_sq(eye) > 2500.0 || !sight.sees(f.at, 3.0) { continue }
         let a = chance(n, 7) * 6.28
         let scare = (1.0 - f.at.distance(panda) / 6.0).max(0.0)
         let far = 0.8 + scare * 2.5

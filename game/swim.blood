@@ -155,13 +155,13 @@ fn Adventure.make_waves(mut g: Adventure) {
 /// Mist where water lands after a long way.
 fn draw_mist(mut s: bve.render.Scene, t: bve.terrain.Terrain) {
     let color = bve.render.hex(0xF0FAFF)
-    let n: u64 = 0
+    let (n, sight): (u64, bve.render.Sight) = (0, s.sight())
     for f in t.falls() {
         n += 1
         if f.is_open || f.high < 3.0 { continue }
         let far = f.at.distance(s.camera.eye)
         // Of wide falls, and of those far away, not every block.
-        if far > 130.0 || n % (if far < 40.0 { 2 } else { 4 }) != 0 || !s.sees(f.at, 3.0) { continue }
+        if far > 130.0 || n % (if far < 40.0 { 2 } else { 4 }) != 0 || !sight.sees(f.at, 3.0) { continue }
         let seed = (n.to_f32() * 0.618) % 1.0
         let much = (f.high / 14.0).min(1.0)
         for k in 0..3u64 {
