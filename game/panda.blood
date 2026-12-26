@@ -7,6 +7,7 @@
 ///   both. Press it again on landing for a stride, and again.
 /// - In the air it hooks a post or an enemy, to whirl around it and leave any way, or spears a wall, to spring off.
 /// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed.
+/// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck without any way to go.
 /// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles.
 /// - In deep water it swims: see `swim.blood`.
@@ -34,6 +35,7 @@ const DT: f32 = bve.app.DT
     pub stick_now: bool = false
     pub tuck: bool = false
     pub tuck_now: bool = false
+    pub pound_now: bool = false
     pub surf_now: bool = false
 }
 
@@ -419,7 +421,7 @@ priv fn Panda.launch(mut p: Panda, w: Wish, t: Tuning, u: f32) {
     p.enter(.Air)
 }
 
-/// What can happen to whoever dives onto somebody, besides getting there. The stick and the board get it out of that.
+/// What can happen to whoever dives onto somebody, besides getting there. The stick, the board and a pound get it out of that.
 priv fn Panda.swoop(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if w.surf_now {
         p.board(w, t)
@@ -442,6 +444,11 @@ priv fn Panda.swoop(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 }
 
 priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    let want = w.way.length()
+    if w.pound_now || (w.tuck_now && !p.is_tucked && want <= 0.1) {
+        p.begin_pound()
+        return
+    }
     if p.chase(land, t) {
         p.swoop(w, land, t)
         return
@@ -449,7 +456,6 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     // Steering: up to running speed it is free, and beyond that only the way changes.
     let v = bve.motion.flat(p.speed)
     let pace = p.pace()
-    let want = w.way.length()
     if want > 0.05 {
         let next = v.add(w.way.scale(t.air_push * DT))
         let far = bve.motion.flat_length(next)
@@ -484,12 +490,6 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.speed.y = (p.speed.y - pull * DT * p.weight * if p.is_tucked { 1.35 } else { 1.0 }).max(-t.fall_most * if p.is_tucked { 1.3 } else { 1.0 })
         if p.wind > 0.0 { p.speed.y = bve.motion.toward(p.speed.y, p.wind * 0.6, 55.0 * DT) }
     }
-    if w.tuck_now && !p.is_tucked && want <= 0.1 {
-        p.pound_from = p.at.y
-        p.events.push(.Poise)
-        p.enter(.Pound)
-        return
-    }
     if w.tuck_now && !p.is_tucked {
         // A dive: down and on.
         p.is_tucked = true
@@ -499,7 +499,7 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             return
         }
         p.speed.y = p.speed.y.min(-t.dive)
-        if p.pace() < t.roll_start && want > 0.1 { p.set_flat(w.way.normalize_or_zero().scale(t.roll_start)) }
+        if p.pace() < t.roll_start { p.set_flat(w.way.normalize_or_zero().scale(t.roll_start)) }
         p.events.push(.Dive)
     }
     if p.is_tucked && !w.tuck && p.time > 0.12 { p.is_tucked = false }
@@ -516,6 +516,13 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.since_jump < t.buffer && p.try_jump(t, t.jump, .Jump) { return }
     if p.since_stick < 0.3 && w.stick || p.since_stick == 0.0 { p.reach_out(w, land, t, wall) }
     p.try_rail(w, land, t)
+}
+
+priv fn Panda.begin_pound(mut p: Panda) {
+    p.pound_from = p.at.y
+    p.is_tucked = false
+    p.events.push(.Poise)
+    p.enter(.Pound)
 }
 
 /// Straight down: it winds up over its place, and then all of it goes into the ground. The stick and the board get it out of that.
@@ -732,6 +739,10 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.speed.y = p.lift.clamp(-12.0, 22.0)
         p.lift = 0.0
         if p.speed.y > 4.0 { p.earn(.Air, 0.08) }
+    }
+    if w.pound_now && !p.is_down {
+        p.begin_pound()
+        return
     }
     p.try_rail(w, land, t)
     if p.mode is .Rail { return }

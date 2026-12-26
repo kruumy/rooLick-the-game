@@ -383,6 +383,39 @@ test "a dive toward a dumpling gets there, even if it was aimed beside it, and g
     }
 }
 
+test "the button for it pounds whatever the panda does in the air, and a tuck only without a way" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (ahead, still) = (v(0.0, 0.0, 1.0), math.Vec3.ZERO)
+        for (w, mode) in [
+            (Wish { way: ahead, pound_now: true }, Mode.Pound), (Wish { way: still, pound_now: true }, .Pound), (Wish { way: still, tuck: true, tuck_now: true }, .Pound),
+            (Wish { way: ahead, tuck: true, tuck_now: true }, .Air),
+        ] {
+            let (g, e) = field()?
+            g.panda = Panda.new(v(12.0, 5.0, -6.0), 0.0)
+            g.panda.step(w, g.world.land(e.terrain), t)
+            assert g.panda.mode == mode && g.panda.is_tucked == (mode is .Air)
+        }
+        // Out of a pounce, and off the board.
+        let (g, e) = field()?
+        let _ = dive(mut g, e, v(0.0, 0.0, -1.0))?
+        assert g.panda.pounce is .Some(_)
+        g.panda.step(Wish { way: v(0.0, 0.0, -1.0), tuck: true, pound_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Pound && g.panda.pounce is .None && !g.panda.is_tucked
+        g.panda = Panda.new(v(12.0, 5.0, -6.0), 0.0)
+        g.panda.step(Wish { surf_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Surf
+        g.panda.step(Wish { pound_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Pound
+        // On the ground it does nothing.
+        g.panda = Panda.new(v(12.0, 1.0, 14.0), 0.0)
+        for _ in 0..30u64 { g.panda.step(Wish {}, g.world.land(e.terrain), t) }
+        assert g.panda.is_down
+        g.panda.step(Wish { pound_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Run
+    }
+}
+
 test "a dive away from everybody is only a dive, and nobody is seen through a wall" {
     provide { std.sys.Host } {
         let (g, e) = field()?

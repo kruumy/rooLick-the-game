@@ -6,9 +6,9 @@ namespace rooLickthegame
 fn Settings.quality(s: Settings) -> bve.render.Quality { bve.render.Quality { shadows: [1024u32, 2048, 4096][std.num.min(s.shadows, 2)], scale: s.detail.clamp(0.25, 1.0) } }
 
 /// What can be done, and with what.
-priv const DEEDS: [(str, str); 10] = [
+priv const DEEDS: [(str, str); 11] = [
     ("+move.y", "Run ahead"), ("-move.y", "Run back"), ("-move.x", "Run left"), ("+move.x", "Run right"), ("jump", "Jump and copter"), ("stick", "Vault and spear"),
-    ("tuck", "Roll and dive"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
+    ("tuck", "Roll and dive"), ("pound", "Ground pound"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
 ]
 
 fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
