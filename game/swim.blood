@@ -13,6 +13,12 @@ priv const PLOP: f32 = 4.0
 fn Panda.get_wet(mut p: Panda, land: Land, t: Tuning) {
     let was_dry = p.wet is .None
     p.wet = land.terrain.pool(p.at)
+    if p.is_down && land.terrain.is_solid(p.at.x.floor().to_i32(), p.at.y.floor().to_i32(), p.at.z.floor().to_i32()) {
+        // On a step the feet are a little in the ground, and the water is on top of that.
+        let into = p.at.y.floor() + 1.001 - p.at.y
+        p.wet = land.terrain.pool(p.at.add(v(0.0, into, 0.0)))
+        if p.wet is .Some(q) { p.wet = .Some(bve.terrain.Pool { deep: q.deep + into, ..q }) }
+    }
     p.current = math.Vec3.ZERO
     let .Some(q) = p.wet else { return }
     p.current = q.flow
