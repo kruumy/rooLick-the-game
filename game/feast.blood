@@ -166,17 +166,17 @@ fn Adventure.serve(mut g: Adventure, stage: u32, mut m: bve.sound.Mixer) {
     // From here on it is this light that whoever loses comes back to.
     let (near, least): (Option<u64>, f32) = (.None, 80.0)
     for i in 0..g.things.lanterns.len() {
-        let far = g.things.at(g.things.lanterns.entity_at(i)).distance(g.hill.floor)
+        let far = g.things.lanterns.items[i].at.distance(g.hill.floor)
         if far >= least { continue }
         least = far
         near = .Some(i)
     }
     if near is .Some(i) {
-        let l = g.things.lanterns.entity_at(i)
-        g.camp_of = .Some(l)
+        g.camp_of = .Some(g.things.lanterns.entity_at(i))
         g.things.lanterns.items[i].is_lit = true
         // Beside it, so that it is not between the panda and the camera.
-        let (at, way) = (g.things.at(l), bve.motion.flat(g.hill.floor.sub(g.things.at(l))).normalize_or_zero())
+        let at = g.things.lanterns.items[i].at
+        let way = bve.motion.flat(g.hill.floor.sub(at)).normalize_or_zero()
         g.camp = g.world.land.terrain.stand(at.add(v(way.z, 0.0, -way.x).scale(4.0)))
     }
 }

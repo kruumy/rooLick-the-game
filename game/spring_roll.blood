@@ -31,69 +31,69 @@ priv const UNWINDING: f32 = 8.0
 priv const LONG_BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.42, height: 2.6 }
 
 /// Where the stick can take it.
-fn Bun.post(b: Bun, at: math.Vec3, who: bve.ecs.Entity) -> Post {
+fn Bun.post(b: Bun, who: bve.ecs.Entity) -> Post {
     let (low, high): (f32, f32) = if b.kind is .Kite { (0.3, 1.6) } else { (1.7, 2.9) }
-    Post { at, low: at.y + low, high: at.y + high, who }
+    Post { at: b.place.at, low: b.place.at.y + low, high: b.place.at.y + high, who }
 }
 
-fn Bun.live_rolled(mut b: Bun, mut at: Place, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+fn Bun.live_rolled(mut b: Bun, mut p: Panda, land: Land, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
     let was_held = b.wrap.is_held
     b.wrap.is_held = p.mode is .Sling && p.hold.who == who
     if b.wrap.is_held {
-        b.unwind(mut at, mut p, mut out)
+        b.unwind(mut p, mut out)
         return
     }
     if was_held {
         if b.kind is .Kite || b.is_bare() {
             // Whoever lets go now is flung as far as all that was wound up.
-            b.burst(at.at.add(v(0.0, 1.2, 0.0)), mut p, tune, mut out)
+            b.burst(b.place.at.add(v(0.0, 1.2, 0.0)), mut p, tune, mut out)
             p.bounce(19.0, tune)
             return
         }
         b.turn_to(.Dizzy)
     }
-    b.fend_off(at.at, mut p, tune, mut out)
+    b.fend_off(mut p, tune, mut out)
     if b.kind is .Kite {
-        at.at = bve.motion.ease3(at.at, b.home.add(b.sway(clock)), 2.0, DT)
-        at.yaw += (clock * 0.5 + b.seed).sin() * 0.6 * DT
+        b.place.at = bve.motion.ease3(b.place.at, b.home.add(b.sway(clock)), 2.0, DT)
+        b.place.yaw += (clock * 0.5 + b.seed).sin() * 0.6 * DT
         return
     }
-    b.hop(mut at, mut p, clock, mut out)
+    b.hop(mut p, clock, mut out)
     b.speed.y -= PULL * DT
-    if land.terrain.move_body(LONG_BODY, mut at.at, b.speed.scale(DT)).wall is .Some(n) { b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0))) }
-    if b.speed.y <= 0.0 { if land.terrain.ground(at.at, 0.7, 0.12) is .Some(g) {
-        at.at.y = g.y
+    if land.terrain.move_body(LONG_BODY, mut b.place.at, b.speed.scale(DT)).wall is .Some(n) { b.speed = b.speed.sub(n.scale(b.speed.dot(n).min(0.0))) }
+    if b.speed.y <= 0.0 { if land.terrain.ground(b.place.at, 0.7, 0.12) is .Some(g) {
+        b.place.at.y = g.y
         b.speed.y = 0.0
         if b.mood is .Charge {
             b.turn_to(.Dizzy)
             b.speed = math.Vec3.ZERO
             b.squash.speed -= 14.0
-            out.push(.Slam(at.at))
+            out.push(.Slam(b.place.at))
         } else if bve.motion.flat_length(b.speed) > 0.5 {
             b.speed.y = 3.6
             b.squash.speed += 2.5
         }
     } }
-    if at.at.y < b.home.y - 40.0 { b.turn_to(.Gone) }
+    if b.place.at.y < b.home.y - 40.0 { b.turn_to(.Gone) }
 }
 
 /// The panda goes around it, and the crust cracks off where it comes by.
-priv fn Bun.unwind(mut b: Bun, mut at: Place, mut p: Panda, mut out: Vec<Affair>) {
+priv fn Bun.unwind(mut b: Bun, mut p: Panda, mut out: Vec<Affair>) {
     b.speed = math.Vec3.ZERO
     if b.is_bare() {
-        at.yaw += p.hold.side * 15.0 * DT
+        b.place.yaw += p.hold.side * 15.0 * DT
         return
     }
-    let d = p.at.sub(at.at)
+    let d = p.at.sub(b.place.at)
     let was = b.wrap.wound
     if was == 0.0 {
-        b.wrap.first = std.f32.atan2(d.z, d.x) + at.yaw
+        b.wrap.first = std.f32.atan2(d.z, d.x) + b.place.yaw
         b.wrap.side = p.hold.side
     }
     p.hold.speed += UNWINDING * DT
     b.wrap.wound += p.hold.speed / p.hold.radius * DT / TURN
     let (low, high) = b.band()
-    let from = at.at.add(bve.motion.flat(d).normalize_or_zero().scale(0.5)).add(v(0.0, (low + high) * 0.5, 0.0))
+    let from = b.place.at.add(bve.motion.flat(d).normalize_or_zero().scale(0.5)).add(v(0.0, (low + high) * 0.5, 0.0))
     if b.wrap.wound >= 1.0 {
         b.wrap.wound = 0.0
         b.wrap.off += 1
@@ -103,8 +103,8 @@ priv fn Bun.unwind(mut b: Bun, mut at: Place, mut p: Panda, mut out: Vec<Affair>
 }
 
 /// Nothing that runs into it or falls on it hurts it.
-priv fn Bun.fend_off(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
-    let d = p.at.sub(at)
+priv fn Bun.fend_off(mut b: Bun, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
+    let d = p.at.sub(b.place.at)
     let low = b.kind.foot()
     if b.puff > 0.0 || bve.motion.flat_length(d) > 1.0 || d.y < low - 1.3 || d.y > low + TALL || p.mode is .Vault | .Sling | .Spear | .Rail { return }
     if p.speed.y < -2.0 && d.y > low + TALL - 1.2 { p.bounce(14.0, tune) } else if p.is_fierce() {
@@ -113,38 +113,38 @@ priv fn Bun.fend_off(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut 
     } else { return }
     b.puff = 0.35
     b.squash.speed -= 13.0
-    out.push(.Boing(at.add(v(0.0, 1.5, 0.0))))
+    out.push(.Boing(b.place.at.add(v(0.0, 1.5, 0.0))))
 }
 
 /// What one on the ground is up to: it winds itself up, leaps at the panda, and has to find itself again after that.
-priv fn Bun.hop(mut b: Bun, mut at: Place, mut p: Panda, clock: f32, mut out: Vec<Affair>) {
-    let to = p.at.sub(at.at)
+priv fn Bun.hop(mut b: Bun, mut p: Panda, clock: f32, mut out: Vec<Affair>) {
+    let to = p.at.sub(b.place.at)
     let near = bve.motion.flat(to)
     let far = bve.motion.flat_length(near)
     match b.mood {
         .Aim => {
             b.walk(math.Vec3.ZERO, 40.0)
-            at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(near), 12.0 * DT)
+            b.place.yaw = bve.motion.turn_toward(b.place.yaw, bve.motion.yaw_of(near), 12.0 * DT)
             b.squash.at = bve.motion.ease(b.squash.at, 0.6, 14.0, DT)
             if b.time > 0.6 {
                 b.turn_to(.Charge)
                 b.speed = near.normalize_or_zero().scale(far.min(HOP_FAR) / HOP).add(v(0.0, PULL * HOP * 0.5, 0.0))
                 b.squash.speed += 12.0
-                out.push(.Boing(at.at))
+                out.push(.Boing(b.place.at))
             }
         }
         .Charge => if b.speed.y < 0.0 && far < 1.1 && to.y > -1.5 && to.y < 1.0 { let _ = p.hurt(near) },
-        .Dizzy => b.reel(mut at),
+        .Dizzy => b.reel(),
         _ => {
-            let back = bve.motion.flat(b.home.sub(at.at))
+            let back = bve.motion.flat(b.home.sub(b.place.at))
             let is_strolling = (clock * 0.5 + b.seed * 3.0).sin() > 0.2
             let go = if back.length() > 3.0 { back.normalize_or_zero() } else if is_strolling { bve.motion.way_of(b.seed + (clock * 0.35 + b.seed).sin() * 2.5) } else { math.Vec3.ZERO }
             b.walk(go.scale(2.0), 20.0)
-            if go != math.Vec3.ZERO { at.yaw = bve.motion.turn_toward(at.yaw, bve.motion.yaw_of(go), 5.0 * DT) }
+            if go != math.Vec3.ZERO { b.place.yaw = bve.motion.turn_toward(b.place.yaw, bve.motion.yaw_of(go), 5.0 * DT) }
             // It does not go far from home, whoever is there.
             if far < 12.0 && to.y.abs() < 5.0 && b.time > 0.7 && bve.motion.flat_length(p.at.sub(b.home)) < 16.0 {
                 b.turn_to(.Aim)
-                out.push(.Squeal(at.at))
+                out.push(.Squeal(b.place.at))
             }
         }
     }

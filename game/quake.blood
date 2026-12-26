@@ -2,7 +2,7 @@
 namespace rooLickthegame
 
 /// Leaves in the ground, under grass that is not quite like the rest. A pound gets them out.
-@derive(Copy) pub struct Stash { pub count: u64 = 5 }
+@derive(Copy) pub struct Stash { pub at: math.Vec3, pub count: u64 = 5 }
 /// How long those stay that came out of the ground.
 priv const LOOSE: f32 = 25.0
 
@@ -54,7 +54,7 @@ fn shake_trees(mut b: bve.motion.Bits, t: bve.terrain.Terrain, at: math.Vec3, po
 fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affair>) {
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]
-        let at = t.at(t.buns.entity_at(i))
+        let at = b.place.at
         if b.kind is .Soup | .Kite || b.mood is .Gone | .Tossed || !has_met(q, was, at) { continue }
         if b.kind is .Spring { b.stagger() } else { b.toss(bve.motion.flat(at.sub(q.at)).normalize_or_zero(), q.high) }
         t.buns.items[i] = b
@@ -62,16 +62,14 @@ fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affai
     }
     let is_open = false
     for i in 0..t.stashes.len() {
-        let e = t.stashes.entity_at(i)
-        let at = t.at(e)
+        let at = t.stashes.items[i].at
         if !has_met(q, was, at) { continue }
         let count = t.stashes.items[i].count
         for k in 0..count {
             let way = bve.motion.way_of(k.to_f32() / count.to_f32() * 6.2831855 + at.x)
-            let leaf = t.put(at.add(v(0.0, 0.4, 0.0)))
-            t.leaves.set(leaf, Leaf { speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE })
+            t.leaves.set(t.all.spawn(), Leaf { place: Place.new(at.add(v(0.0, 0.4, 0.0))), speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE })
         }
-        t.all.despawn(e)
+        t.all.despawn(t.stashes.entity_at(i))
         out.push(.Stash(at))
         is_open = true
     }
@@ -94,13 +92,13 @@ priv fn Bun.toss(mut b: Bun, way: math.Vec3, high: f32) {
 }
 
 /// Flies in a bow, and hangs over the ground where it comes down. Answers whether it is still there.
-fn Leaf.fly(mut l: Leaf, mut at: math.Vec3, t: bve.terrain.Terrain) -> bool {
+fn Leaf.fly(mut l: Leaf, t: bve.terrain.Terrain) -> bool {
     if l.left <= 0.0 { return true }
     l.left -= DT
     if l.speed != math.Vec3.ZERO {
         l.speed.y -= 22.0 * DT
-        let next = at.add(l.speed.scale(DT))
-        if l.speed.y < 0.0 && t.ground(next, 0.0, 0.9) is .Some(_) { l.speed = math.Vec3.ZERO } else { at = next }
+        let next = l.place.at.add(l.speed.scale(DT))
+        if l.speed.y < 0.0 && t.ground(next, 0.0, 0.9) is .Some(_) { l.speed = math.Vec3.ZERO } else { l.place.at = next }
     }
     l.left > 0.0
 }
@@ -108,10 +106,7 @@ fn Leaf.fly(mut l: Leaf, mut at: math.Vec3, t: bve.terrain.Terrain) -> bool {
 /// The grass over what is in the ground.
 fn Things.hiding(t: Things) -> Vec<Tuft> {
     let out: Vec<Tuft> = []
-    for i in 0..t.stashes.len() {
-        let at = t.at(t.stashes.entity_at(i))
-        out.push(Tuft { at, kind: HIDING, turn: at.x * 1.7 + at.z })
-    }
+    for x in t.stashes.items { out.push(Tuft { at: x.at, kind: HIDING, turn: x.at.x * 1.7 + x.at.z }) }
     out
 }
 

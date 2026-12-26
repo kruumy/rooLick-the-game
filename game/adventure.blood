@@ -406,9 +406,9 @@ impl bve.app.Game for Adventure {
         g.sounds.follow(mut m, g.panda, g.emperor.winding(g.panda))
         g.sounds.waters(mut m, g.world.land.terrain, g.panda.middle())
         g.race(again, mut m)
-        for i in 0..g.things.hints.len() {
-            if g.things.at(g.things.hints.entity_at(i)).distance(g.panda.at) < 6.0 {
-                g.hint = g.things.hints.items[i].name.clone()
+        for h in g.things.hints.items {
+            if h.at.distance(g.panda.at) < 6.0 {
+                g.hint = h.name.clone()
                 g.hint_left = 0.6
             }
         }
@@ -487,15 +487,14 @@ impl bve.app.Game for Adventure {
         g.bits.draw(mut s, g.world.land.terrain, if g.menu.is_open() { 1.0 } else { between })
         draw_mist(mut s, g.world.land.terrain)
         g.lay_table(mut s, part)
-        for i in 0..g.things.vents.len() {
+        for w in g.things.vents.items {
             // Steam that shows where it goes up.
-            let foot = g.things.at(g.things.vents.entity_at(i))
-            if foot.distance_sq(s.camera.eye) > 19600.0 { continue }
+            if w.at.distance_sq(s.camera.eye) > 19600.0 { continue }
             for k in 0..9u64 {
                 let u = (s.time * 0.55 + k.to_f32() / 9.0) % 1.0
                 let a = k.to_f32() * 2.4 + s.time * 0.8
                 let size = 0.05 + 0.05 * (u * 3.1415927).sin()
-                s.cube(bve.motion.placed(foot.add(v(a.cos() * 1.3, u * g.things.vents.items[i].high * 0.75, a.sin() * 1.3)), a, size), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.3 })
+                s.cube(bve.motion.placed(w.at.add(v(a.cos() * 1.3, u * w.high * 0.75, a.sin() * 1.3)), a, size), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.3 })
             }
         }
         if g.eye.fixed is .None { g.show(mut s, a) }

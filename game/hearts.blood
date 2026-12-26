@@ -50,7 +50,7 @@ fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
     let (near, least): (Option<u64>, f32) = (.None, LIGHT)
     for i in 0..g.things.lanterns.len() {
         g.things.lanterns.items[i].flare = bve.motion.ease(g.things.lanterns.items[i].flare, 0.0, 3.0, DT)
-        let d = g.panda.at.sub(g.things.at(g.things.lanterns.entity_at(i)))
+        let d = g.panda.at.sub(g.things.lanterns.items[i].at)
         if bve.motion.flat_length(d) >= least || d.y.abs() > 4.0 { continue }
         near = .Some(i)
         least = bve.motion.flat_length(d)
@@ -58,7 +58,7 @@ fn Adventure.glean(mut g: Adventure, mut m: bve.sound.Mixer) {
     let .Some(i) = near else { return }
     if !g.panda.is_down || g.emperor.is_fighting() { return }
     let e = g.things.lanterns.entity_at(i)
-    let at = g.things.at(e)
+    let at = g.things.lanterns.items[i].at
     let is_new = !g.things.lanterns.items[i].is_lit
     if g.camp_of != .Some(e) || is_new || g.panda.hearts < HEARTS {
         g.camp = g.panda.at

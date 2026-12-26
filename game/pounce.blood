@@ -13,10 +13,10 @@ namespace rooLickthegame
 fn Things.prey(t: Things, near: math.Vec3, reach: f32) -> Vec<Prey> {
     let out: Vec<Prey> = []
     for i in 0..t.buns.len() {
-        if t.buns.items[i].mood is .Gone || t.buns.items[i].kind.is_rolled() { continue }
-        let who = t.buns.entity_at(i)
-        let at = t.at(who).add(v(0.0, 0.5, 0.0))
-        if at.distance_sq(near) < reach * reach { out.push(Prey { at, who }) }
+        let b = t.buns.items[i]
+        if b.mood is .Gone || b.kind.is_rolled() { continue }
+        let at = b.place.at.add(v(0.0, 0.5, 0.0))
+        if at.distance_sq(near) < reach * reach { out.push(Prey { at, who: t.buns.entity_at(i) }) }
     }
     out
 }

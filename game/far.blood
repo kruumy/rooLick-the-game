@@ -375,36 +375,36 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
         let a = part(e.hash, 70) * 6.283 + i.to_f32() * 0.5
         let at: Option<math.Vec3> = if e.shape is .Grown { e.spot(0.55, a) } else { .Some(v(e.x.to_f32() + a.cos() * 9.0, e.y.to_f32() + 7.0 + i.to_f32(), e.z.to_f32() + a.sin() * 9.0)) }
         if at is .Some(p) {
-            let n = t.put(p.add(v(0.0, 0.9, 0.0)))
-            t.leaves.set(n, Leaf {})
+            let n = t.all.spawn()
+            t.leaves.set(n, Leaf { place: Place.new(p.add(v(0.0, 0.9, 0.0))) })
             out.push(n)
         }
     }
     if !(e.shape is .Grown) { return out }
     if part(e.hash, 60) < 0.6 { if e.spot(0.45, part(e.hash, 61) * 6.283) is .Some(p) {
-        let n = t.put(p)
-        t.stashes.set(n, Stash {})
+        let n = t.all.spawn()
+        t.stashes.set(n, Stash { at: p })
         out.push(n)
     } }
     for i in 0..(part(e.hash, 71) * 3.4).to_u32() {
         let .Some(p) = e.spot(0.2 + 0.4 * part(e.hash, 72 + i), part(e.hash, 76 + i) * 6.283) else { continue }
-        let n = t.put(p)
-        t.buns.set(n, Bun { kind: if part(e.hash, 80 + i) < 0.2 { .Spring } else if part(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }, home: p, seed: part(e.hash, 84 + i) * 6.0 })
+        let n = t.all.spawn()
+        t.buns.set(n, Bun.new(if part(e.hash, 80 + i) < 0.2 { .Spring } else if part(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }, p, part(e.hash, 84 + i) * 6.0))
         out.push(n)
     }
     // Far away there is a light now and then, too.
     if part(e.hash, 95) < 0.3 { if e.spot(0.3, part(e.hash, 96) * 6.283) is .Some(p) {
-        let n = t.put(p.add(v(0.0, 2.0, 0.0)))
-        t.lanterns.set(n, Lantern { is_far: true })
+        let n = t.all.spawn()
+        t.lanterns.set(n, Lantern { at: p.add(v(0.0, 2.0, 0.0)), is_far: true })
         out.push(n)
     } }
     if part(e.hash, 90) < 0.4 { if e.spot(0.62, part(e.hash, 91) * 6.283) is .Some(p) {
-        let n = t.put(p)
-        t.drums.set(n, Drum { up: 23.0 })
+        let n = t.all.spawn()
+        t.drums.set(n, Drum { at: p, up: 23.0 })
         out.push(n)
     } } else if part(e.hash, 90) < 0.65 { if e.spot(0.5, part(e.hash, 91) * 6.283) is .Some(p) {
-        let n = t.put(p)
-        t.vents.set(n, Vent { high: 24.0, up: 15.0 })
+        let n = t.all.spawn()
+        t.vents.set(n, Vent { at: p, high: 24.0, up: 15.0 })
         out.push(n)
     } }
     out
@@ -420,8 +420,8 @@ pub fn Things.span(mut t: Things, a: Isle, b: Isle) -> Vec<bve.ecs.Entity> {
     let n = (gap / 13.0).to_u64()
     for i in 1..n + 1 {
         let at = from.lerp(to, i.to_f32() / (n + 1).to_f32())
-        let e = t.put(at)
-        t.buns.set(e, Bun { kind: if i % 2 == 1 { .Kite } else { .Soup }, home: at, seed: at.x * 0.7 })
+        let e = t.all.spawn()
+        t.buns.set(e, Bun.new(if i % 2 == 1 { .Kite } else { .Soup }, at, at.x * 0.7))
         out.push(e)
     }
     out

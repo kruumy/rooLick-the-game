@@ -66,7 +66,7 @@ pub struct Emperor {
     pub act: Act = .Asleep
     /// How long it has been doing that.
     pub time: f32 = 0.0
-    pub place: Place = Place { at: math.Vec3.ZERO, before: math.Vec3.ZERO }
+    pub place: Place = Place.new(math.Vec3.ZERO)
     pub stage: u32 = 1
     /// How often it must be struck in this stage.
     pub left: u32 = 3
@@ -211,8 +211,8 @@ priv fn Emperor.call(mut e: Emperor, mut t: Things, count: u64) {
     for i in 0..count {
         let a = (i.to_f32() + 0.5) / count.to_f32() * 6.2831855
         let at = e.middle.add(v(a.cos() * 19.0, 0.2, a.sin() * 19.0))
-        let x = t.put(at)
-        t.buns.set(x, Bun { kind: .Bao, home: at, seed: a })
+        let x = t.all.spawn()
+        t.buns.set(x, Bun.new(.Bao, at, a))
         e.helpers.push(x)
     }
 }
@@ -501,9 +501,9 @@ priv fn Emperor.pull(e: Emperor, at: math.Vec3) -> math.Vec3 {
 priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, land: Land) {
     if p.spared < 1.0 && !(p.mode is .Sling) { let _ = land.terrain.move_body(BODY, mut p.at, e.pull(p.at).scale(DT)) }
     for x in e.helpers {
-        let .Some(k) = t.places.slot(x) else { continue }
-        let at = t.places.items[k].at
-        t.places.items[k].at = at.add(e.pull(at).scale(DT * 0.7))
+        let .Some(k) = t.buns.slot(x) else { continue }
+        let at = t.buns.items[k].place.at
+        t.buns.items[k].place.at = at.add(e.pull(at).scale(DT * 0.7))
     }
 }
 

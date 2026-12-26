@@ -250,7 +250,7 @@ test "what is counted makes room for the black bars, and comes back" {
 test "between two lanterns only the nearer one counts, and only once" {
     let g = field()
     let m = bve.sound.Mixer.new()
-    g.things.lanterns.set(g.things.put(v(4.0, 3.0, 12.0)), Lantern {})
+    g.things.lanterns.set(g.things.all.spawn(), Lantern { at: v(4.0, 3.0, 12.0) })
     g.panda.is_down = true
     g.panda.at = v(8.5, 1.0, 12.0)
     g.glean(mut m)
@@ -310,12 +310,12 @@ test "a lantern is lit by whoever comes by, heals, and is where the panda comes 
 test "a pound throws up the dumplings that its ring runs over, each once, and leaves come out of the ground" {
     let g = field()
     let m = bve.sound.Mixer.new()
-    let far = g.things.at(g.things.buns.entity_at(0))
-    g.things.stashes.set(g.things.put(far.add(v(-3.0, 0.0, 0.0))), Stash { count: 4 })
-    let near = g.things.put(far.add(v(-4.0, 0.0, 0.0)))
-    g.things.buns.set(near, Bun { kind: .Gyoza, home: far })
-    let out_of_reach = g.things.put(far.add(v(-4.0, 6.0, 0.0)))
-    g.things.buns.set(out_of_reach, Bun { kind: .Bao, home: far })
+    let far = g.things.buns.items[0].place.at
+    g.things.stashes.set(g.things.all.spawn(), Stash { at: far.add(v(-3.0, 0.0, 0.0)), count: 4 })
+    let near = g.things.all.spawn()
+    g.things.buns.set(near, Bun.new(.Gyoza, far.add(v(-4.0, 0.0, 0.0)), 0.0))
+    let out_of_reach = g.things.all.spawn()
+    g.things.buns.set(out_of_reach, Bun.new(.Bao, far.add(v(-4.0, 6.0, 0.0)), 0.0))
     let leaves = g.things.leaves.len()
     g.panda.at = far.add(v(-6.0, 0.0, 0.0))
     g.panda.events.push(.Pound { power: 0.0 })
@@ -461,8 +461,8 @@ test "a wreath closes once around each one, and goes along with it" {
 priv fn with_roll(kind: Kind) -> (Adventure, bve.ecs.Entity) {
     let g = field()
     let at = v(-12.0, 1.0, 12.0)
-    let who = g.things.put(at)
-    g.things.buns.set(who, Bun { kind, home: at })
+    let who = g.things.all.spawn()
+    g.things.buns.set(who, Bun.new(kind, at, 0.0))
     g.panda = Panda.new(at.add(v(0.5, 1.6, 4.0)), 0.0)
     g.panda.speed = v(0.0, 2.0, -10.0)
     (move g, who)
@@ -570,7 +570,7 @@ test "each spring roll of the home islands has room for a whirl, and nothing els
         for i in 0..g.things.buns.len() {
             if !(g.things.buns.items[i].kind is .Spring) { continue }
             n += 1
-            let at = g.things.at(g.things.buns.entity_at(i))
+            let at = g.things.buns.items[i].place.at
             // Each of these holds the place of the roll and what is in its way.
             for p in g.world.posts { if bve.motion.flat_length(p.at.sub(at)) < 8.0 && (p.at.y - at.y).abs() < 8.0 { crowded.push((at, p.at)) } }
             for f in g.races.all { if f.flag.distance(at) < 11.0 { crowded.push((at, f.flag)) } }
