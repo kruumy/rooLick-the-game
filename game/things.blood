@@ -34,7 +34,7 @@ pub struct Hint { pub name: str }
     pub wrap: Wrap = Wrap {}
 }
 
-pub struct Things {
+@derive(bve.ecs.World) pub struct Things {
     pub all: bve.ecs.Entities = bve.ecs.Entities.new()
     pub places: bve.ecs.Pool<Place> = bve.ecs.Pool.new<Place>()
     pub leaves: bve.ecs.Pool<Leaf> = bve.ecs.Pool.new<Leaf>()
@@ -63,18 +63,6 @@ fn Things.at(t: Things, e: bve.ecs.Entity) -> math.Vec3 { if t.places.get(e) is 
 
 /// All of them stand where they are, while something else is told.
 fn Things.halt(mut t: Things) { for p in mut t.places.items { p.before = p.at } }
-
-/// Forgets those that are gone.
-fn Things.tidy(mut t: Things) {
-    let gone = t.all.take_doomed()
-    t.places.remove_all(gone)
-    t.leaves.remove_all(gone)
-    t.drums.remove_all(gone)
-    t.vents.remove_all(gone)
-    t.lanterns.remove_all(gone)
-    t.stashes.remove_all(gone)
-    t.buns.remove_all(gone)
-}
 
 /// Makes what a mark of the island stands for, if it stands for one of these.
 fn Things.make(mut t: Things, m: bve.voxel.Mark) {
@@ -164,34 +152,28 @@ fn Things.step(mut t: Things, mut p: Panda, land: Land, tune: Tuning, clock: f32
             out.push(.Shard { at, number: t.shards.items[i].number })
         }
     }
-    for i in 0..t.drums.len() {
-        t.drums.items[i].beat.step(0.0, 5.0, 0.15, DT)
-        let at = t.at(t.drums.entity_at(i))
+    t.drums.join(mut t.places) { _, drum, place =>
+        drum.beat.step(0.0, 5.0, 0.15, DT)
+        let at = place.at
         let d = p.at.sub(at)
         if bve.motion.flat_length(d) < 1.9 && d.y > -0.4 && d.y < 1.0 && p.speed.y <= 0.0 {
-            t.drums.items[i].beat.speed = -12.0
+            drum.beat.speed = -12.0
             p.at.y = at.y + 0.9
             // It may have come to the ground in this very step.
             let is_pound = p.mode is .Pound || p.events.any({ e => e is .Pound })
-            p.bounce(t.drums.items[i].up * if is_pound { 1.2 } else { 1.0 }, tune)
+            p.bounce(drum.up * if is_pound { 1.2 } else { 1.0 }, tune)
             p.earn(.Air, 0.12)
             out.push(.Boom(at))
         }
     }
     p.wind = 0.0
-    for i in 0..t.vents.len() {
-        let d = p.at.sub(t.at(t.vents.entity_at(i)))
-        let w = t.vents.items[i]
+    t.vents.join(mut t.places) { _, w, place =>
+        let d = p.at.sub(place.at)
         if bve.motion.flat_length(d) < 2.6 && d.y > -1.0 && d.y < w.high { p.wind = w.up * (1.0 - (d.y / w.high) * 0.55) }
     }
-    for i in 0..t.buns.len() {
-        let .Some(k) = t.places.slot(t.buns.entity_at(i)) else { continue }
-        let (b, at) = (t.buns.items[i], t.places.items[k])
+    t.buns.join(mut t.places) { who, b, at =>
         // Those that are far away wait.
-        if at.at.distance_sq(p.at) > 8100.0 { continue }
-        b.live(mut at, mut p, land, tune, clock, t.buns.entity_at(i), mut out)
-        t.buns.items[i] = b
-        t.places.items[k] = at
+        if at.at.distance_sq(p.at) <= 8100.0 { b.live(mut at, mut p, land, tune, clock, who, mut out) }
     }
     for x in out { if x is .Slam(at) { t.slams.push(slam_of(at)) } }
     t.run_slams(mut p)
@@ -405,6 +387,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, r: bve.motion.Rig, m: Models,
         if !l.is_lit { continue }
         let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
         let flame = math.Transform.from_scale_rotation_translation(v(1.0, flicker, 1.0).scale(SMALL * (1.0 + l.flare * 0.5)), math.Quat.IDENTITY, at)
+        s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale(1.5 * flicker + l.flare * 2.0), reach: 11.0 + l.flare * 6.0 })
         lantern.draw_part(mut s, FLAME, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0 })
         // What a light draws.
         for k in 0..5u64 {

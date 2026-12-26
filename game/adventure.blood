@@ -34,17 +34,17 @@ const BACK: u64 = 14
     quarry: Option<math.Vec3> = .None
     looks: Map<str, bve.render.Look> = Map.new()
     /// Models as they were read, until they can be drawn.
-    models: Map<str, bve.voxel.Model> = Map.new()
+    @bve.inspect.Inspect(skip) models: Map<str, bve.voxel.Model> = Map.new()
     /// The island as it was read, and the models that can stand on it.
     @bve.inspect.Inspect(skip) island: str = ""
     @bve.inspect.Inspect(skip) props: Map<str, bve.voxel.Model> = Map.new()
-    panda_rig: bve.motion.Rig = bve.motion.Rig {}
-    bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
-    small_rig: bve.motion.Rig = bve.motion.Rig {}
-    emperor_rig: bve.motion.Rig = bve.motion.Rig {}
-    table_rig: bve.motion.Rig = bve.motion.Rig {}
-    lantern_rig: bve.motion.Rig = bve.motion.Rig {}
-    roll_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) panda_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) bamboo_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) small_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) emperor_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) table_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) lantern_rig: bve.motion.Rig = bve.motion.Rig {}
+    @bve.inspect.Inspect(skip) roll_rig: bve.motion.Rig = bve.motion.Rig {}
     small: Models = Models {}
     hill: Hill = Hill {}
     bar: Bar = Bar {}
@@ -85,7 +85,8 @@ const BACK: u64 = 14
     flash: f32 = 0.0
     /// What was saved, until there is a world to put it into.
     saved: Option<Saved> = .None
-    is_changed: bool = false
+    /// Whether there is something to save.
+    @bve.inspect.Inspect(skip) is_changed: bool = false
 }
 
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
