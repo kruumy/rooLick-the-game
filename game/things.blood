@@ -369,13 +369,13 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         if !l.is_lit { continue }
         let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
         let flame = math.Transform.from_scale_rotation_translation(v(1.0, flicker, 1.0).scale(SMALL * (1.0 + l.flare * 0.5)), math.Quat.IDENTITY, at)
-        s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale(1.5 * flicker + l.flare * 2.0), reach: 11.0 + l.flare * 6.0 })
-        m.flame.draw(mut s, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0 })
+        s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale(1.5 * flicker + l.flare * 2.0), reach: 11.0 + l.flare * 6.0, shadows: true })
+        m.flame.draw(mut s, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0, casts: false })
         // What a light draws.
         for k in 0..5u64 {
             let (a, u) = (clock * (0.7 + 0.13 * k.to_f32()) + k.to_f32() * 1.9 + at.z, (clock * 0.4 + k.to_f32() * 0.2) % 1.0)
             let far = 1.3 + 0.5 * (a * 1.7).sin()
-            s.cube(bve.motion.placed(at.add(v(a.cos() * far, 0.4 + u * 2.4, a.sin() * far)), a, 0.05 * (u * 3.1415927).sin()), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.45, w: 1.0 }, glow: 1.2 })
+            s.cube(bve.motion.placed(at.add(v(a.cos() * far, 0.4 + u * 2.4, a.sin() * far)), a, 0.05 * (u * 3.1415927).sin()), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.45, w: 1.0 }, glow: 1.2, casts: false })
         }
     }
     for d in t.drums.items {
