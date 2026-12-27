@@ -14,7 +14,6 @@ Package {
         Dep { name: "bve.render", allow_ffi: true, caps: [.Env] }
         Dep { name: "bve.platform", allow_ffi: true, caps: [.Env, .Fs] }
         Dep { name: "bgpu", allow_ffi: true, caps: [.Env] }
-        Dep { name: "bgpu_window", allow_ffi: true, caps: [.Env] }
         Dep { name: "math", source: .Blood }
         Dep { name: "noise", source: .Blood }
     ]
