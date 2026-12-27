@@ -3,7 +3,9 @@ namespace rooLickthegame
 
 /// What whoever plays has set. It is kept with the rest of what is saved.
 @derive(Copy, Eq, std.Json) pub struct Settings { pub music: f32 = 1.0, pub sound: f32 = 1.0, pub look: f32 = 1.0, pub is_full: bool = false, pub is_synced: bool = true, pub shadows: u64 = 1, pub detail: f32 = 1.0 }
-fn Settings.quality(s: Settings) -> bve.render.Quality { bve.render.Quality { shadows: [1024u32, 2048, 4096][std.num.min(s.shadows, 2)], scale: s.detail.clamp(0.25, 1.0) } }
+/// How far shadows go, for one of what the look says.
+fn Settings.shadow_part(s: Settings) -> f32 { [0.45f32, 1.0, 2.0][std.num.min(s.shadows, 2)] }
+fn Settings.quality(s: Settings) -> bve.render.Quality { bve.render.Quality { scale: s.detail.clamp(0.25, 1.0) } }
 
 /// What can be done, and with what.
 priv const DEEDS: [(str, str); 11] = [
@@ -23,7 +25,7 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
     }
     if g.menu.page() == "picture" {
         return [
-            bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced), bve.ui.choice("shadows", "Shadows", s.shadows, ["soft", "sharp", "sharpest"]),
+            bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced), bve.ui.choice("shadows", "Shadows", s.shadows, ["near", "far", "farthest"]),
             bve.ui.slider("detail", "Detail", s.detail, 0.5, 1.0, 0.1), bve.ui.back("Back"),
         ]
     }

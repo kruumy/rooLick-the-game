@@ -398,6 +398,7 @@ impl bve.app.Game for Adventure {
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
         s.look = g.look("day").lerp(g.look("wrong"), g.wrong)
         g.dim(mut s.look)
+        s.look = s.look.with_shadows(g.settings.shadow_part())
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
         s.look.flash = g.flash
         let ripples = g.bits.ripples.clone()
