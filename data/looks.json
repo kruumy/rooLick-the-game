@@ -1,5 +1,14 @@
 {
-  "day": { "shadow_squares": 10 },
+  "day": { "shadow_squares": 10, "moon_color": [0.05, 0.07, 0.10] },
+  "sunrise": { "like": "day", "sun_color": [1.25, 0.74, 0.44], "ambient": 0.74, "sky_high": [0.14, 0.27, 0.62], "sky_low": [0.86, 0.60, 0.52], "mist": [0.86, 0.66, 0.62], "twilight": [0.55, 0.26, 0.10], "bloom": 0.95 },
+  "evening": { "like": "day", "sun_color": [1.32, 0.76, 0.38], "ambient": 0.74, "sky_high": [0.10, 0.25, 0.64], "sky_low": [0.92, 0.62, 0.36], "mist": [0.94, 0.66, 0.44], "twilight": [0.62, 0.30, 0.05], "bloom": 0.95 },
+  "sunset": { "like": "day", "sun_color": [1.40, 0.46, 0.16], "ambient": 0.86, "sky_high": [0.10, 0.11, 0.36], "sky_low": [0.58, 0.29, 0.34], "mist": [0.50, 0.29, 0.38], "twilight": [1.05, 0.36, 0.06], "stars": 0.10, "bloom": 1.0 },
+  "night": {
+    "like": "day", "sun_color": [0.90, 0.30, 0.10], "moon_color": [0.24, 0.34, 0.60], "ambient": 1.15, "sky_high": [0.008, 0.016, 0.068], "sky_low": [0.036, 0.075, 0.190], "mist": [0.035, 0.060, 0.150],
+    "stars": 1.0, "exposure": 1.25, "saturation": 0.92, "rim": 2.5, "bloom": 1.0
+  },
+  "dusk": { "like": "night", "ambient": 1.10, "sky_high": [0.028, 0.040, 0.170], "sky_low": [0.150, 0.130, 0.300], "mist": [0.130, 0.110, 0.250], "twilight": [0.50, 0.15, 0.09], "stars": 0.45, "exposure": 1.15 },
+  "dawn": { "like": "night", "ambient": 1.05, "sky_high": [0.045, 0.075, 0.260], "sky_low": [0.300, 0.210, 0.360], "mist": [0.260, 0.190, 0.320], "twilight": [0.75, 0.28, 0.20], "stars": 0.25, "exposure": 1.10 },
   "wrong": {
     "like": "day", "sky_high": [0.12, 0.10, 0.20], "sky_low": [0.55, 0.50, 0.58], "mist": [0.48, 0.44, 0.52], "air": 0.0022, "saturation": 0.55, "vignette": 0.75,
     "own": [1, 0, 0, 0], "loose": 6.4, "fringe": 0.006

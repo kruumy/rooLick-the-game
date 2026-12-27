@@ -1,0 +1,41 @@
+/// The time of day, and what comes with it: a look for each hour, and night for whoever sleeps.
+namespace rooLickthegame
+
+/// How many seconds a day takes: an hour is a minute.
+const DAY: f64 = 1440.0
+/// When a new game begins, in days: at ten in the morning.
+const MORNING: f64 = 10.0 / 24.0
+
+/// The names of the looks, and when it is as they say.
+priv const HOURS: [(f32, str); 9] = [
+    (3.2, "night"), (4.2, "dawn"), (5.2, "sunrise"), (7.2, "day"), (16.6, "day"), (18.4, "evening"), (19.5, "sunset"), (20.4, "dusk"), (21.6, "night"),
+]
+fn Adventure.sky(g: Adventure) -> bve.render.Look { bve.render.look_at([(h.0, g.look(h.1)) for h in HOURS], g.day) }
+
+/// How much it is night, from 0 to 1.
+fn night_at(day: f64) -> f32 { bve.motion.part_of(-bve.render.sun_at(bve.render.hour_of(day)).y, -0.02, 0.18) }
+
+/// Such as `day 2, 21:05`.
+fn Adventure.time_text(g: Adventure) -> str {
+    let minutes = (bve.render.hour_of(g.day) * 60.0).to_u64()
+    let (h, m) = (minutes / 60, minutes % 60)
+    "day ${g.day.to_u64() + 1}, $h:${if m < 10 { "0" } else { "" }}$m"
+}
+
+test "a day takes as long as it should, and most of it is not night" {
+    let (day, dark, all): (f64, u64, u64) = (MORNING, 0, 0)
+    while day < MORNING + 1.0 {
+        day += DT.to_f64() / DAY * 1200.0
+        all += 1
+        if night_at(day) > 0.5 { dark += 1 }
+    }
+    assert all >= 143 && all <= 145 && dark * 4 > all && dark * 5 < all * 2
+    assert night_at(MORNING) == 0.0 && night_at(3.0) == 1.0
+}
+
+test "the time is written as on a clock" {
+    let g = Adventure.new()
+    assert g.time_text() == "day 1, 10:00"
+    g.day = 3.5 + 1.0 / 288.0 + 0.00001
+    assert g.time_text() == "day 4, 12:05"
+}

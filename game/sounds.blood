@@ -6,13 +6,15 @@ priv const TAU: f32 = 6.2831855
 pub struct Sounds {
     is_ready: bool = false
     step: Vec<bve.sound.Sound> = [], one: Map<str, bve.sound.Sound> = Map.new()
-    /// Those that go on all the time, and are only made louder: wind, copter, rail, slide, and a stick that is wound out.
+    /// Those that go on all the time, and are only made louder: wind, copter, rail, slide, a stick that is wound out, and crickets.
     loops: Vec<bve.sound.Voice> = []
     levels: [f32; 5] = [0.0; 5]
     /// The next leaf sounds higher, if it comes soon.
     note: u64 = 0, note_left: f32 = 0.0, count: u64 = 0
     /// A fall and a stream, wherever they are nearest.
     waters: Vec<bve.sound.Voice> = []
+    /// How long until somebody sings.
+    song_left: f32 = 2.0
     // Music.
     beat: u64 = 0, beat_left: f32 = 1.0, tune_at: i32 = 4, heat: f32 = 0.0
 }
@@ -72,6 +74,17 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     }))
     // Wood that is turned against its will, one tooth of the ratchet after the other.
     s.keep(mut m, "ratchet", bve.sound.make(0.12, |t: f32, n: f32| -> f32 { bve.sound.knock(t, 330.0) * 0.9 + bve.sound.sine(t, 990.0) * bve.sound.fade(t, 50.0) * 0.3 + n * bve.sound.fade(t, 190.0) * 0.5 }))
+    // Who is heard by day, and who by night.
+    s.keep(mut m, "chirp", bve.sound.make(0.34, |t: f32, _n: f32| -> f32 {
+        let all: f32 = 0.0
+        for (at, from, to) in [(0.0f32, 3300.0f32, 2500.0f32), (0.11, 2700.0, 3500.0), (0.21, 3500.0, 2900.0)] { if t > at && t < at + 0.08 { all += bve.sound.slide(t - at, from, to, 0.08) * ((t - at) / 0.08 * 3.1415927).sin() * 0.5 } }
+        all
+    }))
+    s.keep(mut m, "hoot", bve.sound.make(1.1, |t: f32, n: f32| -> f32 {
+        let all: f32 = 0.0
+        for (at, long) in [(0.0f32, 0.22f32), (0.38, 0.6)] { if t > at && t < at + long { all += (bve.sound.slide(t - at, 400.0, 360.0, long) * 0.6 + n * 0.03) * ((t - at) / long * 3.1415927).sin() } }
+        all
+    }))
     s.keep(mut m, "heart", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 74.0, 42.0, 0.3) * bve.sound.fade(t, 14.0) }))
     // Instruments, all on C.
     s.keep(mut m, "marimba", bve.sound.make(0.8, |t: f32, n: f32| -> f32 { bve.sound.sine(t, 261.63) * bve.sound.fade(t, 7.5) * 0.7 + bve.sound.sine(t, 1046.5) * bve.sound.fade(t, 26.0) * 0.25 + n * bve.sound.fade(t, 300.0) * 0.1 }))
@@ -85,6 +98,15 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
         bve.sound.looped(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { (bve.sound.sine(t, 622.0) + bve.sound.sine(t, 934.0) * 0.6 + bve.sound.sine(t, 1390.0) * 0.3) * 0.16 * (0.8 + 0.2 * bve.sound.sine(t, 28.0)) + n * 0.08 })),
         bve.sound.looped(bve.sound.dull(bve.sound.make(1.5, |t: f32, n: f32| -> f32 { n * (0.7 + 0.3 * bve.sound.sine(t, 12.0)) }), 0.11)),
         bve.sound.looped(bve.sound.dull(bve.sound.make(1.0, |t: f32, n: f32| -> f32 { ((bve.sound.sine(t, 110.0) + bve.sound.sine(t, 166.0) * 0.7 + bve.sound.sine(t, 221.0) * 0.4) * 1.5).clamp(-0.7, 0.7) * (0.55 + 0.45 * bve.sound.sine(t, 14.0)) + n * 0.18 }), 0.3)),
+        // Two of them, that never agree on when.
+        bve.sound.looped(bve.sound.make(4.0, |t: f32, _n: f32| -> f32 {
+            let sum: f32 = 0.0
+            for (every, hz, off) in [(0.93f32, 4150.0f32, 0.0f32), (1.27, 3720.0, 0.4)] {
+                let u = (t + off) % every
+                if u < 0.36 { sum += bve.sound.sine(t, hz) * bve.sound.sine(u, 22.0).max(0.0) * (u / 0.36 * 3.1415927).sin() * 0.3 }
+            }
+            sum
+        })),
     ]
     for x in loops { s.loops.push(m.play(m.add(x.clone()), bve.sound.How { gain: 0.0, is_loop: true })) }
     let waters = [
@@ -127,6 +149,20 @@ pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, 
     let h = listen_for_water(t, at)
     m.change(s.waters[0], bve.sound.How { gain: h.fall * 0.75, is_loop: true, at: .Some(h.fall_at), reach: FALL_REACH })
     m.change(s.waters[1], bve.sound.How { gain: h.stream * 0.5, is_loop: true, at: .Some(h.stream_at), reach: FALL_REACH * 0.7 })
+}
+
+/// Birds by day, most of all at dawn, and crickets and an owl by night. `calm` is less than 1 where nobody would sing.
+pub fn Sounds.wild(mut s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, night: f32, calm: f32) {
+    if s.count % 12 == 0 { m.change(s.loops[5], bve.sound.How { gain: night * calm * 0.10, is_loop: true }) }
+    s.song_left -= DT
+    if s.song_left > 0.0 { return }
+    let n = s.count.to_u32()
+    let (dice, from) = ((bve.sound.hiss(n) + 1.0) * 0.5, bve.motion.way_of(bve.sound.hiss(n + 1) * 3.1415927))
+    // While the light changes all of them have something to say.
+    let is_between = night > 0.02 && night < 0.98
+    s.song_left = if is_between { 0.5 + dice * 1.6 } else if night > 0.5 { 9.0 + dice * 16.0 } else { 3.5 + dice * 8.0 }
+    if calm < 0.5 { return }
+    s.play_at(mut m, at.add(from.scale(14.0)).add(v(0.0, 6.0, 0.0)), if night > 0.9 { "hoot" } else { "chirp" }, if night > 0.9 { 0.5 } else { 0.22 }, 0.85 + dice * 0.4)
 }
 
 /// What the panda does, as it sounds. `wound` is how far it has wound a chopstick out, or less than 0.
@@ -195,15 +231,17 @@ pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
 
 /// The music. The better the panda flows, the more of it there is; and it goes wrong where the world does.
 ///
+/// At night there is less of it, slower, and on bells.
+///
 /// Where it is to be feared there is `dread`, and another music: only a heart from below 1 on, and more of it with each stage.
-pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32, dread: f32) {
+pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32, dread: f32, night: f32) {
     s.note_left -= DT
     s.heat = bve.motion.ease(s.heat, flow, 0.8, DT)
     if dread > 0.0 {
         s.fear(mut m, dread)
         return
     }
-    s.beat_left -= DT * (1.0 - wrong * 0.35)
+    s.beat_left -= DT * (1.0 - wrong * 0.35) * (1.0 - night * 0.24)
     if s.beat_left > 0.0 { return }
     s.beat_left += 60.0 / 104.0 / 4.0
     let n = s.beat
@@ -212,15 +250,16 @@ pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32
     let dice = (bve.sound.hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
     let off = 1.0 + wrong * 0.055 * bve.sound.hiss((n / 3).to_u32())
     // C, A, F, G: as steps of the scale, and for the bass in half tones.
-    let roots: [f32; 4] = [0.0, -3.0, -7.0, -5.0]
+    let roots: [f32; 4] = if night > 0.5 { [-3.0, -7.0, 0.0, -5.0] } else { [0.0, -3.0, -7.0, -5.0] }
     let root = roots[bar / 2 % 4]
     // It takes a breath now and then.
     let is_quiet = bar % 16 >= 14 && s.heat < 0.3
     if !is_quiet && (at == 0 || at == 6 || (at == 10 && s.heat > 0.25)) { s.strike(mut m, "bass", 0.5, bve.sound.half_tones(root) * off) }
     let is_on: [bool; 16] = [true, false, true, false, false, true, false, true, true, false, true, false, false, true, false, false]
-    if !is_quiet && (is_on[at] || dice < s.heat * 0.5) && dice > 0.12 {
+    if !is_quiet && (is_on[at] || dice < s.heat * 0.5) && dice > 0.12 + night * (1.0 - s.heat) * 0.42 {
         s.tune_at = std.num.clamp(s.tune_at + (bve.sound.hiss((n * 13).to_u32()) * 2.6).round().to_i32() + if s.tune_at > 9 { -1 } else if s.tune_at < 1 { 1 } else { 0 }, -1, 12)
-        s.strike(mut m, "marimba", 0.2 + dice * 0.1, pitch(s.tune_at) * off, bve.sound.hiss(n.to_u32()) * 0.4)
+        s.strike(mut m, "marimba", (0.2 + dice * 0.1) * (1.0 - night * 0.6), pitch(s.tune_at) * off, bve.sound.hiss(n.to_u32()) * 0.4)
+        if night > 0.0 { s.strike(mut m, "leaf", 0.13 * night, pitch(s.tune_at) * off, bve.sound.hiss(n.to_u32()) * -0.4) }
     }
     if s.heat > 0.18 && at % 2 == 0 { s.strike(mut m, "shaker", if at % 4 == 0 { 0.1 } else { 0.2 }, 1.0, 0.3) }
     if s.heat > 0.35 && (at == 0 || at == 8 || at == 11 || (at == 14 && dice > 0.5)) { s.strike(mut m, "tom", 0.36, if at == 8 { 1.5 } else { 1.0 }, -0.2) }

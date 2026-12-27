@@ -464,9 +464,9 @@ priv fn Adventure.is_far_out(g: Adventure) -> bool { g.reel is .Eaten && g.reel_
 /// Darkens the light where it should be dark.
 fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
     // Nothing is dark. Only the color goes, and the wind.
-    look = look.lerp(g.look("dread"), g.dread * (1.0 - g.inside))
+    look = look.moved(g.look("day"), g.look("dread"), g.dread * (1.0 - g.inside))
     // Light that has come through dough. Each side that falls open lets some of the day in.
-    look = look.lerp(g.look("inside"), g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0))
+    look = look.moved(g.look("day"), g.look("inside"), g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0))
     // And when it opens its mouth, there is nothing else.
     let f = g.focus
     look.sun_color = look.sun_color.scale(1.0 - 0.62 * f)
@@ -485,13 +485,9 @@ fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
     if g.is_far_out() {
         // A lamp over a table, in a kitchen.
         let u = bve.motion.part_of(g.reel_time, AWAY + 1.8, 9.0)
+        look = look.lerp(bve.render.Look { sky_high: v(0.030, 0.016, 0.012), sky_low: v(0.16, 0.075, 0.035), mist: v(0.10, 0.05, 0.03), sun_color: v(1.25, 0.98, 0.70), ambient: 1.6, vignette: look.vignette, ..g.look("day") }, u)
         look.air = 0.00001
         look.mist_height = -20.0 - 3000.0 * u
-        look.sky_high = look.sky_high.lerp(v(0.030, 0.016, 0.012), u)
-        look.sky_low = look.sky_low.lerp(v(0.16, 0.075, 0.035), u)
-        look.mist = look.mist.lerp(v(0.10, 0.05, 0.03), u)
-        look.sun_color = look.sun_color.lerp(v(1.25, 0.98, 0.70), u)
-        look.ambient = look.ambient.lerp(1.6, u)
     }
 }
 

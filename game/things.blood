@@ -52,6 +52,8 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
     pub buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>()
     /// The rings that run from where spring rolls came down.
     pub slams: Vec<bve.motion.Ripple> = []
+    /// How much it is night, from 0 to 1: lanterns shine farther then, and dumplings sleep.
+    pub night: f32 = 0.0
 }
 
 /// What happened among them, for sounds and dust.
@@ -156,9 +158,10 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
         let d = p.at.sub(w.at)
         if bve.motion.flat_length(d) < 2.6 && d.y > -1.0 && d.y < w.high { p.wind = w.up * (1.0 - (d.y / w.high) * 0.55) }
     }
+    let night = t.night
     for i in 0..t.buns.len() {
         // Those that are far away wait.
-        if t.buns.items[i].place.at.distance_sq(p.at) <= 8100.0 { t.buns.items[i].live(mut p, ground, tune, clock, t.buns.entity_at(i), mut out) }
+        if t.buns.items[i].place.at.distance_sq(p.at) <= 8100.0 { t.buns.items[i].live(mut p, ground, tune, clock, night, t.buns.entity_at(i), mut out) }
     }
     for x in out { if x is .Slam(at) { t.slams.push(slam_of(at)) } }
     t.run_slams(mut p)
@@ -173,7 +176,7 @@ fn Bun.turn_to(mut b: Bun, m: Mood) {
     b.time = 0.0
 }
 
-priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
+priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, night: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
     b.place.before = b.place.at
     b.time += DT
     b.puff = (b.puff - DT).max(0.0)
@@ -195,6 +198,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
         b.live_rolled(mut p, ground, tune, clock, who, mut out)
         return
     }
+    let is_asleep = b.is_asleep(night)
     // Whoever is hit hard bursts, and whoever is landed on.
     let is_under = p.speed.y < -2.0 && p.at.y > b.place.at.y + 0.35
     let reach: f32 = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { 1.35 }
@@ -219,8 +223,8 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
                     let back = bve.motion.flat(b.home.sub(b.place.at))
                     let go = if back.length() > 4.0 { back.normalize_or_zero() } else { way }
                     let is_strolling = (clock * 0.5 + b.seed * 3.0).sin() > 0.1
-                    b.walk(go.scale(if is_strolling { 2.2 } else { 0.0 }), 20.0)
-                    if far < 9.0 && to.y.abs() < 5.0 {
+                    b.walk(go.scale(if is_asleep { 0.0 } else if is_strolling { 2.2 } else { 0.0 }), 20.0)
+                    if far < if is_asleep { 4.5 } else { 9.0 } && to.y.abs() < 5.0 {
                         b.turn_to(.Aim)
                         b.speed.y = 5.0
                         b.squash.speed += 6.0
@@ -254,7 +258,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
                 .Idle | .Flee => {
                     let back = bve.motion.flat(b.home.sub(b.place.at))
                     b.walk(if back.length() > 2.0 { back.normalize_or_zero().scale(3.0) } else { math.Vec3.ZERO }, 20.0)
-                    if far < 13.0 && to.y.abs() < 4.0 && b.time > 0.8 {
+                    if far < if is_asleep { 6.0 } else { 13.0 } && to.y.abs() < 4.0 && b.time > 0.8 {
                         b.turn_to(.Aim)
                         out.push(.Squeal(b.place.at))
                     }
@@ -317,6 +321,8 @@ fn Bun.burst(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec
     p.refresh(tune)
     b.turn_to(.Gone)
 }
+/// Those with feet sleep at night, some sooner than others, and do not hear who comes until they are near.
+fn Bun.is_asleep(b: Bun, night: f32) -> bool { b.mood is .Idle && b.kind is .Bao | .Gyoza && b.time > 1.5 && night > 0.35 + b.seed % 1.0 * 0.5 }
 /// How one that hangs in the air drifts there.
 fn Bun.sway(b: Bun, clock: f32) -> math.Vec3 { v((clock * 0.7 + b.seed).sin() * 1.2, (clock * 1.3 + b.seed).sin() * 0.7, (clock * 0.6 + b.seed * 2.0).cos() * 1.2) }
 /// Dizzy, on its feet.
@@ -328,6 +334,19 @@ fn Bun.reel(mut b: Bun) {
 fn Bun.walk(mut b: Bun, to: math.Vec3, push: f32) {
     b.speed.x = bve.motion.toward(b.speed.x, to.x, push * DT)
     b.speed.z = bve.motion.toward(b.speed.z, to.z, push * DT)
+}
+
+/// Letters that rise from whoever sleeps, one after the other, and look at the camera.
+priv fn snore(mut s: bve.render.Scene, at: math.Vec3, time: f32) {
+    let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(s.camera.way))
+    for k in 0..3u64 {
+        let u = (time + k.to_f32() / 3.0) % 1.0
+        let size = (0.025 + 0.035 * u) * ((1.0 - u) * 5.0).min(1.0)
+        let middle = at.add(turn.mul_vec3(v(0.25 + u * 0.5 + (u * 6.0).sin() * 0.08, u * 1.3, 0.0)))
+        for (x, y) in [(0.0f32, 3.0f32), (1.0, 3.0), (2.0, 3.0), (3.0, 3.0), (2.0, 2.0), (1.0, 1.0), (0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0)] {
+            s.block(middle.add(turn.mul_vec3(v(x, y, 0.0).scale(size * 2.0))), math.Vec3.splat(size), bve.render.Paint { tint: v(0.75, 0.85, 1.0).extend(1.0), glow: 0.35, casts: false }, turn)
+        }
+    }
 }
 
 /// What the stick can hook on besides what stands in the ground: whoever is long enough for it.
@@ -369,7 +388,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         if !l.is_lit { continue }
         let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
         let flame = math.Transform.from_scale_rotation_translation(v(1.0, flicker, 1.0).scale(SMALL * (1.0 + l.flare * 0.5)), math.Quat.IDENTITY, at)
-        s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale(1.5 * flicker + l.flare * 2.0), reach: 11.0 + l.flare * 6.0, shadows: true })
+        s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale((1.5 + t.night * 0.7) * flicker + l.flare * 2.0), reach: 11.0 + t.night * 5.0 + l.flare * 6.0, shadows: true })
         m.flame.draw(mut s, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0, casts: false })
         // What a light draws.
         for k in 0..5u64 {
@@ -394,7 +413,8 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         }
         // Whoever is marked knows it, and ducks.
         let fear = wreath.around(t.buns.entity_at(i))
-        let q = (b.squash.at * (1.0 - 0.16 * fear)).clamp(0.5, 1.6)
+        let is_asleep = b.is_asleep(t.night)
+        let q = (b.squash.at * (1.0 - 0.16 * fear) * if is_asleep { 0.84 + 0.05 * (clock * 1.6 + b.seed).sin() } else { 1.0 }).clamp(0.5, 1.6)
         let wide = 1.0 / q.sqrt()
         let size: f32 = match b.kind { .Bao => 0.085, .Gyoza => 0.095, _ => 0.1 }
         let at = p.before.lerp(p.at, between)
@@ -404,6 +424,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         if b.mood is .Tossed { at = at.add(v(0.0, 0.5, 0.0)).sub(turn.mul_vec3(v(0.0, 0.5, 0.0))) }
         let paint = bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
         let part = match b.kind { .Bao => m.small.bao, .Gyoza => m.small.gyoza, _ => m.small.soup }
+        if is_asleep && at.distance_sq(eye) < 2500.0 { snore(mut s, at.add(v(0.0, 1.2, 0.0)), clock * 0.35 + b.seed) }
         part.draw(mut s, math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0)))), paint)
         if !(b.kind is .Soup) {
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)

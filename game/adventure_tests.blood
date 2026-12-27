@@ -18,10 +18,11 @@ test "what was saved comes back, even if the island was built anew" {
     g.leaves = 7
     g.settings.music = 0.35
     g.fastest = 92.5
+    g.day = 3.25
     let text = g.save()
     let h = Adventure.new()
     assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.load(mut e, text) == ""
-    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7 && h.settings == g.settings && h.fastest == 92.5
+    assert !h.things.shards.items[0].is_taken && h.things.shards.items[1].is_taken && h.leaves == 7 && h.settings == g.settings && h.fastest == 92.5 && h.day == 3.25
     assert h.races.all[0].best == 1.5 && h.races.all[0].ghost == [v(1.0, 2.0, 3.25)]
     // Changing the island while it is played keeps it too.
     assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.shards_found() == 1
@@ -736,6 +737,23 @@ test "the shadow of the panda is where it would land, red if that would hurt, an
             let .Some(floor) = e.terrain.ground(p.at, 0.0, 99.0) else { assert false }
             assert s.floor == floor.y && s.at == p.at && (s.rim.x > 1.0 && s.rim.y < 0.2) == is_red
             assert p.shadow(v(500.5, high, 0.5), e.terrain, t) is .None
+        }
+    }
+}
+
+test "a dumpling with feet sleeps at night, and only hears who is near" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for (night, far, is_heard) in [(0.0f32, 7.0f32, true), (1.0, 7.0, false), (1.0, 3.5, true)] {
+            let (g, e) = field()?
+            let at = v(-12.0, 1.0, 12.0)
+            let who = g.things.all.spawn()
+            g.things.buns.set(who, Bun { time: 2.0, ..Bun.new(.Bao, at, 0.0) })
+            g.things.night = night
+            g.panda = Panda.new(at.add(v(far, 0.0, 0.0)), 0.0)
+            let affairs: Vec<Affair> = []
+            for _ in 0..30u64 { g.things.step(mut g.panda, e.terrain, t, 0.0, mut affairs) }
+            assert affairs.any({ x => x is .Squeal(_) }) == is_heard
         }
     }
 }

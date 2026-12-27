@@ -75,7 +75,7 @@ fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions
     let rows = g.rows(a)
     g.menu.draw(mut ui, rows, w, h, k)
     banner(mut ui, w * 0.5, h * 0.12, k * 3.0, 1.0, h * 0.3, g.menu.time)
-    ui.centered(w * 0.5, h * 0.9, k, WHITE, "shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}")
+    ui.centered(w * 0.5, h * 0.9, k, WHITE, "${g.time_text()}   shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}")
     let how = if a.is_listening() { "press a button for it, or ${if a.is_pad { "START" } else { "ESC" }} to leave it" } else { "${a.button("menu.choose")} choose   ${a.button("menu.back")} back" }
     ui.centered(w * 0.5, h * 0.94, k, bve.render.fainter(WHITE, 0.7), how)
 }

@@ -60,6 +60,8 @@ fn actions() -> Vec<bve.input.Action> {
     /// The menu was asked to go back to the start, or to end the game.
     is_again: bool = false, is_over: bool = false
     clock: f32 = 0.0
+    /// How many days have gone by. What is left of the last one is the time of day.
+    day: f64 = MORNING
     /// The world holds its breath for a moment when something is hit, or only breathes slowly.
     tempo: bve.input.Tempo = bve.input.Tempo.new()
     count: u64 = 0
@@ -83,10 +85,10 @@ fn actions() -> Vec<bve.input.Action> {
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
 
 /// What is kept from one time to the next.
-@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0 }
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING }
 
 fn Adventure.save(g: Adventure) -> str {
-    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest }
+    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day }
     for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_names[x.number].clone()) } }
     for r in g.races.all {
         s.races.push(r.name.clone())
@@ -111,6 +113,7 @@ priv fn Adventure.remember(mut g: Adventure) {
     g.leaves = s.leaves
     g.settings = s.settings
     g.fastest = s.fastest
+    g.day = s.day
 }
 
 fn Adventure.shards_found(g: Adventure) -> u64 {
@@ -216,7 +219,7 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "emperor STAGE", "hearts COUNT", "reel woken|met|fainted|eaten"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         match o.name {
             "go" => {
@@ -241,6 +244,7 @@ impl bve.app.Game for Adventure {
                 g.rouse(mut e, o.number(0).clamp(1.0, 3.0).to_u32())
             }
             "hearts" => g.panda.hearts = o.number(0).max(0.0).to_u32(),
+            "hour" => g.day = g.day.floor() + (o.number(0) / 24.0).to_f64(),
             "reel" => g.begin_reel(match o.words[0] { "woken" => .Woken, "met" => .Met, "fainted" => .Fainted, _ => {
                 g.emperor.act = .Gone
                 .Eaten
@@ -262,12 +266,14 @@ impl bve.app.Game for Adventure {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
         }
-        g.sounds.music(mut e.sound, g.panda.flow, g.wrong, g.fear())
+        g.sounds.music(mut e.sound, g.panda.flow, g.wrong, g.fear(), g.things.night)
         if is_still {
             g.sounds.hush(mut e.sound)
             return
         }
         g.clock += DT
+        g.day += DT.to_f64() / DAY
+        g.things.night = night_at(g.day)
         // It cannot be read while the hill wakes up.
         if !(g.reel is .Woken) { g.told_left = (g.told_left - DT).max(0.0) }
         g.hint_left = (g.hint_left - DT).max(0.0)
@@ -361,6 +367,7 @@ impl bve.app.Game for Adventure {
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         g.sounds.follow(mut e.sound, g.panda, g.emperor.winding(g.panda))
         g.sounds.waters(mut e.sound, e.terrain, g.panda.middle())
+        g.sounds.wild(mut e.sound, g.panda.middle(), g.things.night, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread))
         g.race(mut e, again)
         for h in g.things.hints.items {
             if h.at.distance(g.panda.at) < 6.0 {
@@ -396,7 +403,7 @@ impl bve.app.Game for Adventure {
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
-        s.look = g.look("day").lerp(g.look("wrong"), g.wrong)
+        s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
         g.dim(mut s.look)
         s.look = s.look.with_shadows(g.settings.shadow_part())
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
@@ -405,7 +412,7 @@ impl bve.app.Game for Adventure {
         for q in g.quakes { ripples.push(q) }
         for q in g.things.slams { ripples.push(q) }
         g.world.draw_tufts(mut s, g.models.small, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
-        draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 })
+        draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
         let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
         let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
@@ -459,6 +466,7 @@ impl bve.app.Game for Adventure {
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
         f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
+        f.number("hour", bve.render.hour_of(g.day))
         f.whether("dough", g.hill.is_dough())
         f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
     }
