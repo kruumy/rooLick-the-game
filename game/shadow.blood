@@ -19,6 +19,6 @@ fn Panda.shadow(p: Panda, at: math.Vec3, ground: bve.terrain.Terrain, t: Tuning)
     let color = if !is_safe && p.harm(g.y, t) > 0 { v(1.6, 0.10, 0.05) } else { v(1.0, 0.95, 0.80) }
     // It grows with the height, or it would be too small to see from far up.
     .Some(bve.render.DropShadow {
-        at, floor: g.y, depth: if is_wet { 0.9 } else { 3.0 }, radius: 0.7 + (high * 0.035).min(1.8), dark: 0.55, rim: color.extend(0.6 * (high / LINED).min(1.0)),
+        at, floor: g.y, depth: if is_wet { 0.9 } else { 3.0 }, radius: 0.7 + (high * 0.035).min(1.8), dark: 0.55, squares: 10.0, rim: color.extend(0.6 * (high / LINED).min(1.0)),
     })
 }

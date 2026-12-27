@@ -1,5 +1,5 @@
 {
-  "day": {},
+  "day": { "shadow_squares": 10 },
   "wrong": {
     "like": "day", "sky_high": [0.12, 0.10, 0.20], "sky_low": [0.55, 0.50, 0.58], "mist": [0.48, 0.44, 0.52], "air": 0.0022, "saturation": 0.55, "vignette": 0.75,
     "own": [1, 0, 0, 0], "loose": 6.4, "fringe": 0.006
