@@ -51,8 +51,8 @@ fn actions() -> Vec<bve.input.Action> {
     dread: f32 = 0.0, inside: f32 = 0.0, focus: f32 = 0.0
     /// Where the panda comes to when it has no hearts left, and the lantern there.
     camp: math.Vec3 = math.Vec3.ZERO, camp_of: Option<bve.ecs.Entity> = .None
-    /// The hearts of the step before, and how long ago one was lost or won: these fall from 1 to 0, as does the dark.
-    hearts_were: u32 = HEARTS, heart_lost: f32 = 0.0, heart_won: f32 = 0.0, opening: f32 = 0.0
+    /// The hearts of the step before, how many went at once, and how long ago some were lost or won: these fall from 1 to 0, as does the dark.
+    hearts_were: u32 = HEARTS, hearts_gone: u32 = 0, heart_lost: f32 = 0.0, heart_won: f32 = 0.0, opening: f32 = 0.0
     /// The game waits while it is open.
     menu: bve.ui.Menu = bve.ui.Menu.new()
     /// What is set, and what was when the menu was opened.
@@ -330,7 +330,7 @@ impl bve.app.Game for Adventure {
                     g.eye.jolt(power * 0.5)
                     g.shake = g.shake.max(power * 0.6)
                 },
-                .Pound { power } => {
+                .Pound { power } | .Tumble { power } => {
                     g.eye.jolt(0.3 + power * 0.5)
                     g.shake = g.shake.max(0.55 + power * 0.45)
                 }
@@ -376,10 +376,8 @@ impl bve.app.Game for Adventure {
         e.sound.echo = 0.12 + g.wrong * 0.45
         let away = bve.motion.flat_length(g.panda.at)
         if away > g.farthest && away > HOME { g.farthest = away }
-        // Whoever falls past everything need not wait for the end of it.
-        let is_lost = g.panda.speed.y < -28.0 && g.panda.at.y < g.panda.safe.y - 12.0 && e.terrain.ground(g.panda.at, 0.0, 90.0) is .None && !g.world.is_near_rail(g.panda.at)
-        if g.panda.at.y < -60.0 || is_lost || to_start {
-            // Falling hurts, too.
+        if g.panda.at.y < ABYSS || to_start {
+            // Falling out of the world hurts, too.
             if !to_start {
                 g.sounds.play(mut e.sound, "lost", 0.6)
                 g.panda.hearts -= std.num.min(g.panda.hearts, 1)
@@ -411,8 +409,8 @@ impl bve.app.Game for Adventure {
         let stick = g.pose.stick_before.between(g.pose.stick, part)
         let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
-        // It blinks while nothing can hurt it.
-        let is_hidden = g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
+        // It blinks while nothing can hurt it, once it is on its feet again.
+        let is_hidden = !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline() }, bve.render.Paint { outline: s.new_outline(), glow: g.pose.glow * 1.2, tint: bamboo })
         if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, g.panda.yaw, stick), panda) }
         draw_stick(g.models, mut s, stick, bar)
@@ -473,13 +471,13 @@ impl bve.app.Game for Adventure {
 fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.menu.is_open() { 1.0 } else { g.tempo.between(between) } }
 
 /// Clouds are soft: they throw back whoever falls on them.
-priv fn Adventure.soften(mut g: Adventure, mut e: bve.app.Engine, t: Tuning, way: math.Vec3) {
-    if !(g.panda.mode is .Run | .Roll) || g.panda.time > 0.0 { return }
+fn Adventure.soften(mut g: Adventure, mut e: bve.app.Engine, t: Tuning, way: math.Vec3) {
+    if !(g.panda.mode is .Run | .Roll | .Splat) || g.panda.time > 0.0 { return }
     let p = e.terrain.palette
     let ground = g.panda.ground
     if ground != (p.find("cloud") ?? 0) && ground != (p.find("puff") ?? 0) { return }
     for x in g.panda.events {
-        let power = match x { .Land { power } => power, .Pound { power } => power, _ => -1.0 }
+        let power = match x { .Land { power } => power, .Pound { power } | .Tumble { power } => power, _ => -1.0 }
         if power >= 0.0 {
             // And on, wherever the panda wants to.
             g.panda.bounce(17.0 + power * 9.0, t)

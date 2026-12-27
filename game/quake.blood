@@ -1,4 +1,4 @@
-/// The pound, once it is in the ground: it runs on in a ring there, and all that this meets feels it.
+/// The pound, once it is in the ground, and the tumble out of a high dive: it runs on in a ring there, and all that this meets feels it.
 namespace rooLickthegame
 
 /// Leaves in the ground, under grass that is not quite like the rest. A pound gets them out.
@@ -16,9 +16,9 @@ priv fn has_met(q: bve.motion.Ripple, was: f32, at: math.Vec3) -> bool {
     far >= was && far < q.far && d.y.abs() < 3.0
 }
 
-/// Lets the panda pound, and goes a step on with the rings of it.
+/// Lets the panda shake the ground, and goes a step on with the rings of it.
 fn Adventure.quake(mut g: Adventure, mut e: bve.app.Engine) {
-    for x in g.panda.events { if x is .Pound { power } { g.quakes.push(quake_of(g.panda.at, power)) } }
+    for x in g.panda.events { if x is .Pound { power } | .Tumble { power } { g.quakes.push(quake_of(g.panda.at, power)) } }
     for i in 0..g.quakes.len() {
         let was = g.quakes[i].far
         g.quakes[i].step(DT)

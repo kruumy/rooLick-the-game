@@ -6,11 +6,13 @@
 /// - The stick on the ground plants a vault. Let go early to fly far, late to fly high, and in between, when it glows, for
 ///   both. Press it again on landing for a stride, and again.
 /// - In the air it hooks a post or an enemy, to whirl around it and leave any way, or spears a wall, to spring off.
-/// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed.
+/// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed. From high up it shakes the
+///   ground like a pound.
 /// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck without any way to go.
 /// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles.
 /// - In deep water it swims: see `swim.blood`.
+/// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
 /// - Jumping again in the air spins the stick, to float.
 ///
 /// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
@@ -19,11 +21,11 @@ namespace rooLickthegame
 /// How long a step takes. All of the game counts on it.
 const DT: f32 = bve.app.DT
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound, Swim }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound, Swim, Splat }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Rebound,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound,
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -97,6 +99,8 @@ pub struct Panda {
     priv since_jump: f32 = 9.0
     priv since_stick: f32 = 9.0
     priv since_pound: f32 = 9.0
+    /// From where it falls. Whoever only sinks does not.
+    priv fall_from: f32 = 0.0
     /// From where it pounds.
     priv pound_from: f32 = 0.0
     priv has_hopped: bool = false
@@ -117,6 +121,8 @@ pub struct Panda {
     /// For this long nothing can hurt it again.
     pub spared: f32 = 0.0
 }
+/// Slower than this it only sinks.
+priv const SINKS: f32 = 5.0
 pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 
 /// What the panda moves in.
@@ -167,6 +173,7 @@ fn Panda.set_flat(mut p: Panda, v: math.Vec3) {
 pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.before = p.at
     p.time += DT
+    if p.speed.y > -SINKS && !(p.mode is .Splat) { p.fall_from = p.at.y }
     p.since_jump = if w.jump_now { 0.0 } else { p.since_jump + DT }
     p.since_stick = if w.stick_now { 0.0 } else { p.since_stick + DT }
     p.since_down += DT
@@ -188,6 +195,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Rail => p.grind(w, land, t),
         .Pound => p.pound(w, land, t),
         .Swim => p.swim(w, land, t),
+        .Splat => p.lie(land, t),
     }
     p.drift(land, t)
     // Flow fades slowly in a chain, and fast on slow feet.
@@ -267,10 +275,16 @@ fn Panda.try_jump(mut p: Panda, t: Tuning, up: f32, e: Event) -> bool {
     true
 }
 
+/// How hard it hits the ground from so high up, from 0.15 to 1.
+priv fn Panda.power(p: Panda, from: f32, t: Tuning) -> f32 { ((from - p.at.y) / t.pound_full).clamp(0.15, 1.0) }
+/// From this power on a tucked landing shakes the ground. A jump alone is not high enough for it.
+priv const SHAKES: f32 = 0.3
+
 priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
-    p.events.push(.Land { power: (fell / 25.0).clamp(0.0, 1.0) })
+    let (is_ball, power) = (p.is_tucked || w.tuck, p.power(p.fall_from, t))
+    p.events.push(if is_ball && power > SHAKES { .Tumble { power } } else { .Land { power: (fell / 25.0).clamp(0.0, 1.0) } })
     p.speed.y = 0.0
-    if p.is_tucked || w.tuck {
+    if is_ball {
         // A fall that is tucked becomes speed: along the slope, or ahead.
         let pace = p.pace()
         let downhill = math.Vec3.new(-p.normal.x, 0.0, -p.normal.z)
@@ -280,8 +294,31 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
         p.earn(.Roll, 0.08)
         return
     }
+    if p.crash(t) { return }
     p.enter(.Run)
     if p.since_stick < t.stride_time { p.plant(w, land, t, true) }
+}
+
+/// How many hearts the fall costs that it is in.
+priv fn Panda.harm(p: Panda, t: Tuning) -> u32 { ((p.fall_from - p.at.y) / t.harm_every).max(0.0).to_u32() }
+
+/// Flattens it if it fell too far, and not into water. Answers whether it did.
+priv fn Panda.crash(mut p: Panda, t: Tuning) -> bool {
+    if p.harm(t) == 0 || p.wet is .Some(_) || p.is_on_water { return false }
+    p.speed = math.Vec3.ZERO
+    p.flow *= 0.3
+    p.chain = 0
+    p.enter(.Splat)
+    true
+}
+
+/// Flat on the ground. It only hurts now, as something soft may have thrown it back since it landed.
+priv fn Panda.lie(mut p: Panda, land: Land, t: Tuning) {
+    let harm = p.harm(t)
+    if harm > 0 { let _ = p.lose(harm) }
+    let is_down = p.feel(land, t)
+    p.fall_from = p.at.y
+    if !is_down { p.enter(.Air) } else if p.time > t.splat_time { p.enter(.Run) }
 }
 
 priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
@@ -537,7 +574,7 @@ priv fn Panda.pound(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.feel(land, t) {
         p.speed = math.Vec3.ZERO
         p.since_pound = 0.0
-        p.events.push(.Pound { power: ((p.pound_from - p.at.y) / t.pound_full).clamp(0.15, 1.0) })
+        p.events.push(.Pound { power: p.power(p.pound_from, t) })
         p.earn(.Pound, 0.1)
         p.enter(.Run)
         return
@@ -734,6 +771,7 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             p.events.push(.Land { power: (fell / 30.0).clamp(0.0, 1.0) })
             // The slope takes part of the fall along.
             p.set_flat(bve.motion.flat(p.speed).sub(math.Vec3.new(p.slope.x, 0.0, p.slope.y).scale(fell * 0.3)))
+            if p.crash(t) { return }
         }
     } else if was_down {
         p.speed.y = p.lift.clamp(-12.0, 22.0)

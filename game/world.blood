@@ -8,6 +8,9 @@ const AROUND: bve.terrain.Reach = bve.terrain.Reach { chunks: 7, sight: 21, lowe
 /// The kind of tuft with leaves under it. Only its color and a tremble now and then give it away.
 const HIDING: u64 = 3
 
+/// Nobody can stand as low as this, at home or far away: whoever is here has fallen out of the world.
+const ABYSS: f32 = -60.0
+
 /// What stands on the far islands near the panda.
 priv struct Cell { x: i32, z: i32, things: Vec<bve.ecs.Entity> }
 
@@ -92,12 +95,6 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
             if is_new { w.cells.push(Cell { x, z, things: move things }) }
         }
     }
-}
-
-/// Whether a pole below may still catch whoever falls here.
-pub fn World.is_near_rail(w: World, at: math.Vec3) -> bool {
-    for r in w.rails { for p in r.points { if p.y < at.y && bve.motion.flat_length(p.sub(at)) < 14.0 { return true } } }
-    false
 }
 
 /// The posts near a place, all that serve as posts, and all that can be dived onto.

@@ -660,3 +660,67 @@ test "a stream takes the panda along down a hill" {
         assert g.panda.at.x >= 14.0 && g.panda.at.y < 2.0 && dry == 0
     }
 }
+
+/// Lets a panda fall so far onto a field, and answers how many hearts that costs and whether it lay there.
+priv fn drop_onto(text: str, high: f32, w: Wish, mode: Mode = .Air) -> (u32, bool) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(text)) == ""
+    g.panda = Panda.new(v(0.5, high, 6.5), 0.0)
+    g.panda.mode = mode
+    let was_flat = false
+    for i in 0..600u64 {
+        g.panda.events.clear()
+        g.panda.step(Wish { pound_now: w.pound_now && i == 60, ..w }, g.world.land(e.terrain), t)
+        g.soften(mut e, t, math.Vec3.ZERO)
+        if g.panda.mode is .Splat { was_flat = true }
+    }
+    assert g.panda.at.y < high && !(g.panda.mode is .Splat)
+    (HEARTS - g.panda.hearts, was_flat)
+}
+test "a long fall costs a heart for each time it is so long, unless it is tucked, pounded, or ends in something soft" {
+    provide { std.sys.Host } {
+        let still = Wish {}
+        for (high, hearts) in [(19.0f32, 0u32), (21.0, 1), (39.0, 1), (41.0, 2), (61.0, 3), (90.0, 3)] { assert drop_onto(PLAIN, high, still)? == (hearts, hearts > 0) }
+        assert drop_onto(PLAIN, 45.0, Wish { tuck: true })? == (0, false)
+        assert drop_onto(PLAIN, 45.0, Wish { pound_now: true })? == (0, false)
+        assert drop_onto(PLAIN, 45.0, still, .Surf)? == (2, true)
+        assert drop_onto(PLAIN.replace("grass", "cloud"), 45.0, still)?.0 == 0
+        assert drop_onto(DITCH.replace("stream -4 0  12 0", "stream -4 6  12 6"), 45.0, still)? == (0, false)
+    }
+}
+test "a tucked landing shakes the ground as a pound does, the harder the higher it was, and a hop does not" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(PLAIN)) == ""
+        for (high, power) in [(3.0f32, 0.0f32), (7.0, 0.5), (14.0, 1.0), (45.0, 1.0)] {
+            g.panda = Panda.new(v(0.5, high, 6.5), 0.0)
+            g.quakes.clear()
+            let felt: f32 = 0.0
+            for _ in 0..600u64 {
+                g.panda.events.clear()
+                g.panda.step(Wish { tuck: true }, g.world.land(e.terrain), t)
+                for x in g.panda.events { if x is .Tumble { power } { felt = power } }
+                g.quake(mut e)
+                if g.panda.is_down { break }
+            }
+            assert g.panda.mode is .Roll && (felt - power).abs() < 0.05 && g.quakes.is_empty() == (power == 0.0)
+        }
+    }
+}
+test "a hard landing costs hearts without a pause, and a hit has one" {
+    let (g, e) = field()?
+    g.panda.mode = .Splat
+    g.panda.hearts = 2
+    g.mind(mut e)
+    assert g.tempo.stop == 0.0 && g.heart_lost == 1.0
+    g.panda.mode = .Air
+    g.panda.hearts = 1
+    g.mind(mut e)
+    assert g.tempo.stop > 0.0
+}
+priv const PLAIN: str = "
+color grass 00FF00
+box -20 -1 -20 41 1 41 grass
+mark start 0 0 0"

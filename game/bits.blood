@@ -29,7 +29,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.roll_out(feet, 7 + (power * 9.0).to_u64(), 2.5 + power * 4.0, 0.24 + power * 0.12, dust)
                 if power > 0.35 { b.ripples.push(bve.motion.Ripple { at: p.at, most: 1.6 + power * 2.8, pace: 9.0 + power * 6.0, high: 0.08 + power * 0.14 }) }
             }
-            .Pound { power } => {
+            .Pound { power } | .Tumble { power } => {
                 b.roll_out(feet, 26 + (power * 20.0).to_u64(), 13.0 + power * 13.0, 0.4 + power * 0.18, bve.motion.Bit { left: 0.6 + power * 0.2, ..dust })
                 b.roll_out(feet, 16 + (power * 10.0).to_u64(), 7.0 + power * 6.0, 0.3 + power * 0.12, bve.motion.Bit { left: 0.5 + power * 0.15, ..dust })
                 shake_trees(mut b, ground, p.at, power)

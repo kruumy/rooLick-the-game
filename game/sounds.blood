@@ -164,7 +164,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
             }
             .Lost => s.play(mut m, "lost", 0.6),
             .Poise => s.play(mut m, "whoosh", 0.45, 1.7),
-            .Pound { power } => {
+            .Pound { power } | .Tumble { power } => {
                 s.play(mut m, "land", 0.7 + power * 0.3, 0.8 - power * 0.2)
                 s.play(mut m, "boom", 0.3 + power * 0.4, 1.1 - power * 0.4)
             }

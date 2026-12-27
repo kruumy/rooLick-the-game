@@ -22,6 +22,9 @@ namespace rooLickthegame
     pub cut: f32
     pub fall: f32
     pub fall_most: f32
+    /// For each time it falls so far a heart is lost, and how long it lies there then.
+    pub harm_every: f32
+    pub splat_time: f32
     pub air_push: f32
     pub buffer: f32
     pub coyote: f32

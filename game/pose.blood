@@ -275,6 +275,25 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             mouth = 0.5 + 0.3 * go
             eye = 1.15
         }
+        .Splat => {
+            // On its belly, with all fours out. The stick lies beside it.
+            lean = v(-1.45, 0.0, 0.0)
+            offset.y = -0.42
+            to[ARM_L] = v(0.3, 0.0, -1.7)
+            to[ARM_R] = v(0.3, 0.0, 1.7)
+            to[LEG_L] = v(-0.2, 0.0, -0.9)
+            to[LEG_R] = v(-0.2, 0.0, 0.9)
+            to[HEAD] = v(0.5, 0.0, (a.clock * 9.0).sin() * 0.12)
+            squash = 1.25
+            limb_pace = 9.0
+            mouth = 0.3
+            tongue = 1.4
+            eye = 1.4
+            pupil = 0.4
+            let foot = p.at.add(right.scale(1.1)).add(v(0.0, 0.1, 0.0))
+            stick = Stick { a: foot.sub(ahead.scale(1.1)), b: foot.add(ahead.scale(1.1)) }
+            grips = [-1.0, -1.0]
+        }
         .Surf | .Rail => {
             let is_rail = p.mode is .Rail
             // Sideways on the stick, as on a board, with the knees bent and the face where it goes.
@@ -385,7 +404,7 @@ priv fn Pose.fool_around(mut a: Pose, time: f32, mut to: [math.Vec3; 19], mut lo
 priv fn Pose.react(mut a: Pose, e: Event) {
     match e {
         .Jump => a.squash.speed += 6.5,
-        .Land { power } => a.squash.speed -= 4.0 + power * 9.0,
+        .Land { power } | .Tumble { power } => a.squash.speed -= 4.0 + power * 9.0,
         .Pound { power } => a.squash.speed -= 11.0 + power * 6.0,
         .Rebound => a.squash.speed += 10.0,
         .Plant | .Stride => a.squash.speed -= 6.0,
