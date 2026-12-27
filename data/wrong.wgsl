@@ -20,7 +20,8 @@ fn own_color(color: vec3<f32>, cell: vec3<f32>, at: vec3<f32>, is_ground: bool) 
 }
 
 // Holes in the sky, and stars that are not stars.
-fn own_sky(color: vec3<f32>, way: vec3<f32>) -> vec3<f32> {
+fn own_sky(way: vec3<f32>, is_mirrored: bool) -> vec3<f32> {
+    let color = usual_sky(way, is_mirrored);
     let g = w.own.x;
     if (g <= 0.02) { return color; }
     let cell = floor(way / max(max(abs(way.x), abs(way.y)), abs(way.z)) * 35.99);

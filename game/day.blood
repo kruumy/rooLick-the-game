@@ -6,18 +6,21 @@ const DAY: f64 = 1440.0
 /// When a new game begins, in days: at ten in the morning.
 const MORNING: f64 = 10.0 / 24.0
 
+/// How the sun, the moon and the stars go.
+const SKY: bve.render.Almanac = bve.render.Almanac {}
+
 /// The names of the looks, and when it is as they say.
 priv const HOURS: [(f32, str); 9] = [
     (3.2, "night"), (4.2, "dawn"), (5.2, "sunrise"), (7.2, "day"), (16.6, "day"), (18.4, "evening"), (19.5, "sunset"), (20.4, "dusk"), (21.6, "night"),
 ]
-fn Adventure.sky(g: Adventure) -> bve.render.Look { bve.render.look_at([(h.0, g.look(h.1)) for h in HOURS], g.day) }
+fn Adventure.sky(g: Adventure) -> bve.render.Look { SKY.look_at([(h.0, g.look(h.1)) for h in HOURS], g.day) }
 
 /// How much it is night, from 0 to 1.
-fn night_at(day: f64) -> f32 { bve.motion.part_of(-bve.render.sun_at(bve.render.hour_of(day)).y, -0.02, 0.18) }
+fn night_at(day: f64) -> f32 { bve.motion.part_of(-SKY.sun_at(day).y, -0.02, 0.18) }
 
 /// Such as `day 2, 21:05`.
 fn Adventure.time_text(g: Adventure) -> str {
-    let minutes = (bve.render.hour_of(g.day) * 60.0).to_u64()
+    let minutes = (SKY.hour_of(g.day) * 60.0).to_u64()
     let (h, m) = (minutes / 60, minutes % 60)
     "day ${g.day.to_u64() + 1}, $h:${if m < 10 { "0" } else { "" }}$m"
 }

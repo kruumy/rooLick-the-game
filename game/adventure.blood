@@ -405,6 +405,7 @@ impl bve.app.Game for Adventure {
         s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
         s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
         g.dim(mut s.look)
+        s.sunlight = .SunOrMoon { full: 0.14 }
         s.look = s.look.with_shadows(g.settings.shadow_part())
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
         s.look.flash = g.flash
@@ -466,7 +467,7 @@ impl bve.app.Game for Adventure {
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
         f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
-        f.number("hour", bve.render.hour_of(g.day))
+        f.number("hour", SKY.hour_of(g.day))
         f.whether("dough", g.hill.is_dough())
         f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
     }
