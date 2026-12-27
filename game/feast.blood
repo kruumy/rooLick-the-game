@@ -216,7 +216,7 @@ priv fn Adventure.foretell(mut g: Adventure, mut e: bve.app.Engine) {
 }
 /// A plate goes to pieces.
 priv fn Adventure.shatter(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, wide: f32) {
-    g.sounds.play(mut e.sound, "plate", 0.55 + wide * 0.05, 1.25 - wide * 0.07)
+    g.sounds.play_big(mut e.sound, at, "plate", 0.55 + wide * 0.05, 1.25 - wide * 0.07)
     for (color, much) in [(0xF7F1E4u32, 1.0f32), (0xC4231B, 0.6)] {
         let piece = bve.motion.Bit { color: bve.render.hex(color), size: 0.15 + wide * 0.02, left: 1.9, is_solid: true }
         for i in 0..((8.0 + wide * 4.0) * much).to_u64() {
@@ -250,13 +250,15 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
     let spit = bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.8, weight: 0.6 }
     let clod = bve.motion.Bit { color: bve.render.hex(0x7A5A3A), size: 0.24, left: 1.0, ..dough }
     let splinter = bve.motion.Bit { color: bve.render.hex(0x9A2320), size: 0.24, ..dough }
+    // What it does without saying where is heard from itself, which is all around once the panda is in it.
+    let lord = if g.emperor.is_wrapper() { g.panda.at } else { g.emperor.mouth() }
     match x {
         .Stir => {
-            g.sounds.play(mut e.sound, "growl", 0.9)
+            g.sounds.play_big(mut e.sound, lord, "growl", 0.9)
             g.shake = 0.5
         }
         .Roar => {
-            g.sounds.play(mut e.sound, "roar", 1.0)
+            g.sounds.play_big(mut e.sound, lord, "roar", 1.0)
             g.eye.jolt(0.9)
             g.shake = 1.0
             g.bits.steam(g.emperor.mouth(), 30, 9.0)
@@ -270,18 +272,18 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
                 g.told_left = 3.0
             }
         }
-        .Crouch => g.sounds.play(mut e.sound, "growl", 0.5, 1.6),
+        .Crouch => g.sounds.play_big(mut e.sound, lord, "growl", 0.5, 1.6),
         .Slam(at) => {
-            g.sounds.play(mut e.sound, "boom", 1.0, 0.62)
+            g.sounds.play_big(mut e.sound, at, "boom", 1.0, 0.62)
             g.bits.spray(30, at.add(v(0.0, 0.3, 0.0)), v(0.0, 3.0, 0.0), 11.0, bve.motion.Bit { color: bve.render.hex(0xD9C49A), size: 0.6, left: 0.9, weight: 0.0, drag: 3.0, is_solid: false, ..dough })
             if g.emperor.stage == 1 { g.shatter(mut e, at, LANDING) }
             g.eye.jolt(0.75)
             g.shake = 1.0
         }
-        .Bounce => g.sounds.play(mut e.sound, "cloud", 0.8, 0.7),
+        .Bounce => g.sounds.play_big(mut e.sound, lord, "cloud", 0.8, 0.7),
         .Struck(at) => {
-            g.sounds.play(mut e.sound, "burst", 1.0, 0.55)
-            g.sounds.play(mut e.sound, "squeal", 0.8, 0.5)
+            g.sounds.play_big(mut e.sound, at, "burst", 1.0, 0.55)
+            g.sounds.play_big(mut e.sound, at, "squeal", 0.8, 0.5)
             g.bits.spray(60, at, v(0.0, 6.0, 0.0), 9.0, dough)
             g.bits.spray(24, at, v(0.0, 6.0, 0.0), 8.0, bve.motion.Bit { color: bve.render.hex(0x7E1B14), ..dough })
             g.bits.star(at, 34, 26.0, bve.render.hex(0xFFF1C8))
@@ -294,57 +296,57 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             g.shake = 1.0
         }
         .Bitten => {
-            g.sounds.play(mut e.sound, "bite", 0.9)
+            g.sounds.play_big(mut e.sound, lord, "bite", 0.9)
             g.shake = 1.0
             g.eye.jolt(0.8)
         }
         .Snap => {
-            g.sounds.play(mut e.sound, "bite", 1.0, 0.7)
+            g.sounds.play_big(mut e.sound, lord, "bite", 1.0, 0.7)
             g.eye.jolt(0.4)
         }
         .Breath => {
-            g.sounds.play(mut e.sound, "breath", 0.9)
+            g.sounds.play_big(mut e.sound, lord, "breath", 0.9)
             g.tempo.slow = 0.22
         }
         .Spat(at) => {
-            g.sounds.play(mut e.sound, "spat", 0.8)
-            g.sounds.play(mut e.sound, "crack", 0.4, 1.8)
+            g.sounds.play_big(mut e.sound, at, "spat", 0.8)
+            g.sounds.play_big(mut e.sound, at, "crack", 0.4, 1.8)
             g.bits.spray(10, at, bve.motion.way_of(g.emperor.place.yaw).scale(5.0).add(v(0.0, 3.0, 0.0)), 3.0, spit)
         }
         .Stuck(at) => {
-            g.sounds.play(mut e.sound, "stab", 0.9, 0.75)
+            g.sounds.play_big(mut e.sound, at, "stab", 0.9, 0.75)
             g.shatter(mut e, at, TOOTH_WIDE)
             g.bits.spray(12, at.add(v(0.0, 0.3, 0.0)), v(0.0, 6.0, 0.0), 4.0, clod)
             g.eye.jolt(0.2)
             g.shake = g.shake.max(0.45)
         }
         .Knocked(at) => {
-            g.sounds.play(mut e.sound, "plant", 0.8, 0.7)
+            g.sounds.play_big(mut e.sound, at, "plant", 0.8, 0.7)
             g.bits.spray(16, at.add(v(0.0, 1.0, 0.0)), g.panda.speed.scale(0.5).add(v(0.0, 6.0, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xFFF9EC), size: 0.26, left: 1.6, ..dough })
         }
         .Pin(at) => {
-            g.sounds.play(mut e.sound, "stab", 1.0, 0.7)
-            g.sounds.play(mut e.sound, "boom", 0.8, 0.8)
+            g.sounds.play_big(mut e.sound, at, "stab", 1.0, 0.7)
+            g.sounds.play_big(mut e.sound, at, "boom", 0.8, 0.8)
             g.bits.spray(18, at.add(v(0.0, 0.4, 0.0)), v(0.0, 6.0, 0.0), 6.0, dough)
             g.bits.gust(at.add(v(0.0, 0.2, 0.0)), 20, 7.0, bve.render.hex(0xFFF4E6))
             g.eye.jolt(0.5)
             g.shake = 1.0
         }
         .Chomp(at) => {
-            g.sounds.play(mut e.sound, "bite", 0.9, 0.8)
+            g.sounds.play_big(mut e.sound, at, "bite", 0.9, 0.8)
             g.shatter(mut e, at, g.emperor.gape)
             g.bits.spray(18, at.add(v(0.0, 0.2, 0.0)), v(0.0, 5.0, 0.0), 5.0, bve.motion.Bit { size: 0.2, ..dough })
             g.eye.jolt(0.45)
             g.shake = 0.8
         }
         .Strain => {
-            g.sounds.play(mut e.sound, "creak", 0.9, 0.8)
-            g.sounds.play(mut e.sound, "growl", 0.6, 1.3)
+            g.sounds.play_big(mut e.sound, lord, "creak", 0.9, 0.8)
+            g.sounds.play_big(mut e.sound, lord, "growl", 0.6, 1.3)
         }
         .Pull(at) => {
-            g.sounds.play(mut e.sound, "crack", 1.0, 1.2)
-            g.sounds.play(mut e.sound, "launch", 1.0, 0.7)
-            g.sounds.play(mut e.sound, "squeal", 0.9, 0.45)
+            g.sounds.play_big(mut e.sound, at, "crack", 1.0, 1.2)
+            g.sounds.play_big(mut e.sound, at, "launch", 1.0, 0.7)
+            g.sounds.play_big(mut e.sound, at, "squeal", 0.9, 0.45)
             g.bits.spray(50, at.add(v(0.0, 2.0, 0.0)), v(0.0, 8.0, 0.0), 8.0, dough)
             g.bits.spray(16, at.add(v(0.0, 3.0, 0.0)), v(0.0, 7.0, 0.0), 7.0, splinter)
             g.bits.star(at.add(v(0.0, 2.0, 0.0)), 30, 24.0, bve.render.hex(0xFFE27A))
@@ -357,23 +359,23 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             g.shake = 1.0
         }
         .Melt => {
-            g.sounds.play(mut e.sound, "splash", 1.0, 0.45)
+            g.sounds.play_big(mut e.sound, lord, "splash", 1.0, 0.45)
             g.sounds.play(mut e.sound, "doom", 1.0, 0.8)
             g.bits.spray(60, g.emperor.place.at.add(v(0.0, 1.0, 0.0)), v(0.0, 6.0, 0.0), 13.0, dough)
             g.eye.jolt(0.7)
             g.shake = 1.0
         }
         .Squeeze => {
-            g.sounds.play(mut e.sound, "bite", 1.0, 0.5)
-            g.sounds.play(mut e.sound, "roar", 0.6, 1.3)
+            g.sounds.play_big(mut e.sound, lord, "bite", 1.0, 0.5)
+            g.sounds.play_big(mut e.sound, lord, "roar", 0.6, 1.3)
             g.eye.jolt(1.0)
             g.shake = 1.0
         }
-        .Slump => g.sounds.play(mut e.sound, "breath", 0.8, 1.8),
-        .Swell => g.sounds.play(mut e.sound, "breath", 1.0, 1.6),
+        .Slump => g.sounds.play_big(mut e.sound, lord, "breath", 0.8, 1.8),
+        .Swell => g.sounds.play_big(mut e.sound, lord, "breath", 1.0, 1.6),
         .Burst(at) => {
-            g.sounds.play(mut e.sound, "boom", 1.0, 0.45)
-            g.sounds.play(mut e.sound, "burst", 1.0, 0.4)
+            g.sounds.play_big(mut e.sound, at, "boom", 1.0, 0.45)
+            g.sounds.play_big(mut e.sound, at, "burst", 1.0, 0.4)
             g.sounds.play(mut e.sound, "finish", 0.9)
             g.bits.spray(260, at, v(0.0, 13.0, 0.0), 19.0, bve.motion.Bit { size: 0.5, left: 4.0, ..dough })
             g.bits.spray(120, at, v(0.0, 13.0, 0.0), 15.0, bve.motion.Bit { color: bve.render.hex(0xC46A3C), size: 0.4, left: 4.0, ..dough })
@@ -395,8 +397,8 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             e.save(g.save())
         }
         .Swallowed => {
-            g.sounds.play(mut e.sound, "bite", 1.0, 0.45)
-            g.sounds.play(mut e.sound, "growl", 1.0, 0.7)
+            g.sounds.play_big(mut e.sound, lord, "bite", 1.0, 0.45)
+            g.sounds.play_big(mut e.sound, lord, "growl", 1.0, 0.7)
         }
     }
 }

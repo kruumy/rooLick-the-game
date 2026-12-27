@@ -259,7 +259,8 @@ impl bve.app.Game for Adventure {
         if !g.sounds.is_ready { g.sounds.prepare(mut e.sound) }
         e.sound.set_loudness(bve.sound.EFFECTS, g.settings.sound)
         e.sound.set_loudness(bve.sound.MUSIC, g.settings.music)
-        e.sound.listen(g.panda.at, g.eye.now.way)
+        // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
+        e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
         let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE)
         if g.menu.is_open() { g.attend(mut e) } else if e.actions.is_pressed(PAUSE) {
@@ -527,14 +528,14 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             e.save(g.save())
         }
         .Boom(at) => {
-            g.sounds.play(mut e.sound, "boom", 0.9)
+            g.sounds.play_at(mut e.sound, at, "boom", 0.9)
             g.bits.steam(at.add(v(0.0, 0.8, 0.0)), 14, 7.0)
             g.eye.jolt(0.4)
             g.shake = 0.9
         }
         .Burst { at, kind } => {
             come_apart(mut g.bits, at, kind, g.panda.speed)
-            g.sounds.play(mut e.sound, "burst", 0.9, 0.9 + (g.panda.chain % 8).to_f32() * 0.05)
+            g.sounds.play_at(mut e.sound, at, "burst", 0.9, 0.9 + (g.panda.chain % 8).to_f32() * 0.05)
             g.tempo.stop = 0.045
             g.eye.jolt(0.35)
             g.shake = 0.8
@@ -549,7 +550,7 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             g.bits.spray(10, at, v(0.0, 7.0, 0.0), 2.5, bve.motion.Bit { color: bve.render.hex(0x7DE08A), size: 0.1, left: 0.8, weight: 0.4, glow: 0.8 })
         }
         .Puff(at) => {
-            g.sounds.play(mut e.sound, "puff", 0.7)
+            g.sounds.play_at(mut e.sound, at, "puff", 0.7)
             g.bits.steam(at.add(v(0.0, 0.6, 0.0)), 18, 6.0)
         }
         .Charge(at) => {
