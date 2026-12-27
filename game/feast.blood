@@ -250,8 +250,8 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
     let spit = bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.8, weight: 0.6 }
     let clod = bve.motion.Bit { color: bve.render.hex(0x7A5A3A), size: 0.24, left: 1.0, ..dough }
     let splinter = bve.motion.Bit { color: bve.render.hex(0x9A2320), size: 0.24, ..dough }
-    // What it does without saying where is heard from itself.
-    let lord = g.emperor.mouth()
+    // What it does without saying where is heard from itself, which is all around once the panda is in it.
+    let lord = if g.emperor.is_wrapper() { g.panda.at } else { g.emperor.mouth() }
     match x {
         .Stir => {
             g.sounds.play_big(mut e.sound, lord, "growl", 0.9)

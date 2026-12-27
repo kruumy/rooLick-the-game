@@ -259,7 +259,8 @@ impl bve.app.Game for Adventure {
         if !g.sounds.is_ready { g.sounds.prepare(mut e.sound) }
         e.sound.set_loudness(bve.sound.EFFECTS, g.settings.sound)
         e.sound.set_loudness(bve.sound.MUSIC, g.settings.music)
-        e.sound.listen(g.panda.at, g.eye.now.way)
+        // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
+        e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
         let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE)
         if g.menu.is_open() { g.attend(mut e) } else if e.actions.is_pressed(PAUSE) {
