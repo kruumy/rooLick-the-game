@@ -411,9 +411,10 @@ impl bve.app.Game for Adventure {
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
         // It blinks while nothing can hurt it, once it is on its feet again.
         let is_hidden = !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
-        let (panda, bar) = (bve.render.Paint { outline: s.new_outline() }, bve.render.Paint { outline: s.new_outline(), glow: g.pose.glow * 1.2, tint: bamboo })
+        let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
         if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, g.panda.yaw, stick), panda) }
         draw_stick(g.models, mut s, stick, bar)
+        if g.tuning is .Some(t) { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
         for r in g.world.rails {
             for i in 1..r.points.len() {
                 if r.points[i].distance_sq(s.camera.eye) > 62500.0 { continue }
@@ -473,9 +474,7 @@ fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.menu.is_open() { 1.0
 /// Clouds are soft: they throw back whoever falls on them.
 fn Adventure.soften(mut g: Adventure, mut e: bve.app.Engine, t: Tuning, way: math.Vec3) {
     if !(g.panda.mode is .Run | .Roll | .Splat) || g.panda.time > 0.0 { return }
-    let p = e.terrain.palette
-    let ground = g.panda.ground
-    if ground != (p.find("cloud") ?? 0) && ground != (p.find("puff") ?? 0) { return }
+    if !is_soft(e.terrain.palette, g.panda.ground) { return }
     for x in g.panda.events {
         let power = match x { .Land { power } => power, .Pound { power } | .Tumble { power } => power, _ => -1.0 }
         if power >= 0.0 {

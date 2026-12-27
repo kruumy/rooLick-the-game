@@ -299,12 +299,12 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
     if p.since_stick < t.stride_time { p.plant(w, land, t, true) }
 }
 
-/// How many hearts the fall costs that it is in.
-priv fn Panda.harm(p: Panda, t: Tuning) -> u32 { ((p.fall_from - p.at.y) / t.harm_every).max(0.0).to_u32() }
+/// How many hearts the fall costs that it is in, if it ends so high.
+fn Panda.harm(p: Panda, y: f32, t: Tuning) -> u32 { ((p.fall_from - y) / t.harm_every).max(0.0).to_u32() }
 
 /// Flattens it if it fell too far, and not into water. Answers whether it did.
 priv fn Panda.crash(mut p: Panda, t: Tuning) -> bool {
-    if p.harm(t) == 0 || p.wet is .Some(_) || p.is_on_water { return false }
+    if p.harm(p.at.y, t) == 0 || p.wet is .Some(_) || p.is_on_water { return false }
     p.speed = math.Vec3.ZERO
     p.flow *= 0.3
     p.chain = 0
@@ -314,7 +314,7 @@ priv fn Panda.crash(mut p: Panda, t: Tuning) -> bool {
 
 /// Flat on the ground. It only hurts now, as something soft may have thrown it back since it landed.
 priv fn Panda.lie(mut p: Panda, land: Land, t: Tuning) {
-    let harm = p.harm(t)
+    let harm = p.harm(p.at.y, t)
     if harm > 0 { let _ = p.lose(harm) }
     let is_down = p.feel(land, t)
     p.fall_from = p.at.y
