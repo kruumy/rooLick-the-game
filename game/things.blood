@@ -425,8 +425,12 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         let paint = bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
         let part = match b.kind { .Bao => m.small.bao, .Gyoza => m.small.gyoza, _ => m.small.soup }
         if is_asleep && at.distance_sq(eye) < 2500.0 { snore(mut s, at.add(v(0.0, 1.2, 0.0)), clock * 0.35 + b.seed) }
-        part.draw(mut s, math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0)))), paint)
+        let body = math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0))))
+        part.draw(mut s, body, paint)
         if !(b.kind is .Soup) {
+            let eyes = if b.kind is .Bao { m.small.bao_eyes } else { m.small.gyoza_eyes }
+            let look: u64 = if is_asleep { 1 } else { 0 }
+            eyes[look].draw(mut s, body, paint)
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)
             for side in [-0.22f32, 0.22] {
                 let stands = if b.mood is .Tossed { turn } else { math.Quat.from_rotation_y(p.yaw) }

@@ -5,12 +5,15 @@ namespace rooLickthegame
 pub struct Small {
     pub tuft: bve.motion.Part = .{}, pub flower: bve.motion.Part = .{}, pub poppy: bve.motion.Part = .{}, pub leaf: bve.motion.Part = .{}, pub shard: bve.motion.Part = .{}
     pub bao: bve.motion.Part = .{}, pub gyoza: bve.motion.Part = .{}, pub soup: bve.motion.Part = .{}, pub foot: bve.motion.Part = .{}
+    /// The eyes of those that sleep, open and shut.
+    pub bao_eyes: [bve.motion.Part; 2] = [.{}, .{}], pub gyoza_eyes: [bve.motion.Part; 2] = [.{}, .{}]
     pub drum: bve.motion.Part = .{}, pub head: bve.motion.Part = .{}, pub flag: bve.motion.Part = .{}, pub cloth: bve.motion.Part = .{}
 }
 priv fn Small.of(r: bve.motion.Rig) -> Small fails { bve.voxel.VoxError } {
     Small {
         tuft: r.part("tuft")?, flower: r.part("flower")?, poppy: r.part("poppy")?, leaf: r.part("leaf")?, shard: r.part("shard")?, bao: r.part("bao")?, gyoza: r.part("gyoza")?,
         soup: r.part("soup")?, foot: r.part("foot")?, drum: r.part("drum")?, head: r.part("head")?, flag: r.part("flag")?, cloth: r.part("cloth")?,
+        bao_eyes: [r.part("bao_eyes")?, r.part("bao_lids")?], gyoza_eyes: [r.part("gyoza_eyes")?, r.part("gyoza_lids")?],
     }
 }
 
