@@ -55,3 +55,15 @@ jobs:
       - name: Check the files of the game
         if: runner.os != 'macOS'
         run: ./dev${{ matrix.exe }} check
+      - name: Build the page for browsers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -qy lld
+          blood build rooLickthegame.main -o rooLickthegame.wasm --target wasm32-unknown-unknown
+          ./dev pack rooLickthegame.wasm out/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: web
+          path: out/web
+          if-no-files-found: error

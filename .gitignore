@@ -2,6 +2,7 @@
 .blood/
 out/
 *.exe
+*.wasm
 *.dll
 *.pdb
 *.lib
