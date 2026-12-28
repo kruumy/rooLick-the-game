@@ -46,7 +46,7 @@ pub fn Wreath.around(a: Wreath, who: bve.ecs.Entity) -> f32 { if a.prey is .Some
 priv const LEAVES: u64 = 6
 
 /// Leaves that point at the prey from all sides, as whoever plays sees it, and a trail of them that runs there from the panda.
-pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Part, panda: math.Vec3, between: f32) {
+pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, panda: math.Vec3, between: f32) {
     let .Some(q) = a.prey else { return }
     let at = a.before.lerp(q.at, between)
     let to_eye = s.camera.eye.sub(at)
@@ -63,7 +63,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Part, pa
     let size = v(0.055, 0.075, 0.055).scale(grow * (0.85 + q.size * 0.3) * a.much)
     for i in 0..LEAVES {
         let turn = to_whom.mul(math.Quat.from_rotation_z(a.turn + i.to_f32() / LEAVES.to_f32() * 6.2831855))
-        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint)
+        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint, .Some(0.0))
     }
     // Small ones run ahead of the panda, in the bow that it would fly.
     let dot = bve.render.Paint { tint: bve.render.hex(0xFFE9A0).extend(1.0), glow: 0.9, casts: false }
@@ -87,7 +87,7 @@ priv fn leaning(turn: f32, face: math.Vec3) -> math.Vec3 {
 
 /// Leaves that chase each other around what the stick would take, as high as it would. They are pink, as nothing else here
 /// is: the stalks and the meadow are green.
-pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Part, between: f32) {
+pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, between: f32) {
     let .Some(q) = a.prey else { return }
     let at = a.before.lerp(q.at, between)
     let to_eye = s.camera.eye.sub(at)
@@ -103,6 +103,6 @@ pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, leaf: bve.motion.Par
         // They point along the way, and inward while that changes.
         let to = leaning(u + 1.5707964, face).scale(a.side).sub(leaning(u, face).scale(1.0 - a.side.abs())).normalize_or_zero()
         let turn = math.Quat.from_rotation_arc(math.Vec3.Y.neg(), to)
-        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, at.add(leaning(u, face).scale(far))), paint)
+        leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, at.add(leaning(u, face).scale(far))), paint, .Some(0.0))
     }
 }

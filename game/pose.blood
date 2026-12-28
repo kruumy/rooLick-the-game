@@ -2,7 +2,7 @@
 /// it, which is what makes a goof of it.
 namespace rooLickthegame
 
-/// The parts of `data/models/panda.vox`, in the order in which they are bent. The numbers below come from here.
+/// The parts of `data/models/panda.sculpt`, in the order in which they are bent. The numbers below come from here.
 const PANDA_PARTS: [str; 19] = [
     "body", "neck", "scarf1", "scarf2", "scarf3", "head", "mouth", "tongue1", "tongue2", "ear_l", "ear_r", "eye_l", "eye_r", "pupil_l", "pupil_r", "arm_l", "arm_r", "leg_l", "leg_r",
 ]

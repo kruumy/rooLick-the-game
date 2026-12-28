@@ -363,21 +363,16 @@ fn Things.posts(t: Things, near: math.Vec3) -> Vec<Post> {
 fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, clock: f32, between: f32) {
     let eye = s.camera.eye
     let leaf = bve.render.Paint { outline: s.new_outline(), glow: 0.22 }
-    for l in t.leaves.items {
-        let p = l.place
+    for i in 0..t.leaves.len() {
+        let (l, p) = (t.leaves.items[i], t.leaves.items[i].place)
         if l.away > 0.0 || p.at.distance_sq(eye) > 10000.0 { continue }
-        let at = p.before.lerp(p.at, between).add(v(0.0, (clock * 2.4 + p.at.x).sin() * 0.12, 0.0))
-        m.small.leaf.draw(mut s, bve.motion.placed(at, clock * 2.6 + p.at.z, 0.1), leaf)
+        // Not all of them turn as one, and each goes on evenly wherever it flies.
+        m.leaf.draw(mut s, bve.motion.placed(p.before.lerp(p.at, between), 0.0, 0.1), leaf, .Some(m.leaf.frame_at(clock + t.leaves.entity_at(i).slot.to_f32() * 0.37)))
     }
     for x in t.shards.items {
         if x.is_taken { continue }
-        let at = x.at.add(v(0.0, (clock * 1.7).sin() * 0.2, 0.0))
         let gold = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
-        m.small.shard.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.11), math.Quat.from_rotation_y(clock * 1.9).mul(math.Quat.from_rotation_z(0.3)), at), gold)
-        for k in 0..4u64 {
-            let a = clock * 2.2 + k.to_f32() * 1.5707964
-            s.cube(bve.motion.placed(at.add(v(a.cos() * 1.1, (a * 1.3).sin() * 0.8, a.sin() * 1.1)), a, 0.035), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.4, w: 1.0 }, glow: 1.0 })
-        }
+        m.shard.draw(mut s, bve.motion.placed(x.at, 0.0, 0.11), gold)
     }
     for l in t.lanterns.items {
         let at = l.at
@@ -387,15 +382,8 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         if l.is_far { m.lantern.draw_still(mut s, bve.motion.placed(at.sub(v(0.0, 2.0, 0.0)), 0.0, SMALL), bve.render.Paint { outline: line }) }
         if !l.is_lit { continue }
         let flicker = 1.0 + 0.12 * (clock * 11.0 + at.x).sin() * (clock * 7.3).sin()
-        let flame = math.Transform.from_scale_rotation_translation(v(1.0, flicker, 1.0).scale(SMALL * (1.0 + l.flare * 0.5)), math.Quat.IDENTITY, at)
         s.light(bve.render.Light { at: at.add(v(0.0, 0.6, 0.0)), color: v(1.0, 0.56, 0.20).scale((1.5 + t.night * 0.7) * flicker + l.flare * 2.0), reach: 11.0 + t.night * 5.0 + l.flare * 6.0, shadows: true })
-        m.flame.draw(mut s, flame, bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0, casts: false })
-        // What a light draws.
-        for k in 0..5u64 {
-            let (a, u) = (clock * (0.7 + 0.13 * k.to_f32()) + k.to_f32() * 1.9 + at.z, (clock * 0.4 + k.to_f32() * 0.2) % 1.0)
-            let far = 1.3 + 0.5 * (a * 1.7).sin()
-            s.cube(bve.motion.placed(at.add(v(a.cos() * far, 0.4 + u * 2.4, a.sin() * far)), a, 0.05 * (u * 3.1415927).sin()), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.85, z: 0.45, w: 1.0 }, glow: 1.2, casts: false })
-        }
+        m.flame.draw(mut s, bve.motion.placed(at, 0.0, SMALL * (1.0 + l.flare * 0.5)), bve.render.Paint { glow: 0.6 * flicker + l.flare * 2.0, casts: false }, .Some(m.flame.figure.frame_at(clock + at.x)))
     }
     for d in t.drums.items {
         let skin = bve.render.Paint { outline: s.new_outline() }
@@ -426,11 +414,9 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         let part = match b.kind { .Bao => m.small.bao, .Gyoza => m.small.gyoza, _ => m.small.soup }
         if is_asleep && at.distance_sq(eye) < 2500.0 { snore(mut s, at.add(v(0.0, 1.2, 0.0)), clock * 0.35 + b.seed) }
         let body = math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0))))
-        part.draw(mut s, body, paint)
+        // The next frame of those that sleep has their eyes shut.
+        part.draw(mut s, body, paint, .Some(if is_asleep { 1.0 } else { 0.0 }))
         if !(b.kind is .Soup) {
-            let eyes = if b.kind is .Bao { m.small.bao_eyes } else { m.small.gyoza_eyes }
-            let look: u64 = if is_asleep { 1 } else { 0 }
-            eyes[look].draw(mut s, body, paint)
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)
             for side in [-0.22f32, 0.22] {
                 let stands = if b.mood is .Tossed { turn } else { math.Quat.from_rotation_y(p.yaw) }

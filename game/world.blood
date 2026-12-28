@@ -31,7 +31,7 @@ pub struct World {
 fn World.land(w: World, terrain: bve.terrain.Terrain) -> Land from { w, terrain } { Land { terrain, posts: w.near, prey: w.prey, rails: w.rails } }
 
 /// Takes the ground of a sculpture for its home.
-pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel.Sculpture, move p: bve.voxel.Palette, models: Map<str, bve.voxel.Model>) {
+pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel.Sculpture, move p: bve.voxel.Palette, models: [bve.voxel.Model]) {
     w.cell = .None
     w.posts.clear()
     w.tufts.clear()

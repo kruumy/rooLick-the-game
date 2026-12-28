@@ -36,9 +36,6 @@ fn actions() -> Vec<bve.input.Action> {
     quarry: Option<math.Vec3> = .None
     looks: Map<str, bve.render.Look> = Map.new()
     @bve.inspect.Inspect(skip) models: Models = Models {}
-    /// The island as it was read, and the models that can stand on it.
-    @bve.inspect.Inspect(skip) island: str = ""
-    @bve.inspect.Inspect(skip) props: Map<str, bve.voxel.Model> = Map.new()
     hill: Hill = Hill {}
     bar: Bar = Bar {}
     pops: Pops = Pops {}
@@ -142,22 +139,13 @@ priv fn gift(shards: u64, all: u64) -> str {
     if shards == all { "The copter flies! Where the world ends is up to you." } else if shards == all * 2 / 3 { "A golden stick: it glows for longer." } else if shards == all / 3 { "The copter lasts twice as long." } else { "" }
 }
 
-/// Takes in a model, to be drawn, and to stand on the island if that names it.
-priv fn Adventure.take_model(mut g: Adventure, mut e: bve.app.Engine, path: str, bytes: [u8]) fails { bve.voxel.VoxError, bve.voxel.SculptError } {
-    let m = bve.voxel.Model.read(bytes)?
-    g.models.take(mut e.meshes, path, m)?
-    g.props.insert(path.clone(), move m)
-    if g.island.contains(path) { g.settle(mut e, g.island.clone())? }
-}
-
 /// Takes the island in, and what is marked on it.
 fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { bve.voxel.SculptError } {
     let p = bve.voxel.Palette.new()
-    let s = bve.voxel.sculpt(text, mut p, g.props)?
-    g.island = text.clone()
+    let s = bve.voxel.sculpt(text, mut p, e.models.all)?
     let was_empty = e.terrain.grid.chunk_count() == 0
     if !was_empty { if (try std.json.decode<Saved>(g.save())) is .Ok(x) { g.saved = .Some(x) } }
-    g.world.settle(mut e.terrain, s, move p, g.props)
+    g.world.settle(mut e.terrain, s, move p, e.models.all)
     g.things = Things {}
     g.races = Races {}
     g.emperor = Emperor {}
@@ -185,13 +173,7 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
 
 impl bve.app.Game for Adventure {
     fn take(mut g: Adventure, mut e: bve.app.Engine, path: str, bytes: [u8]) -> str {
-        if path.starts_with("data/models/") {
-            try { g.take_model(mut e, path, bytes)? } catch {
-                bve.voxel.VoxError { message } => return message
-                bve.voxel.SculptError { line, message } => return "line $line of the island: $message"
-            }
-            return ""
-        }
+        if e.models.find(path) is .Some(m) { return if (try g.models.take(mut e.meshes, m)) is .Err(wrong) { wrong.message } else { "" } }
         let text = std.text.from_utf8_slice(bytes) ?? return "it is no text"
         if path == "data/tuning.json" {
             match try std.json.decode<Tuning>(text) {
@@ -432,9 +414,9 @@ impl bve.app.Game for Adventure {
             }
         }
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
-        g.wreath.draw(mut s, g.models.small.leaf, at.add(v(0.0, 0.8, 0.0)), part)
-        g.hoop.draw_hoop(mut s, g.models.small.leaf, part)
-        g.races.draw(mut s, g.models.small, s.time)
+        g.wreath.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part)
+        g.hoop.draw_hoop(mut s, g.models.leaf, part)
+        g.races.draw(mut s, g.models.flag, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
             let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }

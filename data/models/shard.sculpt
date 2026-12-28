@@ -1,0 +1,40 @@
+// A golden shard. It leans, and turns and floats among its sparks, which go around the other way.
+color gold  FFCB4A
+color shine FFE9A0 glow
+color leafy 5FC25A
+loop 32
+
+part _float - 0 0 0
+move 0  0 0 0  0 1 0 0
+move 4  0 1.27 0  0 1 0 45
+move 8  0 1.8 0  0 1 0 90
+move 12  0 1.27 0  0 1 0 135
+move 16  0 0 0  0 1 0 180
+move 20  0 -1.27 0  0 1 0 225
+move 24  0 -1.8 0  0 1 0 270
+move 28  0 -1.27 0  0 1 0 315
+move 32  0 0 0  0 1 0 360
+part _shard _float 0 0 0
+move 0  0 0 0  0 0 1 17
+box -2 -7 -2  4 14 4 gold
+box -2 -3 -2  4 1 4 shine
+box -2 2 -2  4 1 4 shine
+box 2 4 -1  3 1 1 leafy
+box 4 5 -1  2 1 1 leafy
+box -4 -5 0  2 1 1 leafy
+box -1 7 -1  2 1 2 gold
+
+part _sparks - 0 0 0
+move 0  0 0 0  0 -1 0 0
+move 4  0 2.12 0  0 -1 0 45
+move 8  0 3 0  0 -1 0 90
+move 12  0 2.12 0  0 -1 0 135
+move 16  0 0 0  0 -1 0 180
+move 20  0 -2.12 0  0 -1 0 225
+move 24  0 -3 0  0 -1 0 270
+move 28  0 -2.12 0  0 -1 0 315
+move 32  0 0 0  0 -1 0 360
+box 10 5 0  1 1 1 shine
+box 0 -3 10  1 1 1 shine
+box -10 -6 0  1 1 1 shine
+box 0 4 -10  1 1 1 shine

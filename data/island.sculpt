@@ -95,7 +95,7 @@ define flowers
 mark flower 0.5 0 0.5
 end
 // Whoever comes by lights it. The model has voxels as small as those of the panda.
-model lamp data/models/lantern.vox 0.07
+model lamp data/models/lantern.sculpt 0.07
 define lantern
 stamp lamp 0 0 0
 mark lantern 0.5 2 0.5

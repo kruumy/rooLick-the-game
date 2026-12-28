@@ -1,0 +1,34 @@
+// The bowl that all of this is in, once the Emperor has eaten.
+color blue  2F5FB0
+color navy  1F3F86
+color white EEF1F4
+color pale  DDE6EE
+color broth C98A3A
+color brown B87630
+color fat   E3AE52
+
+part bowl - 0 0 0
+cone 0 -16 0  13.4 13.4 1 blue
+cone 0 -15 0  14.3 14.3 1 blue
+cone 0 -14 0  14.3 14.3 1 white|pale
+cone 0 -13 0  14.8 30 17 white|pale
+carve cone 0 -13 0  13.3 28.5 17
+paint box -30 3 -30  60 1 60 navy
+paint box -30 1 -30  60 1 60 blue
+// Waves go around it, an eighth at a time.
+define wave
+mirror on
+paint ball 0 -5 -22  2.6 1.6 4 navy
+paint ball 4.5 -4 -22  2 0.9 4 blue
+paint ball 8.5 -5 -20.5  1.8 1.6 4 navy
+paint ball 12 -4 -18.5  1.6 0.9 4 blue
+paint ball 15.5 -5 -15.5  2.2 1.6 2.2 navy
+mirror off
+end
+stamp wave 0 0 0 0
+stamp wave 0 0 0 1
+stamp wave 0 0 0 2
+stamp wave 0 0 0 3
+
+part broth - 0 0 0
+cone 0 -1 0  25.4 25.4 1 broth|brown|broth|brown|fat|broth|brown

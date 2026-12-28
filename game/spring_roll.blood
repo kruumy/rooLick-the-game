@@ -206,7 +206,7 @@ fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, m: Roll, at: math.Vec3, yaw:
             m.crust[i].draw(mut s, math.Transform { translation: crust.translation.add(out), ..crust }, paint)
         }
     }
-    if b.kind is .Kite { m.canopy.draw(mut s, bve.motion.placed(body.add(v(0.0, 31.0 * GRAIN, 0.0)), clock * 1.3 + b.seed, GRAIN), paint) }
+    if b.kind is .Kite { m.canopy.draw(mut s, bve.motion.placed(body.add(v(0.0, 31.0 * GRAIN, 0.0)), b.seed, GRAIN), paint) }
 }
 
 /// How far a piece of the crust is off: 0 is not at all, and from 1 on it is gone.

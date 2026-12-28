@@ -4,7 +4,11 @@ namespace rooLickthegame
 pub fn setup() -> bve.app.Setup {
     bve.app.Setup {
         title: "rooLick, the game!", actions: actions(), shader: .Some("data/wrong.wgsl"),
-        files: ["data/tuning.json", "data/looks.json", "data/models/panda.vox", "data/models/bamboo.vox", "data/models/small.vox", "data/models/emperor.vox", "data/models/table.vox", "data/models/lantern.vox", "data/models/roll.vox", "data/island.sculpt"], save: .Some("save.json"), reach: AROUND,
+        models: [
+            "data/models/panda.sculpt", "data/models/bamboo.sculpt", "data/models/small.sculpt", "data/models/leaf.sculpt", "data/models/shard.sculpt", "data/models/flag.sculpt",
+            "data/models/emperor.sculpt", "data/models/table.sculpt", "data/models/lantern.sculpt", "data/models/roll.sculpt",
+        ],
+        files: ["data/tuning.json", "data/looks.json", "data/island.sculpt"], save: .Some("save.json"), reach: AROUND,
     }
 }
 

@@ -1,0 +1,171 @@
+// The spring roll. It looks along -z.
+color crisp  D99A45
+color gold   EDBE6C
+color seam   B06F2A
+color burnt  8A4F1E
+color mouth  A8283A
+color cheek  F2A0A6
+color ink    26202A
+color white  FFFFFF
+color carrot F08A32
+color noodle F7EBC8
+color leafy  6FBF4A
+color sprout A9DC6B
+color shrimp F59C86
+color dark   4E9A38
+// Once around for the canopy.
+loop 48
+
+part skin - 0 0 0
+cone 0 0 0  3.95 3.95 1 crisp
+cone 0 1 0  4.6 4.6 24 crisp|crisp|crisp|gold|crisp
+cone 0 25 0  3.95 3.95 1 crisp
+// Where the wrapper ends, once around it.
+paint line 4.5 1 1  3.5 5 -3.5  0.9 gold
+paint line 3.5 5 -3.5  -1 10 -4.8  0.9 gold
+paint line -1 10 -4.8  -4.8 15 0  0.9 gold
+paint line -4.8 15 0  -2 20 4.4  0.9 gold
+paint line -2 20 4.4  3 24 3.6  0.9 gold
+paint line 4.5 0 1  3.5 4 -3.5  1.1 seam
+paint line 3.5 4 -3.5  -1 9 -4.8  1.1 seam
+paint line -1 9 -4.8  -4.8 14 0  1.1 seam
+paint line -4.8 14 0  -2 19 4.4  1.1 seam
+paint line -2 19 4.4  3 23 3.6  1.1 seam
+// The filling looks out.
+cone 0 25 0  2.9 2.9 1 leafy|carrot|noodle|shrimp
+box -2 26 -2  2 1 2 leafy
+box 0 26 0  2 1 1 noodle
+box 1 26 -3  1 1 2 carrot
+box -1 27 -2  1 1 1 sprout
+box 0 27 1  1 1 1 sprout
+mirror on
+box 1 16 -5  2 3 1 ink
+box 1 19 -5  1 1 1 burnt
+box 2 20 -5  1 1 1 burnt
+box 3 20 -4  1 1 1 burnt
+box 3 15 -4  1 1 1 cheek
+box 1 13 -5  1 1 1 mouth
+box 0 14 -6  1 1 1 mouth
+mirror off
+box -2 18 -6  1 1 1 white
+box 2 18 -6  1 1 1 white
+
+part filling - 0 0 0
+cone 0 0 0  3.3 3.3 23 leafy|noodle|leafy
+box -2 1 -3  1 25 1 carrot
+box -1 1 -3  1 26 2 leafy
+box 0 1 -3  1 23 3 noodle
+box 1 1 -3  1 26 1 leafy
+box -3 1 -2  1 20 1 noodle
+box 2 1 -1  1 22 1 dark
+box 2 1 0  1 24 1 leafy
+box -3 1 0  1 23 1 leafy
+box -2 1 -1  1 26 1 dark
+box 1 1 1  1 23 1 noodle
+box -1 1 1  1 27 1 leafy
+box 0 1 2  1 25 1 sprout
+box 0 1 0  1 27 1 leafy
+// Its face, when it has lost the crust.
+box -3 11 -2  6 11 1 noodle
+box -2 11 -3  4 11 1 noodle
+box -1 12 -4  2 3 1 mouth
+mirror on
+box 1 16 -4  1 4 1 white
+box 2 16 -3  1 4 1 white
+box 1 17 -4  1 2 1 ink
+box 2 17 -3  1 2 1 ink
+box 3 15 -4  1 1 1 cheek
+mirror off
+box -2 18 -5  1 1 1 white
+box 2 18 -4  1 1 1 white
+
+// A spring: a quarter goes up by one, and there are eight.
+define coil
+line 2.2 0.6 0  1.6 1 1.6  0.9 noodle|gold
+line 1.6 1 1.6  0 1.5 2.2  0.9 noodle|gold
+end
+part coil - 0 0 0
+stamp coil 0 0 0 0
+stamp coil 0 1 0 1
+stamp coil 0 2 0 2
+stamp coil 0 3 0 3
+stamp coil 0 4 0 0
+stamp coil 0 5 0 1
+stamp coil 0 6 0 2
+
+// The leaf that it hangs from, which turns by itself.
+part canopy - 0 0 0
+part _leaf canopy 0 0 0
+move 0   0 0 0
+move 16  0 0 0  0 1 0 120
+move 32  0 0 0  0 1 0 240
+move 48  0 0 0  0 1 0 360
+ball 0 -1 0  12.4 6.4 12.4 dark
+paint ball 0 1 0  11.6 6 11.6 leafy
+carve ball 0 -2.4 0  11.8 6.4 11.8
+carve box -13 -8 -13  26 7 26
+// Five lobes, with a vein to the tip of each.
+paint box -1 0 -13  2 6 13 sprout
+mirror on
+carve line 7 -2 -12.5  5.4 3 -9.6  1.7
+carve line 13 -2 3.4  10 3 2.6  1.7
+carve line 0 -2 13.4  0 3 10  1.7
+paint line 0 5 0  6 4 -2.8  0.9 sprout
+paint line 6 4 -2.8  11.4 -0.5 -5.2  0.9 sprout
+paint line 0 5 0  4 4 5.2  0.9 sprout
+paint line 4 4 5.2  7 -0.5 9.4  0.9 sprout
+box 0 -2 -13  1 2 2 dark
+line 10.8 0 -5  11.6 -1.5 -5.4  0.9 dark
+line 7 0 9.2  7.4 -1.5 9.8  0.9 dark
+mirror off
+box -1 -4 -1  2 9 2 sprout
+
+// The crust in the pieces that it breaks into: eight around it, from the top down.
+part crust00 - 0 0 0
+copy skin 2 21 0  3 5 3
+part crust01 - 0 0 0
+copy skin 0 21 2  3 5 3
+part crust02 - 0 0 0
+copy skin -3 21 2  3 5 3
+part crust03 - 0 0 0
+copy skin -5 21 0  3 5 3
+part crust04 - 0 0 0
+copy skin -5 21 -3  3 5 3
+part crust05 - 0 0 0
+copy skin -3 21 -5  3 5 3
+part crust06 - 0 0 0
+copy skin 0 21 -5  3 5 3
+part crust07 - 0 0 0
+copy skin 2 21 -3  3 5 3
+part crust10 - 0 0 0
+copy skin 2 11 0  3 10 3
+part crust11 - 0 0 0
+copy skin 0 11 2  3 10 3
+part crust12 - 0 0 0
+copy skin -3 11 2  3 10 3
+part crust13 - 0 0 0
+copy skin -5 11 0  3 10 3
+part crust14 - 0 0 0
+copy skin -5 11 -4  3 10 4
+part crust15 - 0 0 0
+copy skin -3 11 -6  3 10 4
+part crust16 - 0 0 0
+copy skin 0 11 -6  3 10 4
+part crust17 - 0 0 0
+copy skin 2 11 -4  3 10 4
+part crust20 - 0 0 0
+copy skin 2 0 0  3 11 3
+part crust21 - 0 0 0
+copy skin 0 0 2  3 11 3
+part crust22 - 0 0 0
+copy skin -3 0 2  3 11 3
+part crust23 - 0 0 0
+copy skin -5 0 0  3 11 3
+part crust24 - 0 0 0
+copy skin -5 0 -3  3 11 3
+part crust25 - 0 0 0
+copy skin -3 0 -5  3 11 3
+part crust26 - 0 0 0
+copy skin 0 0 -5  3 11 3
+part crust27 - 0 0 0
+copy skin 2 0 -3  3 11 3

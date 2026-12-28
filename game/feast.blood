@@ -503,9 +503,8 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terra
     let t = g.reel_time + between * DT
     let floor = g.hill.floor
     if g.is_far_out() && t > AWAY + 1.2 {
-        // The bowl was not sculpted around its joint.
         let foot = v(0.0, -9.0, 0.0)
-        let bowl = math.Transform.from_scale_rotation_translation(math.Vec3.splat(BOWL), math.Quat.IDENTITY, foot.add(v(16.0, 0.0, 16.0).scale(BOWL)))
+        let bowl = math.Transform.from_scale_rotation_translation(math.Vec3.splat(BOWL), math.Quat.IDENTITY, foot)
         for x in g.models.table.parts { x.draw(mut s, bowl) }
         // And the table under it: a cube is two blocks wide.
         for i in 0..24u64 {

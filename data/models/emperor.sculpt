@@ -1,0 +1,191 @@
+// Emperor Bao: whole and with its mouth open, what wanders about on it, and what it eats with. It looks along -z.
+color dough  F3E7D0
+color shade  EBDCC0
+color fold   D6BD95
+color blood  8E1F1A
+color gut    4A0D0D
+color gum    C98176
+color crack  9C5B52
+color tooth  FFF9EC
+color ivory  EFE4CB
+color skin   E3B39B
+color iris   6B4526
+color ink    17100F
+color ember  FF5A34 glow
+color deep   7F1517
+color red    A51E1C
+color gold   F0B640
+color white  F7F1E4
+color china  EDE5D3
+color paint  C4231B
+color wine   650D0E
+color plum   7A1210
+color rim    E9AE3A
+color root   E3C98E
+color nerve  D98A7A
+color rot    5B3A22
+
+// Twelve pleats, which twist up to the knot.
+define pleats
+line 13 4.5 0  10.4 7.2 3.2  0.8 fold
+line 10.4 7.2 3.2  6 9.6 4.8  0.9 fold
+line 6 9.6 4.8  1.6 11.6 2.6  1 fold
+line 11.3 4.5 6.5  7.4 7.2 8  0.8 fold
+line 7.4 7.2 8  2.8 9.6 7.2  0.9 fold
+line 2.8 9.6 7.2  0.2 11.6 3  1 fold
+line 6.5 4.5 11.3  2.4 7.2 10.6  0.8 fold
+line 2.4 7.2 10.6  -1.2 9.6 7.6  0.9 fold
+line -1.2 9.6 7.6  -1.4 11.6 2.7  1 fold
+end
+define bun
+ball 0 -1 0  15 10.7 15 dough|dough|shade|dough|dough
+stamp pleats 0 0 0 0
+stamp pleats 0 0 0 1
+stamp pleats 0 0 0 2
+stamp pleats 0 0 0 3
+cone 0 9 0  4.6 3.4 3 shade|fold
+ball 0 12.4 0  3.6 2.5 3.6 fold|fold|shade
+end
+
+part body - 0 9 0
+stamp bun 0 0 0
+part maw - 0 9 0
+stamp bun 0 0 0
+paint ball 0 -2 -11  8.4 6.8 12 gut
+paint ball 0 -2 -14  9 7.4 5 blood
+carve ball 0 -2 -11  7.2 5.6 10.6
+carve ball 0 -2 -15  7.4 6 5
+
+// Half of its lips, with the teeth. The other half is the same, upside down.
+part lip - 0 0 0
+mirror on
+line 0 9 2  6 8 1.6  1.5 gum
+line 6 8 1.6  11 4.6 1.8  1.6 gum
+line 11 4.6 1.8  14 0 3.2  1.6 gum
+box 5 3 3  3 5 3 tooth
+box 8 1 3  3 4 3 ivory
+box 11 -1 4  2 3 3 tooth
+mirror off
+box -3 4 3  3 5 3 ivory
+box 0 4 3  3 5 3 tooth
+
+part smile - 0 0 0
+mirror on
+line 0 -2.6 -0.6  7 -1.6 -0.2  1.4 gum
+line 7 -1.6 -0.2  12.6 0.6 2  1.4 gum
+line 0 -0.9 -1  7 0.2 -0.4  0.8 crack
+line 7 0.2 -0.4  12.4 2 1.4  0.8 crack
+ball 13.4 3 3.4  1.7 1.9 1.7 skin
+mirror off
+
+part white - 0 0 0
+ball 0 -0.5 1.2  8.1 5.9 3 skin|shade
+ball 0 -0.8 0  6.4 4.3 2.4 tooth
+mirror on
+line 0 4.4 -1.5  4 4.4 -1.5  0.7 fold
+line 4 4.4 -1.5  7.4 1.4 -0.8  0.8 fold
+mirror off
+
+part iris - 0 0 0
+box -2 -3 -1  4 6 2 iris
+box -3 -2 -1  6 4 2 iris
+box -1 -1 -1  2 2 1 ink
+box 0 1 -2  2 1 1 tooth
+box 0 2 -2  1 1 1 tooth
+
+part nose - 0 0 0
+line 0 7 1  0 1 0.4  1.3 shade
+ball 0 3.5 0.8  2.1 4 1.9 shade
+ball 0 -1.6 -0.6  2.4 2.4 3.4 shade|skin
+mirror on
+ball 3 -2.2 0.6  2.2 1.9 2.2 skin
+box 3 -3 -2  1 1 1 ink
+mirror off
+
+part ear - 0 0 0
+ball 0 0.6 0  4.1 5.2 1.7 shade|skin
+ball 0.4 -4.4 0  2.6 2.9 1.7 skin|shade
+paint ball -0.4 0.8 -1.6  3 4 2 gum
+carve ball -0.4 0.8 -2.6  2.7 3.7 1.8
+box 1 0 -2  1 3 1 skin
+
+part core - 0 0 0
+ball 0 0 0  4.1 3.1 4.1 ember|ember|ember|blood|ember
+
+part chop - 0 0 0
+box -2 -6 -2  4 22 4 red|deep
+box -2 -11 -1  4 5 2 red|deep
+box -1 -11 -2  2 5 4 red|deep
+box -1 -16 -1  2 5 2 red|deep
+paint box -2 -1 -2  4 1 4 gold
+paint box -2 10 -2  4 1 4 gold
+paint box -2 12 -2  4 2 4 gold
+
+// A quarter of a plate, in two halves, and a quarter of the mat under it.
+define plate
+cone 0 0 0  12.7 12.7 1 china
+cone 0 1 0  15.3 15.3 1 china
+carve cone 0 1 0  9 9 1
+cone 0 2 0  16.2 16.2 1 white
+carve cone 0 2 0  13.2 13.2 1
+// A maze in red: rings, with gaps in them and ways between them.
+paint cone 0 0 0  17 17 3 paint
+paint cone 0 0 0  15 15 3 white
+paint cone 0 0 0  12.9 12.9 3 paint
+paint cone 0 0 0  11.7 11.7 3 white
+paint cone 0 0 0  9.1 9.1 3 paint
+paint cone 0 0 0  7.9 7.9 3 white
+paint cone 0 0 0  5.4 5.4 3 paint
+paint cone 0 0 0  4.2 4.2 3 white
+paint cone 0 0 0  1.8 1.8 3 paint
+paint box 8 0 0  1 3 2 white
+paint box 0 0 8  2 3 1 white
+paint box 11 0 4  2 3 2 white
+paint box 4 0 11  2 3 2 white
+paint box 5 0 2  3 3 1 paint
+paint box 2 0 5  1 3 3 paint
+paint box 9 0 1  3 3 1 paint
+paint box 1 0 9  1 3 3 paint
+paint box 12 0 6  3 3 1 paint
+paint box 6 0 12  1 3 3 paint
+carve box -17 0 -17  17 3 34
+carve box 0 0 -17  17 3 17
+end
+part plate - 0 0 0
+stamp plate 0 0 0
+carve line -22 1 -4  4 1 22  12.7
+part plate2 - 0 0 0
+stamp plate 0 0 0
+carve line -4 1 -22  22 1 4  12.7
+define checks
+paint box 0 0 0  2 1 2 plum
+paint box 4 0 0  2 1 2 plum
+paint box 8 0 0  2 1 2 plum
+paint box 12 0 0  2 1 2 plum
+end
+part mat - 0 0 0
+cone 0 0 0  15 15 1 wine
+stamp checks 0 0 0
+stamp checks 2 0 2
+stamp checks 0 0 4
+stamp checks 2 0 6
+stamp checks 0 0 8
+stamp checks 2 0 10
+stamp checks 0 0 12
+fill cone 0 0 0  16.2 16.2 1 rim
+carve box -17 0 -17  17 1 34
+carve box 0 0 -17  17 1 17
+
+part tooth - 0 0 0
+box -5 1 -3  10 5 7 tooth|ivory
+box -4 0 -4  8 6 9 ivory|tooth
+mirror on
+ball 3 5.8 -2.2  2.2 2.3 2.2 tooth
+ball 3 5.8 2.2  2.2 2.3 2.2 tooth
+box 1 -2 -3  4 2 4 root
+line 2.8 -1 -1.4  2.8 -6.4 -1.8  1.5 root|root|nerve
+mirror off
+box -3 -1 0  6 1 4 root
+line 0 -1 2  0 -5.6 2.4  1.5 root|root|nerve
+paint box -1 5 -1  3 1 2 rot
+paint box -1 4 -1  2 1 2 rot
