@@ -82,7 +82,10 @@ namespace rooLickthegame
     /// How much of the current takes it along, and how fast it climbs out.
     pub swim_drift: f32
     pub swim_climb: f32
+    // Poles: how slow it gets on one at least, how fast it leaps there, and from how far away.
     pub rail_least: f32
+    pub leap: f32
+    pub leap_reach: f32
     // The copter.
     pub copter_time: f32
     pub copter_fall: f32

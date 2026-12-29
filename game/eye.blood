@@ -32,7 +32,7 @@ pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn
     let to = p.middle().add(v(0.0, 0.55, 0.0)).add(bve.motion.flat(p.speed).scale(0.07))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
-    let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
+    let rate: f32 = if p.is_down || p.mode is .Leap | .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
     e.step(to, v(13.0, rate, 13.0), ground, DT)
 }
 
