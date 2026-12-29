@@ -39,27 +39,27 @@ fn is_video(page: str) -> bool { page.starts_with("video") }
 fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
     if page == "video.world" {
         return [
-            bve.ui.slider("detail", "Resolution", s.detail, 0.5, 2.0).noted("Sharper from 100% on. Costs the most."),
-            bve.ui.toggle("smooth", "Smooth edges", s.is_smooth).noted("Takes the steps off slanted edges."),
-            bve.ui.choice("shadows", "Shadow reach", s.shadows, ["near", "far", "farthest"]).noted("How far away things have shadows."),
-            bve.ui.choice("shadow_detail", "Shadow detail", s.shadow_detail, ["low", "medium", "high"]).noted("How exact the edges of shadows are."),
-            bve.ui.choice("squares", "Shadow style", if s.has_squares { 0 } else { 1 }, ["blocky", "smooth"]).noted("Shadows of little squares, or soft ones."),
-            bve.ui.toggle("mirrors", "Reflections", s.has_mirrors).noted("The world in the water, not only the sky."),
-            bve.ui.choice("sight", "Block reach", s.sight, ["near", "far", "farthest"]).noted("How far away blocks keep their full shape."),
-            bve.ui.slider("grass", "Grass reach", s.grass, 0.25, 1.5, 0.25).noted("How far away grass and flowers stand."),
+            bve.ui.slider("detail", "Resolution", s.detail, 0.5, 2.0).noted("Render resolution. Lower it first for more fps."),
+            bve.ui.choice("smooth", "Anti-aliasing", if s.is_smooth { 1 } else { 0 }, ["off", "FXAA"]).noted("Smooths jagged edges. Slightly softer picture."),
+            bve.ui.choice("shadows", "Shadow range", s.shadows, ["near", "far", "farthest"]).noted("How far from the camera shadows are drawn."),
+            bve.ui.choice("shadow_detail", "Shadow detail", s.shadow_detail, ["low", "medium", "high"]).noted("Shadow resolution. Higher is sharper but slower."),
+            bve.ui.choice("squares", "Shadow style", if s.has_squares { 0 } else { 1 }, ["blocky", "smooth"]).noted("Pixelated shadow edges, or soft ones."),
+            bve.ui.toggle("mirrors", "Reflections", s.has_mirrors).noted("Water reflects the world. Off: only the sky."),
+            bve.ui.choice("sight", "Detail range", s.sight, ["near", "far", "farthest"]).noted("Terrain beyond this is drawn simplified."),
+            bve.ui.slider("grass", "Grass range", s.grass, 0.25, 1.5, 0.25).noted("How far away grass and flowers are drawn."),
             bve.ui.back("Back"),
         ]
     }
     let most = [if x == 0 { "none" } else { "$x fps" } for x in MOST]
     [
-        bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced).noted("Waits for the screen, so nothing is torn."),
-        bve.ui.choice("most", "Frame limit", s.most, move most).noted("Fewer keep the computer cool and quiet."),
-        bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("How much you see to each side."),
+        bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced).noted("Prevents screen tearing. Can add input delay."),
+        bve.ui.choice("most", "Frame limit", s.most, move most).noted("Caps the fps to save power and heat."),
+        bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("Higher shows more of the world at once."),
         bve.ui.slider("exposure", "Brightness", s.exposure, 0.5, 1.5),
-        bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("The dark lines around the panda and things."),
-        bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How much the camera feels a hit."),
-        bve.ui.page("video.world", "World"),
-        bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shown in the lower right corner."),
+        bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("Dark lines around characters and objects."),
+        bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How strongly hits and landings shake the view."),
+        bve.ui.page("video.world", "World").noted("Resolution, shadows, water and distances."),
+        bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shows the frame rate in the bottom right corner."),
         bve.ui.button("usual", "Reset to defaults"), bve.ui.back("Back"),
     ]
 }
