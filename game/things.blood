@@ -13,6 +13,8 @@ fn Place.new(at: math.Vec3) -> Place { Place { at, before: at } }
     pub left: f32 = 0.0
 }
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
+/// How near the middle of the panda has to come to a shard to take it. Generous, as most are met in full flight.
+priv const SHARD_REACH: f32 = 2.8
 /// How large the voxels of a drum are, as the island has it.
 priv const DRUM: f32 = 0.13
 @derive(Copy) pub struct Drum { pub at: math.Vec3, pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {}, pub is_far: bool = false }
@@ -136,7 +138,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
     }
     t.tidy()
     for x in mut t.shards.items {
-        if x.is_taken || x.at.distance(middle) >= 1.7 { continue }
+        if x.is_taken || x.at.distance(middle) >= SHARD_REACH { continue }
         x.is_taken = true
         p.flow = 1.0
         p.refresh(tune)
