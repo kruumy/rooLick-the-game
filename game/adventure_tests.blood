@@ -1099,3 +1099,82 @@ test "what eases open comes to the frame in which it is open" {
         assert ajar(x) == .Some(frame)
     }
 }
+
+test "the face in the corner shows what matters most" {
+    provide { std.sys.Host } {
+        let (g, e) = field()?
+        g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+        g.panda.mode = .Run
+        g.panda.is_down = true
+        assert g.mien() == .Calm
+        g.panda.flow = 0.5
+        assert g.mien() == .Glad
+        g.panda.flow = 0.9
+        assert g.mien() == .Wild
+        g.panda.hearts = 1
+        assert g.mien() == .Wild
+        g.panda.flow = 0.0
+        assert g.mien() == .Nervous
+        g.panda.mode = .Roll
+        assert g.mien() == .Dizzy
+        g.panda.mode = .Swim
+        assert g.mien() == .Puffed
+        g.hud.chew = CHEWS
+        assert g.mien() == .Chewing
+        g.hud.awe = AWED
+        assert g.mien() == .Awed
+        g.panda.hearts = 0
+        assert g.mien() == .Hurt
+        // It is afraid before a fall hurts, and not if it is ready for that.
+        let .Some(t) = g.tuning else { return }
+        let p = Panda { fall_from: 40.0, ..Panda.new(v(0.0, 25.0, 0.0), 0.0) }
+        assert p.is_plunging(t) && !Panda { is_tucked: true, fall_from: 40.0, ..Panda.new(v(0.0, 25.0, 0.0), 0.0) }.is_plunging(t)
+        assert !Panda { fall_from: 40.0, ..Panda.new(v(0.0, 32.0, 0.0), 0.0) }.is_plunging(t)
+    }
+}
+
+test "nobody falls asleep over the title" {
+    let (g, e) = field()?
+    g.panda.mode = .Run
+    g.panda.is_down = true
+    g.title = 1.0
+    for i in 0..2400u64 { g.step_hud() }
+    assert g.hud.still == 0.0
+}
+
+test "a footstep is felt once, however long the game stands still" {
+    let (g, e) = field()?
+    g.panda.events.push(.Step)
+    for i in 0..20u64 { g.step_hud() }
+    assert g.hud.hop.at == 0.0
+}
+
+test "the bar of the Emperor has room beside all that can be counted" {
+    let (g, e) = field()?
+    g.leaves = 99999
+    for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = true }
+    for (w, h) in [(1920.0f32, 1080.0f32), (960.0, 720.0), (720.0, 1080.0)] {
+        let wide = w / point(w, h)
+        let middle = bar_middle(wide, g.hud_end())
+        assert middle - HALF_LONG >= g.hud_end() && middle + HALF_LONG <= wide
+    }
+}
+
+test "the face falls asleep when nothing happens, and what hangs on springs comes to rest" {
+    let (g, e) = field()?
+    g.panda.mode = .Run
+    g.panda.is_down = true
+    g.title = 0.0
+    g.hud.sway.speed = 400.0
+    g.hud.hop.speed = 400.0
+    let has_yawned = false
+    for i in 0..2400u64 {
+        g.step_hud()
+        has_yawned = has_yawned || g.mien() == .Yawning
+        assert g.hud.sway.at.abs() <= 6.0 && g.hud.hop.at.abs() <= 6.0
+    }
+    assert has_yawned && g.mien() == .Asleep && g.hud.sway.at.abs() < 0.01 && g.hud.hop.at.abs() < 2.5 && g.hud.aside.at.abs() < 0.01
+    g.panda.speed = v(5.0, 0.0, 0.0)
+    g.step_hud()
+    assert g.mien() == .Calm
+}

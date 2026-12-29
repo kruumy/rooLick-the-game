@@ -23,6 +23,16 @@ const SHARD: [str; 9] = [
     "  ###  ",
     "   #   ",
 ]
+/// A leaf of bamboo, as it is counted.
+const LEAF: [str; 7] = [
+    "     nn",
+    "   nnng",
+    "  nnngg",
+    " nnnggg",
+    " nngggg",
+    " ngggg ",
+    "gg     ",
+]
 const BAO: [str; 11] = [
     "      ss      ",
     "    wdsdsd    ",
@@ -138,27 +148,13 @@ const GATE: [str; 13] = [
 fn ink_of(letter: u8) -> math.Vec4 {
     let c: u32 = match letter {
         'w' => 0xFFFDF6, 'd' => 0xF6EBDA, 's' => 0xD3B592, 't' => 0xEFC886, 'a' => 0xC08040, 'b' => 0x9A6A34, 'k' => 0x2B2230,
-        'p' => 0xFF9D9D, 'r' => 0xE0262E, 'g' => 0x6FBF4A, 'n' => 0x8CE65A, 'G' => 0xFFC240, 'Y' => 0xFFEFA0, _ => 0xEB2230,
+        'p' => 0xFF9D9D, 'r' => 0xE0262E, 'g' => 0x6FBF4A, 'n' => 0x8CE65A, 'G' => 0xFFC240, 'Y' => 0xFFEFA0, 'c' => 0x7FD0FF,
+        'e' => 0xE6DCDD, 'f' => 0xBBAEBE, 'P' => 0xE8737E, 'h' => 0x51475F, 'H' => 0x7B7090, 'q' => 0x1A131F, _ => 0xEB2230,
     }
     bve.render.hex(c).extend(1.0)
 }
 
-/// Draws a picture with its corner at `x` and `y`. `paint` tells the color of a dot from its column, its row and its letter, and nothing
-/// is drawn where that is clear. The dark line around it all is `rim` wide.
-fn draw_picture(mut ui: bve.render.Ui, rows: [str], x: f32, y: f32, dot: f32, rim: f32, paint: (u64, u64, u8) -> math.Vec4) {
-    for is_rim in [true, false] {
-        if is_rim && rim <= 0.0 { continue }
-        for j in 0..rows.len() { for i in 0..rows[j].len() {
-            if rows[j].byte(i) == ' ' { continue }
-            let c = paint(i, j, rows[j].byte(i))
-            if c.w <= 0.0 { continue }
-            // Dots end at whole pixels, so that nothing shows between them.
-            let (left, top) = ((x + i.to_f32() * dot).round(), (y + j.to_f32() * dot).round())
-            let (wide, tall) = ((x + (i + 1).to_f32() * dot).round() - left, (y + (j + 1).to_f32() * dot).round() - top)
-            if is_rim {
-                ui.rect(left - rim, top, wide + rim * 2.0, tall, INK)
-                ui.rect(left, top - rim, wide, tall + rim * 2.0, INK)
-            } else { ui.rect(left, top, wide, tall, c) }
-        } }
-    }
+/// Draws one of these. `paint` tells the color of a dot from its column, its row and its letter. The dark line around it all is `rim` wide.
+fn draw_picture(mut ui: bve.render.Ui, rows: [str], on: bve.render.Easel, rim: f32, paint: (u64, u64, u8) -> math.Vec4) {
+    ui.picture(on, rows[0].len(), rows.len(), rim, INK) { i, j => if rows[j].byte(i) == ' ' { CLEAR } else { paint(i, j, rows[j].byte(i)) } }
 }

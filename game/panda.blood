@@ -330,6 +330,8 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
 
 /// How many hearts the fall costs that it is in, if it ends so high.
 fn Panda.harm(p: Panda, y: f32, t: Tuning) -> u32 { ((p.fall_from - y) / t.harm_every).max(0.0).to_u32() }
+/// Whether it falls so far that it will soon be hurt, and does nothing about it.
+fn Panda.is_plunging(p: Panda, t: Tuning) -> bool { p.mode is .Air && !p.is_tucked && p.harm(p.at.y - t.harm_every * 0.35, t) > 0 }
 
 /// Flattens it if it fell too far, and not into water. Answers whether it did.
 priv fn Panda.crash(mut p: Panda, t: Tuning) -> bool {

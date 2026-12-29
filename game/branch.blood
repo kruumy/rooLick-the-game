@@ -1,0 +1,97 @@
+/// The branch that grows out of the ring around the face, and what hangs from it: hearts, and tags of wood with what is counted.
+/// Places are in points from the corner that all of it hangs in.
+namespace rooLickthegame
+
+/// Where it comes out from behind the ring, and how thick it is with its joints.
+priv const ROOT: (f32, f32) = (44.0, 3.0)
+priv const BRANCH_ROWS: u64 = 7
+/// Where the first heart hangs, and how far it is to the next.
+const HEARTS_AT: (f32, f32) = (69.0, 14.0)
+const HEARTS_APART: f32 = 27.0
+/// Where the first tag hangs, how many rows of dots tags have, and how far it is to the next.
+priv const TAGS_AT: (f32, f32) = (63.0, 39.0)
+priv const TAG_ROWS: u64 = 10
+priv const TAGS_APART: f32 = 5.0
+/// How far a string is from the end of its tag.
+priv const KNOT: f32 = 7.0
+/// How wide the dots of tags and of the branch are.
+priv const PLANK: f32 = 2.0
+/// Where the pictures of a leaf and a shard are on their tags.
+const LEAVES_AT: (f32, f32) = (68.0, 42.0)
+
+/// How wide the tags are. Many leaves take a longer one, and push the next one on.
+priv fn Adventure.leaf_tag(g: Adventure) -> f32 { 28.0 + (std.num.max("${g.leaves}".len(), 3) * 9).to_f32() }
+priv fn Adventure.shard_tag(g: Adventure) -> f32 { 48.0 + ("${g.shards_found()}".len() * 9).to_f32() }
+fn Adventure.shards_at(g: Adventure) -> (f32, f32) { (TAGS_AT.0 + g.leaf_tag() + TAGS_APART + 5.0, TAGS_AT.1 + 1.0) }
+/// It is as long as what hangs from it needs.
+fn Adventure.branch_end(g: Adventure) -> f32 { g.shards_at().0 + g.shard_tag() - KNOT + 1.0 }
+
+/// How far its end hangs down, which nods when the panda lands, and how far it does so far to the right.
+priv fn Adventure.nod(g: Adventure) -> f32 { 3.0 + g.hud.bow.at * 1.2 }
+fn Adventure.droop(g: Adventure, x: f32) -> f32 {
+    let u = ((x - ROOT.0) / (g.branch_end() - ROOT.0)).max(0.0)
+    g.nod() * u * u
+}
+
+fn Adventure.show_branch(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let (rim, nod) = ((RIM * k).round(), g.nod() * k)
+    let columns = ((g.branch_end() - ROOT.0) / PLANK).to_u64()
+    // Bent as what is held at one end: level there, and steeper and steeper.
+    let on = bve.render.Easel { x: x + ROOT.0 * k, y: y + ROOT.1 * k + nod * 0.375, wide: PLANK * k, tall: k, sag: -nod * 0.125, tilt: nod * 0.5, drop: 2.0 * k }
+    ui.picture(on, columns, BRANCH_ROWS, rim, INK) { i, j =>
+        let is_joint = i % 13 == 6
+        if !is_joint && (j == 0 || j == BRANCH_ROWS - 1) { CLEAR } else { bve.render.hex(if is_joint || j > 4 { 0x478A2C } else if j == 1 { 0xC4F08A } else { 0x7FCB46 }).extend(1.0) }
+    }
+    // Twigs, for it is alive.
+    let sway = (g.hud.breeze * 0.7).sin() * 0.25 * k
+    for (at, size) in [(g.branch_end() - 2.0, 2.0f32), (ROOT.0 + 37.0, 1.5)] {
+        let dot = size * k
+        draw_picture(mut ui, LEAF, bve.render.Easel { x: x + at * k - sway * 7.0, y: y + (ROOT.1 + g.droop(at) + 2.0) * k - dot * 7.0, wide: dot, tall: dot, lean: sway, drop: 2.0 * k }, rim) { _, _, c => ink_of(c) }
+    }
+}
+
+/// A string from the branch down to a height, where it is off to the right by `swing`.
+fn Adventure.show_string(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32, at: f32, down: f32, swing: f32) {
+    let rows = (down - ROOT.1).max(1.0).to_u64()
+    let on = bve.render.Easel { x: x + at * k, y: y + (ROOT.1 + g.droop(at)) * k, wide: k, tall: k, lean: swing / rows.to_f32() * k }
+    // Light and dark by turns, as it is twisted.
+    ui.picture(on, 1, rows, k, INK) { _, j => bve.render.hex(if j % 4 < 2 { 0xF0D9A8 } else { 0xC09A60 }).extend(1.0) }
+}
+
+/// A tag of wood on two strings. Answers where its corner is now.
+priv fn Adventure.show_tag(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32, at: f32, wide: f32, swing: f32) -> (f32, f32) {
+    for knot in [at + KNOT, at + wide - KNOT] { g.show_string(mut ui, x, y, k, knot, TAGS_AT.1 + 3.0, swing) }
+    let columns = (wide / PLANK).to_u64()
+    let (left, top) = (x + (at + swing) * k, y + (TAGS_AT.1 + g.droop(at + wide * 0.5)) * k)
+    // It hangs from a branch that is not level.
+    let tilt = (g.droop(at + wide) - g.droop(at)) * 0.5 * k
+    ui.picture(bve.render.Easel { x: left, y: top, wide: PLANK * k, tall: PLANK * k, tilt, drop: 2.0 * k }, columns, TAG_ROWS, (RIM * k).round(), INK) { i, j =>
+        let (is_end, is_edge) = (i == 0 || i == columns - 1, j == 0 || j == TAG_ROWS - 1)
+        let is_grain = (i / 5 * 7 + j * 5) % 11 < 2
+        if is_end && is_edge { CLEAR } else { bve.render.hex(if j == 0 || i == 0 { 0xE9B777 } else if is_edge || is_end { 0x8A542B } else if is_grain { 0xA96C38 } else { 0xC4854A }).extend(1.0) }
+    }
+    (left, top)
+}
+
+/// Leaves, and shards, which turn gold with the first. Each jumps when there is one more.
+fn Adventure.show_counts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let (dot, rim) = (2.0 * k, (RIM * k).round())
+    let beat = g.pops.leaf_beat
+    let (left, top) = g.show_tag(mut ui, x, y, k, TAGS_AT.0, g.leaf_tag(), g.hud.tags[0].at)
+    let grown = dot * (1.0 + beat * 0.4)
+    draw_picture(mut ui, LEAF, bve.render.Easel { drop: k, ..bve.render.Easel.square(left + 5.0 * k - (grown - dot) * 3.5, top + 3.0 * k - (grown - dot) * 3.5, grown) }, rim) { _, _, c => if beat > 0.7 { WHITE } else { ink_of(c) } }
+    ui.label(left + 23.0 * k, top + (4.0 - beat * 4.0) * k, 1.5 * k, if beat > 0.6 { GREEN } else { WHITE }, "${g.leaves}")
+
+    let (n, glow) = (g.shards_found(), g.pops.shard_beat)
+    let (left, top) = g.show_tag(mut ui, x, y, k, g.shards_at().0 - 5.0, g.shard_tag(), g.hud.tags[1].at)
+    let high = top + k - (glow * 3.1415927).sin().abs() * 4.0 * k
+    let grown = dot * (1.0 + glow * 0.5)
+    draw_picture(mut ui, SHARD, bve.render.Easel { drop: k, ..bve.render.Easel.square(left + 5.0 * k - (grown - dot) * 3.5, high - (grown - dot) * 4.5, grown) }, rim) { i, j, _ =>
+        // The light comes from the left, and the lower half is another side of it.
+        let shade = if i * 2 + j < 7 { 1.0 } else if j > 4 { 0.62 } else { 0.82 }
+        if glow > 0.7 { WHITE } else if n == 0 { math.Vec4 { x: 0.45 * shade, y: 0.45 * shade, z: 0.52 * shade, w: 1.0 } } else { math.Vec4 { x: shade, y: 0.80 * shade * shade, z: 0.30 * shade, w: 1.0 } }
+    }
+    let from = left + 23.0 * k
+    ui.label(from, top + 4.0 * k, 1.5 * k, if glow > 0.7 { WHITE } else { GOLD }, "$n")
+    ui.label(from + "$n".len().to_f32() * 9.0 * k + k, top + 8.0 * k, k, WHITE, "/${g.things.shards.len()}")
+}

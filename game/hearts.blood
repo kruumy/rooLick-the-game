@@ -39,6 +39,7 @@ fn Adventure.mind(mut g: Adventure, mut e: bve.app.Engine) {
         // The ground does not give way: to stand still there would only look like a hitch.
         if !(g.panda.mode is .Splat) { g.tempo.stop = g.tempo.stop.max(0.09) }
         g.shake = 1.0
+        g.hud.sway.speed += 170.0
     } else if is > was {
         g.heart_won = 1.0
         g.sounds.play(mut e.sound, "leaf", 0.5, 1.5)
@@ -124,27 +125,38 @@ fn Adventure.show_dark(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
     } else if g.opening > 0.0 { iris(mut ui, w, h, g.opening * g.opening) }
 }
 
-/// Three hearts. The last one is nervous, a lost one breaks, and a new one is proud of itself.
+/// Three hearts. The last one is nervous, a lost one breaks, and a new one is proud of itself. They hang from the branch, and swing.
 fn Adventure.show_hearts(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
-    let n = g.panda.hearts
+    // Only the dark ones behind throw a shadow, as they are always there.
+    let (n, full, rim) = (g.panda.hearts, 3.0 * k, (RIM * k).round())
     for i in 0..HEARTS {
         let beat = if n == 1 { (((g.clock * 1.4) % 1.0 * -7.0).exp() * 0.35) } else { ((g.clock * 0.8 + i.to_f32() * 0.12) % 1.0 * -9.0).exp() * 0.08 }
-        let at = x + i.to_f32() * 19.0 * k
-        draw_heart(mut ui, at, y, 2.0 * k, math.Vec4 { x: 0.08, y: 0.04, z: 0.07, w: 0.6 }, 0.0)
+        let (place, swing) = (HEARTS_AT.0 + i.to_f32() * HEARTS_APART, g.hud.hearts[i.to_u64()].at)
+        g.show_string(mut ui, x, y, k, place + 10.0, HEARTS_AT.1 + 5.0, swing)
+        let (at, high) = (x + (place + swing) * k, y + (HEARTS_AT.1 + g.droop(place + 10.0)) * k)
+        draw_picture(mut ui, HEART, bve.render.Easel { drop: 2.0 * k, ..bve.render.Easel.square(at, high, full) }, rim) { _, _, _ => HOLLOW }
         if i < n {
-            let grow = 1.0 + beat + if i + 1 == n { g.heart_won * 0.7 } else { 0.0 }
-            let dot = 2.0 * k * grow
-            draw_heart(mut ui, at - (dot - 2.0 * k) * 3.5, y - (dot - 2.0 * k) * 3.0, dot, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { RED }, 0.0)
+            let dot = full * (1.0 + beat + if i + 1 == n { g.heart_won * 0.5 } else { 0.0 })
+            draw_heart(mut ui, at - (dot - full) * 3.5, high - (dot - full) * 3.0, dot, rim, if i + 1 == n && g.heart_won > 0.6 { WHITE } else { RED }, 0.0)
         } else if i < n + g.hearts_gone && g.heart_lost > 0.0 {
             let u = 1.0 - g.heart_lost
-            draw_heart(mut ui, at, y + (u * u * 34.0 - u * 9.0) * k, 2.0 * k, bve.render.fainter(if u < 0.12 { WHITE } else { RED }, 1.0 - u * u), u * 9.0 * k)
+            let dot = full * (1.0 - u * u)
+            draw_heart(mut ui, at + (full - dot) * 3.5, high + (u * u * 44.0 - u * 12.0) * k, dot, rim * (1.0 - u * u), if u < 0.12 { WHITE } else { RED }, u * 12.0 * k)
         }
     }
 }
+/// Where there is no heart, and no flow.
+const HOLLOW: math.Vec4 = math.Vec4 { x: 0.25, y: 0.17, z: 0.22, w: 1.0 }
 /// The color of a dot of a heart, which shines a little unless it is dark.
-fn heart_ink(i: u64, j: u64, c: math.Vec4) -> math.Vec4 { if c.x > 0.5 && ((i == 1 && j == 1) || (i == 2 && j == 0)) { math.Vec4 { x: 1.0, y: 0.62, z: 0.62, w: c.w } } else { c } }
+fn heart_ink(i: u64, j: u64, c: math.Vec4) -> math.Vec4 {
+    if c.x < 0.5 { c } else if (i == 1 && j == 1) || (i == 2 && j == 0) { math.Vec4 { x: 1.0, y: 0.62, z: 0.62, w: c.w } } else if i + j > 7 { math.Vec4 { x: c.x * 0.74, y: c.y * 0.7, z: c.z * 0.8, w: c.w } } else { c }
+}
 /// `apart` is how far its halves are from each other.
-priv fn draw_heart(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, c: math.Vec4, apart: f32) {
+priv fn draw_heart(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f32, c: math.Vec4, apart: f32) {
+    if apart == 0.0 {
+        draw_picture(mut ui, HEART, bve.render.Easel.square(x, y, dot), rim) { i, j, _ => heart_ink(i, j, c) }
+        return
+    }
     // A crack is never straight.
-    for is_left in [true, false] { draw_picture(mut ui, HEART, x + if is_left { -apart } else { apart }, y, dot, 0.0) { i, j, _ => if is_left == (i < 3 + j % 2) { heart_ink(i, j, c) } else { CLEAR } } }
+    for is_left in [true, false] { draw_picture(mut ui, HEART, bve.render.Easel.square(x + if is_left { -apart } else { apart }, y, dot), rim) { i, j, _ => if is_left == (i < 3 + j % 2) { heart_ink(i, j, c) } else { CLEAR } } }
 }

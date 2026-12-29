@@ -85,7 +85,7 @@ pub fn Wreath.name(a: Wreath, mut s: bve.render.Scene, button: str, between: f32
     let .Some(q) = a.prey else { return }
     if a.is_held { return }
     let (w, h, camera) = (s.width, s.height, s.camera)
-    let k = (h / 360.0).floor().max(1.0)
+    let k = point(w, h)
     let .Some(p) = camera.project(a.before.lerp(q.at, between), w, h) else { return }
     let (wide, high) = (button.len().to_f32() * 6.0 * k + 8.0 * k, 14.0 * k)
     let (x, y) = (p.x - wide * 0.5, p.y - high - 22.0 * k * a.wide.at.clamp(0.8, 2.0))

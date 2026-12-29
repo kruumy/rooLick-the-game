@@ -56,13 +56,13 @@ priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f
     }
     let (left, top) = (x - rows[0].len().to_f32() * dot * 0.5, y - rows.len().to_f32() * dot * 0.5)
     match p.sight {
-        .Eaten(_) => draw_picture(mut ui, rows, left, top, dot, rim) { i, j, c => left_of(i, j, c, p.time) },
-        .Heart => draw_picture(mut ui, rows, left, top, dot, rim) { i, j, _ => heart_ink(i, j, RED) },
-        _ => draw_picture(mut ui, rows, left, top, dot, rim) { _, _, c => ink_of(c) },
+        .Eaten(_) => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { i, j, c => left_of(i, j, c, p.time) },
+        .Heart => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { i, j, _ => heart_ink(i, j, RED) },
+        _ => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { _, _, c => ink_of(c) },
     }
 }
 
-fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32, h: f32, k: f32) {
+fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32, h: f32, k: f32, shards: (f32, f32)) {
     for x in p.all {
         let u = x.time / POP
         let .Some(q) = camera.project(x.at.add(v(0.0, u * 1.6, 0.0)), w, h) else { continue }
@@ -74,7 +74,7 @@ fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32
         let .Some(q) = camera.project(f.from, w, h) else { continue }
         let u = f.time / FLIGHT
         let e = bve.motion.smooth(u)
-        let (tx, ty) = if f.is_shard { (17.0 * k, (19.0 + SHARDS_AT) * k) } else { (16.0 * k, 16.0 * k) }
+        let (tx, ty) = if f.is_shard { ((17.0 + shards.0) * k, (19.0 + shards.1) * k) } else { ((17.0 + LEAVES_AT.0) * k, (17.0 + LEAVES_AT.1) * k) }
         // Not straight: that would be dull.
         let (x, y) = (q.x.clamp(0.0, w).lerp(tx, e) + (u * 3.1415927).sin() * 40.0 * k, q.y.clamp(0.0, h).lerp(ty, e) + (u * 3.1415927).sin() * 26.0 * k)
         let size = (if f.is_shard { 9.0f32 } else { 5.0 }) * k * (1.3 - u * 0.6)

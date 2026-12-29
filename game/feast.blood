@@ -289,6 +289,7 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             g.bits.star(at, 34, 26.0, bve.render.hex(0xFFF1C8))
             g.bits.gust(g.emperor.place.at.add(v(0.0, 0.2, 0.0)), 34, 15.0, bve.render.hex(0xE9DCC0))
             g.pops.show_up(at.add(v(0.0, 1.5, 0.0)), .Chomp, 3.0)
+            g.hud.chew = CHEWS
             g.tempo.stop = 0.13
             g.tempo.slow = 0.35
             g.flash = 0.35
@@ -539,7 +540,7 @@ fn Adventure.curtain(g: Adventure) -> f32 {
 /// What is written over it.
 fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let e = g.emperor
-    if !(g.reel is .Met) { g.bar.show(mut s.ui, e, w, k, g.clock) }
+    if !(g.reel is .Met) { g.bar.show(mut s.ui, e, bar_middle(w / k, g.hud_end()) * k, k, g.clock) }
     if e.act is .Fed {
         // Teeth, and then nothing.
         let u = (e.time / 0.55).min(1.0)

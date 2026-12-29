@@ -18,9 +18,11 @@ pub struct Bar {
     priv crumbs: Vec<Crumb> = []
 }
 /// Half of its length, and its height, in points.
-priv const HALF_LONG: f32 = 104.0
+const HALF_LONG: f32 = 104.0
 priv const THICK: f32 = 25.0
 priv const COLUMN: f32 = 2.0
+/// Where its middle is, in points: that of the picture, or farther right if what hangs in the corner goes so far.
+fn bar_middle(wide: f32, taken: f32) -> f32 { (wide * 0.5).max(taken + HALF_LONG) }
 
 pub fn Bar.step(mut b: Bar, e: Emperor, mut dice: bve.motion.Bits) {
     let is_on = e.is_fighting() && !(e.act is .Wake && !(e.stage > 1) && e.time < 3.2 && b.is_in == 0.0)
@@ -59,10 +61,10 @@ priv fn Bar.profile(b: Bar, u: f32) -> f32 {
     (round * (0.80 + pleat) + 0.2 * (1.0 - (u * 7.0).abs()).max(0.0)).lerp(0.42 * round + 0.05 + if (u * HALF_LONG).abs() % 16.0 < 3.0 { 0.03 } else { 0.0 }, b.flat)
 }
 
-pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, w: f32, k: f32, clock: f32) {
+pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, center: f32, k: f32, clock: f32) {
     if b.is_in < 0.02 { return }
     let shiver = b.bite * (clock * 90.0).sin() * 3.0 * k + if e.act is .Dazed | .Strain { (clock * 40.0).sin() * 0.7 * k } else { 0.0 }
-    let middle = w * 0.5 + shiver
+    let middle = center + shiver
     let foot = (46.0 - (1.0 - b.is_in) * 80.0) * k
     let swell = 1.0 + b.bite * 0.16 + (clock * 2.1).sin() * 0.015
     let edge = b.much * 2.0 - 1.0
@@ -147,7 +149,7 @@ pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, w: f32, k: f32, clock
         ui.rect(middle + c.x * k, foot + (c.y - THICK) * k, size, size, if c.is_dark { math.Vec4 { x: 0.62, y: 0.25, z: 0.15, w: 1.0 } } else { math.Vec4 { x: 0.95, y: 0.88, z: 0.76, w: 1.0 } })
     }
     // How shut the wrapper is.
-    if e.is_wrapper() { ui.centered(w * 0.5, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { bve.render.fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
-        ui.centered(w * 0.5, foot + 5.0 * k, k, bve.render.fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
+    if e.is_wrapper() { ui.centered(center, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { bve.render.fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
+        ui.centered(center, foot + 5.0 * k, k, bve.render.fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
     }
 }

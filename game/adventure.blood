@@ -39,6 +39,7 @@ fn actions() -> Vec<bve.input.Action> {
     @bve.inspect.Inspect(skip) models: Models = Models {}
     hill: Hill = Hill {}
     bar: Bar = Bar {}
+    hud: Hud = Hud {}
     pops: Pops = Pops {}
     emperor: Emperor = Emperor {}
     /// How fast the Emperor was eaten at best, or 0.
@@ -275,6 +276,7 @@ impl bve.app.Game for Adventure {
         g.opening = (g.opening - DT * 1.6).max(0.0)
         g.pops.step()
         g.bar.step(g.emperor, mut g.bits)
+        g.step_hud()
         g.bits.step(e.terrain, DT)
         if !g.tempo.step(e.actions, DT) { return }
         g.count += 1
@@ -346,6 +348,7 @@ impl bve.app.Game for Adventure {
                     g.shake = g.shake.max(0.45)
                 }
                 .Snap => g.shake = g.shake.max(0.25),
+                .Step => g.hud.hop.speed += 9.0,
                 .Lost => {
                     g.eye.jolt(0.8)
                     g.shake = 1.0
@@ -519,6 +522,7 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             if n == TO_WAKE && g.hill.is_there() { g.begin_reel(.Woken) }
             g.told_left = if g.told_more.is_empty() { 2.5 } else { 5.0 }
             g.flash = 0.5
+            g.hud.awe = AWED
             g.tempo.stop = 0.12
             g.shake = 1.0
             e.save(g.save())
@@ -536,6 +540,7 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             g.eye.jolt(0.35)
             g.shake = 0.8
             g.pops.show_up(at.add(v(0.0, 0.9, 0.0)), .Eaten(kind), 1.6 + (g.panda.chain.to_f32() * 0.05).min(0.8))
+            g.hud.chew = CHEWS
             // Lunch heals.
             g.panda.heal(1)
         }
@@ -593,6 +598,7 @@ fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, gives_up: bool) {
         }
         .Finish { is_best } => {
             g.sounds.play(mut e.sound, "finish", 0.8)
+            if is_best { g.hud.awe = AWED }
             g.flash = if is_best { 0.5 } else { 0.2 }
             e.save(g.save())
         }

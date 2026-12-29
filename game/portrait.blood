@@ -1,0 +1,315 @@
+/// The panda's own face in the corner of the picture, which shows how it is doing, and the bamboo that shows its flow.
+/// All of it hangs on springs, and is thrown about by whatever throws the panda about.
+namespace rooLickthegame
+
+/// How it looks, from what matters least to what matters most.
+@derive(Copy, Eq, Show) pub enum Mien { Calm, Glad, Asleep, Yawning, Nervous, Wild, Dizzy, Puffed, Scared, Chewing, Awed, Hurt }
+
+pub struct Hud {
+    /// How far the face is off to the right, and down, in points.
+    pub sway: bve.motion.Spring = bve.motion.Spring {}
+    pub hop: bve.motion.Spring = bve.motion.Spring {}
+    /// Its ears come after it.
+    priv ears: bve.motion.Spring = bve.motion.Spring {}
+    /// How far what hangs from the branch swings to the right.
+    pub hearts: [bve.motion.Spring; 3] = [bve.motion.Spring {}; 3]
+    pub tags: [bve.motion.Spring; 2] = [bve.motion.Spring {}; 2]
+    /// How far the branch nods.
+    pub bow: bve.motion.Spring = bve.motion.Spring {}
+    /// How far the bamboo sags and tilts, and how much of it is full. It is heavy, and so slow that single steps do not show.
+    priv sag: bve.motion.Spring = bve.motion.Spring {}
+    priv tilt: bve.motion.Spring = bve.motion.Spring {}
+    priv fill: bve.motion.Spring = bve.motion.Spring {}
+    /// How much of it is gold, and how far its leaf is in swaying.
+    priv gold: f32 = 0.0
+    pub breeze: f32 = 0.0
+    /// The color behind the face.
+    priv air: math.Vec3 = math.Vec3.ONE
+    /// 1 is out of the picture.
+    pub aside: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    /// Where the eyes look, to the right and down, each from -1 to 1.
+    priv gaze: math.Vec2 = math.Vec2.ZERO
+    priv speed_was: math.Vec3 = math.Vec3.ZERO
+    /// For how long it still chews, and has stars in its eyes.
+    pub chew: f32 = 0.0
+    pub awe: f32 = 0.0
+    /// For how long nothing has happened.
+    pub still: f32 = 0.0
+}
+const CHEWS: f32 = 0.9
+const AWED: f32 = 2.4
+/// When it yawns, for how long, and when it falls asleep.
+priv const YAWNS: f32 = 9.0
+priv const YAWN: f32 = 1.8
+priv const SLEEPS: f32 = 16.0
+/// How far the face swings at most, in points.
+priv const SWING: f32 = 6.0
+/// How near something has to be to be looked at.
+priv const NOTICED: f32 = 14.0
+
+fn Adventure.mien(g: Adventure) -> Mien {
+    let p = g.panda
+    let h = g.hud
+    if p.hearts == 0 || g.heart_lost > 0.1 || p.mode is .Splat { return .Hurt }
+    if h.awe > 0.0 { return .Awed }
+    if h.chew > 0.0 { return .Chewing }
+    if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
+    if p.mode is .Swim { return .Puffed }
+    if p.mode is .Roll { return .Dizzy }
+    if p.flow > 0.8 || p.pace() > 22.0 { return .Wild }
+    if p.hearts == 1 { return .Nervous }
+    if h.still > SLEEPS { return .Asleep }
+    if h.still > YAWNS && h.still < YAWNS + YAWN { return .Yawning }
+    if p.flow > 0.3 { .Glad } else { .Calm }
+}
+
+/// What it would like to look at: whom it is after, or else the nearest shard or dumpling.
+priv fn Adventure.sight(g: Adventure) -> Option<math.Vec3> {
+    if g.panda.mark is .Some(q) { return .Some(q.at) }
+    let (near, least): (Option<math.Vec3>, f32) = (.None, NOTICED)
+    for x in g.things.shards.items { if !x.is_taken && x.at.distance(g.panda.at) < least {
+        near = .Some(x.at)
+        least = x.at.distance(g.panda.at)
+    } }
+    for x in g.things.buns.items { if !(x.mood is .Gone) && x.place.at.distance(g.panda.at) < least {
+        near = .Some(x.place.at)
+        least = x.place.at.distance(g.panda.at)
+    } }
+    near
+}
+
+fn Adventure.step_hud(mut g: Adventure) {
+    let ahead = bve.motion.flat(g.eye.now.way).normalize_or_zero()
+    let right = v(-ahead.z, 0.0, ahead.x)
+    // What is thrown to one side leaves it behind on the other.
+    let push = g.panda.speed.sub(g.hud.speed_was).clamp(math.Vec3.splat(-30.0), math.Vec3.splat(30.0))
+    g.hud.speed_was = g.panda.speed
+    g.hud.sway.speed -= push.dot(right) * 5.0
+    g.hud.hop.speed += push.y * 3.0
+
+    let is_still = g.title == 0.0 && g.panda.is_down && g.panda.pace() < 0.5 && g.reel is .None && !g.emperor.is_fighting() && g.heart_lost == 0.0
+    g.hud.still = if is_still { g.hud.still + DT } else { 0.0 }
+    g.hud.chew = (g.hud.chew - DT).max(0.0)
+    g.hud.awe = (g.hud.awe - DT).max(0.0)
+
+    let mien = g.mien()
+    // It breathes in its sleep, and chews with all of its head.
+    let rest = match mien { .Asleep => (g.clock * 2.0).sin() * 1.6, .Chewing => (g.clock * 50.0).sin() * 2.0, _ => 0.0 }
+    g.hud.sway.step(0.0, 2.6, 0.5, DT)
+    g.hud.hop.step(rest, 3.0, 0.5, DT)
+    // It always stays near its place.
+    g.hud.sway.at = g.hud.sway.at.clamp(-SWING, SWING)
+    g.hud.hop.at = g.hud.hop.at.clamp(-SWING, SWING)
+    g.hud.ears.step(g.hud.hop.at + match mien { .Nervous | .Hurt | .Asleep => 3.0, .Scared | .Awed => -2.0, _ => 0.0 }, 4.0, 0.4, DT)
+    // Each swings in its own time, and tags are heavy. A breath of wind keeps them from ever hanging quite still.
+    for i in 0..3u64 { g.hud.hearts[i].step(g.hud.sway.at * 0.8 + (g.clock * 1.3 - i.to_f32() * 0.8).sin() * 0.5, 1.9 - i.to_f32() * 0.15, 0.25, DT) }
+    for i in 0..2u64 { g.hud.tags[i].step(g.hud.sway.at * 0.6 + (g.clock * 0.9 - i.to_f32()).sin() * 0.5, 1.3 - i.to_f32() * 0.1, 0.3, DT) }
+    g.hud.bow.step(g.hud.hop.at, 2.4, 0.4, DT)
+    g.hud.sag.step(g.hud.hop.at, 0.9, 0.7, DT)
+    g.hud.tilt.step(g.hud.sway.at * 0.4, 0.9, 0.7, DT)
+    g.hud.fill.step(g.panda.flow, 2.5, 0.7, DT)
+    g.hud.gold = bve.motion.ease(g.hud.gold, if g.panda.flow > 0.8 { 1.0 } else { 0.0 }, 5.0, DT)
+    g.hud.breeze += (1.5 + g.panda.flow * 1.5) * DT
+    g.hud.air = bve.motion.ease3(g.hud.air, bve.render.hex(mien.air()), 6.0, DT)
+    g.hud.aside.step(if g.title > 0.3 || g.curtain() > 0.0 { 1.0 } else { 0.0 }, 1.5, 0.6, DT)
+
+    let look = math.Vec2 { x: (push.dot(right) / DT / 40.0).clamp(-1.0, 1.0), y: (-g.panda.speed.y / 20.0).clamp(-1.0, 1.0) }
+    if g.sight() is .Some(at) {
+        let to = at.sub(g.panda.middle()).normalize_or_zero()
+        look = math.Vec2 { x: to.dot(right) * 1.4, y: -to.y * 1.4 }
+    }
+    g.hud.gaze = math.Vec2 { x: bve.motion.ease(g.hud.gaze.x, look.x, 9.0, DT), y: bve.motion.ease(g.hud.gaze.y, look.y, 9.0, DT) }
+}
+
+/// What color the air is behind such a face.
+priv fn Mien.air(m: Mien) -> u32 {
+    match m { .Hurt | .Nervous => 0xD8434A, .Wild | .Awed => 0xFFB52E, .Asleep | .Yawning => 0x40508F, .Scared => 0x8C74C8, .Puffed => 0x35A3D6, .Dizzy => 0xD98BC4, .Calm | .Glad | .Chewing => 0x6CC3E8 }
+}
+
+/// How many dots what is behind the face is across, and how wide the bamboo around that is.
+priv const DISC: u64 = 31
+priv const RIND: f32 = 2.2
+
+/// What hangs behind the face: a ring of bamboo with rays in it, that turn slowly. It hardly swings, so that the face is seen to be before it.
+priv fn Hud.show_disc(h: Hud, mut ui: bve.render.Ui, x: f32, y: f32, k: f32, clock: f32) {
+    let (half, dot) = (DISC.to_f32() * 0.5, 2.0 * k)
+    let on = bve.render.Easel { drop: 3.0 * k, ..bve.render.Easel.square(x + (h.sway.at * 0.25 - half * 2.0) * k, y + (h.hop.at * 0.15 - half * 2.0) * k, dot) }
+    ui.picture(on, DISC, DISC, (RIM * k).round(), INK) { i, j =>
+        let (dx, dy) = (i.to_f32() + 0.5 - half, j.to_f32() + 0.5 - half)
+        let far = dx.hypot(dy)
+        let turn = std.f32.atan2(dy, dx) / 6.2831855 + 0.5
+        if far > half { CLEAR } else if far > half - RIND {
+            // Lit from the upper left, with its joints.
+            let light = -(dx + dy) / far
+            bve.render.hex(if (turn * 8.0 + 0.25) % 1.0 < 0.09 { 0x3A7426 } else if light > 0.7 { 0xC4F08A } else if light > -0.7 { 0x7FCB46 } else { 0x478A2C }).extend(1.0)
+        } else {
+            let much = if (turn * 8.0 + clock * 0.12) % 1.0 < 0.5 { 1.0 } else { 0.82 }
+            // The ring throws a shadow, too.
+            h.air.scale(if (dx + 1.5).hypot(dy + 1.5) > half - RIND && dx + dy < 0.0 { much * 0.7 } else { much }).extend(1.0)
+        }
+    }
+}
+
+/// How many dots its head is wide and high.
+priv const ACROSS: f32 = 23.0
+priv const DOWN: f32 = 17.0
+/// The light comes from the upper left, as on all that is counted.
+priv const HEAD_ROWS: [str; 17] = [
+    "       wwwwwwwwe       ",
+    "     wwwwwwwwwwwee     ",
+    "   wwwwwwwwwwwwwweee   ",
+    "  wwwwwwwwwwwwwwwweee  ",
+    " wwwwhhkwwwwwwwhhkweef ",
+    " wwwhkkkkwwwwwhkkkkeef ",
+    "wwwhkkkkkkwwwhkkkkkkeef",
+    "wwhkkkkkkkwwehkkkkkkkef",
+    "wwkkkkkkkkwwekkkkkkkkef",
+    "wwkkkkkkkewweekkkkkkkff",
+    "wwwkkkkkeekkkeekkkkkeff",
+    "wwweeeeewwwkwweeeeeefff",
+    " wppwwwwwwwwwwwweeepPf ",
+    " wpPPwwwwwwwwwweeepPPf ",
+    "  eewwwwwwwwwweeeefff  ",
+    "   feeeeeeeeeeeeffff   ",
+    "     fffffffffffff     ",
+]
+priv const EAR_LEFT: [str; 7] = [
+    "  hhkk ",
+    " hHhkkk",
+    "hHhkkkk",
+    "hhkkkkk",
+    "kkkkkkk",
+    " kkkkkk",
+    "  kkkk ",
+]
+priv const EAR_RIGHT: [str; 7] = [
+    " hhkk  ",
+    "hHhkkk ",
+    "hhkkkkq",
+    "hkkkkkq",
+    "kkkkkqq",
+    "kkkkqq ",
+    " kqqq  ",
+]
+/// The left ones. They lie on the dark around the eyes.
+priv const EYE_OPEN: [str; 5] = [" www ", "wwwww", "wwwww", "wwwww", " www "]
+priv const EYE_GLAD: [str; 5] = ["     ", " www ", "ww ww", "w   w", "     "]
+priv const EYE_SHUT: [str; 5] = ["     ", "     ", "w   w", "wwwww", "     "]
+priv const EYE_HURT: [str; 5] = ["ww   ", " www ", "   ww", " www ", "ww   "]
+priv const EYE_STAR: [str; 5] = ["  Y  ", "GGYGG", " GGG ", " GGG ", " G G "]
+priv const PUPIL: [str; 3] = ["wkk", "kkk", "kkk"]
+priv const MOUTH_CALM: [str; 2] = ["k  k  k", " kk kk "]
+priv const MOUTH_GLAD: [str; 4] = ["kkkkkkk", "krrrrrk", " kpppk ", "  kkk  "]
+priv const MOUTH_WILD: [str; 4] = ["kkkkkkkkk", "krrrrrrrk", "krrrrrrrk", " kkkkkkk "]
+priv const MOUTH_GRIT: [str; 2] = [" kk kk ", "k  k  k"]
+priv const MOUTH_GASP: [str; 4] = [" kkk ", "krrrk", "krrrk", " kkk "]
+priv const MOUTH_SMALL: [str; 1] = ["kkk"]
+priv const MOUTH_CHEW: [str; 1] = ["kkkkk"]
+priv const LOLL: [str; 5] = ["ppp", "ppP", "prP", "ppP", " P "]
+priv const CHEEK: [str; 5] = [" ppp", "pppp", "pppp", "PPpp", " PPP"]
+priv const DROP: [str; 5] = ["  c  ", " ccc ", " cwc ", "ccccc", " ccc "]
+
+fn Adventure.show_face(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let h = g.hud
+    let (mien, dot, rim) = (g.mien(), 2.0 * k, (RIM * k).round())
+    // It is as large as before when it is squashed, and stands on its chin.
+    let flat = (h.hop.at * 0.02).clamp(-0.2, 0.2)
+    let (wide, tall, lean) = (dot * (1.0 + flat), dot * (1.0 - flat), (h.sway.at * -0.05).clamp(-0.5, 0.5) * k)
+    let head = bve.render.Easel { x: x + h.sway.at * k + ACROSS * (dot - wide) * 0.5 - lean * DOWN, y: y + h.hop.at * 0.5 * k + DOWN * (dot - tall), wide, tall, lean, drop: 3.0 * k }
+    h.show_disc(mut ui, x + ACROSS * k, y + DOWN * k, k, g.clock)
+    let sag = (h.ears.at - h.hop.at) * 0.4
+    draw_picture(mut ui, EAR_LEFT, head.from(-1.0, -3.0 + sag), rim) { _, _, c => ink_of(c) }
+    draw_picture(mut ui, EAR_RIGHT, head.from(17.0, -3.0 + sag), rim) { _, _, c => ink_of(c) }
+    let is_flushed = g.heart_lost > 0.5
+    draw_picture(mut ui, HEAD_ROWS, head, rim) { _, _, c =>
+        let ink = ink_of(c)
+        if is_flushed { math.Vec4 { y: ink.y * 0.62, z: ink.z * 0.64, ..ink } } else { ink }
+    }
+
+    // What is on it throws no shadow.
+    let bare = bve.render.Easel { drop: 0.0, ..head }
+    let is_blinking = g.clock % 3.7 < 0.13 || g.clock % 5.9 < 0.11
+    let eye: [str] = match mien {
+        .Hurt => EYE_HURT, .Awed => EYE_STAR, .Glad | .Chewing => EYE_GLAD, .Asleep | .Yawning => EYE_SHUT,
+        .Scared | .Dizzy => EYE_OPEN, .Calm | .Nervous | .Wild | .Puffed => if is_blinking { EYE_SHUT } else { EYE_OPEN },
+    }
+    for on in [bare, bare.mirrored(ACROSS)] { draw_picture(mut ui, eye, on.from(4.0, 5.0), 0.0) { _, _, c => ink_of(c) } }
+    if eye == EYE_OPEN { for (at, turn) in [(4.0f32, 1.0f32), (14.0, -1.0)] {
+        if mien is .Scared {
+            draw_picture(mut ui, ["k"], bare.from(at + 2.0, 7.0), 0.0) { _, _, c => ink_of(c) }
+            continue
+        }
+        let (dx, dy) = if mien is .Dizzy { ((g.clock * 11.0).cos() * turn, (g.clock * 11.0).sin()) } else { (h.gaze.x, h.gaze.y) }
+        draw_picture(mut ui, PUPIL, bare.from(at + 1.0 + (dx * 1.2).round().clamp(-1.0, 1.0), 6.0 + (dy * 1.2).round().clamp(-1.0, 1.0)), 0.0) { _, _, c => ink_of(c) }
+    } }
+
+    let is_open = (g.clock * 8.0) % 1.0 < 0.5
+    let mouth: [str] = match mien {
+        .Calm => MOUTH_CALM, .Glad | .Awed => MOUTH_GLAD, .Wild => MOUTH_WILD, .Hurt | .Dizzy | .Nervous => MOUTH_GRIT,
+        .Scared | .Yawning => MOUTH_GASP, .Puffed | .Asleep => MOUTH_SMALL, .Chewing => if is_open { MOUTH_GLAD } else { MOUTH_CHEW },
+    }
+    draw_picture(mut ui, mouth, bare.from((ACROSS - mouth[0].len().to_f32()) * 0.5, 12.0), 0.0) { _, _, c => ink_of(c) }
+    if mien is .Wild {
+        // Its tongue flies behind it.
+        let loll = bare.from(11.0, 14.0)
+        draw_picture(mut ui, LOLL, bve.render.Easel { lean: loll.lean + (g.clock * 17.0).sin() * 0.7 * k - h.sway.at * 0.1 * k, ..loll }, rim) { _, _, c => ink_of(c) }
+    }
+    if mien is .Puffed || (mien is .Chewing && !is_open) { for side in [bare, bare.mirrored(ACROSS)] { draw_picture(mut ui, CHEEK, side.from(-1.0, 10.0), rim) { _, _, c => ink_of(c) } } }
+    if g.panda.hearts == 1 {
+        // Whatever it does, it sweats.
+        let u = (g.clock * 0.9) % 1.0
+        draw_picture(mut ui, DROP, bare.from(20.0, -2.0 + u * u * 12.0), rim) { _, _, c => ink_of(c) }
+    }
+    if mien is .Asleep { for i in 0..3u64 {
+        let u = (g.clock * 0.4 + i.to_f32() / 3.0) % 1.0
+        ui.label(x + (38.0 + u * 14.0 + (u * 9.0).sin() * 2.0) * k, y - (2.0 + u * 12.0) * k, (0.6 + u * 0.6) * k, WHITE, "z")
+    } }
+}
+
+/// The stalk: how many dots it is long and thick, how long one is, which is as thick as a point, and how many there are from joint to joint.
+priv const LONG: u64 = 80
+priv const THICK_ROWS: u64 = 11
+priv const PIECE: f32 = 2.0
+priv const JOINT: u64 = 10
+priv const SPARKS: u64 = 9
+
+/// A stalk of bamboo that fills with flow. It bends as the panda is thrown about. When there is much it turns to gold, and is so taut that it shakes instead.
+fn Adventure.show_bamboo(g: Adventure, mut ui: bve.render.Ui, middle: f32, y: f32, k: f32) {
+    let (rim, full, clock) = ((RIM * k).round(), g.hud.fill.at.clamp(0.0, 1.0), g.clock)
+    let is_gold = g.panda.flow > 0.8
+    let shades: [u32; 3] = if is_gold { [0xFFEFA0, 0xFFC240, 0xC9821E] } else { [0xC4F08A, 0x7FCB46, 0x478A2C] }
+    let (light, plain, dark) = (bve.render.hex(shades[0]).extend(1.0), bve.render.hex(shades[1]).extend(1.0), bve.render.hex(shades[2]).extend(1.0))
+    let half = LONG.to_f32() * PIECE * 0.5 * k
+    let loose = (1.0 - g.hud.gold * 0.85) * k
+    let (sag, tilt) = (g.hud.sag.at * loose, g.hud.tilt.at * loose)
+    // All of it shakes as one, by whole pixels.
+    let shake = g.hud.gold * 0.4 * k
+    let (cx, top) = (middle + (((clock * 71.0).sin() + (clock * 43.0).sin()) * shake).round(), y + (((clock * 59.0).sin() + (clock * 83.0).sin()) * shake * 0.7).round())
+    if g.hud.gold > 0.01 {
+        // It glows, and breathes slowly.
+        let glow = bve.render.hex(0xFFC240).extend(g.hud.gold * (0.5 + 0.15 * (clock * 2.5).sin()))
+        ui.shadow(cx - half, top - k + sag * 0.3, half * 2.0, THICK_ROWS.to_f32() * k, glow, 5.0 * k, 13.0 * k)
+    }
+    ui.picture(bve.render.Easel { x: cx - half, y: top - k, wide: PIECE * k, tall: k, sag, tilt, drop: 2.0 * k }, LONG, THICK_ROWS, rim, INK) { i, j =>
+        let u = (i.to_f32() + 0.5) / LONG.to_f32()
+        let (is_joint, is_full) = (i % JOINT == 0 && i > 0, u < full)
+        // Only joints are so thick.
+        if !is_joint && (j == 0 || j == THICK_ROWS - 1) { CLEAR } else if !is_full { if is_joint { INK } else { HOLLOW } } else if is_gold && ((u - clock * 0.45) % 1.0 + 1.0) % 1.0 < 0.1 { light } else if is_joint || j > 7 { dark } else if j == 2 || j == 3 { light } else { plain }
+    }
+    for i in 0..SPARKS {
+        // Sparks rise from it, each time from another place.
+        let t = clock * 0.55 + i.to_f32() / SPARKS.to_f32()
+        let (u, nth) = (t % 1.0, t.floor())
+        let size = (2.6 * (1.0 - u) * g.hud.gold * k).round()
+        if size < 1.0 { continue }
+        let at = (nth * 0.618 + i.to_f32() * 0.377) % 1.0 * full
+        ui.rect((cx - half + at * half * 2.0 + (t * 5.0).sin() * 2.0 * k).round(), (top - (2.0 + u * 22.0) * k).round(), size, size, if i % 2 == 0 { light } else { plain })
+    }
+    // It grows a leaf where it ends, which the wind of the ride takes along.
+    let u = full * 2.0 - 1.0
+    let size = 2.0 * k * (full * 8.0).min(1.0)
+    if size < k { return }
+    let foot = top + sag * (1.0 - 2.0 * u * u) + tilt * u - rim
+    let lean = (g.hud.breeze.sin() * 0.2 + g.hud.tilt.at * 0.1) * k
+    draw_picture(mut ui, LEAF, bve.render.Easel { x: cx + u * half - lean * 7.0, y: foot - size * 7.0, wide: size, tall: size, lean, drop: 2.0 * k }, rim) { _, _, c => if is_gold { ink_of(if c == 'n' { 'Y' } else { 'G' }) } else { ink_of(c) } }
+}
