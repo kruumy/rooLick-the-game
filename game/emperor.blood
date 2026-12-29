@@ -86,6 +86,8 @@ pub struct Emperor {
     pub face: Vec<Feature> = [], pub strays: Vec<Feature> = []
     /// How far its smile is where a mouth belongs, before it opens.
     pub front: f32 = 0.0
+    /// How far it lets its eyes open.
+    pub lids: f32 = 0.0
     /// Whether it was met before, and need not introduce itself.
     pub is_known: bool = false
     pub helpers: Vec<bve.ecs.Entity> = []
@@ -392,10 +394,12 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
     }
     if turn > 0.0 { e.place.yaw = bve.motion.turn_toward(e.place.yaw, bve.motion.yaw_of(if far > 1.0 { to } else { bve.motion.way_of(e.place.yaw) }), turn * DT) }
     e.squash.step(squash, 3.2, 0.3, DT)
-    e.front = bve.motion.toward(e.front, if jaw > 0.0 { 1.0 } else { 0.0 }, DT * if jaw > 0.0 { 9.0 } else { 2.0 })
+    // It stays there until it is shut.
+    e.front = bve.motion.toward(e.front, if jaw > 0.0 || e.jaw > 0.02 { 1.0 } else { 0.0 }, DT * if jaw > 0.0 { 9.0 } else { 2.0 })
     e.jaw = bve.motion.ease(e.jaw, if e.front > 0.8 { jaw } else { 0.0 }, if e.act is .Wait { 24.0 } else { 11.0 }, DT)
     e.tongue = bve.motion.toward(e.tongue, if (e.act is .Gape && e.time > 0.15) || e.act is .Inhale { 1.0 } else { 0.0 }, 3.2 * DT)
     if !(e.act is .Fall) { e.up = bve.motion.ease(e.up, up, 6.0, DT) }
+    e.lids = bve.motion.ease(e.lids, if e.act is .Wake && e.time < 2.3 { 0.0 } else if e.act is .Hurt { 0.4 } else if e.act is .Gape | .Inhale { 1.25 } else { 1.0 }, 12.0, DT)
     if e.stage == 3 { e.wrap(mut p, tune, mut out) }
     e.touch(mut p, ground, tune, mut out)
     e.run_waves(mut p, mut out)
@@ -634,31 +638,28 @@ pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, m: Lord, ground: bve.te
         math.Vec4 { x: 1.0, y: 0.55, z: 0.4, w: if e.act is .Swell { e.time * 0.2 } else { 0.0 } }
     }
     let skin = bve.render.Paint { outline: s.new_outline(), tint, glow: if is_weak { 0.1 * beat } else if e.act is .Swell { e.time * 0.5 } else { 0.0 } }
-    let is_open = e.jaw > 0.12
-    let whole = if is_open { m.maw } else { m.body }
-    whole.draw(mut s, math.Transform.mul(body, math.Transform.from_translation(whole.joint)), skin)
-    if is_open {
-        let much = e.jaw.min(1.25)
+    let open = ajar(e.jaw)
+    m.body.draw(mut s, math.Transform.mul(body, math.Transform.from_translation(m.body.joint)), skin, open)
+    if e.jaw > 0.0 {
         // The way in.
         let glow = if e.tongue > 0.0 { 1.0 + 0.7 * (s.time * 9.0).sin() } else { 0.2 + 0.5 * beat }
         m.core.draw(mut s, math.Transform.mul(body, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.9 + 0.3 * beat + e.tongue * 0.35), math.Quat.IDENTITY, v(0.0, 7.4, -4.5))), bve.render.Paint { glow })
-        for half in [0.0f32, 3.1415927] {
-            let lip = math.Transform.from_scale_rotation_translation(v(FINE, FINE * much, FINE), math.Quat.from_rotation_z(half), v(0.0, 7.5, -14.7))
-            m.lip.draw(mut s, math.Transform.mul(body, lip), skin)
-        }
     }
     let shape = Shape3 { turn, ..on }
-    let is_shut = e.act is .Wake && e.time < 2.3
     for f in e.face {
-        if f.from > e.stage || (f.organ is .Smile && f.size > 0.9 && is_open) { continue }
+        if f.from > e.stage { continue }
+        if f.organ is .Smile && f.size > 0.9 {
+            // Its mouth: where that belongs, it is as wide and as high as the hole in the body.
+            let (at, out) = shape.spot(f.at.lerp(math.Vec2 { x: 0.0, y: -0.02 }, e.front))
+            let size = math.Vec3.ONE.lerp(v(wide, q, wide), e.front).scale(BULK * FINE)
+            m.smile.draw(mut s, math.Transform.from_scale_rotation_translation(size, facing(out, f.tilt * (1.0 - e.front)), at), skin, open)
+            continue
+        }
         let f = f
-        if f.organ is .Smile && f.size > 0.9 { f.at = f.at.lerp(math.Vec2 { x: 0.0, y: -0.02 }, e.front) }
         // They make way for the mouth.
         let from_mouth = f.at.length()
-        if is_open && from_mouth < 0.82 { f.at = f.at.scale(from_mouth.lerp(0.82, e.jaw.min(1.0)) / from_mouth.max(0.05)) }
-        if f.organ is .Eye {
-            if is_shut { f.lid = 0.0 } else if e.act is .Hurt { f.lid = 0.3 } else if e.act is .Gape | .Inhale { f.lid = 1.3 }
-        }
+        if from_mouth < 0.82 { f.at = f.at.scale(from_mouth.lerp(0.82, e.jaw.min(1.0)) / from_mouth.max(0.05)) }
+        f.lid *= e.lids
         // Dizzy eyes go around.
         let prey = if is_weak { let (o, _) = shape.spot(f.at)
             o.add(turn.mul_vec3(v((s.time * 9.0 + f.home.x).cos() * 3.0, (s.time * 9.0 + f.home.x).sin() * 3.0, -1.5))) } else { panda }
