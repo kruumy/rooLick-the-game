@@ -471,6 +471,8 @@ impl bve.app.Game for Adventure {
             // What stands on the ground is drawn by the engine.
             s.has_outlines = g.settings.outlines_things()
             g.show(mut s, e.actions)
+            // Over the menu, and over the game if that goes on before it is all light.
+            if g.leaving is .Some(t) { iris(mut s.ui, s.width, s.height, dark_at(t)) }
         }
     }
 

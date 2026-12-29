@@ -5,9 +5,10 @@ pub const HEARTS: u32 = 3
 const RED: math.Vec4 = math.Vec4 { x: 0.93, y: 0.14, z: 0.18, w: 1.0 }
 /// How near a lantern is lit.
 priv const LIGHT: f32 = 6.5
-/// How long it is dark when there are no hearts left, and when in that the panda is moved.
+/// How long it is dark when there are no hearts left, when in that the panda is moved, and when it begins to get light.
 const DARK_FOR: f32 = 1.5
 const MOVED: f32 = 0.7
+const DAWNS: f32 = 1.0
 
 /// Takes so many hearts, unless it was hurt just now. Answers whether it did.
 fn Panda.lose(mut p: Panda, much: u32) -> bool {
@@ -101,7 +102,7 @@ fn Adventure.faint(mut g: Adventure, was: f32) -> bool {
 }
 
 /// How dark it is after so long, from none to all of it and back.
-fn dark_at(t: f32) -> f32 { if t < MOVED { (t / 0.42).min(1.0) } else { 1.0 - ((t - 1.0) / 0.5).clamp(0.0, 1.0) } }
+fn dark_at(t: f32) -> f32 { if t < MOVED { (t / 0.42).min(1.0) } else { 1.0 - ((t - DAWNS) / (DARK_FOR - DAWNS)).clamp(0.0, 1.0) } }
 
 /// It gets dark in a circle, from 0, which is not at all, to 1.
 fn iris(mut ui: bve.render.Ui, w: f32, h: f32, much: f32) {

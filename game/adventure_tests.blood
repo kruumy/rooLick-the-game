@@ -217,6 +217,10 @@ test "the main menu is the title, with all that was won and nothing that had onl
     press(mut g, mut e, "menu.choose", 1.0)
     // Only once it is dark.
     assert g.leave(mut e) && g.is_paused() && e.unsaved is .None
+    // The title waits until it can be seen.
+    while !g.is_title { assert g.leave(mut e) }
+    while g.leave(mut e) { assert dark_at(g.leaving ?? 0.0) == 1.0 }
+    assert g.leaving is .Some(_)
     for _ in 0..200 { g.leave(mut e) }
     assert g.leaving is .None
     assert g.is_title && g.is_title_page() && !g.is_over && g.sign.has_panda && g.races.now is .None
