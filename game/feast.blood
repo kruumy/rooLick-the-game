@@ -84,23 +84,13 @@ fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
             g.panda.at = floor.add(v(0.0, 26.0 * ((t - LIFT) / 1.5).max(0.0) * ((t - LIFT) / 1.5).max(0.0), 0.0))
             if g.tuning is .Some(tune) { g.pose.step(g.panda, tune) }
             let is_bored = t > NAMES + 1.5 && [JUMP, STICK, bve.ui.CHOOSE, bve.ui.BACK].any({ x => e.actions.is_pressed(x) })
-            if t > LAST || is_bored { g.wake_up(mut e) }
+            if t > LAST || is_bored {
+                // As if it had been a dream: all is as before, but it is known how it ends.
+                g.go_home(mut e)
+            }
         }
     }
     true
-}
-
-/// As if it had been a dream: all is as before, but it is known how it ends.
-priv fn Adventure.wake_up(mut g: Adventure, mut e: bve.app.Engine) {
-    g.reel = .None
-    g.calm(mut e)
-    g.panda.return_to(g.start)
-    g.panda.safe = g.start
-    g.panda.hearts = HEARTS
-    g.hearts_were = HEARTS
-    g.eye.jump_to(0.0)
-    g.open_title(e)
-    e.save(g.save())
 }
 
 /// The Emperor goes back to sleep, and pulls the grass over its head.

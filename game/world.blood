@@ -104,16 +104,16 @@ pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
     for p in w.posts { if (p.at.x - at.x).abs() < 14.0 && (p.at.z - at.z).abs() < 14.0 { w.near.push(p) } }
 }
 
-/// The grass that stands up, near the camera only. It makes way for the panda, and it feels the wind.
-pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, m: Models, hiding: [Tuft], p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor) {
-    let (plates, sight) = (e.plates(), s.sight())
+/// The grass that stands up, near the camera only: `reach` is how far, for one of the usual way. It makes way for the panda, and it feels the wind.
+pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, m: Models, hiding: [Tuft], p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor, reach: f32) {
+    let (plates, sight, most) = (e.plates(), s.sight(), 5600.0 * reach * reach)
     for kind in 0..4u64 {
         let part = match kind { 1 => m.flower, 2 => m.poppy, _ => m.tuft }
         let tint = if kind == HIDING { bve.render.hex(0x7DE08A).extend(0.15) } else { math.Vec4.ZERO }
         for t in if kind == HIDING { hiding } else { w.tufts[..] } {
             if t.kind != kind { continue }
             let far = t.at.distance_sq(s.camera.eye)
-            if far > 5600.0 || !sight.sees(t.at, 1.0) || hill.is_bare(t.at) || plates.any({ q => q.holds(t.at) }) { continue }
+            if far > most || !sight.sees(t.at, 1.0) || hill.is_bare(t.at) || plates.any({ q => q.holds(t.at) }) { continue }
             let (bend, up): (math.Vec3, f32) = (s.wind(t.at), 0.0)
             if kind == HIDING { bend.x += bve.motion.settling((s.time + t.at.x.abs()) % 2.6) * 0.3 }
             let d = t.at.sub(p.at)
@@ -134,7 +134,7 @@ pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, m: Models, hiding: [T
                 if much > 0.0 && away > 0.01 { bend = bend.add(bve.motion.flat(o).scale(much * 1.6 / away)) }
             }
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, v(bend.x, 1.0, bend.z).normalize_or_zero()).mul(math.Quat.from_rotation_y(t.turn))
-            part.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((5600.0 - far) / 900.0).min(1.0)), turn, t.at.add(v(0.0, up, 0.0))), bve.render.Paint { tint, seed: t.turn })
+            part.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.1 * ((most - far) / (900.0 * reach)).min(1.0)), turn, t.at.add(v(0.0, up, 0.0))), bve.render.Paint { tint, seed: t.turn })
         }
     }
 }

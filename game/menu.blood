@@ -1,16 +1,10 @@
 /// The menu that the game waits behind: what can be set, what the buttons do, and the way out.
 namespace rooLickthegame
 
-/// What whoever plays has set. It is kept with the rest of what is saved.
-@derive(Copy, Eq, std.Json) pub struct Settings { pub music: f32 = 1.0, pub sound: f32 = 1.0, pub look: f32 = 1.0, pub is_full: bool = false, pub is_synced: bool = true, pub shadows: u64 = 1, pub detail: f32 = 1.0 }
-/// How far shadows go, for one of what the look says.
-fn Settings.shadow_part(s: Settings) -> f32 { [0.45f32, 1.0, 2.0][std.num.min(s.shadows, 2)] }
-fn Settings.quality(s: Settings) -> bve.render.Quality { bve.render.Quality { scale: s.detail.clamp(0.25, 1.0) } }
-
 /// What can be done, and with what.
 priv const DEEDS: [(str, str); 11] = [
     ("+move.y", "Run ahead"), ("-move.y", "Run back"), ("-move.x", "Run left"), ("+move.x", "Run right"), ("jump", "Jump and copter"), ("stick", "Vault and spear"),
-    ("tuck", "Roll and dive"), ("pound", "Ground pound"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
+    ("tuck", "Roll and dive"), ("pound", "Ground pound"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Respawn"),
 ]
 
 /// Knocks at the sign, as the mouse does by a click on it.
@@ -49,7 +43,7 @@ fn Adventure.is_title_page(g: Adventure) -> bool { g.menu.page() == TITLE_PAGE }
 fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
     let s = g.settings
     if g.is_title_page() { return [bve.ui.button("play", "Play"), bve.ui.page("settings", "Settings"), bve.ui.button("quit", "Quit the game")] }
-    let set: Vec<bve.ui.Row> = [bve.ui.slider("music", "Music", s.music), bve.ui.slider("sound", "Sounds", s.sound), bve.ui.slider("look", "Look speed", s.look, 0.25, 2.0), bve.ui.page("picture", "Picture"), bve.ui.page("controls", "Controls")]
+    let set: Vec<bve.ui.Row> = [bve.ui.slider("music", "Music", s.music), bve.ui.slider("sound", "Sounds", s.sound), bve.ui.slider("look", "Look speed", s.look, 0.25, 2.0), bve.ui.page("video", "Video"), bve.ui.page("controls", "Controls")]
     if g.menu.page() == "settings" {
         set.push(bve.ui.back("Back"))
         return set
@@ -58,21 +52,33 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
         let all: Vec<bve.ui.Row> = []
         // A stick is for running, whatever else is bound.
         for (action, name) in DEEDS { if !a.is_pad || !action.ends_with(".x") && !action.ends_with(".y") { all.push(bve.ui.control(action, name, a)) } }
-        all.push(bve.ui.button("forget", "As they were"))
+        all.push(bve.ui.button("forget", "Reset to defaults"))
         all.push(bve.ui.back("Back"))
         return all
     }
-    if g.menu.page() == "picture" {
-        return [
-            bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced), bve.ui.choice("shadows", "Shadows", s.shadows, ["near", "far", "farthest"]),
-            bve.ui.slider("detail", "Detail", s.detail, 0.5, 1.0, 0.1), bve.ui.back("Back"),
-        ]
-    }
-    let all: Vec<bve.ui.Row> = [bve.ui.back("Go on")]
+    if is_video(g.menu.page()) { return s.video_rows(g.menu.page()) }
+    let all: Vec<bve.ui.Row> = [bve.ui.back("Resume")]
     for x in set { all.push(x.clone()) }
-    all.push(bve.ui.button("again", if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }))
-    all.push(bve.ui.button("quit", "Quit the game"))
+    all.push(if g.races.now is .Some(_) { bve.ui.ask("again", "Give up the race", "Give up the race?", "Give up", "Race on").noted("Back to its flag, for another try.") } else { bve.ui.ask("again", "Respawn", "Respawn at the start?", "Respawn", "Stay here").noted("Shards and records stay yours.") })
+    all.push(bve.ui.button("home", "Return to main menu"))
     all
+}
+
+/// The panda sits on the sign again. What was won stays, and what had only begun is over.
+fn Adventure.go_home(mut g: Adventure, mut e: bve.app.Engine) {
+    g.reel = .None
+    g.is_again = false
+    g.races.drop()
+    g.told_left = 0.0
+    g.hint_left = 0.0
+    g.calm(mut e)
+    g.panda.return_to(g.start)
+    g.panda.safe = g.start
+    g.panda.hearts = HEARTS
+    g.hearts_were = HEARTS
+    g.eye.jump_to(0.0)
+    g.open_title(e)
+    e.save(g.save())
 }
 
 /// Lets the menu go on, and does what is chosen in it.
@@ -83,6 +89,13 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
     g.menu.top = if g.is_title_page() { 0.185 } else { usual.top }
     g.menu.tall = if g.is_title_page() { 0.055 } else { usual.tall }
     g.menu.wide = if g.is_title_page() { 0.42 } else { usual.wide }
+    // What is set of the picture can be seen beside its menu.
+    let aside = if is_video(g.menu.page()) { ((e.aspect - g.menu.wide) * 0.5 - 0.04).max(0.0) } else { 0.0 }
+    // Its names are longer.
+    let (from, long) = if is_video(g.menu.page()) { (0.035f32, 0.2f32) } else { (usual.from, usual.long) }
+    g.menu.from = from
+    g.menu.long = long
+    g.menu.side = bve.motion.ease(g.menu.side, -aside, 14.0, DT)
     let said = g.menu.step(rows, mut e.actions, DT)
     if !(said is .Nothing) { g.sign.notice(g.menu.at()) }
     match said {
@@ -101,16 +114,23 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         }
         .Set(id, x) => {
-            match id {
-                "music" => g.settings.music = x, "sound" => g.settings.sound = x, "look" => g.settings.look = x, "full" => g.settings.is_full = x > 0.5, "sync" => g.settings.is_synced = x > 0.5,
-                "shadows" => g.settings.shadows = x.to_u64(), _ => g.settings.detail = x,
-            }
+            g.settings.set(id, x)
             g.sounds.play(mut e.sound, "hook", 0.5)
             return
         }
         .Chosen("forget") => {
             e.actions.forget_own()
             g.sounds.play(mut e.sound, "hook", 0.5)
+            return
+        }
+        .Chosen("usual") => {
+            g.settings = g.settings.with_usual_video()
+            g.sounds.play(mut e.sound, "hook", 0.5)
+            return
+        }
+        .Chosen("home") => {
+            g.go_home(mut e)
+            g.sounds.play(mut e.sound, "plant", 0.5)
             return
         }
         .Chosen("again") => g.is_again = true,
@@ -137,10 +157,12 @@ fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions
     let rows = g.rows(a)
     // Less dark than usual, for the sign is behind it.
     let style = bve.ui.Style {}
-    style.shade.w = if g.is_title { 0.0 } else { 0.35 }
+    let is_video = is_video(g.menu.page())
+    style.shade.w = if g.is_title || is_video { 0.0 } else { 0.35 }
+    if is_video { style.panel.w = 0.72 }
     if g.is_title_page() { style.panel.w = 0.0 }
     g.menu.draw(mut ui, rows, w, h, k, style)
-    if !g.is_title { ui.centered(w * 0.5, h * 0.9, k, WHITE, "${g.time_text()}   shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}") }
+    if !g.is_title && !is_video { ui.centered(w * 0.5, h * 0.9, k, WHITE, "${g.time_text()}   shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}") }
     let how = if a.is_listening() { "press a button for it, or ${if a.is_pad { "START" } else { "ESC" }} to leave it" } else { "${a.button("menu.choose")} choose${if g.is_title_page() { "" } else { "   ${a.button("menu.back")} back" }}" }
     ui.centered(w * 0.5, h * 0.94, k, bve.render.fainter(WHITE, 0.7), how)
 }

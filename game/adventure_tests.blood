@@ -192,6 +192,33 @@ test "what is set over the title is saved on the way back to it" {
     assert g.is_title && e.unsaved is .None
 }
 
+test "the panda respawns only once that is confirmed" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.menu = bve.ui.Menu.open(e.actions, "main")
+    for _ in 0..2 { press(mut g, mut e, "menu.y", 1.0) }
+    // No is meant first.
+    for _ in 0..2 { press(mut g, mut e, "menu.choose", 1.0) }
+    assert !g.is_again && g.menu.is_open() && !g.menu.is_asking()
+    press(mut g, mut e, "menu.choose", 1.0)
+    press(mut g, mut e, "menu.x", 1.0)
+    press(mut g, mut e, "menu.choose", 1.0)
+    assert g.is_again && !g.menu.is_open() && !g.is_over
+}
+
+test "the main menu is the title, with all that was won and nothing that had only begun" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    g.skip_title()
+    g.panda.at = g.start.add(v(30.0, 0.0, 0.0))
+    g.panda.hearts = 1
+    g.leaves = 7
+    g.menu = bve.ui.Menu.open(e.actions, "main")
+    press(mut g, mut e, "menu.y", 1.0)
+    press(mut g, mut e, "menu.choose", 1.0)
+    assert g.is_title && g.is_title_page() && !g.is_over && g.sign.has_panda && g.races.now is .None
+    assert g.leaves == 7 && g.panda.hearts == HEARTS && g.panda.at == g.start && e.unsaved == .Some(g.save())
+}
+
 test "the panda puts the plank back that falls off the sign" {
     let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
     g.open_title(e)

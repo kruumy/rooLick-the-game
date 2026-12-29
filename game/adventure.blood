@@ -56,7 +56,7 @@ fn actions() -> Vec<bve.input.Action> {
     menu: bve.ui.Menu = bve.ui.Menu.new()
     /// What is set, and what was when the menu was opened.
     settings: Settings = Settings {}, settings_were: Settings = Settings {}
-    /// The menu was asked to go back to the start, or to end the game.
+    /// The menu was asked to have the panda respawn, or to end the game.
     is_again: bool = false, is_over: bool = false
     clock: f32 = 0.0
     /// How many days have gone by. What is left of the last one is the time of day.
@@ -247,6 +247,12 @@ impl bve.app.Game for Adventure {
         if !g.sounds.is_ready { g.sounds.prepare(mut e.sound) }
         e.sound.set_loudness(bve.sound.EFFECTS, g.settings.sound)
         e.sound.set_loudness(bve.sound.MUSIC, g.settings.music)
+        g.eye.shakiness = g.settings.shaking
+        if e.terrain.reach.sight != g.settings.sight_part() {
+            // Now, and not only once the game goes on.
+            e.terrain.reach.sight = g.settings.sight_part()
+            e.terrain.follow(g.panda.at)
+        }
         // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
         e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
@@ -300,7 +306,7 @@ impl bve.app.Game for Adventure {
         // A board would go on without end.
         if is_led { g.panda.get_off() }
         let w = if is_led { Wish { look: ahead } } else { Wish {
-            way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(g.stage_camera(1.0) ?? g.eye.now), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
+            way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(g.settings.widened(g.stage_camera(1.0) ?? g.eye.now)), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF),
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
@@ -400,17 +406,17 @@ impl bve.app.Game for Adventure {
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
         let part = g.part(between)
-        s.camera = if g.eye.fixed is .None { g.stage_camera(part) ?? g.eye.camera(part) } else { g.eye.camera(part) }
+        s.camera = if g.eye.fixed is .None { g.settings.widened(g.stage_camera(part) ?? g.eye.camera(part)) } else { g.eye.camera(part) }
         s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
         g.dim(mut s.look)
         s.sunlight = .SunOrMoon { full: 0.14 }
-        s.look = s.look.with_shadows(g.settings.shadow_part())
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
         s.look.flash = g.flash
+        s.look = g.settings.seen(s.look)
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
         for q in g.things.slams { ripples.push(q) }
-        g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
+        g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor, g.settings.grass)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
         let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
@@ -480,7 +486,7 @@ impl bve.app.Game for Adventure {
 
     fn wishes(g: Adventure) -> bve.app.Wishes {
         let shake = if g.menu.is_open() { 0.0 } else { g.shake }
-        bve.app.Wishes { mouse: !g.menu.is_open(), is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
+        bve.app.Wishes { mouse: !g.menu.is_open(), is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), most_pictures: g.settings.most_pictures(), meter: g.settings.meter(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
     }
 }
 
