@@ -4,16 +4,17 @@ namespace rooLickthegame
 /// A dumpling that is not rolled, and the foot that it has two of.
 pub struct Dumpling { pub body: bve.render.Figure = bve.render.Figure.empty(), pub foot: Option<bve.motion.Part> = .None }
 
-/// `data/models/emperor.sculpt`: it, whole and with its mouth open, what wanders about on it, and what it eats with.
+/// `data/models/emperor.sculpt`: it, what wanders about on it, and what it eats with. How far something is open
+/// is a frame of it: see [[ajar]].
 pub struct Lord {
-    pub body: bve.motion.Part = .{}, pub maw: bve.motion.Part = .{}, pub lip: bve.motion.Part = .{}, pub core: bve.motion.Part = .{}, pub tooth: bve.motion.Part = .{}
+    pub body: bve.motion.Part = .{}, pub lip: bve.motion.Part = .{}, pub core: bve.motion.Part = .{}, pub tooth: bve.motion.Part = .{}
     pub smile: bve.motion.Part = .{}, pub white: bve.motion.Part = .{}, pub iris: bve.motion.Part = .{}, pub nose: bve.motion.Part = .{}, pub ear: bve.motion.Part = .{}
     /// The two halves of a quarter of a plate, and a quarter of what is under it.
     pub plate: [bve.motion.Part; 2] = [.{}, .{}], pub mat: bve.motion.Part = .{}, pub chop: bve.motion.Part = .{}
 }
 priv fn Lord.of(r: bve.motion.Rig) -> Lord fails { bve.voxel.ModelError } {
     Lord {
-        body: r.part("body")?, maw: r.part("maw")?, lip: r.part("lip")?, core: r.part("core")?, tooth: r.part("tooth")?, smile: r.part("smile")?, white: r.part("white")?, iris: r.part("iris")?,
+        body: r.part("body")?, lip: r.part("lip")?, core: r.part("core")?, tooth: r.part("tooth")?, smile: r.part("smile")?, white: r.part("white")?, iris: r.part("iris")?,
         nose: r.part("nose")?, ear: r.part("ear")?, plate: [r.part("plate")?, r.part("plate2")?], mat: r.part("mat")?, chop: r.part("chop")?,
     }
 }

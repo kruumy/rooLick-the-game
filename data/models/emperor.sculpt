@@ -1,4 +1,4 @@
-// Emperor Bao: whole and with its mouth open, what wanders about on it, and what it eats with. It looks along -z.
+// Emperor Bao: its body, what wanders about on it, and what it eats with. It looks along -z.
 color dough  F3E7D0
 color shade  EBDCC0
 color fold   D6BD95
@@ -47,16 +47,89 @@ cone 0 9 0  4.6 3.4 3 shade|fold
 ball 0 12.4 0  3.6 2.5 3.6 fold|fold|shade
 end
 
+// Its body, mouth and eyes open with the same frames: 0 is shut, 12 is open, and 15 is as wide as it can.
 part body - 0 9 0
 stamp bun 0 0 0
-part maw - 0 9 0
+paint ball 0 -2.2 -5.5  7 0.1 8 gut
+paint ball 0 -2.2 -14  6.4 0.1 5 blood
+carve ball 0 -2.2 -15  6 0.1 5
+carve ball 0 -2.2 -11  5.8 0.1 10.6
+morph 12
 stamp bun 0 0 0
-paint ball 0 -2 -11  8.4 6.8 12 gut
-paint ball 0 -2 -14  9 7.4 5 blood
-carve ball 0 -2 -11  7.2 5.6 10.6
-carve ball 0 -2 -15  7.4 6 5
+paint ball 0 -1.2 -5.5  8.2 6.2 8 gut
+paint ball 0 -1.2 -14  7.6 5.5 5 blood
+carve ball 0 -1.2 -15  7.2 5.2 5
+carve ball 0 -1.2 -11  7 5 10.6
+morph 15
+stamp bun 0 0 0
+paint ball 0 -1.2 -5.5  8.5 7.2 8 gut
+paint ball 0 -1.2 -14  7.9 6.5 5 blood
+carve ball 0 -1.2 -15  7.5 6.2 5
+carve ball 0 -1.2 -11  7.3 6 10.6
 
-// Half of its lips, with the teeth. The other half is the same, upside down.
+// Its mouth: a smile, whose teeth are in the dough until its lips part.
+part smile - 0 0 0
+box -3 -3 3  3 2 3 ivory
+box 0 -3 3  3 2 3 tooth
+box -3 -3 3  3 2 3 tooth
+box 0 -3 3  3 2 3 ivory
+mirror on
+box 5 -2 3  3 2 3 tooth
+box 8 -1 4  3 2 3 ivory
+box 5 -2 3  3 2 3 tooth
+box 8 -1 4  3 2 3 ivory
+line 0 -1.4 -1.8  7 -0.4 -1.4  1 crack
+line 7 -0.4 -1.4  12.4 2 0.5  1 crack
+line 0 -0.4 -1  6 0.4 -0.5  1 gum
+line 6 0.4 -0.5  10 1.6 0.5  1 gum
+line 10 1.6 0.5  12.6 2.6 1.9  1 gum
+line 0 -2.6 -0.7  6 -1.8 -0.3  1.4 gum
+line 6 -1.8 -0.3  10 -0.6 0.7  1.4 gum
+line 10 -0.6 0.7  12.6 0.8 2.1  1.4 gum
+ball 13.4 3 3.4  1.7 1.9 1.7 skin
+mirror off
+morph 12
+box -3 4 3  3 5 3 ivory
+box 0 4 3  3 5 3 tooth
+box -3 -9 3  3 5 3 tooth
+box 0 -9 3  3 5 3 ivory
+mirror on
+box 5 3 3  3 5 3 tooth
+box 8 1 4  3 4 3 ivory
+box 5 -8 3  3 5 3 tooth
+box 8 -5 4  3 4 3 ivory
+line 0 8 1.9  7 6.6 1.7  1 crack
+line 7 6.6 1.7  13 0.6 3.1  1 crack
+line 0 9 1.1  6 8 0.7  1.5 gum
+line 6 8 0.7  11 4.6 0.9  1.6 gum
+line 11 4.6 0.9  14 0 3.2  1.6 gum
+line 0 -9 1.1  6 -8 0.7  1.5 gum
+line 6 -8 0.7  11 -4.6 0.9  1.6 gum
+line 11 -4.6 0.9  14 0 3.2  1.6 gum
+ball 15.4 1.6 4.6  1.7 1.9 1.7 skin
+mirror off
+morph 15
+box -3 6 3  3 5 3 ivory
+box 0 6 3  3 5 3 tooth
+box -3 -11 3  3 5 3 tooth
+box 0 -11 3  3 5 3 ivory
+mirror on
+box 5 5 3  3 5 3 tooth
+box 8 2 4  3 4 3 ivory
+box 5 -10 3  3 5 3 tooth
+box 8 -6 4  3 4 3 ivory
+line 0 10 2  7 8.6 1.8  1 crack
+line 7 8.6 1.8  13.2 0.6 3  1 crack
+line 0 11 1.4  6 10 1  1.5 gum
+line 6 10 1  11.4 5.6 1  1.6 gum
+line 11.4 5.6 1  14.4 0 3.4  1.6 gum
+line 0 -11 1.4  6 -10 1  1.5 gum
+line 6 -10 1  11.4 -5.6 1  1.6 gum
+line 11.4 -5.6 1  14.4 0 3.4  1.6 gum
+ball 15.8 1.4 4.8  1.7 1.9 1.7 skin
+mirror off
+
+// Half of the jaws that bite from below. The other half is the same, turned around.
 part lip - 0 0 0
 mirror on
 line 0 9 2  6 8 1.6  1.5 gum
@@ -69,24 +142,57 @@ mirror off
 box -3 4 3  3 5 3 ivory
 box 0 4 3  3 5 3 tooth
 
-part smile - 0 0 0
-mirror on
-line 0 -2.6 -0.6  7 -1.6 -0.2  1.4 gum
-line 7 -1.6 -0.2  12.6 0.6 2  1.4 gum
-line 0 -0.9 -1  7 0.2 -0.4  0.8 crack
-line 7 0.2 -0.4  12.4 2 1.4  0.8 crack
-ball 13.4 3 3.4  1.7 1.9 1.7 skin
-mirror off
-
+// An eye comes out of the dough with its lids shut, and those open from frame 3 on.
 part white - 0 0 0
+ball 0 -0.5 2.6  4 0.6 1 skin|shade
+ball 0 -0.5 2.6  4 0.6 1 skin
+carve ball 0 -2.4 -4.4  6.6 0.1 4.6
+fill ball 0 -0.8 2.4  1 0.1 0.5 tooth
+mirror on
+line 0 0 2.4  3 0 2.6  0.5 fold
+line 3 0 2.6  4 -0.4 2.8  0.5 fold
+mirror off
+morph 3
 ball 0 -0.5 1.2  8.1 5.9 3 skin|shade
-ball 0 -0.8 0  6.4 4.3 2.4 tooth
+ball 0 -0.6 1.2  7.4 5.3 4.8 skin
+carve ball 0 -2.4 -4.4  6.6 0.1 4.6
+fill ball 0 -0.8 0  6.4 0.1 2.4 tooth
+mirror on
+line 0 3.6 -2.4  4 3.4 -2  0.7 fold
+line 4 3.4 -2  7.4 0.6 -0.8  0.8 fold
+mirror off
+morph 12
+ball 0 -0.5 1.2  8.1 5.9 3 skin|shade
+ball 0 -0.6 1.2  7.4 5.3 4.8 skin
+carve ball 0 -0.8 -4.4  6.6 4.4 4.6
+fill ball 0 -0.8 0  6.4 4.3 2.4 tooth
 mirror on
 line 0 4.4 -1.5  4 4.4 -1.5  0.7 fold
 line 4 4.4 -1.5  7.4 1.4 -0.8  0.8 fold
 mirror off
+morph 15
+ball 0 -0.5 1.2  8.4 6.9 3 skin|shade
+ball 0 -0.6 1.2  7.7 6.3 4.8 skin
+carve ball 0 -0.6 -4.4  7 5.6 4.6
+fill ball 0 -0.6 0  6.8 5.5 2.4 tooth
+mirror on
+line 0 6 -1.5  4 5.8 -1.5  0.7 fold
+line 4 5.8 -1.5  7.6 2.2 -0.8  0.8 fold
+mirror off
 
+// It is no higher than the lids leave room for.
 part iris - 0 0 0
+frame 4
+box -2 -2 -1  4 0 2 iris
+box -3 -2 -1  6 0 2 iris
+box -1 -2 -1  2 0 2 ink
+box 0 -2 -2  2 0 1 tooth
+morph 12
+box -2 -3 -1  4 6 2 iris
+box -3 -2 -1  6 4 2 iris
+box -1 -1 -1  2 2 2 ink
+box 0 1 -2  2 2 1 tooth
+frame 13
 box -2 -3 -1  4 6 2 iris
 box -3 -2 -1  6 4 2 iris
 box -1 -1 -1  2 2 1 ink

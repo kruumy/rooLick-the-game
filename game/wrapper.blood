@@ -73,7 +73,7 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, m: Lord, panda: mat
         for f in e.strays {
             let (at, inward) = e.lining(f.at.x, f.at.y)
             if eye.sub(at).dot(inward) < 0.5 || (!(f.organ is .Eye) && e.pins[side_of(f.at.x)].loose > 0.3) { continue }
-            draw_organ(mut s, m, f.organ, at.add(inward.scale(0.9)), facing(inward, f.tilt), f.size * BULK * (e.rise - 0.6) * 2.5, if e.act is .Hurt { f.lid.min(0.25) } else { f.lid }, panda, bve.render.Paint { outline: line })
+            draw_organ(mut s, m, f.organ, at.add(inward.scale(0.9)), facing(inward, f.tilt), f.size * BULK * (e.rise - 0.6) * 2.5, f.lid * e.lids, panda, bve.render.Paint { outline: line })
         }
     }
     // What it bites with, from below.
