@@ -404,6 +404,8 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
 /// holds.
 @derive(Copy) struct Seated {
     look: math.Vec3 = math.Vec3.ZERO, lean: math.Vec3 = math.Vec3.ZERO, swing: f32 = 1.0, wave: f32 = 0.0
+    /// How much its legs dangle and kick, in place of being sat on.
+    kick: f32 = 0.0
     mouth: f32 = 0.15, tongue: f32 = 0.0, eye: f32 = 1.0, drowse: f32 = 0.0
     stick: Stick = Stick {}, grips: [f32; 2] = [-1.0, -1.0]
 }
@@ -416,8 +418,10 @@ fn Pose.lounge(mut a: Pose, x: Seated) {
     a.clock += DT
     let (s, c) = ((a.clock * 3.1).sin() * x.swing, (a.clock * 3.1).cos() * x.swing)
     let flap = (a.clock * 21.0).sin() * 0.5
+    let kick = (a.clock * 17.0).sin() * 0.75
     for (i, to) in [
-        (BODY_PART, v(0.0, x.look.y * 0.25, 0.0)), (HEAD, x.look), (LEG_L, v(1.05 + s * 0.32, 0.0, -0.18)), (LEG_R, v(1.05 - s * 0.32, 0.0, 0.18)),
+        (BODY_PART, v(0.0, x.look.y * 0.25, 0.0)), (HEAD, x.look),
+        (LEG_L, v((1.05 + s * 0.32).lerp(kick, x.kick), 0.0, -0.18 - 0.2 * x.kick)), (LEG_R, v((1.05 - s * 0.32).lerp(-kick, x.kick), 0.0, 0.18 + 0.2 * x.kick)),
         (ARM_L, v(0.35 * (1.0 - x.wave), 0.0, (-0.45f32).lerp(-2.3 + flap, x.wave))), (ARM_R, v(0.35 * (1.0 - x.wave), 0.0, (0.45f32).lerp(2.3 - flap, x.wave))),
     ] { a.turns[i].step(to, 3.4, 0.5, DT) }
     // What is loose goes after the head.

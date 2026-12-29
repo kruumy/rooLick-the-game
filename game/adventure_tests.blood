@@ -206,7 +206,7 @@ test "the panda puts the plank back that falls off the sign" {
     assert times == 1 && lowest > FALLEN && (g.sign.plank.at - CROOKED).abs() < 0.01 && g.sign.nailed() == 1.0
 }
 
-test "the letters of the sign are only ever hit on the beat, also when the panda hammers, and as the night slows it down" {
+test "the letters of the sign are hit on the beat when the panda hammers, also as the night slows it down, and else are still" {
     let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
     g.open_title(e)
     g.sounds.prepare(mut e.sound)
@@ -219,28 +219,65 @@ test "the letters of the sign are only ever hit on the beat, also when the panda
         was.step(1.0, 3.3, 0.16, DT)
         let is_hit = (was.speed - g.sign.letters[0].speed).abs() > 0.5
         let beat = g.sounds.beat.hit()
-        assert if is_hit { beat is .Some(_) } else { !(beat is .Some(n) && n % 2 == 0) }
+        assert !is_hit || beat is .Some(_)
         if is_hit { hits += 1 }
         if was.speed - g.sign.letters[0].speed > 2.2 && g.sign.broken is .Some(t) && t >= HITS[0] { nails += 1 }
     }
-    assert hits > 14 && nails == 3
+    assert hits == 4 && nails == 3
 }
 
-test "a sign that comes down is quiet but for the beat, whenever that is" {
-    let e = bve.app.Engine.new(setup())?
-    for early in 0..80u64 {
-        let (s, sounds, thuds) = (Sign {}, Sounds {}, 0u64)
-        for _ in 0..early { sounds.beat.step(DT) }
-        for _ in 0..(3.0 / DT).to_u64() {
-            let was = s.pitch.speed
-            sounds.beat.step(DT)
-            s.step(mut e, sounds, true, false)
-            if (s.pitch.speed - was).abs() < 0.1 { continue }
-            assert sounds.beat.hit() is .Some(n) && n % 2 == 0 && s.drop.at < 0.1
-            thuds += 1
-        }
-        assert thuds > 0
+/// The sign over the title goes on for so many seconds, and the music with it.
+priv fn hang(mut g: Adventure, mut e: bve.app.Engine, seconds: f32) {
+    for _ in 0..(seconds / DT).round().to_u64() {
+        g.sounds.beat.step(DT)
+        g.sign.step(mut e, g.sounds, true, true)
     }
+}
+
+test "the sign bounces when it is knocked at, by a click on it or by the button, and not by itself" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    e.aspect = 1.78
+    g.open_title(e)
+    hang(mut g, mut e, 3.0)
+    assert g.sign.letters.all({ x => (x.at - 1.0).abs() < 0.001 }) && g.sign.temper == 0.0
+    press(mut g, mut e, "nudge", 1.0)
+    assert g.sign.letters.all({ x => x.speed < -1.0 }) && g.sign.temper > 0.9
+    hang(mut g, mut e, 3.0)
+    // In the middle of the sign, beside it, and on a row of the menu.
+    for (x, y, is_on) in [(0.0f32, -0.143f32, true), (0.0, 0.1, false), (0.7, -0.143, false), (0.0, 0.2, false)] {
+        g.sign.temper = 0.0
+        e.actions.step_to([match n { "menu.at.x" => x, "menu.at.y" => y, "menu.press" => 1.0, _ => 0.0 } for n in e.actions.names])
+        g.attend(mut e)
+        e.actions.step_to([0.0 for _ in e.actions.names])
+        assert (g.sign.temper > 0.0) == is_on
+    }
+}
+
+test "a sign that is knocked at too much goes over the bar from beat to beat, and the panda sits on it again" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    e.aspect = 1.78
+    g.open_title(e)
+    // Slowly it may go on for as long as anybody likes.
+    for _ in 0..12 {
+        g.sign.nudge(mut e, g.sounds, 0.0)
+        hang(mut g, mut e, 1.0)
+    }
+    assert !g.sign.is_dared && g.sign.whirl is .None
+    for _ in 0..8 { g.sign.nudge(mut e, g.sounds, 0.0) }
+    assert g.sign.is_dared
+    let (whirls, highest, lowest) = (0u64, 0.0f32, 0.0f32)
+    for _ in 0..(14.0 / DT).to_u64() {
+        let was = g.sign.whirl is .Some(_)
+        hang(mut g, mut e, DT)
+        if !was && g.sign.whirl is .Some(_) {
+            whirls += 1
+            assert g.sounds.beat.hit() is .Some(_)
+        }
+        highest = highest.max(g.sign.flight(e.aspect).transform_point3(math.Vec3.ZERO).y)
+        lowest = lowest.min(g.sign.slip.at.y)
+        assert g.sign.whirl is .None || g.sign.broken is .None
+    }
+    assert whirls == 1 && highest > 6.0 && lowest < -1.0 && g.sign.whirl is .None && g.sign.slip.at.length() < 0.05
 }
 
 test "the sign goes up whenever the menu is closed, also while it still bounces" {

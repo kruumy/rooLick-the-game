@@ -14,7 +14,7 @@ priv const CENTER: bve.input.Action = bve.input.Action { name: "center", control
 priv const AGAIN: bve.input.Action = bve.input.Action { name: "again", controls: "pad.back key.r" }
 priv const PAUSE: bve.input.Action = bve.input.Action { name: "pause", controls: "pad.start key.escape" }
 fn actions() -> Vec<bve.input.Action> {
-    let all: Vec<bve.input.Action> = [MOVE_X, MOVE_Y, LOOK_X, LOOK_Y, JUMP, STICK, TUCK, POUND, SURF, CENTER, AGAIN, PAUSE]
+    let all: Vec<bve.input.Action> = [MOVE_X, MOVE_Y, LOOK_X, LOOK_Y, JUMP, STICK, TUCK, POUND, SURF, CENTER, AGAIN, PAUSE, NUDGE]
     for x in bve.ui.ACTIONS { all.push(x.clone()) }
     all
 }
@@ -469,6 +469,7 @@ impl bve.app.Game for Adventure {
         f.number("hour", SKY.hour_of(g.day))
         f.whether("dough", g.hill.is_dough())
         f.number("sign.broken", g.sign.broken ?? -1.0)
+        f.number("sign.whirl", g.sign.whirl ?? -1.0)
         f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
     }
 

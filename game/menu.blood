@@ -13,6 +13,9 @@ priv const DEEDS: [(str, str); 11] = [
     ("tuck", "Roll and dive"), ("pound", "Ground pound"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
 ]
 
+/// Knocks at the sign, as the mouse does by a click on it.
+const NUDGE: bve.input.Action = bve.input.Action { name: "nudge", controls: "pad.back key.r" }
+
 /// The page that the game begins with.
 priv const TITLE_PAGE: str = "title"
 
@@ -83,7 +86,11 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
     let said = g.menu.step(rows, mut e.actions, DT)
     if !(said is .Nothing) { g.sign.notice(g.menu.at()) }
     match said {
-        .Nothing => return,
+        .Nothing => {
+            let at: Option<f32> = if e.actions.is_pressed(NUDGE) { .Some(0.0) } else if g.menu.pressed_beside(rows.len(), e.actions) is .Some(p) { g.sign.under(e.aspect, p) } else { .None }
+            if at is .Some(x) { g.sign.nudge(mut e, g.sounds, x) }
+            return
+        }
         .Moved => {
             g.sounds.play(mut e.sound, "plant", 0.25, 1.5)
             return

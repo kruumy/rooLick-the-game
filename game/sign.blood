@@ -1,13 +1,13 @@
 /// The sign with the name of the game. It hangs from above the picture, before the world and in its light: over the title with the
-/// panda on it, and over the menu without.
+/// panda on it, and over the menu without. Whoever knocks at it too much makes it go over the bar.
 namespace rooLickthegame
 
 /// `data/models/sign.sculpt`.
-pub struct SignParts { pub board: bve.motion.Part = .{}, pub letters: Vec<bve.motion.Part> = [], pub plank: bve.motion.Part = .{}, pub nail: bve.motion.Part = .{} }
+pub struct SignParts { pub board: bve.motion.Part = .{}, pub letters: Vec<bve.motion.Part> = [], pub plank: bve.motion.Part = .{}, pub nail: bve.motion.Part = .{}, pub rope: bve.motion.Part = .{} }
 fn SignParts.of(r: bve.motion.Rig) -> SignParts fails { bve.voxel.ModelError } {
     let letters: Vec<bve.motion.Part> = []
     for name in ["r", "o1", "o2", "L", "i", "c", "k"] { letters.push(r.part(name)?) }
-    SignParts { board: r.part("board")?, letters, plank: r.part("plank")?, nail: r.part("nail")? }
+    SignParts { board: r.part("board")?, letters, plank: r.part("plank")?, nail: r.part("nail")?, rope: r.part("rope")? }
 }
 
 /// Places on the sign, in its voxels: where it swings from, where the panda sits, and the nail of the plank that does not hold.
@@ -30,6 +30,25 @@ priv const MENDED: f32 = 6.6
 priv const HOLDS: f32 = 15.0
 priv const BORING: f32 = 24.0
 
+/// How many knocks at once are too many, and how many of them are forgotten in a second.
+priv const TOO_MANY: f32 = 5.0
+priv const FORGOTTEN: f32 = 1.2
+/// When things happen after the sign began to swing out, in beats. It goes over the bar; it hangs again, and the panda goes over the edge; a hand slips; it pulls
+/// itself up; it sits; and its head is clear again.
+priv const THROWN: f32 = 1.0
+priv const LANDS: f32 = 5.0
+priv const SLIPS: f32 = 7.0
+priv const PULLS: f32 = 9.0
+priv const SITS: f32 = 10.0
+priv const SOBER: f32 = 14.0
+/// How often it goes over the bar, and how far it swings out before that, in radians.
+priv const TURNS: f32 = 3.0
+priv const SWUNG: f32 = 0.6
+/// The two ropes: how far from the middle, from where on, and how long, in voxels.
+priv const ROPES_AT: [f32; 2] = [-43.0, 43.0]
+priv const ROPE_FROM: f32 = 20.0
+priv const ROPE_LONG: f32 = 130.0
+
 @derive(bve.inspect.Inspect) pub struct Sign {
     /// How far it is pulled up out of the picture, from 1 to 0, and how much of the room it has: all of it over the title.
     drop: bve.motion.Spring = bve.motion.Spring { at: 1.0 }, room: f32 = 1.0
@@ -43,6 +62,10 @@ priv const BORING: f32 = 24.0
     wait: f32 = 6.0, broken: Option<f32> = .None, fell: f64 = 0.0
     /// How long ago the panda jumped off, if it did, and how long nothing was done.
     off: Option<f32> = .None, still: f32 = 0.0, drowse: f32 = 0.0
+    /// How many knocks it has not forgotten, whether they were too many, and how many beats ago it was flung, and on which.
+    temper: f32 = 0.0, is_dared: bool = false, whirl: Option<f32> = .None, flung: f64 = 0.0
+    /// How far the panda is from its seat.
+    slip: bve.motion.Spring3 = bve.motion.Spring3 {}
     /// Which row of the menu is meant, and how long it has been that one.
     row: u64 = 0, since_row: f32 = 9.0
     has_panda: bool = false
@@ -63,6 +86,35 @@ priv fn Sign.knock(mut s: Sign, x: f32, much: f32) {
     for i in 0..7u64 { s.due[i] += much * 7.0 / (1.0 + (homes[i] - x).abs() * 0.04) }
     s.roll.speed += much * 0.10 * if x < 0.0 { 1.0 } else { -1.0 }
     s.pitch.speed -= much * 0.22
+}
+
+/// The letters feel it.
+priv fn Sign.strike(mut s: Sign) {
+    for i in 0..7u64 { s.letters[i].speed -= s.due[i] }
+    s.due = [0.0; 7]
+}
+/// Somebody knocks at a place along the sign, which bounces at once, and the more the less it had forgotten.
+fn Sign.nudge(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, x: f32) {
+    if s.is_dared || s.off is .Some(_) || (s.whirl is .Some(t) && t < SITS) { return }
+    s.temper += 1.0
+    s.knock(x, 0.8 + s.temper * 0.12)
+    s.strike()
+    s.drop.speed = s.drop.speed.min(0.0) * 0.4 - 0.4
+    sounds.play(mut e.sound, "board", 0.55, 0.75 + s.temper * 0.09)
+    if s.drowse > 0.5 || s.temper > 2.0 { s.pose.start() }
+    s.still = 0.0
+    if s.has_panda && s.temper > TOO_MANY {
+        s.is_dared = true
+        sounds.play(mut e.sound, "creak", 0.5, 1.5)
+    }
+}
+/// How far along the sign a place in the picture is, in voxels, if the sign or the panda is there. Places are as in `bve.ui`.
+fn Sign.under(s: Sign, aspect: f32, at: math.Vec2) -> Option<f32> {
+    let (voxel, down) = s.size(aspect, s.drop.at)
+    let (x, y) = (at.x / voxel, (down - 0.5 - at.y) / voxel)
+    let is_on_board = x.abs() < 63.0 && y.abs() < 25.0
+    let is_on_panda = s.has_panda && (x - SEAT.x).abs() < 13.0 && y > 0.0 && y < 46.0
+    if is_on_board || is_on_panda { .Some(x) } else { .None }
 }
 
 /// Something was done with the menu: the panda wakes up, and looks there.
@@ -99,25 +151,65 @@ fn Sign.step(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_open: bool, 
     let sway = (s.clock * 0.9).sin() * 0.007 + (s.clock * 0.53).sin() * 0.005 + if s.has_panda { 0.006 } else { 0.0 }
     s.roll.step(sway, 0.45, 0.12, DT)
     s.pitch.step((s.clock * 0.7).sin() * 0.02, 0.8, 0.12, DT)
+    s.fly(mut e, sounds, is_title && is_down)
     s.mend(mut e, sounds, is_title && is_down)
-    s.bounce(mut e, sounds, is_down && s.drop.at < 0.1)
+    s.bounce(sounds)
     if s.off is .Some(t) { s.off = .Some(t + DT) }
     if s.has_panda { s.sit() }
 }
 
-/// The sign thuds to the music, on every other beat, once it hangs. The letters bounce on any beat, if something knocked at the sign since the last.
-priv fn Sign.bounce(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, hangs: bool) {
-    if sounds.beat.hit() is .Some(n) {
-        if hangs && n % 2 == 0 {
-            s.knock(20.0, 1.0)
-            sounds.play(mut e.sound, "board", 0.5, 0.8)
-        }
-        for i in 0..7u64 { s.letters[i].speed -= s.due[i] }
-        s.due = [0.0; 7]
-    }
+/// The letters bounce on the beat, if something of the sign's own knocked at it since the last.
+priv fn Sign.bounce(mut s: Sign, sounds: Sounds) {
+    if sounds.beat.hit() is .Some(_) { s.strike() }
     for x in mut s.letters {
         x.step(1.0, 3.3, 0.16, DT)
         x.at = x.at.clamp(0.6, 1.5)
+    }
+}
+
+/// Once it was dared it trembles until the next beat, then swings out, and goes over the bar that it hangs from. The panda nearly comes off.
+priv fn Sign.fly(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_title: bool) {
+    s.temper = (s.temper - FORGOTTEN * DT).max(0.0)
+    let is_beat = sounds.beat.hit() is .Some(_)
+    let .Some(_) = s.whirl else {
+        if !s.is_dared { return }
+        s.roll.speed += (s.clock * 80.0).sin() * 0.12
+        if s.off is .Some(_) || !is_title { s.is_dared = false } else if is_beat {
+            s.is_dared = false
+            s.whirl = .Some(0.0)
+            s.flung = sounds.beat.at.floor()
+            // Whatever hung loose is shaken into its place.
+            s.broken = .None
+            s.wait = HOLDS
+            sounds.play(mut e.sound, "whoosh", 0.8, 0.8)
+        }
+        return
+    }
+    let t = (sounds.beat.at - s.flung).to_f32()
+    s.whirl = if t < SOBER { .Some(t) } else { .None }
+    s.still = 0.0
+    if !is_beat { return }
+    let beat = t.floor()
+    if beat == THROWN {
+        sounds.play(mut e.sound, "launch", 0.6)
+        sounds.play(mut e.sound, "squeal", 0.5, 0.8)
+    } else if beat < LANDS { sounds.play(mut e.sound, "whoosh", 0.8, 0.8 + 0.1 * beat) } else if beat == LANDS {
+        // All that it had of speed goes into the ropes.
+        s.roll.speed -= 0.3
+        s.pitch.speed += 1.0
+        s.drop.speed -= 0.6
+        s.knock(0.0, 1.8)
+        sounds.play(mut e.sound, "board", 0.9, 0.7)
+        sounds.play(mut e.sound, "boom", 0.4, 1.3)
+    }
+    if s.off is .Some(_) { return }
+    if beat == SLIPS {
+        s.pose.start()
+        sounds.play(mut e.sound, "squeal", 0.45, 1.1)
+    } else if beat == PULLS { sounds.play(mut e.sound, "jump", 0.4, 0.8) } else if beat == SITS {
+        s.pose.start()
+        s.knock(SEAT.x, 0.6)
+        sounds.play(mut e.sound, "plant", 0.5, 0.8)
     }
 }
 
@@ -125,7 +217,7 @@ priv fn Sign.bounce(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, hangs: b
 priv fn Sign.mend(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_title: bool) {
     let .Some(was) = s.broken else {
         s.plank.step(CROOKED, 3.0, 0.2, DT)
-        if !(s.has_panda && is_title && s.off is .None) { return }
+        if !(s.has_panda && is_title && s.off is .None && s.whirl is .None) { return }
         s.wait -= DT
         if s.wait <= 0.0 && sounds.beat.hit() is .Some(n) {
             s.wait = HOLDS
@@ -174,17 +266,61 @@ priv fn Sign.on_plank(s: Sign, x: f32, y: f32, z: f32) -> math.Vec3 {
 /// What the panda does up there. It looks along +z, so its left is where x is more.
 priv fn Sign.sit(mut s: Sign) {
     s.still += DT
-    let is_busy = s.broken is .Some(_) || s.off is .Some(_)
+    let is_busy = s.broken is .Some(_) || s.off is .Some(_) || s.whirl is .Some(_)
     let is_bored = s.still > BORING && !is_busy
     s.drowse = bve.motion.ease(s.drowse, if is_bored { 1.0 } else { 0.0 }, if is_bored { 0.8 } else { 14.0 }, DT)
     let seat = SEAT.scale(SMALL)
     let hand = seat.add(v(-0.62, 0.62, 0.35))
+    let slip = math.Vec3.ZERO
     let a = Seated { stick: Stick { a: hand.add(v(0.10, -0.55, 0.0)), b: hand.add(v(-0.30, 1.55, -0.1)) }, grips: [0.28, -1.0], swing: 1.0 - s.drowse * 0.8 }
     if s.off is .Some(t) {
         a.look = v(0.2, 0.0, 0.0)
         a.mouth = 1.2
         a.eye = 1.3
         a.wave = 1.0
+    } else if s.whirl is .Some(t) && t < SITS {
+        // The stick lies across the frame, and is all that it has to hold on to.
+        let bar = seat.add(v(0.0, 0.27, 0.2))
+        a.stick = Stick { a: bar.sub(v(1.1, 0.0, 0.0)), b: bar.add(v(1.1, 0.0, 0.0)) }
+        a.kick = 1.0
+        a.eye = 1.45
+        a.mouth = 1.4
+        a.look = v(0.25, 0.0, (s.clock * 13.0).sin() * 0.15)
+        if t < LANDS {
+            // It is pressed onto the sign, and the wind has all the rest of it.
+            slip = v((s.clock * 9.0).sin() * 0.05, 0.0, 0.1)
+            a.lean = v(-0.45, 0.0, (s.clock * 11.0).sin() * 0.12)
+            a.grips = [0.36, 0.64]
+            a.tongue = 1.2
+        } else if t < PULLS {
+            slip = v(0.0, -1.7, 0.95)
+            a.look = v(-0.12, 0.0, (s.clock * 13.0).sin() * 0.12)
+            let is_slipping = t > SLIPS
+            a.lean = v(0.0, 0.0, (s.clock * 5.0).sin() * 0.16 + if is_slipping { 0.35 } else { 0.0 })
+            a.grips = [0.36, if is_slipping { -1.0 } else { 0.64 }]
+            a.wave = if is_slipping { 1.0 } else { 0.0 }
+        } else {
+            // Up before the frame first, and then onto it.
+            slip = if t < PULLS + 0.45 { v(0.0, 0.3, 0.8) } else { math.Vec3.ZERO }
+            a.lean = v(-0.35, 0.0, 0.0)
+            a.grips = [0.36, 0.64]
+            a.mouth = 0.4
+        }
+    } else if s.whirl is .Some(t) {
+        // All still goes around, for it alone.
+        let (much, turn) = (1.0 - bve.motion.part_of(t, SOBER - 1.5, SOBER), s.clock * 6.5)
+        a.look = v(turn.cos() * 0.3, turn.sin() * 0.45, turn.sin() * 0.25).scale(much)
+        a.lean = v(0.0, 0.0, turn.sin() * 0.14 * much)
+        a.tongue = 1.5 * much
+        a.mouth = 0.7
+        a.eye = 1.3
+    } else if s.is_dared || s.temper > 2.0 {
+        // This is going too far.
+        a.look = v(-0.35, 0.0, (s.clock * 30.0).sin() * 0.06)
+        a.lean = v(0.0, 0.0, (s.clock * 11.0).sin() * 0.04 * s.temper)
+        a.wave = 0.6
+        a.eye = 1.35
+        a.mouth = 0.9
     } else if s.broken is .Some(t) {
         let end = s.on_plank(-66.0, -7.0, 5.0)
         let nail = s.on_plank(LOOSE_NAIL, 0.0, 5.0)
@@ -237,30 +373,55 @@ priv fn Sign.sit(mut s: Sign) {
         }
     }
     a.drowse = s.drowse
+    s.slip.step(slip, 2.4, 0.6, DT)
     s.pose.lounge(a)
 }
 
-/// Where it is before this camera, from blocks on the sign to the world. Without the panda it is nearer, so that nothing of the world is before it.
+/// How high a voxel is, and how far below the upper edge the middle of the board: both for one of the picture's height.
+priv fn Sign.size(s: Sign, aspect: f32, drop: f32) -> (f32, f32) {
+    let voxel = (0.0052f32).lerp(0.0076, s.room).min(0.88 * aspect / 124.0)
+    (voxel, ((25.0f32).lerp(47.0, s.room) - drop * 90.0) * voxel)
+}
+/// Where it hangs before this camera, from blocks on the sign to the world. Without the panda it is nearer, so that nothing of the world is before it.
 priv fn Sign.place(s: Sign, scene: bve.render.Scene, drop: f32) -> math.Transform {
     let c = scene.camera
     let far: f32 = if s.has_panda { 8.0 } else { 1.6 }
     let tall = 2.0 * far * (c.angle * 0.5).tan()
-    // How high a voxel is, and how far below the upper edge the middle of the board: both for one of the picture's height.
-    let voxel = (0.0052f32).lerp(0.0076, s.room).min(0.88 * scene.aspect() / 124.0)
-    let down = ((25.0f32).lerp(47.0, s.room) - drop * 90.0) * voxel
+    let (voxel, down) = s.size(scene.aspect(), drop)
     let right = c.way.cross(c.up).normalize_or_zero()
     let up = right.cross(c.way)
     let size = voxel * tall / SMALL
     let at = c.eye.add(c.way.scale(far)).add(up.scale((0.5 - down) * tall))
-    let hung = math.Transform.from_cols(right.scale(size), up.scale(size), c.way.scale(-size), at)
+    math.Transform.from_cols(right.scale(size), up.scale(size), c.way.scale(-size), at)
+}
+/// How it swings from there.
+priv fn Sign.swing(s: Sign) -> math.Transform {
     let pivot = PIVOT.scale(SMALL)
     let turn = math.Quat.from_rotation_z(s.roll.at).mul(math.Quat.from_rotation_x(s.pitch.at))
-    math.Transform.mul(hung, math.Transform.from_rotation_translation(turn, pivot.sub(turn.mul_vec3(pivot))))
+    math.Transform.from_rotation_translation(turn, pivot.sub(turn.mul_vec3(pivot)))
+}
+/// Where the bar is that it goes over, in voxels above its middle: just out of the picture.
+priv fn Sign.bar(s: Sign, aspect: f32) -> f32 {
+    let (voxel, down) = s.size(aspect, 0.0)
+    down / voxel + 5.0
+}
+/// How it goes over the bar, before it swings: away from whoever watches, up, and down again on their side.
+fn Sign.flight(s: Sign, aspect: f32) -> math.Transform {
+    let .Some(t) = s.whirl else { return math.Transform.IDENTITY }
+    if t >= LANDS { return math.Transform.IDENTITY }
+    let u = ((t - THROWN) / (LANDS - THROWN)).max(0.0)
+    // It gets fast in the first part of the way, and stays so.
+    let part = if u < 0.3 { u * u / 0.6 } else { u - 0.15 } / 0.85
+    let way = (-SWUNG * bve.motion.smooth(t / THROWN)).lerp(TURNS * 6.2831855, part)
+    // Below it is faster than above.
+    let turn = math.Quat.from_rotation_x(way + way.sin() * 0.35)
+    let bar = v(0.0, s.bar(aspect) * SMALL, 0.0)
+    math.Transform.from_rotation_translation(turn, bar.sub(turn.mul_vec3(bar)))
 }
 
 fn Sign.draw(s: Sign, mut scene: bve.render.Scene, m: Models, night: f32) {
     if s.is_away() { return }
-    let root = s.place(scene, s.drop.at)
+    let root = math.Transform.mul(s.place(scene, s.drop.at), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
     let size = root.x_axis.length()
     // Near the ground its shadow would lie at the feet of the panda.
     let casts = s.has_panda
@@ -269,6 +430,9 @@ fn Sign.draw(s: Sign, mut scene: bve.render.Scene, m: Models, night: f32) {
     scene.light(bve.render.Light { at: root.transform_point3(v(-2.5, 3.0, 5.5)), color: v(1.0, 0.86, 0.66).scale(0.15 + 0.7 * night), reach: 13.0 * size })
     let paint = bve.render.Paint { outline: scene.new_outline(), casts, glow: 0.10 }
     m.sign.board.draw(mut scene, fine, paint)
+    // Over the bar the ropes go only as far as that.
+    let long = if s.whirl is .Some(t) && t < LANDS { s.bar(scene.aspect()) - ROPE_FROM } else { ROPE_LONG }
+    for x in ROPES_AT { m.sign.rope.draw(mut scene, math.Transform.mul(fine, math.Transform.from_scale_rotation_translation(v(1.0, long / ROPE_LONG, 1.0), math.Quat.IDENTITY, v(x, ROPE_FROM, 0.0))), paint) }
     // Now and then a light runs over the letters.
     let shine = (s.clock % 5.0) * 90.0 - 90.0
     for i in 0..m.sign.letters.len() {
@@ -298,14 +462,14 @@ priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models) {
     let t = s.off ?? 0.0
     if t > 1.4 { return }
     // Once it is off, the sign goes up without it.
-    let root = s.place(scene, if s.off is .Some(_) { 0.0 } else { s.drop.at })
-    // Up, forward, and out of the picture.
+    let hung = s.place(scene, if s.off is .Some(_) { 0.0 } else { s.drop.at })
+    // Up, forward, and out of the picture, whichever way up the sign is.
     let leap = v(1.2 * t, 5.0 * t - 15.0 * t * t, 2.6 * t)
-    let own = math.Transform.mul(root, math.Transform.from_translation(leap))
-    let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)), 3.1415927, s.pose.stick)]
+    let own = math.Transform.mul(math.Transform.mul(hung, math.Transform.from_translation(leap)), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
+    let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), 3.1415927, s.pose.stick)]
     let (fur, bamboo) = (bve.render.Paint { outline: scene.new_outline(), glow: 0.06 }, bve.render.Paint { outline: scene.new_outline(), glow: 0.08 })
     m.panda.draw(mut scene, places, fur)
     let k = s.pose.stick
     let stick = Stick { a: own.transform_point3(k.a), b: own.transform_point3(k.b) }
-    draw_stick(m, mut scene, stick, bamboo, SMALL * root.x_axis.length())
+    draw_stick(m, mut scene, stick, bamboo, SMALL * own.x_axis.length())
 }
