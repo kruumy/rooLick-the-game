@@ -16,30 +16,13 @@ namespace rooLickthegame
 priv const USUAL_ANGLE: f32 = 56.0
 
 priv const MOST: [u32; 7] = [0, 30, 60, 90, 120, 144, 240]
-/// What each quality sets. The usual one is `high`.
-priv const QUALITIES: [str; 4] = ["low", "medium", "high", "ultra"]
 
-/// The same with one of [[QUALITIES]].
-fn Settings.with_quality(s: Settings, i: u64) -> Settings {
-    match i {
-        0 => Settings { detail: 0.7, shadows: 0, shadow_detail: 0, is_smooth: true, has_mirrors: false, sight: 0, grass: 0.5, ..s },
-        1 => Settings { detail: 0.85, shadows: 0, shadow_detail: 1, is_smooth: true, has_mirrors: true, sight: 1, grass: 0.75, ..s },
-        2 => Settings { detail: 1.0, shadows: 1, shadow_detail: 1, is_smooth: true, has_mirrors: true, sight: 1, grass: 1.0, ..s },
-        _ => Settings { detail: 1.5, shadows: 2, shadow_detail: 2, is_smooth: true, has_mirrors: true, sight: 2, grass: 1.5, ..s },
-    }
-}
-/// Which of them it is, or their number if it is none.
-fn Settings.quality_at(s: Settings) -> u64 {
-    for i in 0..QUALITIES.len() { if s.with_quality(i) == s { return i } }
-    QUALITIES.len()
-}
 /// The picture as it is from the first, in whatever window it is in.
 fn Settings.with_usual_video(s: Settings) -> Settings { Settings { music: s.music, sound: s.sound, look: s.look, is_full: s.is_full } }
 
 fn Settings.set(mut s: Settings, id: str, x: f32) {
     match id {
         "music" => s.music = x, "sound" => s.sound = x, "look" => s.look = x,
-        "quality" => if x.to_u64() < QUALITIES.len() { s = s.with_quality(x.to_u64()) },
         "full" => s.is_full = x > 0.5, "sync" => s.is_synced = x > 0.5, "most" => s.most = x.to_u64(), "meter" => s.meter = x.to_u64(),
         "angle" => s.angle = x, "exposure" => s.exposure = x,
         "detail" => s.detail = x, "smooth" => s.is_smooth = x > 0.5, "shadows" => s.shadows = x.to_u64(), "shadow_detail" => s.shadow_detail = x.to_u64(),
@@ -67,23 +50,15 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
             bve.ui.back("Back"),
         ]
     }
-    if page == "video.effects" {
-        return [
-            bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("The dark lines around the panda and things."),
-            bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How much the camera feels a hit."),
-            bve.ui.back("Back"),
-        ]
-    }
-    let (at, qualities) = (s.quality_at(), QUALITIES.to_vec())
-    if at == QUALITIES.len() { qualities.push("custom") }
     let most = [if x == 0 { "none" } else { "$x fps" } for x in MOST]
     [
-        bve.ui.choice("quality", "Quality", at, move qualities).noted("Sets all that is under World at once."),
         bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced).noted("Waits for the screen, so nothing is torn."),
         bve.ui.choice("most", "Frame limit", s.most, move most).noted("Fewer keep the computer cool and quiet."),
         bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("How much you see to each side."),
         bve.ui.slider("exposure", "Brightness", s.exposure, 0.5, 1.5),
-        bve.ui.page("video.world", "World"), bve.ui.page("video.effects", "Effects"),
+        bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("The dark lines around the panda and things."),
+        bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How much the camera feels a hit."),
+        bve.ui.page("video.world", "World"),
         bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shown in the lower right corner."),
         bve.ui.button("usual", "Reset to defaults"), bve.ui.back("Back"),
     ]
@@ -115,24 +90,13 @@ fn Settings.seen(s: Settings, usual: bve.render.Look) -> bve.render.Look {
     l
 }
 
-test "each quality is known again, and whatever else is set is a custom one" {
-    let s = Settings { music: 0.4, exposure: 1.2 }
-    assert s.quality_at() == 2
-    for i in 0..QUALITIES.len() {
-        s.set("quality", i.to_f32())
-        assert s.quality_at() == i && s.music == 0.4 && s.exposure == 1.2
-    }
-    s.set("grass", 0.25)
-    assert s.quality_at() == QUALITIES.len()
-    // `custom` itself changes nothing.
-    let was = s
-    s.set("quality", 4.0)
-    assert s == was && s.with_usual_video() == Settings { music: 0.4 }
+test "the picture is set back without what is set of anything else" {
+    assert Settings { music: 0.4, exposure: 1.2, grass: 0.25 }.with_usual_video() == Settings { music: 0.4 }
 }
 
 test "every row of the video pages sets something of its own" {
     let usual = Settings {}
-    for page in ["video", "video.world", "video.effects"] {
+    for page in ["video", "video.world"] {
         let rows = usual.video_rows(page)
         for r in rows {
             let to: f32 = match r.kind { .Slider { least, .. } => least, .Toggle { is_on } => if is_on { 0.0 } else { 1.0 }, .Choice { at, of } => ((at + 1) % of.len()).to_f32(), _ => continue }
