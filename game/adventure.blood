@@ -73,7 +73,6 @@ fn actions() -> Vec<bve.input.Action> {
     hint: str = "", hint_left: f32 = 0.0
     told: str = "", told_more: str = "", told_left: f32 = 0.0
     title: f32 = 6.0
-    chain_beat: f32 = 0.0, chain_was: u32 = 0
     flash: f32 = 0.0
     /// What was saved, until there is a world to put it into.
     saved: Option<Saved> = .None
@@ -262,7 +261,6 @@ impl bve.app.Game for Adventure {
         g.hint_left = (g.hint_left - DT).max(0.0)
         g.flash = (g.flash - DT * 2.5).max(0.0)
         g.shake = (g.shake - DT * 4.0).max(0.0)
-        g.chain_beat = bve.motion.ease(g.chain_beat, 0.0, 9.0, DT)
         g.heart_lost = (g.heart_lost - DT * 1.4).max(0.0)
         g.heart_won = bve.motion.ease(g.heart_won, 0.0, 5.0, DT)
         g.opening = (g.opening - DT * 1.6).max(0.0)
@@ -343,8 +341,6 @@ impl bve.app.Game for Adventure {
                 _ => (),
             }
         }
-        if g.panda.chain > g.chain_was { g.chain_beat = 0.5 }
-        g.chain_was = g.panda.chain
         stir_up(mut g.bits, g.panda, e.terrain, g.clock)
         g.make_waves(mut e.terrain)
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
@@ -395,7 +391,7 @@ impl bve.app.Game for Adventure {
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
         for q in g.things.slams { ripples.push(q) }
-        g.world.draw_tufts(mut s, g.models.small, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
+        g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
         let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)

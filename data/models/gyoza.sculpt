@@ -1,0 +1,23 @@
+// A gyoza. Its eyes are shut in frame 1, for when it sleeps, and the game draws the foot twice.
+color skin  F3DDB0
+color crisp C98A4A
+color ink   26202A
+
+ball 0 3.4 0.6  4.0 3.6 7.6 skin
+ball 0 6.2 1.6  1.4 3.2 7.4 skin
+box -4 0 -5  8 1 11 crisp
+paint box -1 8 -8 2 3 3 crisp
+paint box -1 8 -2 2 3 2 crisp
+paint box -1 8 4 2 3 3 crisp
+box -3 6 -7  2 1 1 crisp
+box 1 6 -7  2 1 1 crisp
+
+part _eyes - 0 0 0
+box -3 4 -7  2 2 1 ink
+box 1 4 -7  2 2 1 ink
+frame 1
+box -3 4 -7  2 1 1 ink
+box 1 4 -7  2 1 1 ink
+
+part foot - 0 0 0
+box -1 -1 -2  2 2 3 crisp

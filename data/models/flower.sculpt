@@ -1,0 +1,9 @@
+// A flower with white petals.
+color stem  5F9A3A leaf
+color petal F7F3EA leaf
+color heart F2BE4A leaf
+
+box 0 0 0  1 6 1 stem
+box -1 6 -1  3 1 3 petal
+box 0 7 0  1 1 1 heart
+box 1 2 0  1 1 1 stem

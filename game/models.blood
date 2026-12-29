@@ -1,17 +1,8 @@
 /// The models as they are drawn. Each is taken apart when it is loaded, so that a part that is missing is told then.
 namespace rooLickthegame
 
-/// `data/models/small.sculpt`: what grows, lies, stands and runs around.
-pub struct Small {
-    pub tuft: bve.motion.Part = .{}, pub flower: bve.motion.Part = .{}, pub poppy: bve.motion.Part = .{}
-    pub bao: bve.motion.Part = .{}, pub gyoza: bve.motion.Part = .{}, pub soup: bve.motion.Part = .{}, pub foot: bve.motion.Part = .{}
-}
-priv fn Small.of(r: bve.motion.Rig) -> Small fails { bve.voxel.ModelError } {
-    Small {
-        tuft: r.part("tuft")?, flower: r.part("flower")?, poppy: r.part("poppy")?, bao: r.part("bao")?, gyoza: r.part("gyoza")?,
-        soup: r.part("soup")?, foot: r.part("foot")?,
-    }
-}
+/// A dumpling that is not rolled, and the foot that it has two of.
+pub struct Dumpling { pub body: bve.render.Figure = bve.render.Figure.empty(), pub foot: Option<bve.motion.Part> = .None }
 
 /// `data/models/emperor.sculpt`: it, whole and with its mouth open, what wanders about on it, and what it eats with.
 pub struct Lord {
@@ -40,7 +31,9 @@ pub struct Models {
     pub panda: bve.motion.Rig = .{}
     /// The stick, and the stalks: a piece of one, and its end.
     pub piece: bve.motion.Part = .{}, pub tip: bve.motion.Part = .{}
-    pub small: Small = .{}
+    /// What grows.
+    pub tuft: bve.render.Figure = bve.render.Figure.empty(), pub flower: bve.render.Figure = bve.render.Figure.empty(), pub poppy: bve.render.Figure = bve.render.Figure.empty()
+    pub bao: Dumpling = .{}, pub gyoza: Dumpling = .{}, pub soup: Dumpling = .{}
     pub lord: Lord = .{}
     pub roll: Roll = .{}
     pub lantern: bve.motion.Rig = .{}, pub flame: bve.motion.Part = .{}
@@ -66,7 +59,12 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
             m.piece = piece
             m.tip = tip
         }
-        "data/models/small.sculpt" => m.small = Small.of(r)?,
+        "data/models/tuft.sculpt" => m.tuft = r.still.clone(),
+        "data/models/flower.sculpt" => m.flower = r.still.clone(),
+        "data/models/poppy.sculpt" => m.poppy = r.still.clone(),
+        "data/models/bao.sculpt" => m.bao = Dumpling { body: r.still.clone(), foot: .Some(r.part("foot")?) },
+        "data/models/gyoza.sculpt" => m.gyoza = Dumpling { body: r.still.clone(), foot: .Some(r.part("foot")?) },
+        "data/models/soup.sculpt" => m.soup = Dumpling { body: r.still.clone() },
         "data/models/emperor.sculpt" => m.lord = Lord.of(r)?,
         "data/models/roll.sculpt" => m.roll = Roll.of(r)?,
         "data/models/lantern.sculpt" => {

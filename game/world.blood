@@ -105,7 +105,7 @@ pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
 }
 
 /// The grass that stands up, near the camera only. It makes way for the panda, and it feels the wind.
-pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, m: Small, hiding: [Tuft], p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor) {
+pub fn World.draw_tufts(w: World, mut s: bve.render.Scene, m: Models, hiding: [Tuft], p: Panda, ripples: [bve.motion.Ripple], hill: Hill, e: Emperor) {
     let (plates, sight) = (e.plates(), s.sight())
     for kind in 0..4u64 {
         let part = match kind { 1 => m.flower, 2 => m.poppy, _ => m.tuft }

@@ -13,6 +13,8 @@ fn Place.new(at: math.Vec3) -> Place { Place { at, before: at } }
     pub left: f32 = 0.0
 }
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
+/// How near the middle of the panda has to come to a shard to take it. Generous, as most are met in full flight.
+priv const SHARD_REACH: f32 = 2.8
 /// How large the voxels of a drum are, as the island has it.
 priv const DRUM: f32 = 0.13
 @derive(Copy) pub struct Drum { pub at: math.Vec3, pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {}, pub is_far: bool = false }
@@ -136,7 +138,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
     }
     t.tidy()
     for x in mut t.shards.items {
-        if x.is_taken || x.at.distance(middle) >= 1.7 { continue }
+        if x.is_taken || x.at.distance(middle) >= SHARD_REACH { continue }
         x.is_taken = true
         p.flow = 1.0
         p.refresh(tune)
@@ -414,17 +416,17 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         // It turns over around its middle, and else on its feet.
         if b.mood is .Tossed { at = at.add(v(0.0, 0.5, 0.0)).sub(turn.mul_vec3(v(0.0, 0.5, 0.0))) }
         let paint = bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.35, z: 0.2, w: if b.mood is .Aim | .Charge { 0.25 } else { 0.0 } } }
-        let part = match b.kind { .Bao => m.small.bao, .Gyoza => m.small.gyoza, _ => m.small.soup }
+        let model = match b.kind { .Bao => m.bao, .Gyoza => m.gyoza, _ => m.soup }
         if is_asleep && at.distance_sq(eye) < 2500.0 { snore(mut s, at.add(v(0.0, 1.2, 0.0)), clock * 0.35 + b.seed) }
         let body = math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0))))
         // The next frame of those that sleep has their eyes shut.
-        part.draw(mut s, body, paint, .Some(if is_asleep { 1.0 } else { 0.0 }))
-        if !(b.kind is .Soup) {
+        model.body.draw(mut s, body, paint, .Some(if is_asleep { 1.0 } else { 0.0 }))
+        if model.foot is .Some(one) {
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)
             for side in [-0.22f32, 0.22] {
                 let stands = if b.mood is .Tossed { turn } else { math.Quat.from_rotation_y(p.yaw) }
                 let foot = at.add(stands.mul_vec3(v(side, 0.09, if side > 0.0 { kick } else { -kick })))
-                m.small.foot.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.085), stands, foot), paint)
+                one.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.085), stands, foot), paint)
             }
         }
     }

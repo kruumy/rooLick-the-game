@@ -113,10 +113,6 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     g.show_counts(mut s.ui, k, aside)
     g.show_feast(mut s, a, w, h, k)
     if p.flow > 0.02 { s.ui.bar(w * 0.5 - 65.0 * k, h - (22.0 - 60.0 * aside) * k, 130.0 * k, k, 8, p.flow, if p.flow > 0.8 { GOLD } else { GREEN }, DARK) }
-    if p.chain > 1 && aside == 0.0 {
-        let big = 1.0 + g.chain_beat
-        s.ui.centered(w * 0.5, h - (44.0 + 8.0 * big) * k, k * (1.0 + (p.chain.to_f32() * 0.06).min(1.0)) * big, if p.flow > 0.8 { GOLD } else { WHITE }, "x${p.chain}")
-    }
     if g.races.now is .Some(i) {
         let r = g.races.all[i]
         s.ui.centered(w * 0.5, edge, k * 2.0, WHITE, clock_text(g.races.time))
