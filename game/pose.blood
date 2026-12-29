@@ -56,6 +56,9 @@ pub struct Pose {
     pub stick_before: Stick = Stick {}
     priv grips: [f32; 2] = [0.5, -1.0]
     priv whirl: f32 = 0.0
+    /// How far the stick under its feet is turned to the right of where it goes, on poles and between them, and where that was.
+    priv across: bve.motion.Spring = bve.motion.Spring {}
+    priv heading: f32 = 0.0
     priv speed_before: math.Vec3 = math.Vec3.ZERO
     priv shove: math.Vec3 = math.Vec3.ZERO
     /// How much of a ball it is.
@@ -92,6 +95,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     let stick_rate: f32 = 24.0
     let mid = p.at.add(v(0.0, 0.75, 0.0))
 
+    a.kick(p)
     match p.mode {
         .Run => {
             if pace > 0.8 {
@@ -294,12 +298,11 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             stick = Stick { a: foot.sub(ahead.scale(1.1)), b: foot.add(ahead.scale(1.1)) }
             grips = [-1.0, -1.0]
         }
-        .Surf | .Leap | .Rail => {
-            let is_rail = p.mode is .Rail
+        .Surf | .Leap => {
             // Sideways on the stick, as on a board, with the knees bent and the face where it goes.
             let carve = (a.shove.x / 40.0).clamp(-1.0, 1.0)
-            let air = if p.is_down || is_rail { 0.0f32 } else { 1.0 }
-            lean = v(-0.12, 1.15, 0.0).add(v(carve * 0.75 + (a.clock * 3.1).sin() * 0.05, 0.0, 0.10 + (if is_rail { (a.clock * 8.0).sin() * 0.2 } else { 0.0 })))
+            let air = if p.is_down { 0.0f32 } else { 1.0 }
+            lean = v(-0.12, 1.15, 0.0).add(v(carve * 0.75 + (a.clock * 3.1).sin() * 0.05, 0.0, 0.10))
             to[HEAD] = v(0.0, -1.0, 0.0)
             to[LEG_L] = v(0.35, 0.0, -0.55 - air * 0.3)
             to[LEG_R] = v(0.35, 0.0, 0.55 + air * 0.3)
@@ -307,13 +310,38 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             to[ARM_R] = v(0.2, 0.0, 1.35 + (a.clock * 7.0 + 1.0).sin() * 0.18 - carve * 0.5)
             squash = 0.94 + air * 0.12
             offset.y = 0.10
-            let nose = p.speed.normalize_or_zero()
+            let nose = turned_across(p.speed, a.across.at)
             let foot = p.at.add(v(0.0, 0.10, 0.0))
             let tip = v(0.0, if p.is_down { 0.12 } else { 0.0 }, 0.0)
             stick = Stick { a: foot.sub(nose.scale(1.2)).add(tip), b: foot.add(nose.scale(1.3)).add(tip), bend: v(0.0, if p.is_down { -0.12 } else { 0.1 }, 0.0) }
             stick_rate = 90.0
             grips = [-1.0, -1.0]
             mouth = 0.8
+        }
+        .Rail => {
+            // A boardslide: it kicks the stick across the pole, and teeters on it with its feet apart.
+            let nose = p.speed.normalize_or_zero()
+            let teeter = (a.clock * 5.3).sin() * 0.13 + (a.clock * 8.9).sin() * 0.06
+            let rattle = (a.clock * 90.0).sin() * 0.02 * fast
+            let (s, c) = (a.across.at.sin(), a.across.at.cos())
+            // Sideways while the stick is along the pole, and ahead once it is across. It sits back, but goes along with the slope.
+            let side = 1.25 * c
+            lean = v(0.22 + nose.y * 0.6, side, teeter)
+            to[HEAD] = v(-0.12, -side * 0.85, -teeter * 1.4)
+            to[LEG_L] = v(0.45, 0.0, -0.75)
+            to[LEG_R] = v(0.45, 0.0, 0.75)
+            to[ARM_L] = v(0.35, 0.0, -1.65 + teeter * 3.5)
+            to[ARM_R] = v(0.35, 0.0, 1.65 + teeter * 3.5)
+            squash = 0.86
+            offset.y = 0.16 + rattle
+            // It lies on top of the pole, and its ends hang down under the feet.
+            let along = turned_across(p.speed, a.across.at).add(v(0.0, teeter * s, 0.0))
+            let middle = p.at.add(v(0.0, 0.02 + rattle, 0.0))
+            stick = Stick { a: middle.sub(along.scale(1.25)), b: middle.add(along.scale(1.25)), bend: v(0.0, 0.12, 0.0) }
+            stick_rate = 90.0
+            grips = [-1.0, -1.0]
+            mouth = 0.9
+            eye = 1.15
         }
     }
 
@@ -369,6 +397,25 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.grips = grips
     for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
     a.glow = bve.motion.ease(a.glow, if p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
+}
+
+/// Turns the stick across a pole, to the side that is nearer, and back for a leap. Where it goes may change at once, but the
+/// stick does not: it swings on from where it was.
+priv fn Pose.kick(mut a: Pose, p: Panda) {
+    let heading = bve.motion.yaw_of(p.speed)
+    if p.mode is .Leap | .Rail {
+        a.across.at = bve.motion.wrapped(a.across.at + heading - a.heading)
+        let side: f32 = if a.across.at < 0.0 { -1.35 } else { 1.35 }
+        a.across.step(if p.mode is .Rail { side } else { 0.0 }, 3.2, 0.45, DT)
+    } else { a.across = bve.motion.Spring {} }
+    a.heading = heading
+}
+
+/// The way of the stick under its feet, turned so far to the right of where it goes. The body may still look elsewhere.
+priv fn turned_across(speed: math.Vec3, by: f32) -> math.Vec3 {
+    let nose = speed.normalize_or_zero()
+    let right = v(-nose.z, 0.0, nose.x).normalize_or_zero()
+    nose.scale(by.cos()).add(right.scale(by.sin())).normalize_or_zero()
 }
 
 /// Rolls up into a ball.
