@@ -1,5 +1,6 @@
-/// Leaves that show what a button would do in the air. Golden ones close around whomever a dive would hit, and pink
-/// ones run in a hoop around whatever the stick would take, the way that the panda would whirl.
+/// Leaves that show what a button would do. Golden ones close around whomever a dive would hit, blue ones around the place on
+/// a pole that a leap would land on, and pink ones run in a hoop around whatever the stick would take, the way that the panda
+/// would whirl.
 namespace rooLickthegame
 
 /// Leaves around whoever is marked. They snap shut around each new one, and fly apart when it is let go.
@@ -44,9 +45,12 @@ pub fn Wreath.step(mut a: Wreath, mark: Option<Prey>, is_held: bool, held: f32, 
 pub fn Wreath.around(a: Wreath, who: bve.ecs.Entity) -> f32 { if a.prey is .Some(q) && q.who == who { a.much } else { 0.0 } }
 
 priv const LEAVES: u64 = 6
+/// Gold for whom a dive would hit, and blue for where a leap would land.
+priv const PREY: math.Vec3 = math.Vec3 { x: 1.0, y: 0.54, z: 0.042 }
+const PERCH: math.Vec3 = math.Vec3 { x: 0.05, y: 0.62, z: 1.0 }
 
 /// Leaves that point at the prey from all sides, as whoever plays sees it, and a trail of them that runs there from the panda.
-pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, panda: math.Vec3, between: f32) {
+pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, panda: math.Vec3, between: f32, tint: math.Vec3 = PREY) {
     let .Some(q) = a.prey else { return }
     let at = a.before.lerp(q.at, between)
     let to_eye = s.camera.eye.sub(at)
@@ -57,7 +61,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
     let grow = (far / 14.0).clamp(1.0, 2.2)
     let middle = at.add(face.scale((q.size + 0.6).min(far * 0.5)))
     let beat = 0.5 + 0.5 * (s.time * 9.0).sin()
-    let paint = bve.render.Paint { outline: s.new_outline(), tint: bve.render.hex(0xFFC23A).extend(if a.is_held { 0.95 } else { 0.45 + 0.35 * beat }), glow: 0.25 + 0.2 * beat, casts: false }
+    let paint = bve.render.Paint { outline: s.new_outline(), tint: tint.extend(if a.is_held { 0.95 } else { 0.45 + 0.35 * beat }), glow: 0.25 + 0.2 * beat, casts: false }
     // Around somebody large it is a wreath on the belly, or half of it would be in the ground.
     let round = ((q.size * 1.25).min(3.0) + 0.65 * grow) * a.wide.at.max(0.3)
     let size = v(0.055, 0.075, 0.055).scale(grow * (0.85 + q.size * 0.3) * a.much)
@@ -66,7 +70,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
         leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint, .Some(0.0))
     }
     // Small ones run ahead of the panda, in the bow that it would fly.
-    let dot = bve.render.Paint { tint: bve.render.hex(0xFFE9A0).extend(1.0), glow: 0.9, casts: false }
+    let dot = bve.render.Paint { tint: tint.lerp(math.Vec3.ONE, 0.5).extend(1.0), glow: 0.9, casts: false }
     let way = at.sub(panda)
     let n = (way.length() / 1.1).clamp(2.0, 14.0).to_u64()
     for i in 0..n {
@@ -74,6 +78,20 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
         let on = panda.add(way.scale(u)).add(v(0.0, way.length() * BOW * 2.0 * u * (1.0 - u), 0.0))
         s.cube(bve.motion.placed(on, s.time * 3.0 + i.to_f32(), 0.09 * a.much * (u * 3.1415927).sin()), dot)
     }
+}
+
+/// The button for it, right above. It is gone once that is pressed.
+pub fn Wreath.name(a: Wreath, mut s: bve.render.Scene, button: str, between: f32) {
+    let .Some(q) = a.prey else { return }
+    if a.is_held { return }
+    let (w, h, camera) = (s.width, s.height, s.camera)
+    let k = (h / 360.0).floor().max(1.0)
+    let .Some(p) = camera.project(a.before.lerp(q.at, between), w, h) else { return }
+    let (wide, high) = (button.len().to_f32() * 6.0 * k + 8.0 * k, 14.0 * k)
+    let (x, y) = (p.x - wide * 0.5, p.y - high - 22.0 * k * a.wide.at.clamp(0.8, 2.0))
+    s.ui.rect(x, y, wide, high, bve.render.fainter(DARK, a.much), 4.0 * k)
+    s.ui.rim(x, y, wide, high, bve.render.fainter(WHITE, a.much), 4.0 * k, k)
+    s.ui.centered(p.x, y + 3.5 * k, k, bve.render.fainter(WHITE, a.much), button)
 }
 
 /// How far around what the stick takes the hoop is. Once it has it, this is as far as the panda whirls.

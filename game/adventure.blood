@@ -31,6 +31,7 @@ fn actions() -> Vec<bve.input.Action> {
     pose: Pose = Pose {}
     wreath: Wreath = Wreath {}
     hoop: Wreath = Wreath {}
+    perch: Wreath = Wreath {}
     eye: bve.motion.Follow = bve.motion.Follow.new()
     /// What the panda is after, or what is after the panda.
     quarry: Option<math.Vec3> = .None
@@ -311,6 +312,8 @@ impl bve.app.Game for Adventure {
         if g.wreath.step(g.panda.mark, g.panda.pounce is .Some(_), 0.75) { g.sounds.play(mut e.sound, "snap", 0.16, 1.7) }
         let (post, side): (Option<Prey>, f32) = if g.panda.hooked() is .Some((q, side)) { (.Some(q), side) } else { (.None, 1.0) }
         if g.hoop.step(post, g.panda.mode is .Sling, t.sling_radius / HOOP, side) { g.sounds.play(mut e.sound, "snap", 0.1, 2.2) }
+        let perch: Option<Prey> = if g.panda.perch is .Some(q) { .Some(Prey { at: q.at, size: 0.2 }) } else { .None }
+        if g.perch.step(perch, g.panda.mode is .Leap, 0.75) { g.sounds.play(mut e.sound, "snap", 0.1, 1.9) }
         for x in g.panda.events {
             match x {
                 .Land { power } => if power > 0.55 {
@@ -329,6 +332,7 @@ impl bve.app.Game for Adventure {
                     g.eye.punch(-5.0)
                     g.shake = g.shake.max(0.3)
                 }
+                .Leap => g.eye.punch(-4.0),
                 .Hook | .Spear => {
                     g.eye.jolt(0.3)
                     g.shake = g.shake.max(0.45)
@@ -376,7 +380,7 @@ impl bve.app.Game for Adventure {
             e.save(g.save())
         }
         g.beacon = bve.motion.ease(g.beacon, if g.is_called() { 1.0 } else { 0.0 }, 4.0, DT)
-        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Rail)
+        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail)
     }
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
@@ -412,6 +416,7 @@ impl bve.app.Game for Adventure {
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.wreath.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part)
         g.hoop.draw_hoop(mut s, g.models.leaf, part)
+        g.perch.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part, PERCH)
         g.races.draw(mut s, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
@@ -433,6 +438,7 @@ impl bve.app.Game for Adventure {
                 s.cube(bve.motion.placed(w.at.add(v(a.cos() * 1.3, u * w.high * 0.75, a.sin() * 1.3)), a, size), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.3 })
             }
         }
+        if g.eye.fixed is .None && !g.menu.is_open() && g.reel is .None && g.panda.perch is .Some(_) { g.perch.name(mut s, e.actions.button("surf"), part) }
         if g.eye.fixed is .None { g.show(mut s, e.actions) }
     }
 

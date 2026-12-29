@@ -460,6 +460,61 @@ test "what the hoop is around is what the stick takes, and what is behind the pa
     }
 }
 
+test "the button for the board leaps onto the pole that is marked, rides on, and is only for the board elsewhere" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let rails = [bve.motion.Path { points: [v(-40.0, 10.0, -5.0), v(40.0, 10.0, -5.0)] }, bve.motion.Path { points: [v(-40.0, 10.0, -13.0), v(40.0, 10.0, -13.0)] }]
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for (from, way, is_there) in [
+            (v(0.0, 4.0, 0.0), v(0.0, 0.0, -1.0), true), (v(0.0, 14.0, 0.0), v(1.0, 0.0, 0.0), true), (v(0.0, 6.0, 0.0), v(-1.0, 0.0, 0.0), true),
+            (v(38.0, 7.0, 0.0), v(0.0, 0.0, -1.0), true), (v(38.0, 7.0, -4.0), v(1.0, 0.0, 0.0), false), (v(0.0, 6.0, 0.0), v(0.0, 0.0, 1.0), false), (v(0.0, 6.0, 12.0), v(0.0, 0.0, -1.0), false),
+        ] {
+            let p = Panda.new(from, bve.motion.yaw_of(way))
+            p.speed = way.scale(18.0)
+            p.step(Wish { way }, land, t)
+            assert p.perch.is_some() == is_there
+            p.step(Wish { way, surf_now: true }, land, t)
+            assert p.mode == if is_there { Mode.Leap } else { .Surf }
+            if !is_there { continue }
+            let steps: u64 = 0
+            while p.mode is .Leap && steps < 90 {
+                p.step(Wish { way }, land, t)
+                steps += 1
+            }
+            // As fast as it came, and not as fast as it leapt.
+            assert p.mode is .Rail && p.slide.rail == 0 && (p.hold.speed - 18.0).abs() < 0.6
+            if way.x.abs() > 0.5 && from.x < 30.0 { assert p.slide.side == way.x }
+            // Near its end it rides back.
+            if from.x > 30.0 { assert p.slide.side == -1.0 }
+            for _ in 0..12u64 { p.step(Wish { way }, land, t) }
+            assert p.mode is .Rail
+        }
+        // From one pole to the next, and not onto the one that it is on.
+        let p = Panda.new(v(-20.0, 10.0, -5.0), 0.0)
+        p.mount(0, 20.0, 1.0, 14.0, t)
+        p.step(Wish { way: v(0.0, 0.0, -1.0), surf_now: true }, land, t)
+        assert p.mode is .Leap && p.leap.perch.rail == 1
+    }
+}
+
+test "a leap that something holds up ends in the air" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = field()?
+        g.world.rails.push(bve.motion.Path { points: [v(5.0, 6.0, -8.0), v(18.0, 6.0, -8.0)] })
+        g.panda = Panda.new(v(12.0, 3.0, 0.0), 0.0)
+        g.panda.step(Wish { surf_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Leap
+        for x in 5i32..20 { for y in 1i32..14 { e.terrain.set(x, y, -4, e.terrain.at(9, 0, 0)) } }
+        for _ in 0..90u64 { if g.panda.mode is .Leap { g.panda.step(Wish {}, g.world.land(e.terrain), t) } }
+        assert !(g.panda.mode is .Leap | .Rail) && g.panda.speed.length() <= t.run + 1.0
+        // And nothing is marked behind a wall.
+        g.panda.step(Wish {}, g.world.land(e.terrain), t)
+        assert g.panda.perch is .None
+    }
+}
+
 test "a wreath closes once around each one, and goes along with it" {
     let a = Wreath {}
     let n: u64 = 0
