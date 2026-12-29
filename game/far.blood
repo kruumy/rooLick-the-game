@@ -258,7 +258,7 @@ priv fn bve.voxel.Column.remember(mut c: bve.voxel.Column, e: Isle, home: bve.te
                 let hy = if is_over { -up } else { up }
                 if is_tall { hy = down(hy, 2) }
                 if again > 0 && hx > 0 { hx = hx % again }
-                let v = home.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
+                let v = home.given(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
                 if home.palette.is_shown(v) { c.set(x, y, z, spoil(v, x, y, z, e.wrong, s)) }
             }
         }

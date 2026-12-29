@@ -2,7 +2,7 @@
 namespace rooLickthegame
 
 /// How much of the world there is around the panda.
-const AROUND: bve.terrain.Reach = bve.terrain.Reach { chunks: 7, sight: 21, lowest: -3, highest: 5, home: HOME - 10.0 }
+const AROUND: bve.terrain.Reach = bve.terrain.Reach { chunks: 7, sight: 21, lowest: -3, highest: 5, kept: HOME - 10.0 }
 
 @derive(Copy) pub struct Tuft { pub at: math.Vec3, pub kind: u64, pub turn: f32 }
 /// The kind of tuft with leaves under it. Only its color and a tremble now and then give it away.
