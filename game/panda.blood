@@ -10,7 +10,7 @@
 ///   ground like a pound.
 /// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck without any way to go.
 /// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
-/// - With the stick under its feet it surfs: on slopes, on water, and along poles.
+/// - With the stick under its feet it surfs: on slopes, on water, and along poles, which it leaps onto from anywhere near.
 /// - In deep water it swims: see `swim.blood`.
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
 /// - Jumping again in the air spins the stick, to float.
@@ -21,16 +21,18 @@ namespace rooLickthegame
 /// How long a step takes. All of the game counts on it.
 const DT: f32 = bve.app.DT
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Rail, Pound, Swim, Splat }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Splat }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound,
 }
 
 /// What the player wants, in the world and not on the screen.
 @derive(Copy) pub struct Wish {
     pub way: math.Vec3 = math.Vec3.ZERO
+    /// Where the camera looks, along the ground.
+    pub look: math.Vec3 = math.Vec3.new(0.0, 0.0, -1.0)
     pub jump: bool = false
     pub jump_now: bool = false
     pub stick: bool = false
@@ -39,6 +41,19 @@ const DT: f32 = bve.app.DT
     pub tuck_now: bool = false
     pub pound_now: bool = false
     pub surf_now: bool = false
+}
+
+/// How well the player aims at something so far from the panda, up to 1: where the camera looks, and the stick bends that aside.
+/// None if it is behind the camera or beside the picture, however high it is, or if the stick points away from it.
+/// All that is marked to pounce on, hook or leap onto goes by this.
+fn Wish.aim(w: Wish, d: math.Vec3) -> Option<f32> {
+    let across = bve.motion.flat_length(d)
+    // Right above or below there is no way to aim.
+    if across < 0.1 { return .Some(1.0) }
+    let to = bve.motion.flat(d).scale(1.0 / across)
+    // The camera stands behind the panda: what is near is in the picture even right beside it, and what is far only ahead.
+    if to.dot(w.look) < ((across - 7.0) * 0.06).max(0.0) || to.dot(w.way) < -0.3 { return .None }
+    .Some(to.dot(w.look.add(w.way).normalize_or_zero()))
 }
 
 /// Something to hook in the air: a post, or an enemy.
@@ -86,6 +101,9 @@ pub struct Panda {
     /// Whom a dive would hit, and the dive that is on its way to somebody.
     pub mark: Option<Prey> = .None
     pub pounce: Option<Pounce> = .None
+    /// Where on a pole a leap would land, and the one that is on its way.
+    pub perch: Option<Perch> = .None
+    pub leap: Leap = Leap { perch: Perch { rail: 0, far: 0.0, side: 1.0, at: math.Vec3.ZERO }, pace: 0.0, left: 0.0 }
     /// What the stick would take in the air.
     pub post: Option<Post> = .None
     pub is_copter: bool = false
@@ -181,6 +199,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.rail_wait -= DT
     p.spared = (p.spared - DT).max(0.0)
     p.get_wet(land, t)
+    p.look_for_perch(w, land, t)
     p.look_for_prey(w, land, t)
     p.post = if p.pounce is .None && (p.mode is .Air | .Pound | .Swim || p.mode is .Surf && !p.is_down) { p.find_post(w, land, t) } else { .None }
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
@@ -192,6 +211,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Sling => p.whirl(w, land, t),
         .Roll => p.roll(w, land, t),
         .Surf => p.surf(w, land, t),
+        .Leap => p.soar(land, t),
         .Rail => p.grind(w, land, t),
         .Pound => p.pound(w, land, t),
         .Swim => p.swim(w, land, t),
@@ -588,21 +608,22 @@ priv fn Panda.pound(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 }
 
 /// Where it wants to go, or else goes, or else looks.
-priv fn Panda.ahead(p: Panda, w: Wish) -> math.Vec3 {
+fn Panda.ahead(p: Panda, w: Wish) -> math.Vec3 {
     if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { if p.pace() > 1.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { bve.motion.way_of(p.yaw) } }
 }
 
 /// The post that the stick would take from here.
 priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post> {
-    let (from, ahead) = (p.middle(), p.ahead(w))
+    let from = p.middle()
     let (best, found): (f32, Option<Post>) = (0.35, .None)
     for q in land.posts {
         let d = bve.motion.flat(q.at.sub(p.at))
         let far = bve.motion.flat_length(d)
         if far > t.sling_reach || from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
-        // The nearest, and rather one ahead, or the last one, or one that bites.
+        let .Some(aim) = w.aim(d) else { continue }
+        // The nearest, and rather one that is aimed at, or the last one, or one that bites.
         let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
-        let score = 1.5 - far / t.sling_reach + if far > 0.1 { d.dot(ahead) / far } else { 1.0 } + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
+        let score = 1.5 - far / t.sling_reach + aim + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
         if score > best {
             best = score
             found = .Some(q)
@@ -812,15 +833,24 @@ priv fn Panda.try_rail(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         let (_, along) = land.rails[i].at(far)
         let v = p.speed.dot(along)
         let side: f32 = if v.abs() > 0.5 { if v > 0.0 { 1.0 } else { -1.0 } } else { if bve.motion.way_of(p.yaw).dot(along) >= 0.0 { 1.0 } else { -1.0 } }
-        p.slide = Slide { rail: i, far, side }
-        p.hold.speed = p.pace().max(t.rail_least)
-        p.is_tucked = false
-        p.refresh(t)
-        p.events.push(.Rail)
-        p.earn(.Rail, 0.14)
-        p.enter(.Rail)
+        p.mount(i, far, side, p.pace(), t)
         return
     }
+}
+
+/// Off the board, if it is on one.
+fn Panda.get_off(mut p: Panda) { if p.mode is .Surf { p.enter(if p.is_down { .Run } else { .Air }) } }
+
+/// Gets onto a pole, so far along it.
+fn Panda.mount(mut p: Panda, rail: u64, far: f32, side: f32, pace: f32, t: Tuning) {
+    p.slide = Slide { rail, far, side }
+    p.perch = .None
+    p.hold.speed = pace.max(t.rail_least)
+    p.is_tucked = false
+    p.refresh(t)
+    p.events.push(.Rail)
+    p.earn(.Rail, 0.14)
+    p.enter(.Rail)
 }
 
 priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
@@ -830,7 +860,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let far = s.far + s.side * p.hold.speed * DT
     p.slide.far = far
     let (at, along) = land.rails[s.rail].at(far)
-    p.at = at.add(math.Vec3.new(0.0, 0.12, 0.0))
+    p.at = at.add(math.Vec3.new(0.0, ON_POLE, 0.0))
     p.speed = along.scale(s.side * p.hold.speed)
     p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 16.0 * DT)
     p.idle = 0.0

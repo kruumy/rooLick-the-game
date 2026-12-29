@@ -200,6 +200,10 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
                 s.play(mut m, "tuck", 0.6, 1.1)
                 s.play(mut m, "whoosh", 0.8, 1.35)
             }
+            .Leap => {
+                s.play(mut m, "jump", 0.4, 1.15)
+                s.play(mut m, "whoosh", 0.7, 1.2)
+            }
             .Board | .Rail => s.play(mut m, "board", 0.6, odd),
             .Splash { power } => {
                 s.play(mut m, "splash", 0.35 + power * 0.5, 1.25 - power * 0.45)

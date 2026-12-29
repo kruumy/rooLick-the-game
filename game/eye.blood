@@ -29,11 +29,12 @@ pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn
     let lean = p.leaning(e, ground, quarry is .Some(_))
     // It never leans farther while the player looks around.
     e.lean = bve.motion.ease(e.lean, if e.since_look < 1.0 { lean.min(e.lean) } else { lean }, 3.5, DT)
-    let to = p.middle().add(v(0.0, 0.55, 0.0)).add(bve.motion.flat(p.speed).scale(0.07))
+    let head = p.middle().add(v(0.0, 0.55, 0.0))
+    let to = head.add(bve.motion.flat(p.speed).scale(0.07))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
-    let rate: f32 = if p.is_down || p.mode is .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
-    e.step(to, v(13.0, rate, 13.0), ground, DT)
+    let rate: f32 = if p.is_down || p.mode is .Leap | .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
+    e.step(head, to, v(13.0, rate, 13.0), ground, DT)
 }
 
 /// How far the camera leans to show where the panda is going to land: all the way if it falls straight down, and less the farther

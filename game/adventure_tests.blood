@@ -426,6 +426,47 @@ test "a dive away from everybody is only a dive, and nobody is seen through a wa
     }
 }
 
+test "only what the camera shows is marked, and what the stick points away from is not" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let (ahead, back, left) = (v(0.0, 0.0, -1.0), v(0.0, 0.0, 1.0), v(-1.0, 0.0, 0.0))
+        // Each time there is something to pounce on, to hook and to leap onto at the same place.
+        for (at, way, look, is_there) in [
+            (ahead.scale(5.0), ahead, ahead, true), (ahead.scale(5.0), left, ahead, true), (left.scale(5.0), left, ahead, true),
+            // Behind the camera, wherever the panda goes, and however near.
+            (ahead.scale(5.0), ahead, back, false), (ahead.scale(2.0), ahead, back, false), (back.scale(2.0), left, ahead, false),
+            // In the picture, but the panda goes away from it.
+            (ahead.scale(3.0), back, ahead, false),
+        ] {
+            let side = v(at.z, 0.0, -at.x).normalize_or_zero().scale(20.0)
+            let pole = at.add(v(0.0, 6.0, 0.0))
+            let rails = [bve.motion.Path { points: [pole.sub(side), pole.add(side)] }]
+            let land = Land { terrain, posts: [Post { at, low: 0.0, high: 15.0 }], prey: [Prey { at: pole }], rails }
+            let p = Panda.new(v(0.0, 6.0, 0.0), bve.motion.yaw_of(way))
+            p.step(Wish { way, look }, land, t)
+            assert p.mark.is_some() == is_there && p.post.is_some() == is_there && p.perch.is_some() == is_there
+        }
+        // What is almost straight below, but behind, is no better.
+        let below = Land { terrain, posts: [], prey: [Prey { at: v(0.0, -4.0, 0.9) }], rails: [] }
+        let high = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+        high.step(Wish { way: ahead }, below, t)
+        assert high.mark is .None
+        // Whoever stands still and looks at the camera can leap onto a pole beside it all the same.
+        let beside = Land { terrain, posts: [], prey: [], rails: [bve.motion.Path { points: [v(4.0, 6.0, 20.0), v(4.0, 6.0, -20.0)] }] }
+        let still = Panda.new(v(0.0, 6.0, 0.0), bve.motion.yaw_of(back))
+        still.step(Wish {}, beside, t)
+        assert still.perch is .Some(q) && q.at.z < 0.0
+        // Of two that are as near, the stick picks one.
+        for (way, x) in [(left, -4.0f32), (left.neg(), 4.0)] {
+            let land = Land { terrain, posts: [], prey: [Prey { at: v(-4.0, 6.0, -4.0) }, Prey { at: v(4.0, 6.0, -4.0) }], rails: [] }
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.step(Wish { way }, land, t)
+            assert p.mark is .Some(q) && q.at.x == x
+        }
+    }
+}
+
 test "the Emperor is only prey while it can be struck" {
     let (g, e) = field()?
     g.rouse(mut e, 1)
@@ -457,6 +498,67 @@ test "what the hoop is around is what the stick takes, and what is behind the pa
         p.mode = .Run
         p.step(Wish {}, land, t)
         assert p.hooked() is .None
+    }
+}
+
+test "the button for the board leaps onto the pole that is marked, rides on, and is only for the board elsewhere" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let rails = [bve.motion.Path { points: [v(-40.0, 10.0, -5.0), v(40.0, 10.0, -5.0)] }, bve.motion.Path { points: [v(-40.0, 10.0, -13.0), v(40.0, 10.0, -13.0)] }]
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for (from, way, is_there) in [
+            (v(0.0, 4.0, 0.0), v(0.0, 0.0, -1.0), true), (v(0.0, 14.0, 0.0), v(1.0, 0.0, 0.0), true), (v(0.0, 6.0, 0.0), v(-1.0, 0.0, 0.0), true),
+            (v(38.0, 7.0, 0.0), v(0.0, 0.0, -1.0), true), (v(38.0, 7.0, -4.0), v(1.0, 0.0, 0.0), false), (v(0.0, 6.0, 0.0), v(0.0, 0.0, 1.0), false), (v(0.0, 6.0, 12.0), v(0.0, 0.0, -1.0), false),
+        ] {
+            let p = Panda.new(from, bve.motion.yaw_of(way))
+            p.speed = way.scale(18.0)
+            p.step(Wish { way }, land, t)
+            assert p.perch.is_some() == is_there
+            p.step(Wish { way, surf_now: true }, land, t)
+            assert p.mode == if is_there { Mode.Leap } else { .Surf }
+            if !is_there { continue }
+            let steps: u64 = 0
+            while p.mode is .Leap && steps < 90 {
+                p.step(Wish { way }, land, t)
+                steps += 1
+            }
+            // As fast as it came, and not as fast as it leapt.
+            assert p.mode is .Rail && p.slide.rail == 0 && (p.hold.speed - 18.0).abs() < 0.6
+            if way.x.abs() > 0.5 && from.x < 30.0 { assert p.slide.side == way.x }
+            // Near its end it rides back.
+            if from.x > 30.0 { assert p.slide.side == -1.0 }
+            for _ in 0..12u64 { p.step(Wish { way }, land, t) }
+            assert p.mode is .Rail
+        }
+        // Out of a pounce it keeps only the speed from before that.
+        let q = Panda.new(v(0.0, 8.0, 0.0), 0.0)
+        q.speed = v(0.0, 0.0, -30.0)
+        q.pounce = .Some(Pounce { prey: Prey { at: v(0.0, 6.0, -9.0) }, pace: 15.0, left: 1.0 })
+        q.step(Wish { way: v(0.0, 0.0, -1.0), surf_now: true }, land, t)
+        assert q.mode is .Leap && q.pounce is .None && (q.leap.pace - 15.0).abs() < 0.01
+        // From one pole to the next, and not onto the one that it is on.
+        let p = Panda.new(v(-20.0, 10.0, -5.0), 0.0)
+        p.mount(0, 20.0, 1.0, 14.0, t)
+        p.step(Wish { way: v(0.0, 0.0, -1.0), surf_now: true }, land, t)
+        assert p.mode is .Leap && p.leap.perch.rail == 1
+    }
+}
+
+test "a leap that something holds up ends in the air" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = field()?
+        g.world.rails.push(bve.motion.Path { points: [v(5.0, 6.0, -8.0), v(18.0, 6.0, -8.0)] })
+        g.panda = Panda.new(v(12.0, 3.0, 0.0), 0.0)
+        g.panda.step(Wish { surf_now: true }, g.world.land(e.terrain), t)
+        assert g.panda.mode is .Leap
+        for x in 5i32..20 { for y in 1i32..14 { e.terrain.set(x, y, -4, e.terrain.at(9, 0, 0)) } }
+        for _ in 0..90u64 { if g.panda.mode is .Leap { g.panda.step(Wish {}, g.world.land(e.terrain), t) } }
+        assert !(g.panda.mode is .Leap | .Rail) && g.panda.speed.length() <= t.run + 1.0
+        // And nothing is marked behind a wall.
+        g.panda.step(Wish {}, g.world.land(e.terrain), t)
+        assert g.panda.perch is .None
     }
 }
 
@@ -784,5 +886,13 @@ test "all of the crust that can be seen from a side is in a piece of it" {
             let is_seen = c[1] < 26 && [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)].any({ d => whole.at(c[0] + d.0, c[1], c[2] + d.1) == bve.voxel.AIR })
             assert !is_seen || pieces.at(c[0], c[1], c[2]) == voxel
         }
+    }
+}
+
+test "what eases open comes to the frame in which it is open" {
+    for (to, frame) in [(0.0f32, 0.0f32), (1.0, 12.0), (1.25, 15.0)] {
+        let x: f32 = 0.4
+        for _ in 0..600 { x = bve.motion.ease(x, to, 12.0, DT) }
+        assert ajar(x) == .Some(frame)
     }
 }
