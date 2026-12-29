@@ -11,7 +11,7 @@ namespace rooLickthegame
     /// How many pixels the world has for one of the picture, how far and how exact shadows are, and whether they are made of squares.
     pub detail: f32 = 1.0, pub shadows: u64 = 1, pub shadow_detail: u64 = 1, pub has_squares: bool = true
     pub is_smooth: bool = true, pub has_mirrors: bool = true, pub sight: u64 = 1, pub grass: f32 = 1.0
-    pub outlines: u64 = 1, pub shaking: f32 = 1.0
+    pub outlines: u64 = 1, pub outlined: u64 = 1, pub shaking: f32 = 1.0
 }
 priv const USUAL_ANGLE: f32 = 56.0
 
@@ -27,7 +27,7 @@ fn Settings.set(mut s: Settings, id: str, x: f32) {
         "angle" => s.angle = x, "exposure" => s.exposure = x,
         "detail" => s.detail = x, "smooth" => s.is_smooth = x > 0.5, "shadows" => s.shadows = x.to_u64(), "shadow_detail" => s.shadow_detail = x.to_u64(),
         "squares" => s.has_squares = x < 0.5, "mirrors" => s.has_mirrors = x > 0.5, "sight" => s.sight = x.to_u64(), "grass" => s.grass = x,
-        "outlines" => s.outlines = x.to_u64(), "shaking" => s.shaking = x,
+        "outlines" => s.outlines = x.to_u64(), "outlined" => s.outlined = x.to_u64(), "shaking" => s.shaking = x,
         _ => (),
     }
 }
@@ -56,7 +56,8 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
         bve.ui.choice("most", "Frame limit", s.most, move most).noted("Caps the fps to save power and heat."),
         bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("Higher shows more of the world at once."),
         bve.ui.slider("exposure", "Brightness", s.exposure, 0.5, 1.5),
-        bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("Dark lines around characters and objects."),
+        bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("How thick the dark lines around things are."),
+        bve.ui.choice("outlined", "Outlined", s.outlined, ["panda", "objects", "everything"]).noted("What has outlines. Everything adds terrain."),
         bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How strongly hits and landings shake the view."),
         bve.ui.page("video.world", "World").noted("Resolution, shadows, water and distances."),
         bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shows the frame rate in the bottom right corner."),
@@ -77,6 +78,9 @@ fn Settings.quality(s: Settings) -> bve.render.Quality {
     bve.render.Quality { scale: s.detail.clamp(0.25, 2.0), shadows: [1024u32, 2048, 4096][std.num.min(s.shadow_detail, 2)], edges: if s.is_smooth { .Smooth } else { .Plain }, mirrors: s.has_mirrors }
 }
 
+/// Whether more than the panda has an outline.
+fn Settings.outlines_things(s: Settings) -> bool { s.outlined > 0 }
+
 /// A look with what is set.
 fn Settings.seen(s: Settings, usual: bve.render.Look) -> bve.render.Look {
     let l = usual.with_shadows([0.45f32, 1.0, 2.0][std.num.min(s.shadows, 2)])
@@ -87,6 +91,7 @@ fn Settings.seen(s: Settings, usual: bve.render.Look) -> bve.render.Look {
         1 => (),
         _ => l.outline_width *= 2.0,
     }
+    if s.outlined >= 2 { l.outline_ground = 1.0 }
     l
 }
 

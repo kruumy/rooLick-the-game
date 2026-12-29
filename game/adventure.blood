@@ -426,9 +426,11 @@ impl bve.app.Game for Adventure {
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
         // It blinks while nothing can hurt it, once it is on its feet again.
         let is_hidden = g.is_title || !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
+        s.has_outlines = true
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
         if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, g.panda.yaw, stick), panda) }
         if !g.is_title { draw_stick(g.models, mut s, stick, bar) }
+        s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
         for r in g.world.rails {
             for i in 1..r.points.len() {
@@ -463,7 +465,11 @@ impl bve.app.Game for Adventure {
         }
         if g.eye.fixed is .None && !g.menu.is_open() && g.reel is .None && g.panda.perch is .Some(_) { g.perch.name(mut s, e.actions.button("surf"), part) }
         if g.eye.fixed is .None {
+            // It is more of the menu than of the world.
+            s.has_outlines = true
             g.sign.draw(mut s, g.models, g.things.night)
+            // What stands on the ground is drawn by the engine.
+            s.has_outlines = g.settings.outlines_things()
             g.show(mut s, e.actions)
         }
     }
