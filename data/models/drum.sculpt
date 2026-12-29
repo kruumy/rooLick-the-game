@@ -4,6 +4,8 @@ color red   C8452F
 color hide  EAD9B8
 color wood  7A5233
 color leafy 5FC25A
+// Each stamp says how high it throws whoever lands on it: `up=30`.
+mark drum 0 0 0
 
 cone 0 0 0  13 14 2 wood
 cone 0 2 0  14 14 3 red

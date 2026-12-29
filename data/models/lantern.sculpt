@@ -12,6 +12,8 @@ color gold   FFD873 glow
 color orange FFA531 glow
 color red    FF7A2A glow
 loop 24
+// Whoever comes by lights it. This is where its flame is.
+mark lantern 0 29 0
 
 // The foot, the stem and the table that the fire stands on.
 box -11 0 -11  22 3 22 stone|worn

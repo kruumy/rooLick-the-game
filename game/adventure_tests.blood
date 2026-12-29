@@ -759,7 +759,7 @@ test "each spring roll of the home islands has room for a whirl, and nothing els
     }
 }
 
-test "each drum and each flag of the home islands stands where its mark is, and in nobody's way" {
+test "each drum, flag and lantern of the home islands does what it is there for, and is in nobody's way" {
     provide { std.sys.Host } {
         let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
         for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
@@ -771,6 +771,10 @@ test "each drum and each flag of the home islands stands where its mark is, and 
             assert e.terrain.props.any({ p => p.model == file && p.at.distance(at) < 0.01 })
             assert !e.terrain.is_solid(at.x.floor().to_i32(), at.y.to_i32(), at.z.floor().to_i32())
         }
+        let lamps = [p.at for p in e.terrain.props if p.model == "data/models/lantern.sculpt"]
+        assert !lamps.is_empty() && lamps.len() == g.things.lanterns.len()
+        for l in g.things.lanterns.items { assert lamps.any({ at => at.add(v(0.0, 2.03, 0.0)).distance(l.at) < 0.01 }) }
+        assert g.things.drums.items.all({ d => d.up > 22.0 }) && g.races.all.all({ r => !r.name.is_empty() && !r.gates.is_empty() })
         assert marks.len() == 11 && e.terrain.props.filter({ p => p.model == "data/models/drum.sculpt" || p.model == "data/models/flag.sculpt" }).len() == 11
     }
 }
