@@ -81,6 +81,15 @@ fn Adventure.go_home(mut g: Adventure, mut e: bve.app.Engine) {
     e.save(g.save())
 }
 
+/// Goes on with the dark between the game and the title. Answers whether the menu waits for it.
+fn Adventure.leave(mut g: Adventure, mut e: bve.app.Engine) -> bool {
+    let .Some(was) = g.leaving else { return false }
+    let t = was + DT
+    g.leaving = if t > DARK_FOR { .None } else { .Some(t) }
+    if was < MOVED && t >= MOVED { g.go_home(mut e) }
+    t < MOVED
+}
+
 /// Lets the menu go on, and does what is chosen in it.
 fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
     let rows = g.rows(e.actions)
@@ -129,7 +138,7 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         }
         .Chosen("home") => {
-            g.go_home(mut e)
+            g.leaving = .Some(0.0)
             g.sounds.play(mut e.sound, "plant", 0.5)
             return
         }

@@ -66,6 +66,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     let p = g.panda
     if g.menu.is_open() {
         g.show_menu(mut s.ui, a, w, h, k)
+        if g.leaving is .Some(t) { iris(mut s.ui, w, h, dark_at(t)) }
         return
     }
     // What is counted comes with the panda.

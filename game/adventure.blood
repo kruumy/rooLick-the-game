@@ -58,6 +58,8 @@ fn actions() -> Vec<bve.input.Action> {
     settings: Settings = Settings {}, settings_were: Settings = Settings {}
     /// The menu was asked to have the panda respawn, or to end the game.
     is_again: bool = false, is_over: bool = false
+    /// How long it has been getting dark on the way back to the title, and light again there.
+    leaving: Option<f32> = .None
     clock: f32 = 0.0
     /// How many days have gone by. What is left of the last one is the time of day.
     day: f64 = MORNING
@@ -257,7 +259,7 @@ impl bve.app.Game for Adventure {
         e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
         let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE)
-        if g.menu.is_open() { g.attend(mut e) } else if e.actions.is_pressed(PAUSE) {
+        if g.leave(mut e) {} else if g.menu.is_open() { g.attend(mut e) } else if e.actions.is_pressed(PAUSE) {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
             // The one of the title may still be on its way up.

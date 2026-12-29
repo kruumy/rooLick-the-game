@@ -7,17 +7,15 @@ namespace rooLickthegame
     pub is_full: bool = false, pub is_synced: bool = true, pub most: u64 = 0, pub meter: u64 = 0
     /// How much can be seen, in degrees, while the panda stands still.
     pub angle: f32 = USUAL_ANGLE
-    pub exposure: f32 = 1.0, pub style: u64 = 0
+    pub exposure: f32 = 1.0
     /// How many pixels the world has for one of the picture, how far and how exact shadows are, and whether they are made of squares.
     pub detail: f32 = 1.0, pub shadows: u64 = 1, pub shadow_detail: u64 = 1, pub has_squares: bool = true
     pub is_smooth: bool = true, pub has_mirrors: bool = true, pub sight: u64 = 1, pub grass: f32 = 1.0
-    pub color: f32 = 1.0, pub glow: f32 = 1.0, pub outlines: u64 = 1, pub has_vignette: bool = true, pub has_rush: bool = true, pub shaking: f32 = 1.0
+    pub outlines: u64 = 1, pub shaking: f32 = 1.0
 }
 priv const USUAL_ANGLE: f32 = 56.0
 
 priv const MOST: [u32; 7] = [0, 30, 60, 90, 120, 144, 240]
-priv const STYLES: [str; 7] = ["natural", "vivid", "dream", "ink", "noir", "old film", "pixels"]
-priv const PIXELS: u64 = 6
 /// What each quality sets. The usual one is `high`.
 priv const QUALITIES: [str; 4] = ["low", "medium", "high", "ultra"]
 
@@ -43,10 +41,10 @@ fn Settings.set(mut s: Settings, id: str, x: f32) {
         "music" => s.music = x, "sound" => s.sound = x, "look" => s.look = x,
         "quality" => if x.to_u64() < QUALITIES.len() { s = s.with_quality(x.to_u64()) },
         "full" => s.is_full = x > 0.5, "sync" => s.is_synced = x > 0.5, "most" => s.most = x.to_u64(), "meter" => s.meter = x.to_u64(),
-        "angle" => s.angle = x, "exposure" => s.exposure = x, "style" => s.style = x.to_u64(),
+        "angle" => s.angle = x, "exposure" => s.exposure = x,
         "detail" => s.detail = x, "smooth" => s.is_smooth = x > 0.5, "shadows" => s.shadows = x.to_u64(), "shadow_detail" => s.shadow_detail = x.to_u64(),
         "squares" => s.has_squares = x < 0.5, "mirrors" => s.has_mirrors = x > 0.5, "sight" => s.sight = x.to_u64(), "grass" => s.grass = x,
-        "color" => s.color = x, "glow" => s.glow = x, "outlines" => s.outlines = x.to_u64(), "vignette" => s.has_vignette = x > 0.5, "rush" => s.has_rush = x > 0.5, "shaking" => s.shaking = x,
+        "outlines" => s.outlines = x.to_u64(), "shaking" => s.shaking = x,
         _ => (),
     }
 }
@@ -71,11 +69,7 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
     }
     if page == "video.effects" {
         return [
-            bve.ui.slider("color", "Colors", s.color, 0.0, 1.5).noted("From grey to very colorful."),
-            bve.ui.slider("glow", "Glow", s.glow, 0.0, 2.0, 0.1).noted("The light around lanterns, leaves and shards."),
             bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("The dark lines around the panda and things."),
-            bve.ui.toggle("vignette", "Dark corners", s.has_vignette).noted("The picture is darker at its border."),
-            bve.ui.toggle("rush", "Speed lines", s.has_rush).noted("Lines at the border when you are fast."),
             bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How much the camera feels a hit."),
             bve.ui.back("Back"),
         ]
@@ -89,7 +83,6 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
         bve.ui.choice("most", "Frame limit", s.most, move most).noted("Fewer keep the computer cool and quiet."),
         bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("How much you see to each side."),
         bve.ui.slider("exposure", "Brightness", s.exposure, 0.5, 1.5),
-        bve.ui.choice("style", "Style", s.style, STYLES.to_vec()).noted("Another look for the whole world."),
         bve.ui.page("video.world", "World"), bve.ui.page("video.effects", "Effects"),
         bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shown in the lower right corner."),
         bve.ui.button("usual", "Reset to defaults"), bve.ui.back("Back"),
@@ -106,72 +99,28 @@ fn Settings.sight_part(s: Settings) -> i32 { [AROUND.chunks, AROUND.sight, 14][s
 fn Settings.widened(s: Settings, c: bve.render.Camera) -> bve.render.Camera { bve.render.Camera { angle: (c.angle + (s.angle - USUAL_ANGLE) * 0.017453293).clamp(0.3, 2.2), ..c } }
 
 fn Settings.quality(s: Settings) -> bve.render.Quality {
-    let q = bve.render.Quality { scale: s.detail.clamp(0.25, 2.0), shadows: [1024u32, 2048, 4096][std.num.min(s.shadow_detail, 2)], edges: if s.is_smooth { .Smooth } else { .Plain }, mirrors: s.has_mirrors }
-    if s.style != PIXELS { return q }
-    bve.render.Quality { scale: 0.25, edges: .Squares, ..q }
+    bve.render.Quality { scale: s.detail.clamp(0.25, 2.0), shadows: [1024u32, 2048, 4096][std.num.min(s.shadow_detail, 2)], edges: if s.is_smooth { .Smooth } else { .Plain }, mirrors: s.has_mirrors }
 }
 
-/// A look as it is to be seen: the style first, and then what is set by itself.
+/// A look with what is set.
 fn Settings.seen(s: Settings, usual: bve.render.Look) -> bve.render.Look {
     let l = usual.with_shadows([0.45f32, 1.0, 2.0][std.num.min(s.shadows, 2)])
     if !s.has_squares { l.shadow_squares = 0.0 }
-    match STYLES[std.num.min(s.style, STYLES.len() - 1)] {
-        "vivid" => {
-            l.saturation *= 1.35
-            l.exposure *= 1.06
-            l.bloom *= 1.15
-        }
-        "dream" => {
-            l.bloom *= 2.0
-            l.bloom_from = 0.45
-            l.bloom_full = 1.5
-            l.bloom_width = 0.95
-            l.saturation *= 1.1
-            l.vignette *= 0.3
-        }
-        "ink" => {
-            l.saturation *= 0.55
-            l.outline = 1.0
-            l.outline_width *= 2.6
-            l.ground_edge_dark += 0.35
-            l.edge_dark += 0.25
-            l.ground_grain = 0.0
-        }
-        "noir" => {
-            l.saturation = 0.0
-            l.exposure *= 1.12
-            l.ambient *= 0.62
-            l.vignette += 0.75
-        }
-        "old film" => {
-            l.saturation *= 0.62
-            l.sun_color = math.Vec3.new(l.sun_color.x * 1.15, l.sun_color.y * 0.98, l.sun_color.z * 0.68)
-            l.sky_high = math.Vec3.new(l.sky_high.x * 1.7, l.sky_high.y * 1.15, l.sky_high.z * 0.72)
-            l.sky_low = math.Vec3.new(l.sky_low.x * 1.25, l.sky_low.y, l.sky_low.z * 0.75)
-            l.fringe += 0.005
-            l.vignette += 0.7
-        }
-        _ => (),
-    }
     l.exposure *= s.exposure
-    l.saturation *= s.color
-    l.bloom *= s.glow
     match s.outlines {
         0 => l.outline = 0.0,
         1 => (),
         _ => l.outline_width *= 2.0,
     }
-    if !s.has_vignette { l.vignette = 0.0 }
-    if !s.has_rush { l.rush = 0.0 }
     l
 }
 
 test "each quality is known again, and whatever else is set is a custom one" {
-    let s = Settings { music: 0.4, style: 2 }
+    let s = Settings { music: 0.4, exposure: 1.2 }
     assert s.quality_at() == 2
     for i in 0..QUALITIES.len() {
         s.set("quality", i.to_f32())
-        assert s.quality_at() == i && s.music == 0.4 && s.style == 2
+        assert s.quality_at() == i && s.music == 0.4 && s.exposure == 1.2
     }
     s.set("grass", 0.25)
     assert s.quality_at() == QUALITIES.len()
@@ -197,4 +146,9 @@ test "every row of the video pages sets something of its own" {
 test "as nothing is set, a look and a camera stay as they are" {
     let (s, l, c) = (Settings {}, bve.render.Look { shadow_squares: 10.0, rush: 0.2 }, bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z })
     assert s.seen(l) == l && s.widened(c).angle == c.angle && s.quality() == bve.render.Quality {}
+}
+
+test "settings that were kept with one that is gone can still be read" {
+    let s = std.json.decode<Settings>("{\"music\":0.4,\"style\":2,\"color\":0.5,\"has_rush\":false,\"exposure\":1.2}")?
+    assert s == Settings { music: 0.4, exposure: 1.2 }
 }
