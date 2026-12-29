@@ -23,23 +23,18 @@ fn Things.prey(t: Things, near: math.Vec3, reach: f32) -> Vec<Prey> {
 
 // ---- The panda ----
 
-/// The prey that a dive would go for: near, aimed at, and in sight. It rather stays with the last one.
+/// The prey that a dive would go for: see [[Wish.lock]].
 priv fn Panda.pick(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Prey> {
-    // Without a way it would be a pound.
-    if p.is_tucked || w.way.length() <= 0.1 { return .None }
+    if p.is_tucked { return .None }
     let from = p.middle()
     let (best, found): (f32, Option<Prey>) = (-9.0, .None)
     for q in land.prey {
         let d = q.at.sub(from)
-        let (far, across) = (d.length() - q.size, bve.motion.flat_length(d))
         // Nobody dives up, or not much.
-        if far > t.pounce_reach || d.y > 1.0 + across * 0.3 { continue }
-        let .Some(aim) = w.aim(d) else { continue }
-        // The farther away, the better it has to be aimed at.
-        if aim < (far * 0.18 - 0.6).min(0.5) { continue }
+        if d.y > 1.0 + bve.motion.flat_length(d) * 0.3 { continue }
         let is_last = if p.mark is .Some(m) { m.who == q.who } else { false }
-        let score = aim - far / t.pounce_reach + if is_last { 0.2 } else { 0.0 }
-        if score <= best || (far > 0.0 && land.terrain.cast(from, d.normalize_or_zero(), far) is .Some(_)) { continue }
+        let .Some(score) = w.lock(land, from, q, (d.length() - q.size) / t.pounce_reach, is_last) else { continue }
+        if score <= best { continue }
         best = score
         found = .Some(q)
     }

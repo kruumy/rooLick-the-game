@@ -12,17 +12,16 @@ const ON_POLE: f32 = 0.12
 /// With less of the pole than this ahead, it rather rides the other way.
 priv const ROOM: f32 = 5.0
 
-/// The perch that a leap would go for: near, aimed at, and in sight. It rather stays with the last one.
+/// The perch that a leap would go for: see [[Wish.lock]].
 priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Perch> {
     if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Swim | .Rail) { return .None }
     // Standing still or straight across a pole, the camera tells which way along it to go on.
     let is_going = w.way.length() > 0.3 || p.pace() > 1.0
     let (from, ahead) = (p.middle(), if is_going { p.ahead(w).add(w.look.scale(0.1)) } else { w.look })
-    let (best, found): (f32, Option<Perch>) = (0.0, .None)
+    let (best, found): (f32, Option<Perch>) = (-9.0, .None)
     for i in 0..land.rails.len() {
         if p.mode is .Rail && p.slide.rail == i { continue }
         let (near, away) = land.rails[i].nearest(p.at)
-        if away > t.leap_reach { continue }
         let last = if p.perch is .Some(q) { if q.rail == i { q.side } else { 0.0 } } else { 0.0 }
         let long = land.rails[i].length()
         let along = ahead.dot(land.rails[i].at(near).1)
@@ -31,12 +30,8 @@ priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Per
         // The faster it goes along the pole, the farther ahead it lands.
         let far = (near + side * (1.5 + p.pace() * 0.2 * along.abs())).clamp(0.0, long)
         let at = land.rails[i].at(far).0.add(v(0.0, ON_POLE, 0.0))
-        let d = at.sub(p.at)
-        let .Some(aim) = w.aim(d) else { continue }
-        let score = 2.0 - away / t.leap_reach + aim + if last != 0.0 { 0.2 } else { 0.0 }
-        if aim < -0.2 || score <= best { continue }
-        let sight = at.add(v(0.0, 0.4, 0.0)).sub(from)
-        if land.terrain.cast(from, sight.normalize_or_zero(), sight.length()) is .Some(_) { continue }
+        let .Some(score) = w.lock(land, from, Prey { at: at.add(v(0.0, 0.4, 0.0)), size: 0.0 }, away / t.leap_reach, last != 0.0) else { continue }
+        if score <= best { continue }
         best = score
         found = .Some(Perch { rail: i, far, side, at })
     }

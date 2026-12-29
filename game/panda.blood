@@ -8,8 +8,8 @@
 /// - In the air it hooks a post or an enemy, to whirl around it and leave any way, or spears a wall, to spring off.
 /// - A tucked panda is a ball. It keeps its speed, gains more downhill, and turns a fall into speed. From high up it shakes the
 ///   ground like a pound.
-/// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck without any way to go.
-/// - Tucked in the air near an enemy it pounces on it, bounces off, and can go for the next one.
+/// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck with nobody marked and no way to go.
+/// - Tucked in the air while an enemy is marked it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles, which it leaps onto from anywhere near.
 /// - In deep water it swims: see `swim.blood`.
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
@@ -33,6 +33,9 @@ const DT: f32 = bve.app.DT
     pub way: math.Vec3 = math.Vec3.ZERO
     /// Where the camera looks, along the ground.
     pub look: math.Vec3 = math.Vec3.new(0.0, 0.0, -1.0)
+    /// The picture that the player sees, and how much wider than high it is. Without one nothing is marked.
+    pub camera: Option<bve.render.Camera> = .None
+    pub aspect: f32 = 1.78
     pub jump: bool = false
     pub jump_now: bool = false
     pub stick: bool = false
@@ -43,17 +46,23 @@ const DT: f32 = bve.app.DT
     pub surf_now: bool = false
 }
 
-/// How well the player aims at something so far from the panda, up to 1: where the camera looks, and the stick bends that aside.
-/// None if it is behind the camera or beside the picture, however high it is, or if the stick points away from it.
-/// All that is marked to pounce on, hook or leap onto goes by this.
-fn Wish.aim(w: Wish, d: math.Vec3) -> Option<f32> {
-    let across = bve.motion.flat_length(d)
-    // Right above or below there is no way to aim.
-    if across < 0.1 { return .Some(1.0) }
-    let to = bve.motion.flat(d).scale(1.0 / across)
-    // The camera stands behind the panda: what is near is in the picture even right beside it, and what is far only ahead.
-    if to.dot(w.look) < ((across - 7.0) * 0.06).max(0.0) || to.dot(w.way) < -0.3 { return .None }
-    .Some(to.dot(w.look.add(w.way).normalize_or_zero()))
+/// By this part of the picture, and of its reach, something has to be inside to be marked. Once it is, it may go to the very edge.
+priv const INSIDE: f32 = 0.05
+
+/// How much the player would rather have this than another, or none if it cannot be had: it has to be in the picture, with no
+/// ground in front of it, and in reach. `far` is how far it is from the panda, at `from`, and 1 is as far as that reaches.
+/// All that is marked to pounce on, hook or leap onto goes by this alone, and only what is marked can be had.
+fn Wish.lock(w: Wish, land: Land, from: math.Vec3, q: Prey, far: f32, is_last: bool) -> Option<f32> {
+    let edge = if is_last { 0.0 } else { INSIDE }
+    let .Some(camera) = w.camera else { return .None }
+    let .Some(p) = camera.project(q.at, w.aspect, 1.0) else { return .None }
+    if far > 1.0 - edge || p.x < edge || p.x > w.aspect - edge || p.y < edge || p.y > 1.0 - edge { return .None }
+    // Whoever looks over an edge is seen.
+    let sight = q.at.add(v(0.0, q.size, 0.0)).sub(camera.eye)
+    if land.terrain.cast(camera.eye, sight.normalize_or_zero(), (sight.length() - q.size).max(0.0)) is .Some(_) { return .None }
+    // The stick only picks among those that are there, and has to mean it to take another than the last.
+    let aim = bve.motion.flat(q.at.sub(from)).normalize_or_zero().dot(w.look.add(w.way).normalize_or_zero())
+    .Some(aim - far + if is_last { 0.3 } else { 0.0 })
 }
 
 /// Something to hook in the air: a post, or an enemy.
@@ -201,7 +210,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.get_wet(land, t)
     p.look_for_perch(w, land, t)
     p.look_for_prey(w, land, t)
-    p.post = if p.pounce is .None && (p.mode is .Air | .Pound | .Swim || p.mode is .Surf && !p.is_down) { p.find_post(w, land, t) } else { .None }
+    p.post = if p.mode is .Air | .Pound | .Swim || p.mode is .Surf && !p.is_down { p.find_post(w, land, t) } else { .None }
     p.twirl = (p.twirl - DT * 3.0).max(0.0)
     match p.mode {
         .Run => p.run(w, land, t),
@@ -502,7 +511,7 @@ priv fn Panda.swoop(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 
 priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let want = w.way.length()
-    if w.pound_now || (w.tuck_now && !p.is_tucked && want <= 0.1) {
+    if w.pound_now || (w.tuck_now && !p.is_tucked && p.mark is .None && want <= 0.1) {
         p.begin_pound()
         return
     }
@@ -615,15 +624,15 @@ fn Panda.ahead(p: Panda, w: Wish) -> math.Vec3 {
 /// The post that the stick would take from here.
 priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post> {
     let from = p.middle()
-    let (best, found): (f32, Option<Post>) = (0.35, .None)
+    let (best, found): (f32, Option<Post>) = (-9.0, .None)
     for q in land.posts {
-        let d = bve.motion.flat(q.at.sub(p.at))
-        let far = bve.motion.flat_length(d)
-        if far > t.sling_reach || from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
-        let .Some(aim) = w.aim(d) else { continue }
-        // The nearest, and rather one that is aimed at, or the last one, or one that bites.
+        if from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
         let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
-        let score = 1.5 - far / t.sling_reach + aim + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
+        // The post itself is in the way to its middle.
+        let grip = Prey { at: q.grip(from.y), size: 0.8 }
+        let .Some(score) = w.lock(land, from, grip, bve.motion.flat_length(q.at.sub(p.at)) / t.sling_reach, is_last) else { continue }
+        // Rather one that bites.
+        if q.who != bve.ecs.Entity.NONE { score += 0.2 }
         if score > best {
             best = score
             found = .Some(q)
@@ -648,7 +657,7 @@ pub fn Panda.hooked(p: Panda) -> Option<(Prey, f32)> {
 /// The stick in the air: it takes a post, or else a wall, or else it only whirls.
 fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<math.Vec3>) {
     let (from, ahead) = (p.middle(), p.ahead(w))
-    if p.find_post(w, land, t) is .Some(q) {
+    if p.post is .Some(q) {
         let far = bve.motion.flat_length(p.at.sub(q.at))
         p.hold = Hold { at: q.grip(from.y), speed: p.pace().max(t.sling_least), radius: far.max(0.8), side: p.side_of(q.at), who: q.who }
         p.since_stick = 9.0

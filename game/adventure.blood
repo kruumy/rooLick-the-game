@@ -290,7 +290,7 @@ impl bve.app.Game for Adventure {
         // A board would go on without end.
         if is_led { g.panda.get_off() }
         let w = if is_led { Wish { look: ahead } } else { Wish {
-            way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
+            way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(g.stage_camera(1.0) ?? g.eye.now), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF),
         } }
         if g.title > 1.0 && (far > 0.1 || w.jump || w.stick || w.tuck || w.pound_now || w.surf_now || g.panda.at.distance(g.start) > 6.0) { g.title = 1.0 }
