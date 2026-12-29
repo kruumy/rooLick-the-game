@@ -3,7 +3,8 @@ namespace rooLickthegame
 
 /// From how high up it can be seen.
 const SHADOW_REACH: f32 = 160.0
-/// How high the panda is when all of its line is there: on the ground it needs none.
+/// How high the panda is when its shadow is all there, with its line. On the ground it needs none: there it is only a small smudge at the
+/// feet, which is one with the shadow from the sun.
 priv const LINED: f32 = 3.0
 
 /// Whether it throws back whoever lands on it.
@@ -17,8 +18,10 @@ fn Panda.shadow(p: Panda, at: math.Vec3, ground: bve.terrain.Terrain, t: Tuning)
     // Red where it would hurt to land as it falls now.
     let is_safe = is_wet || is_soft(ground.palette, g.voxel) || p.is_tucked || p.mode is .Pound
     let color = if !is_safe && p.harm(g.y, t) > 0 { v(1.6, 0.10, 0.05) } else { v(1.0, 0.95, 0.80) }
+    let up = (high / LINED).min(1.0)
     // It grows with the height, or it would be too small to see from far up.
     .Some(bve.render.DropShadow {
-        at, floor: g.y, depth: if is_wet { 0.9 } else { 3.0 }, radius: 0.7 + (high * 0.035).min(1.8), dark: 0.55, squares: 10.0, rim: color.extend(0.6 * (high / LINED).min(1.0)),
+        at, floor: g.y, depth: if is_wet { 0.9 } else { 3.0 }, radius: 0.7 + (high * 0.035).min(1.8), dark: 0.55,
+        soft: 0.75 * (1.0 - up), sunny: 0.65 * (1.0 - up), squares: 10.0, rim: color.extend(0.6 * up),
     })
 }

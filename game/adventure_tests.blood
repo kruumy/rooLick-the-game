@@ -1115,6 +1115,9 @@ test "the shadow of the panda is where it would land, red if that would hurt, an
             let .Some(floor) = e.terrain.ground(p.at, 0.0, 99.0) else { assert false }
             assert s.floor == floor.y && s.at == p.at && (s.rim.x > 1.0 && s.rim.y < 0.2) == is_red
             assert p.shadow(v(500.5, high, 0.5), e.terrain, t) is .None
+            // At the feet it is soft and without a line, and one with that from the sun.
+            let .Some(near) = p.shadow(v(0.5, floor.y, 6.5), e.terrain, t) else { assert false }
+            assert s.soft == 0.0 && s.sunny == 0.0 && near.soft > 0.5 && near.sunny > 0.5 && near.rim.w == 0.0
         }
     }
 }
