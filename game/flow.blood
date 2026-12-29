@@ -1,0 +1,106 @@
+/// The flow: how well the panda moves, from 0 to 1. It makes it faster, and the music fuller.
+///
+/// - A move is worth the more the longer ago it was last done, and the less the more flow there already is. Good timing is worth
+///   more than the move itself.
+/// - Speed holds it: whoever is fast and does not only run loses none, be it by hops, as a ball or on the board.
+/// - Else it fades, and the more there is the faster: slowly from move to move, fast without any, and at once on slow feet.
+/// - A slip takes a piece of it: to run into a wall, to land flat from high up, to turn around on the spot, or to be thrown off
+///   a post. Whoever goes on with a move right away has saved it.
+/// - Whatever hurts takes all of it.
+namespace rooLickthegame
+
+/// Something that went wrong: how much flow it will take, and how long there is still to save it.
+@derive(Copy) pub struct Slip { pub much: f32, pub left: f32 }
+
+/// From here on the bamboo is gold.
+const GOLDEN: f32 = 0.8
+
+/// How much of a move counts that was the last one, the one before that, and so on. Any other counts in full.
+priv const STALE: [f32; 3] = [0.4, 0.65, 0.85]
+/// How much of what moves are worth goes into the flow, and how much less that is once it is full.
+priv const GAIN: f32 = 1.0
+priv const HARDER: f32 = 0.5
+
+/// What fades in a second: from move to move, after so long without one, and on slow feet.
+priv const FADE: f32 = 0.03
+priv const FADE_IDLE: f32 = 0.18
+priv const FADE_SLOW: f32 = 0.6
+priv const IDLE: f32 = 1.6
+/// How fast is fast enough to hold it, and how long the feet may be on the ground between two hops.
+priv const FAST_ENOUGH: f32 = 12.0
+priv const HOP_TIME: f32 = 0.3
+
+/// How long a slip can be saved.
+priv const SAVED: f32 = 0.25
+/// What it costs to turn around on the spot, and to hold on to a post until that throws the panda off.
+const SLIP_SKID: f32 = 0.12
+const SLIP_POST: f32 = 0.15
+/// How much speed a wall has to take at once, and from how high up a flat landing is one. A jump alone is not that high.
+priv const HARD_WALL: f32 = 6.0
+priv const HARD_FALL: f32 = 5.0
+
+/// Adds flow, which is harder the more there is.
+fn Panda.gain(mut p: Panda, much: f32) { p.flow = (p.flow + much * GAIN * (1.0 - HARDER * p.flow)).min(1.0) }
+
+/// A move is done.
+pub fn Panda.earn(mut p: Panda, m: Mode, much: f32) {
+    let age: u64 = 0
+    while age < STALE.len() && p.recent[age] != m { age += 1 }
+    p.gain(much * if age < STALE.len() { STALE[age] } else { 1.0 })
+    // It is the last one now, and those that came after it are each one older.
+    for i in 0..std.num.min(age, STALE.len() - 1) {
+        let k = std.num.min(age, STALE.len() - 1) - i
+        p.recent[k] = p.recent[k - 1]
+    }
+    p.recent[0] = m
+    p.chain += 1
+    if p.chain > p.chain_best { p.chain_best = p.chain }
+    p.go_on()
+}
+
+/// Goes on with something, which saves a slip.
+fn Panda.go_on(mut p: Panda) {
+    p.idle = 0.0
+    p.slip = .None
+}
+
+/// Something went wrong. Of two slips at once only the worse one counts.
+fn Panda.slip_up(mut p: Panda, much: f32) {
+    p.slip = .Some(if p.slip is .Some(s) { Slip { much: s.much.max(much), left: s.left } } else { Slip { much, left: SAVED } })
+}
+
+/// A wall took so much speed at once.
+fn Panda.bump(mut p: Panda, lost: f32) {
+    // A vault goes up a wall, and a leap finds its own way.
+    if lost > HARD_WALL && p.mode is .Run | .Air | .Roll | .Surf { p.slip_up((lost / 40.0).clamp(0.2, 0.4)) }
+}
+
+/// It came down on its feet from so high up.
+fn Panda.flop(mut p: Panda, fell: f32) {
+    if fell > HARD_FALL && p.wet is .None { p.slip_up((fell / 40.0).clamp(0.15, 0.4)) }
+}
+
+/// All of it is gone.
+fn Panda.lose_flow(mut p: Panda) {
+    p.flow = 0.0
+    p.chain = 0
+    p.slip = .None
+}
+
+fn Panda.step_flow(mut p: Panda, t: Tuning) {
+    if p.slip is .Some(s) {
+        p.slip = .Some(Slip { left: s.left - DT, ..s })
+        if s.left <= DT {
+            p.slip = .None
+            // Whoever has none has nothing to lose.
+            if p.flow > 0.05 { p.events.push(.Stumble { power: s.much }) }
+            p.flow = (p.flow - s.much).max(0.0)
+            p.chain = 0
+        }
+    }
+    let is_held = p.pace() >= FAST_ENOUGH && !(p.mode is .Run && p.time > HOP_TIME)
+    if !is_held { p.idle += DT }
+    let is_slow = p.mode is .Run && p.pace() < t.run * 0.8
+    p.flow = (p.flow - DT * (0.6 + 0.8 * p.flow) * if is_held { 0.0 } else if is_slow { FADE_SLOW } else if p.idle > IDLE { FADE_IDLE } else { FADE }).max(0.0)
+    if (p.mode is .Run && p.time > 0.55) || (p.flow == 0.0 && p.idle > IDLE) { p.chain = 0 }
+}

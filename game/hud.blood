@@ -11,7 +11,7 @@ priv fn advice(name: str) -> [str; 2] {
     match name {
         "move" => ["[move] runs, [look] looks, [jump] jumps.", "Jump again in the air and hold: the stick is a copter."],
         "vault" => ["Run and press [stick]: the bamboo bends, and flings you.", "Let go early to go far, late to go high. When it glows: both."],
-        "stride" => ["Press [stick] again just before you land: a stride.", "Each stride is faster than the last."],
+        "stride" => ["Press [stick] again just before you land: a stride.", "Each is faster than the last. To land flat, or hit a wall, costs flow."],
         "dumpling" => ["Slow pandas get burned. Fast pandas get lunch.", "Leaves around one? [tuck] in the air dives right onto it."],
         "sling" => ["Pink leaves around a stalk? Hold [stick] to whirl around it.", "Let go to leave that way, and catch the next one."],
         "roll" => ["A spring roll is all spring: whatever falls on it bounces off.", "Jump, hold [stick] next to it, and whirl its crust off!"],

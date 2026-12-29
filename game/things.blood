@@ -132,7 +132,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
         if far < 1.1 {
             // They grow again, but for those out of the ground.
             if t.leaves.items[i].left > 0.0 { t.all.despawn(t.leaves.entity_at(i)) } else { t.leaves.items[i].away = 45.0 }
-            p.flow = (p.flow + 0.035).min(1.0)
+            p.gain(0.02)
             out.push(.Leaf(at))
         } else if far < 3.4 { t.leaves.items[i].place.at = at.add(middle.sub(at).scale(DT * 16.0 / far)) }
     }
@@ -140,7 +140,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
     for x in mut t.shards.items {
         if x.is_taken || x.at.distance(middle) >= SHARD_REACH { continue }
         x.is_taken = true
-        p.flow = 1.0
+        p.gain(0.5)
         p.refresh(tune)
         out.push(.Shard { at: x.at, number: x.number })
     }

@@ -15,7 +15,7 @@
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
 /// - Jumping again in the air spins the stick, to float.
 ///
-/// All of it feeds the flow, which makes it faster, and which fades when it dawdles.
+/// All of it feeds the flow, which makes it faster: see `flow.blood`.
 namespace rooLickthegame
 
 /// How long a step takes. All of the game counts on it.
@@ -25,7 +25,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound,
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -133,7 +133,9 @@ pub struct Panda {
     priv has_hopped: bool = false
     priv has_popped: bool = false
     priv idle: f32 = 0.0
-    priv last_move: Mode = .Run
+    /// The last moves, each only once, and what just went wrong.
+    priv recent: [Mode; 3] = [.Run; 3]
+    priv slip: Option<Slip> = .None
     /// Whether letting go of the button ends the way up: only for jumps, and not for what flings it.
     priv is_short: bool = false
     priv climb: f32 = 1.0
@@ -173,15 +175,6 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.mode = m
     p.time = 0.0
     p.is_copter = false
-}
-
-/// A move counts for more if it is another than the last.
-pub fn Panda.earn(mut p: Panda, m: Mode, much: f32) {
-    p.flow = (p.flow + if m == p.last_move { much * 0.5 } else { much }).min(1.0)
-    p.last_move = m
-    p.chain += 1
-    if p.chain > p.chain_best { p.chain_best = p.chain }
-    p.idle = 0.0
 }
 
 /// What the air gives back: on the ground, and whenever something was hooked or burst.
@@ -227,11 +220,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Splat => p.lie(land, t),
     }
     p.drift(land, t)
-    // Flow fades slowly in a chain, and fast on slow feet.
-    let is_slow = p.mode is .Run && p.pace() < t.run * 0.8
-    p.idle += DT
-    p.flow = (p.flow - DT * if is_slow { 0.45 } else if p.idle > 1.6 { 0.12 } else { 0.03 }).max(0.0)
-    if (p.mode is .Run && p.time > 0.55) || p.flow == 0.0 { p.chain = 0 }
+    p.step_flow(t)
     let pace = p.pace()
     if pace > t.most { p.set_flat(bve.motion.flat(p.speed).scale(t.most / pace)) }
 }
@@ -281,7 +270,7 @@ fn Panda.go(mut p: Panda, land: Land) -> Option<math.Vec3> {
         p.speed.z -= n.z * into
         // A wall that is only brushed costs nothing.
         let left = p.pace()
-        if left > pace * 0.75 && left > 0.1 { p.set_flat(bve.motion.flat(p.speed).scale(pace / left)) }
+        if left > pace * 0.75 && left > 0.1 { p.set_flat(bve.motion.flat(p.speed).scale(pace / left)) } else { p.bump(pace - left) }
     }
     .Some(n)
 }
@@ -325,6 +314,7 @@ priv fn Panda.land_on(mut p: Panda, w: Wish, land: Land, t: Tuning, fell: f32) {
     }
     if p.crash(t) { return }
     p.enter(.Run)
+    p.flop(p.fall_from - p.at.y)
     if p.since_stick < t.stride_time { p.plant(w, land, t, true) }
 }
 
@@ -337,8 +327,7 @@ fn Panda.is_plunging(p: Panda, t: Tuning) -> bool { p.mode is .Air && !p.is_tuck
 priv fn Panda.crash(mut p: Panda, t: Tuning) -> bool {
     if p.harm(p.at.y, t) == 0 || p.wet is .Some(_) || p.is_on_water { return false }
     p.speed = math.Vec3.ZERO
-    p.flow *= 0.3
-    p.chain = 0
+    p.lose_flow()
     p.enter(.Splat)
     true
 }
@@ -364,6 +353,7 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             // Turning around: the feet slide first.
             if p.stepped >= 0.0 {
                 p.events.push(.Skid)
+                p.slip_up(SLIP_SKID)
                 p.stepped = -0.3
             }
             p.set_flat(v.add(way.scale(t.run_push * 1.7 * DT)))
@@ -419,6 +409,7 @@ priv fn Panda.tuck(mut p: Panda, t: Tuning) {
         p.set_flat((if pace > 2.0 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }).scale(t.roll_start))
     }
     p.is_tucked = true
+    p.go_on()
     p.events.push(.Tuck)
     p.enter(.Roll)
 }
@@ -445,7 +436,8 @@ priv fn Panda.plant(mut p: Panda, w: Wish, land: Land, t: Tuning, is_stride: boo
     p.is_tucked = false
     p.leave_ground()
     p.events.push(if is_stride { .Stride } else { .Plant })
-    p.earn(.Vault, if is_stride { 0.16 } else { 0.1 })
+    // What it is worth shows when the stick lets go.
+    p.go_on()
     p.enter(.Vault)
 }
 
@@ -485,7 +477,7 @@ priv fn Panda.launch(mut p: Panda, w: Wish, t: Tuning, u: f32) {
     p.speed.y = t.vault_low.lerp(t.vault_high, u) + if is_snap { 2.0 } else { 0.0 } + if p.vault.is_high { 3.0 } else { 0.0 }
     p.refresh(t)
     p.events.push(.Launch { power: if is_snap { 1.0 } else { 0.35 + u * 0.3 } })
-    if is_snap { p.earn(.Vault, 0.12) }
+    p.earn(.Vault, if is_snap { 0.16 } else { 0.06 } + if p.vault.is_stride { 0.06 } else { 0.0 })
     p.enter(.Air)
 }
 
@@ -685,7 +677,9 @@ fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<ma
         p.enter(.Spear)
         return
     }
-    if p.since_stick == 0.0 && !p.has_hopped {
+    // Just before it lands it is meant for a stride.
+    let is_landing = p.speed.y < 0.0 && land.terrain.ground(p.at, 0.3, -p.speed.y * t.stride_time) is .Some(_)
+    if p.since_stick == 0.0 && !p.has_hopped && !is_landing {
         p.has_hopped = true
         p.twirl = 1.0
         p.speed.y = p.speed.y.max(4.5)
@@ -736,7 +730,9 @@ priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let along = math.Vec3.new(-s * h.side, 0.0, c * h.side)
     p.speed = along.scale(p.hold.speed)
     p.yaw = bve.motion.yaw_of(along)
-    if (w.stick && !w.jump_now && touch.wall is .None && p.time < 2.6) || p.time < 0.07 { return }
+    let is_held = w.stick && !w.jump_now
+    if (is_held && touch.wall is .None && p.time < 2.6) || p.time < 0.07 { return }
+    if is_held { p.slip_up(SLIP_POST) }
     // It leaves toward where the player points, if that is nearly where it goes anyway.
     if w.way.length() > 0.3 { p.set_flat(bve.motion.steered(p.speed, w.way, 0.6)) }
     p.speed.y = t.sling_up
@@ -875,7 +871,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.speed = along.scale(s.side * p.hold.speed)
     p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 16.0 * DT)
     p.idle = 0.0
-    p.flow = (p.flow + 0.1 * DT).min(1.0)
+    p.gain(0.06 * DT)
     let is_over = far <= 0.0 || far >= land.rails[s.rail].length()
     if p.since_jump < t.buffer || is_over || w.tuck_now || p.since_stick < DT * 0.5 {
         p.rail_wait = 0.3
@@ -891,8 +887,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 pub fn Panda.knock(mut p: Panda, away: math.Vec3) {
     p.set_flat(bve.motion.flat(away).normalize_or_zero().scale(9.0))
     p.speed.y = 10.0
-    p.flow *= 0.3
-    p.chain = 0
+    p.lose_flow()
     p.is_tucked = false
     p.leave_ground()
     p.events.push(.Lost)
@@ -921,8 +916,7 @@ pub fn Panda.return_to(mut p: Panda, at: math.Vec3) {
     p.at = at
     p.before = at
     p.speed = math.Vec3.ZERO
-    p.flow = 0.0
-    p.chain = 0
+    p.lose_flow()
     p.is_tucked = false
     p.leave_ground()
     p.enter(.Air)

@@ -538,6 +538,10 @@ priv fn Pose.react(mut a: Pose, e: Event) {
             a.lean.speed.x += 5.0
             a.squash.speed -= 2.0
         }
+        .Stumble { power } => {
+            a.lean.speed.x += 4.0 + power * 12.0
+            a.squash.speed -= 3.0 + power * 8.0
+        }
         .Lost => {
             a.spin = 0.0
             a.spin_left = 12.566371

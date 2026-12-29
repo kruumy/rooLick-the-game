@@ -1215,3 +1215,95 @@ test "the face falls asleep when nothing happens, and what hangs on springs come
     g.step_hud()
     assert g.mien() == .Calm
 }
+
+test "other moves are worth more than the same again, and it takes many to be golden" {
+    let (same, mixed) = (Panda.new(math.Vec3.ZERO, 0.0), Panda.new(math.Vec3.ZERO, 0.0))
+    let moves: [Mode; 5] = [.Vault, .Sling, .Spear, .Rail, .Surf]
+    let golden: u64 = 0
+    for i in 0..40u64 {
+        same.earn(.Vault, 0.14)
+        mixed.earn(moves[i % 5], 0.14)
+        if golden == 0 && mixed.flow > GOLDEN { golden = i + 1 }
+    }
+    assert golden >= 7 && golden <= 10
+    same.flow = 0.0
+    mixed.flow = 0.0
+    same.earn(.Vault, 0.14)
+    mixed.earn(.Vault, 0.14)
+    assert same.flow < mixed.flow * 0.5 && mixed.chain == 41
+}
+
+/// Lets a panda with much flow go on for so many steps over a field that ends in a wall. The wish knows for how many it has been down.
+priv fn flow_after(at: math.Vec3, speed: math.Vec3, steps: u64, wish: fn(u64) -> Wish) -> Panda needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\nbox -8 0 -40 16 1 80 grass\nbox -8 1 -40 16 12 2 grass\nmark start 0 1 30")) == ""
+    g.panda = Panda.new(at, 0.0)
+    g.panda.speed = speed
+    g.panda.flow = 0.9
+    g.panda.chain = 5
+    let down: u64 = 0
+    for _ in 0..steps {
+        g.panda.events.clear()
+        g.panda.step(wish(down), g.world.land(e.terrain), t)
+        if g.panda.is_down { down += 1 }
+    }
+    std.mem.replace(mut g.panda, Panda.new(at, 0.0))
+}
+test "a slip takes flow and ends the chain, unless a move saves it" {
+    provide { std.sys.Host } {
+        let north = v(0.0, 0.0, -1.0)
+        let on = v(0.0, 0.0, -12.0)
+        // Running on costs next to nothing, and so does a jump.
+        assert flow_after(v(0.5, 1.0, 20.0), on, 90, |_: u64| -> Wish { Wish { way: v(0.0, 0.0, -1.0) } })?.flow > 0.84
+        assert flow_after(v(0.5, 4.0, 20.0), on, 90, |_: u64| -> Wish { Wish { way: v(0.0, 0.0, -1.0) } })?.flow > 0.84
+        // Into the wall.
+        let hit = flow_after(v(0.5, 1.0, -33.0), on, 90, |_: u64| -> Wish { Wish { way: v(0.0, 0.0, -1.0) } })?
+        assert hit.flow < 0.65 && hit.chain == 0
+        // Flat from high up, or rolled.
+        let flat = flow_after(v(0.5, 10.0, 20.0), on, 130, |_: u64| -> Wish { Wish { way: v(0.0, 0.0, -1.0) } })?
+        let rolled = flow_after(v(0.5, 10.0, 20.0), on, 130, |n: u64| -> Wish { Wish { way: v(0.0, 0.0, -1.0), tuck: n > 5, tuck_now: n == 6 } })?
+        assert flat.flow < 0.7 && flat.chain == 0 && rolled.flow > 0.8
+        // Whatever hurts takes all.
+        let hurt = Panda.new(math.Vec3.ZERO, 0.0)
+        hurt.flow = 1.0
+        hurt.knock(north)
+        assert hurt.flow == 0.0
+    }
+}
+test "the stick just before a landing is a stride, and not a hop" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(PLAIN)) == ""
+        g.panda = Panda.new(v(0.5, 6.0, 6.5), 0.0)
+        g.panda.speed = v(0.0, 0.0, -6.0)
+        let has_pressed = false
+        for _ in 0..200u64 { if !(g.panda.mode is .Vault) {
+            let now = !has_pressed && g.panda.at.y < 2.0
+            has_pressed = has_pressed || now
+            g.panda.step(Wish { stick: has_pressed, stick_now: now }, g.world.land(e.terrain), t)
+        } }
+        assert has_pressed && g.panda.mode is .Vault && g.panda.vault.is_stride
+    }
+}
+test "speed holds the flow from hop to hop, and running alone does not" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\nbox -8 0 -60 16 1 120 grass\nmark start 0 1 50")) == ""
+        for (hops, pace) in [(true, 14.0f32), (false, 14.0), (true, 9.0)] {
+            g.panda = Panda.new(v(0.5, 1.0, 50.0), 0.0)
+            g.panda.speed = v(0.0, 0.0, -pace)
+            g.panda.flow = 0.8
+            let hop_count: u64 = 0
+            for _ in 0..600u64 {
+                let now = hops && g.panda.is_down
+                if now { hop_count += 1 }
+                g.panda.step(Wish { way: v(0.0, 0.0, -pace / 14.0), jump: hops, jump_now: now }, g.world.land(e.terrain), t)
+            }
+            assert g.panda.at.y > 0.9 && hops == (hop_count > 3)
+            if hops && pace > 12.0 { assert g.panda.flow > 0.79 } else { assert g.panda.flow < 0.4 }
+        }
+    }
+}

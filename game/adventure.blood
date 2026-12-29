@@ -348,6 +348,10 @@ impl bve.app.Game for Adventure {
                     g.shake = g.shake.max(0.45)
                 }
                 .Snap => g.shake = g.shake.max(0.25),
+                .Stumble { power } => {
+                    g.eye.jolt(power)
+                    g.shake = g.shake.max(0.2 + power)
+                }
                 .Step => g.hud.hop.speed += 9.0,
                 .Lost => {
                     g.eye.jolt(0.8)
@@ -461,6 +465,7 @@ impl bve.app.Game for Adventure {
     fn facts(g: Adventure, e: bve.app.Engine, mut f: bve.app.Facts) {
         let p = g.panda
         f.number("panda.pace", p.pace())
+        f.number("panda.flow", p.flow)
         f.number("shards", g.shards_found().to_f32())
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())

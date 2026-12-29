@@ -20,6 +20,10 @@ pub struct Hud {
     priv sag: bve.motion.Spring = bve.motion.Spring {}
     priv tilt: bve.motion.Spring = bve.motion.Spring {}
     priv fill: bve.motion.Spring = bve.motion.Spring {}
+    /// How far it was full before the last slip, and how long that still shows.
+    priv scar: f32 = 0.0
+    priv scar_left: f32 = 0.0
+    priv flow_was: f32 = 0.0
     /// How much of it is gold, and how far its leaf is in swaying.
     priv gold: f32 = 0.0
     pub breeze: f32 = 0.0
@@ -56,7 +60,7 @@ fn Adventure.mien(g: Adventure) -> Mien {
     if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
     if p.mode is .Swim { return .Puffed }
     if p.mode is .Roll { return .Dizzy }
-    if p.flow > 0.8 || p.pace() > 22.0 { return .Wild }
+    if p.flow > GOLDEN || p.pace() > 22.0 { return .Wild }
     if p.hearts == 1 { return .Nervous }
     if h.still > SLEEPS { return .Asleep }
     if h.still > YAWNS && h.still < YAWNS + YAWN { return .Yawning }
@@ -107,8 +111,17 @@ fn Adventure.step_hud(mut g: Adventure) {
     g.hud.bow.step(g.hud.hop.at, 2.4, 0.4, DT)
     g.hud.sag.step(g.hud.hop.at, 0.9, 0.7, DT)
     g.hud.tilt.step(g.hud.sway.at * 0.4, 0.9, 0.7, DT)
+    // What is lost at once turns red and hangs there for a moment.
+    if g.hud.flow_was - g.panda.flow > 0.05 {
+        g.hud.scar = g.hud.scar.max(g.hud.flow_was)
+        g.hud.scar_left = SCAR
+        g.hud.sag.speed += 60.0
+    }
+    g.hud.flow_was = g.panda.flow
+    g.hud.scar_left -= DT
+    if g.hud.scar_left <= 0.0 { g.hud.scar = bve.motion.ease(g.hud.scar, 0.0, 6.0, DT) }
     g.hud.fill.step(g.panda.flow, 2.5, 0.7, DT)
-    g.hud.gold = bve.motion.ease(g.hud.gold, if g.panda.flow > 0.8 { 1.0 } else { 0.0 }, 5.0, DT)
+    g.hud.gold = bve.motion.ease(g.hud.gold, if g.panda.flow > GOLDEN { 1.0 } else { 0.0 }, 5.0, DT)
     g.hud.breeze += (1.5 + g.panda.flow * 1.5) * DT
     g.hud.air = bve.motion.ease3(g.hud.air, bve.render.hex(mien.air()), 6.0, DT)
     g.hud.aside.step(if g.title > 0.3 || g.curtain() > 0.0 { 1.0 } else { 0.0 }, 1.5, 0.6, DT)
@@ -272,11 +285,13 @@ priv const THICK_ROWS: u64 = 11
 priv const PIECE: f32 = 2.0
 priv const JOINT: u64 = 10
 priv const SPARKS: u64 = 9
+/// For how long it shows what was lost.
+priv const SCAR: f32 = 0.5
 
 /// A stalk of bamboo that fills with flow. It bends as the panda is thrown about. When there is much it turns to gold, and is so taut that it shakes instead.
 fn Adventure.show_bamboo(g: Adventure, mut ui: bve.render.Ui, middle: f32, y: f32, k: f32) {
     let (rim, full, clock) = ((RIM * k).round(), g.hud.fill.at.clamp(0.0, 1.0), g.clock)
-    let is_gold = g.panda.flow > 0.8
+    let is_gold = g.panda.flow > GOLDEN
     let shades: [u32; 3] = if is_gold { [0xFFEFA0, 0xFFC240, 0xC9821E] } else { [0xC4F08A, 0x7FCB46, 0x478A2C] }
     let (light, plain, dark) = (bve.render.hex(shades[0]).extend(1.0), bve.render.hex(shades[1]).extend(1.0), bve.render.hex(shades[2]).extend(1.0))
     let half = LONG.to_f32() * PIECE * 0.5 * k
@@ -294,7 +309,7 @@ fn Adventure.show_bamboo(g: Adventure, mut ui: bve.render.Ui, middle: f32, y: f3
         let u = (i.to_f32() + 0.5) / LONG.to_f32()
         let (is_joint, is_full) = (i % JOINT == 0 && i > 0, u < full)
         // Only joints are so thick.
-        if !is_joint && (j == 0 || j == THICK_ROWS - 1) { CLEAR } else if !is_full { if is_joint { INK } else { HOLLOW } } else if is_gold && ((u - clock * 0.45) % 1.0 + 1.0) % 1.0 < 0.1 { light } else if is_joint || j > 7 { dark } else if j == 2 || j == 3 { light } else { plain }
+        if !is_joint && (j == 0 || j == THICK_ROWS - 1) { CLEAR } else if !is_full { if is_joint { INK } else if u < g.hud.scar { bve.render.hex(if j == 2 || j == 3 { 0xFF9A7A } else { 0xE0483A }).extend(1.0) } else { HOLLOW } } else if is_gold && ((u - clock * 0.45) % 1.0 + 1.0) % 1.0 < 0.1 { light } else if is_joint || j > 7 { dark } else if j == 2 || j == 3 { light } else { plain }
     }
     for i in 0..SPARKS {
         // Sparks rise from it, each time from another place.

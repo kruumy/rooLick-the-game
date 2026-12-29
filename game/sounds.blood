@@ -212,6 +212,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
                 if power > 0.35 { s.play(mut m, "plunge", power * 0.8, odd) }
             }
             .Lost => s.play(mut m, "lost", 0.6),
+            .Stumble { power } => s.play(mut m, "lost", 0.2 + power * 0.5, 1.5),
             .Poise => s.play(mut m, "whoosh", 0.45, 1.7),
             .Pound { power } | .Tumble { power } => {
                 s.play(mut m, "land", 0.7 + power * 0.3, 0.8 - power * 0.2)
