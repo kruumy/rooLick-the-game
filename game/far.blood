@@ -157,66 +157,85 @@ priv fn slip(e: Isle, y: i32) -> (i32, i32) {
 }
 
 /// Holes in the world, and voxels that never got their color.
-priv fn spoil(v: u16, x: i32, y: i32, z: i32, wrong: f32, s: Stuff) -> u16 {
+priv fn bve.voxel.Column.spoil(c: bve.voxel.Column, v: u16, x: i32, y: i32, z: i32, wrong: f32, s: Stuff) -> u16 {
     if wrong < 0.12 || v == bve.voxel.AIR { return v }
-    let h = (FAR.hash(x >> 2, y >> 2, z >> 2, 3) & 1023).to_f32() / 1023.0
-    if h < wrong * 0.13 { bve.voxel.AIR } else if h < wrong * 0.19 { s.null[((x + y + z) & 1).to_u64()] } else { v }
+    let h = (FAR.hash(c.block(x) >> 2, c.block(y) >> 2, c.block(z) >> 2, 3) & 1023).to_f32() / 1023.0
+    if h < wrong * 0.13 { bve.voxel.AIR } else if h < wrong * 0.19 && c.size <= DETAILS { s.null[((x + y + z) & 1).to_u64()] } else { v }
 }
 
-priv fn any(of: [u16], x: i32, y: i32, z: i32) -> u16 { of[FAR.hash(x, y, z, 0).to_u64() % of.len()] }
+/// Brooks, the kinds of a material and what glows can be told apart in voxels up to so large, and stalks in smaller ones.
+priv const DETAILS: i32 = 4
+priv const STALKS: i32 = 2
+priv fn bve.voxel.Column.any(c: bve.voxel.Column, of: [u16], x: i32, y: i32, z: i32) -> u16 { if c.size > DETAILS { of[0] } else { of[FAR.hash(x, y, z, 0).to_u64() % of.len()] } }
 
-/// Fills a column of the far world. `home` is what it remembers.
+/// Fills a column of the far world. `home` is what it remembers. Seen from afar, it has fewer and larger voxels.
 pub fn fill_far(mut c: bve.voxel.Column, home: bve.terrain.Terrain, s: Stuff) {
-    let (mx, mz) = (c.from[0] + 17, c.from[2] + 17)
-    let (cx, cz) = (down(mx, PITCH), down(mz, PITCH))
+    let (x0, x1, z0, z1) = (c.from[0] * c.size, c.end[0] * c.size, c.from[2] * c.size, c.end[2] * c.size)
     for shape in [Shape.Grown, Shape.Cloud] {
-        for iz in cz - 1..cz + 3 {
-            for ix in cx - 1..cx + 3 {
+        for iz in down(z0, PITCH) - 1..down(z1, PITCH) + 2 {
+            for ix in down(x0, PITCH) - 1..down(x1, PITCH) + 2 {
                 let .Some(e) = isle(ix, iz, shape) else { continue }
-                let r = e.reach()
-                if e.x + r < c.from[0] || e.x - r >= c.end[0] || e.z + r < c.from[2] || e.z - r >= c.end[2] { continue }
+                let r = e.reach() + c.size - 1
+                if e.x + r < x0 || e.x - r >= x1 || e.z + r < z0 || e.z - r >= z1 { continue }
                 if e.shape is .Copied { c.remember(e, home, s) } else { c.grow(e, s) }
             }
         }
     }
-    let (fx, fz) = (mx.to_f32(), mz.to_f32())
-    if (fx * fx + fz * fz).sqrt() > HOME + 1300.0 { c.wall(s) }
+    let (fx, fz) = (c.block(c.from[0] + 17).to_f32(), c.block(c.from[2] + 17).to_f32())
+    if (fx * fx + fz * fz).sqrt() > WALL - 25.0 * c.size.to_f32() { c.wall(s) }
 }
 
+/// How many voxels a layer of an island that grew has slipped. Its top stays in place, so that whatever stands there does.
+priv fn bve.voxel.Column.slipped(c: bve.voxel.Column, e: Isle, y: i32) -> (i32, i32) {
+    if c.block(y) >= e.y - 3 { return (0, 0) }
+    let (dx, dz) = slip(e, c.block(y))
+    (dx / c.size, dz / c.size)
+}
 priv fn bve.voxel.Column.grow(mut c: bve.voxel.Column, e: Isle, s: Stuff) {
     // How it goes up and down below all of the column, and below what can slip into it.
     let r = e.reach()
-    let slips = e.slack().to_i32()
-    let (x0, x1) = (std.num.max(c.from[0] - slips, e.x - r), std.num.min(c.end[0] + slips, e.x + r + 1))
-    let (z0, z1) = (std.num.max(c.from[2] - slips, e.z - r), std.num.min(c.end[2] + slips, e.z + r + 1))
+    let slips = e.slack().to_i32() / c.size
+    let (x0, x1) = (std.num.max(c.from[0] - slips, c.first(e.x - r)), std.num.min(c.end[0] + slips, c.first(e.x + r + 1)))
+    let (z0, z1) = (std.num.max(c.from[2] - slips, c.first(e.z - r)), std.num.min(c.end[2] + slips, c.first(e.z + r + 1)))
     if x0 >= x1 || z0 >= z1 { return }
     let ups: Vec<(i32, i32)> = Vec.with_capacity(((x1 - x0) * (z1 - z0)).to_u64())
     let (low, high) = (c.end[1], c.from[1])
     for z in z0..z1 { for x in x0..x1 {
-        let (top, foot) = e.column(x, z) ?? (0, 1)
+        let .Some((highest, lowest)) = e.column(c.block(x), c.block(z)) else {
+            ups.push((0, 1))
+            continue
+        }
+        let (top, foot) = (c.first(highest + 1) - 1, c.first(lowest))
+        // What is too thin to have the middle of a voxel is seen all the same.
+        if foot > top {
+            top = down(highest, c.size)
+            foot = top
+        }
         ups.push((top, foot))
-        if foot > top { continue }
         low = std.num.min(low, foot)
         high = std.num.max(high, top + 1)
     } }
     let (y, end_y) = (std.num.max(low, c.from[1]), std.num.min(high, c.end[1]))
     while y < end_y {
-        // Its top stays in place, so that whatever stands there does.
-        let (dx, dz) = if y >= e.y - 3 { (0i32, 0i32) } else { slip(e, y) }
+        let (dx, dz) = c.slipped(e, y)
         let end = y + 1
-        while end < end_y && end != e.y - 3 && (end >= e.y - 3 || slip(e, end) == (dx, dz)) { end += 1 }
+        while end < end_y && c.slipped(e, end) == (dx, dz) { end += 1 }
         for z in std.num.max(c.from[2], z0 - dz)..std.num.min(c.end[2], z1 - dz) {
             for x in std.num.max(c.from[0], x0 - dx)..std.num.min(c.end[0], x1 - dx) {
                 let (top, foot) = ups[((z + dz - z0) * (x1 - x0) + x + dx - x0).to_u64()]
                 for k in std.num.max(y, foot)..std.num.min(end, top + 1) {
-                    let v = if e.shape is .Cloud { any(s.cloud, x, k, z) } else if k == top { any(s.grass, x, k, z) } else if k > top - 3 { any(s.dirt, x, k, z) } else { any(s.rock, x, k, z) }
-                    c.set(x, k, z, if k > top - 2 { v } else { spoil(v, x, k, z, e.wrong, s) })
+                    let deep = (top - k) * c.size
+                    let v = if e.shape is .Cloud { c.any(s.cloud, x, k, z) } else if deep == 0 { c.any(s.grass, x, k, z) } else if deep < 3 { c.any(s.dirt, x, k, z) } else { c.any(s.rock, x, k, z) }
+                    c.set(x, k, z, if deep < 2 { v } else { c.spoil(v, x, k, z, e.wrong, s) })
                 }
             }
         }
         y = end
     }
+    if c.size > DETAILS { return }
     if e.brook() is .Some(b) { c.wash(e, b, s) }
+    // Any thicker than that they would look like towers.
+    if c.size > STALKS { return }
     for (p, high) in e.stalks() {
         for k in p[1]..p[1] + high { c.dot(p[0], k, p[2], if (k - p[1]) % 5 == 4 { s.node } else { s.bamboo }) }
         for (dx, dy, dz) in [(1i32, -1i32, 0i32), (2, -1, 0), (-1, -2, 0), (0, -3, 1), (0, 0, -1), (0, -1, -2)] { c.dot(p[0] + dx, p[1] + high + dy, p[2] + dz, s.leaf[1]) }
@@ -226,89 +245,123 @@ priv fn bve.voxel.Column.grow(mut c: bve.voxel.Column, e: Isle, s: Stuff) {
 priv fn bve.voxel.Column.wash(mut c: bve.voxel.Column, e: Isle, b: Brook, s: Stuff) {
     for z in c.from[2]..c.end[2] {
         for x in c.from[0]..c.end[0] {
-            let (along, beside) = b.across(e, x, z)
+            let (along, beside) = b.across(e, c.block(x), c.block(z))
             if !b.holds(along, beside) { continue }
             let deep: i32 = if b.is_pond(along, beside) { 2 } else { 1 }
-            for y in c.from[1]..c.end[1] {
-                if y > b.level || along > b.end { c.pour(x, y, z, bve.voxel.AIR, bve.voxel.Wet {}) } else if along == b.end {
-                    c.pour(x, y, z, s.water, if y == b.level { bve.voxel.Wet.running(bve.voxel.REACH) } else { bve.voxel.Wet.falling() })
-                } else if y > b.level - deep { c.pour(x, y, z, s.water, bve.voxel.Wet {}) } else if y == b.level - deep { c.set(x, y, z, s.sand) }
+            // It falls one voxel beside the edge, however large that is.
+            let is_fall = along >= b.end && along < b.end + c.size
+            for k in c.from[1]..c.end[1] {
+                let y = c.block(k)
+                if y > b.level || (along > b.end && !is_fall) { c.pour(x, k, z, bve.voxel.AIR, bve.voxel.Wet {}) } else if is_fall {
+                    c.pour(x, k, z, s.water, if y == b.level { bve.voxel.Wet.running(bve.voxel.REACH) } else { bve.voxel.Wet.falling() })
+                } else if y > b.level - deep { c.pour(x, k, z, s.water, bve.voxel.Wet {}) } else if y == b.level - deep { c.set(x, k, z, s.sand) }
             }
         }
     }
 }
-priv fn bve.voxel.Column.dot(mut c: bve.voxel.Column, x: i32, y: i32, z: i32, v: u16) { if c.holds(x, y, z) { c.set(x, y, z, v) } }
+/// Puts a block here, and all of the voxel that it is in: what is thin does not get lost from afar.
+priv fn bve.voxel.Column.dot(mut c: bve.voxel.Column, bx: i32, by: i32, bz: i32, v: u16) {
+    let (x, y, z) = (down(bx, c.size), down(by, c.size), down(bz, c.size))
+    if c.holds(x, y, z) { c.set(x, y, z, v) }
+}
+
+/// What a copy remembers of home, and how wrongly.
+@derive(Copy) priv struct Memory { from: [i32; 3], turns: u32, is_over: bool, is_tall: bool, again: i32 }
+priv fn Isle.memory(e: Isle) -> Memory {
+    Memory {
+        from: e.from, turns: e.hash & 3, is_over: part(e.hash, 50) < e.wrong * 0.7, is_tall: part(e.hash, 51) < e.wrong * 0.6,
+        // It comes back to the same few blocks again and again.
+        again: if part(e.hash, 52) < e.wrong * 0.5 { 5 + (e.hash >> 8 & 7).to_i32() } else { 0 },
+    }
+}
+/// What is so far from the middle of it.
+priv fn Memory.at(m: Memory, mut given: bve.terrain.Given, dx: i32, up: i32, dz: i32) -> u16 {
+    let (hx, hz) = match m.turns { 0 => (dx, dz), 1 => (dz, -dx), 2 => (-dx, -dz), _ => (-dz, dx) }
+    let hy = if m.is_over { -up } else { up }
+    if m.is_tall { hy = down(hy, 2) }
+    if m.again > 0 && hx > 0 { hx = hx % m.again }
+    given.at(m.from[0] + hx, m.from[1] + hy, m.from[2] + hz)
+}
 
 /// Puts a piece of home here, as well as it is remembered. What stands there as a model of its own is forgotten.
 priv fn bve.voxel.Column.remember(mut c: bve.voxel.Column, e: Isle, home: bve.terrain.Terrain, s: Stuff) {
-    let (r, given) = (e.radius.to_i32(), home.given())
-    let turns = e.hash & 3
-    let is_over = part(e.hash, 50) < e.wrong * 0.7
-    let is_tall = part(e.hash, 51) < e.wrong * 0.6
-    // It comes back to the same few blocks again and again.
-    let again: i32 = if part(e.hash, 52) < e.wrong * 0.5 { 5 + (e.hash >> 8 & 7).to_i32() } else { 0 }
-    for y in std.num.max(c.from[1], e.y - 2 * r)..std.num.min(c.end[1], e.y + 2 * r + 1) {
-        let up = y - e.y
-        let (sx, sz) = slip(e, y)
+    let (r, given, m) = (e.radius.to_i32(), home.given(), e.memory())
+    for y in std.num.max(c.from[1], c.first(e.y - 2 * r))..std.num.min(c.end[1], c.first(e.y + 2 * r + 1)) {
+        let up = c.block(y) - e.y
+        let (sx, sz) = slip(e, c.block(y))
         // Where the middle of this layer is.
         let (mx, mz) = (e.x - sx, e.z - sz)
-        for z in std.num.max(c.from[2], mz - r)..std.num.min(c.end[2], mz + r + 1) {
-            let dz = z - mz
+        for z in std.num.max(c.from[2], c.first(mz - r))..std.num.min(c.end[2], c.first(mz + r + 1)) {
+            let dz = c.block(z) - mz
             let wide = (r * r - dz * dz).to_f32().sqrt().to_i32()
-            for x in std.num.max(c.from[0], mx - wide)..std.num.min(c.end[0], mx + wide + 1) {
-                let dx = x - mx
-                let (hx, hz) = match turns { 0 => (dx, dz), 1 => (dz, -dx), 2 => (-dx, -dz), _ => (-dz, dx) }
-                let hy = if is_over { -up } else { up }
-                if is_tall { hy = down(hy, 2) }
-                if again > 0 && hx > 0 { hx = hx % again }
-                let v = given.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
-                if home.palette.is_shown(v) { c.set(x, y, z, spoil(v, x, y, z, e.wrong, s)) }
+            for x in std.num.max(c.from[0], c.first(mx - wide))..std.num.min(c.end[0], c.first(mx + wide + 1)) {
+                let dx = c.block(x) - mx
+                let v = m.at(mut given, dx, up, dz)
+                if !home.palette.is_shown(v) { continue }
+                // It looks as what is on top of it.
+                for k in 1..c.size {
+                    let over = m.at(mut given, dx, up + k, dz)
+                    if !home.palette.is_shown(over) { break }
+                    v = over
+                }
+                c.set(x, y, z, c.spoil(v, x, y, z, e.wrong, s))
             }
         }
     }
 }
 
-/// The end of it: a wall of what was never meant to be seen. It is made of bricks of 6 by 3 voxels.
+/// So far from the middle that begins.
+priv const WALL: f32 = HOME + 1330.0
+/// The end of it: a wall of what was never meant to be seen. It is made of bricks of 6 by 3 voxels. From afar it has holes only where
+/// it begins: nobody sees those behind.
 @overflow(wrap)
 priv fn bve.voxel.Column.wall(mut c: bve.voxel.Column, s: Stuff) {
     let (bricks, places): (Vec<WallBrick>, Vec<[f32; 2]>) = ([], [])
-    for (z0, z1) in bricks_between(c.from[2], c.end[2], 3) { for (x0, x1) in bricks_between(c.from[0], c.end[0], 6) {
+    for (z0, z1) in c.bricks(c.from[2], c.end[2], 3) { for (x0, x1) in c.bricks(c.from[0], c.end[0], 6) {
         let b = WallBrick { x: [x0, x1], z: [z0, z1] }
-        for z in z0..z1 { for x in x0..x1 { b.most = b.most.max(least(x, z)) } }
+        for z in z0..z1 { for x in x0..x1 { b.most = b.most.max(least(c.block(x), c.block(z))) } }
+        if c.size > 1 && b.most == 0.0 {
+            for y in c.from[1]..c.end[1] { for z in z0..z1 { c.set_row(x0, x1, y, z, s.rock[0]) } }
+            continue
+        }
         bricks.push(b)
-        places.push([(x0 - x0 % 6).to_f32() * 0.021, (z0 - z0 % 3).to_f32() * 0.017])
+        places.push([brick_at(c.block(x0), 6).to_f32() * 0.021, brick_at(c.block(z0), 3).to_f32() * 0.017])
     } }
     let lines = Uprights.new(move places)
     for y in c.from[1]..c.end[1] {
-        lines.go_to(y.to_f32() * 0.075)
-        let rock = s.rock[(down(y, 3) & 1).to_u64()]
+        let high = c.block(y)
+        lines.go_to(high.to_f32() * 0.075)
+        let rock = s.rock[(down(high, 3) & 1).to_u64()]
         for i in 0..bricks.len() {
             let v = lines.values[i]
             if v <= 0.0 { continue }
             let b = bricks[i]
-            if v > b.most && (v < 0.2 || y % 9 != 0) {
+            if v > b.most && (v < 0.2 || high % 9 != 0) {
                 for z in b.z[0]..b.z[1] { c.set_row(b.x[0], b.x[1], y, z, if v < 0.2 { s.grass[0] } else { rock }) }
                 continue
             }
             for z in b.z[0]..b.z[1] { for x in b.x[0]..b.x[1] {
-                if v > b.most || v > least(x, z) { c.set(x, y, z, if v < 0.2 { s.grass[0] } else if y % 9 == 0 { s.null[(x & 1).to_u64()] } else { rock }) }
+                if v > b.most || v > least(c.block(x), c.block(z)) { c.set(x, y, z, if v < 0.2 { s.grass[0] } else if high % 9 == 0 && c.size <= DETAILS { s.null[(x & 1).to_u64()] } else { rock }) }
             } }
         }
     }
 }
 /// How much there has to be of the wall for a voxel at a place: less and less farther in.
 priv fn least(x: i32, z: i32) -> f32 {
-    let far = (x.to_f32() * x.to_f32() + z.to_f32() * z.to_f32()).sqrt() - HOME - 1330.0
+    let far = (x.to_f32() * x.to_f32() + z.to_f32() * z.to_f32()).sqrt() - WALL
     if far < 0.0 { 9.0 } else { 0.16 - (far * 0.002).min(0.16) }
 }
 /// From where to where a brick goes, and the most that any place in it asks for.
 @derive(Copy) priv struct WallBrick { x: [i32; 2], z: [i32; 2], most: f32 = 0.0 }
-/// Where the bricks between two places begin and end. The one around 0 goes to both sides of it.
-priv fn bricks_between(from: i32, end: i32, long: i32) -> Vec<(i32, i32)> {
+/// Where the brick that a block is in begins, along one axis. The one around 0 goes to both sides of it.
+priv fn brick_at(block: i32, long: i32) -> i32 { block - block % long }
+/// Where the bricks between two voxels begin and end.
+priv fn bve.voxel.Column.bricks(c: bve.voxel.Column, from: i32, end: i32, long: i32) -> Vec<(i32, i32)> {
     let out: Vec<(i32, i32)> = []
     let x = from
     while x < end {
-        let next = std.num.min(x - x % long + if x > -long { long } else { 1 }, end)
+        let next = x + 1
+        while next < end && brick_at(c.block(next), long) == brick_at(c.block(x), long) { next += 1 }
         out.push((x, next))
         x = next
     }
