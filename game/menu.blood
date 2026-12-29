@@ -13,8 +13,44 @@ priv const DEEDS: [(str, str); 11] = [
     ("tuck", "Roll and dive"), ("pound", "Ground pound"), ("surf", "Ride the bamboo"), ("center", "Look ahead"), ("again", "Back to the start"),
 ]
 
+/// The page that the game begins with.
+priv const TITLE_PAGE: str = "title"
+
+/// Goes to the title. The world goes on behind it, but the panda is not there yet: it sits on the sign.
+fn Adventure.open_title(mut g: Adventure, e: bve.app.Engine) {
+    g.is_title = true
+    g.title = 1.0
+    g.sign = Sign.with_panda()
+    g.settings_were = g.settings
+    g.menu = bve.ui.Menu.open(e.actions, TITLE_PAGE)
+}
+/// Leaves the title for the game, without any show.
+fn Adventure.skip_title(mut g: Adventure) {
+    if !g.is_title { return }
+    g.is_title = false
+    g.title = 0.0
+    g.sign = Sign {}
+    g.menu.close()
+}
+/// The panda jumps off the sign, and lands in the world.
+priv fn Adventure.play(mut g: Adventure) {
+    g.is_title = false
+    g.sign.jump_off()
+    g.panda.return_to(g.start.add(v(0.0, 5.0, 0.0)))
+    g.eye.jump_to(g.panda.yaw)
+}
+/// Whether the whole game waits for the menu.
+fn Adventure.is_paused(g: Adventure) -> bool { g.menu.is_open() && !g.is_title }
+fn Adventure.is_title_page(g: Adventure) -> bool { g.menu.page() == TITLE_PAGE }
+
 fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
     let s = g.settings
+    if g.is_title_page() { return [bve.ui.button("play", "Play"), bve.ui.page("settings", "Settings"), bve.ui.button("quit", "Quit the game")] }
+    let set: Vec<bve.ui.Row> = [bve.ui.slider("music", "Music", s.music), bve.ui.slider("sound", "Sounds", s.sound), bve.ui.slider("look", "Look speed", s.look, 0.25, 2.0), bve.ui.page("picture", "Picture"), bve.ui.page("controls", "Controls")]
+    if g.menu.page() == "settings" {
+        set.push(bve.ui.back("Back"))
+        return set
+    }
     if g.menu.page() == "controls" {
         let all: Vec<bve.ui.Row> = []
         // A stick is for running, whatever else is bound.
@@ -29,22 +65,31 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
             bve.ui.slider("detail", "Detail", s.detail, 0.5, 1.0, 0.1), bve.ui.back("Back"),
         ]
     }
-    [
-        bve.ui.back("Go on"), bve.ui.slider("music", "Music", s.music), bve.ui.slider("sound", "Sounds", s.sound), bve.ui.slider("look", "Look speed", s.look, 0.25, 2.0), bve.ui.page("picture", "Picture"),
-        bve.ui.page("controls", "Controls"), bve.ui.button("again", if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }), bve.ui.button("quit", "Quit the game"),
-    ]
+    let all: Vec<bve.ui.Row> = [bve.ui.back("Go on")]
+    for x in set { all.push(x.clone()) }
+    all.push(bve.ui.button("again", if g.races.now is .Some(_) { "Give up the race" } else { "Back to the start" }))
+    all.push(bve.ui.button("quit", "Quit the game"))
+    all
 }
 
 /// Lets the menu go on, and does what is chosen in it.
 fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
     let rows = g.rows(e.actions)
-    match g.menu.step(rows, mut e.actions, DT) {
+    // The sign takes more room over the title.
+    let usual = bve.ui.Menu.new()
+    g.menu.top = if g.is_title_page() { 0.185 } else { usual.top }
+    g.menu.tall = if g.is_title_page() { 0.055 } else { usual.tall }
+    g.menu.wide = if g.is_title_page() { 0.42 } else { usual.wide }
+    let said = g.menu.step(rows, mut e.actions, DT)
+    if !(said is .Nothing) { g.sign.notice(g.menu.at()) }
+    match said {
         .Nothing => return,
         .Moved => {
             g.sounds.play(mut e.sound, "plant", 0.25, 1.5)
             return
         }
         .Turned => {
+            g.keep_settings(mut e)
             g.sounds.play(mut e.sound, "plant", 0.5)
             return
         }
@@ -62,20 +107,33 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         }
         .Chosen("again") => g.is_again = true,
+        .Chosen("play") => g.play(),
         .Chosen(_) => g.is_over = true,
-        .Left => (),
+        .Left => if g.is_title {
+            // There is nothing behind the title to go back to.
+            g.menu = bve.ui.Menu.open(e.actions, TITLE_PAGE)
+            return
+        },
     }
     g.sounds.play(mut e.sound, "plant", 0.5)
     g.menu.close()
-    // Once, and not for each step of a slider.
-    if g.settings != g.settings_were || g.is_over { e.save(g.save()) }
+    if g.is_over { e.save(g.save()) } else { g.keep_settings(mut e) }
+}
+/// Saves what was set, once a page is left, and not for each step of a slider.
+priv fn Adventure.keep_settings(mut g: Adventure, mut e: bve.app.Engine) {
+    if g.settings == g.settings_were { return }
+    g.settings_were = g.settings
+    e.save(g.save())
 }
 
 fn Adventure.show_menu(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let rows = g.rows(a)
-    g.menu.draw(mut ui, rows, w, h, k)
-    banner(mut ui, w * 0.5, h * 0.12, k * 3.0, 1.0, h * 0.3, g.menu.time)
-    ui.centered(w * 0.5, h * 0.9, k, WHITE, "${g.time_text()}   shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}")
-    let how = if a.is_listening() { "press a button for it, or ${if a.is_pad { "START" } else { "ESC" }} to leave it" } else { "${a.button("menu.choose")} choose   ${a.button("menu.back")} back" }
+    // Less dark than usual, for the sign is behind it.
+    let style = bve.ui.Style {}
+    style.shade.w = if g.is_title { 0.0 } else { 0.35 }
+    if g.is_title_page() { style.panel.w = 0.0 }
+    g.menu.draw(mut ui, rows, w, h, k, style)
+    if !g.is_title { ui.centered(w * 0.5, h * 0.9, k, WHITE, "${g.time_text()}   shards ${g.shards_found()}/${g.things.shards.len()}   best chain ${g.panda.chain_best}   farthest ${g.farthest.to_u64()}") }
+    let how = if a.is_listening() { "press a button for it, or ${if a.is_pad { "START" } else { "ESC" }} to leave it" } else { "${a.button("menu.choose")} choose${if g.is_title_page() { "" } else { "   ${a.button("menu.back")} back" }}" }
     ui.centered(w * 0.5, h * 0.94, k, bve.render.fainter(WHITE, 0.7), how)
 }

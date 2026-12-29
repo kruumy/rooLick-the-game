@@ -34,19 +34,6 @@ priv fn filled(text: str, a: bve.input.Actions) -> str {
     out
 }
 
-/// The name of the game. Each letter has a spring of its own, falls in from `high` when it wants to, and leaves as `a` goes to 0.
-fn banner(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, a: f32, high: f32, time: f32) {
-    let name = "rooLick, the game!"
-    let k = dot * 0.25
-    let from = x - name.len().to_f32() * 12.0 * k
-    for i in 0..name.len() {
-        let n = i.to_f32()
-        let down = y + (time * 2.2 + n * 0.5).sin() * 2.5 * k - bve.motion.settling(time - n * 0.045) * high - (1.0 - a) * (6.0 + n) * 9.0 * k
-        ui.label(from + n * 24.0 * k + 2.0 * k, down + 3.0 * k, dot, bve.render.fainter(math.Vec4 { x: 0.20, y: 0.10, z: 0.04, w: 0.8 }, a), name[i..i + 1])
-        ui.label(from + n * 24.0 * k, down, dot, bve.render.fainter(GOLD, a), name[i..i + 1])
-    }
-}
-
 /// How far below the edge the shards are counted.
 const SHARDS_AT: f32 = 19.0
 /// A shard, and how many there are of them. It jumps at each new one, and turns gold with the first.
@@ -83,6 +70,8 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
         g.show_menu(mut s.ui, a, w, h, k)
         return
     }
+    // What is counted comes with the panda.
+    if g.title > 0.3 { return }
     let aside = g.curtain()
     if g.reel is .Eaten | .Woken || g.emperor.act is .Fed {
         if g.reel is .Woken { g.show_counts(mut s.ui, k, aside) }
@@ -102,12 +91,6 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
             s.ui.rect(0.0, 0.0, d, h, c)
             s.ui.rect(w - d, 0.0, d, h, c)
         }
-    }
-    // The title goes as soon as the panda does.
-    if g.title > 0.0 {
-        let a = (g.title * 1.2).min(1.0)
-        banner(mut s.ui, w * 0.5, h * 0.2, k * 4.0, a, h * 0.45, g.clock - 0.25)
-        s.ui.centered(w * 0.5, h * 0.2 + 48.0 * k, k, bve.render.fainter(WHITE, a), "a panda, a stick, and no plan")
     }
     let edge = 10.0 * k
     g.show_counts(mut s.ui, k, aside)

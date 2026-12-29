@@ -138,6 +138,125 @@ test "settings are saved once, when the menu is closed" {
     assert !g.menu.is_open() && e.unsaved is .None
 }
 
+test "the game begins with the title, and nothing but playing leaves it" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    assert g.is_title && g.is_title_page() && !g.is_paused()
+    press(mut g, mut e, "menu.back", 1.0)
+    assert g.is_title && g.is_title_page()
+    // To the settings and back.
+    press(mut g, mut e, "menu.y", -1.0)
+    press(mut g, mut e, "menu.choose", 1.0)
+    assert g.menu.page() == "settings" && !g.is_paused()
+    press(mut g, mut e, "menu.back", 1.0)
+    press(mut g, mut e, "menu.y", 1.0)
+    press(mut g, mut e, "menu.choose", 1.0)
+    assert !g.is_title && !g.menu.is_open() && g.sign.is_left()
+}
+
+/// A step of the whole game in which these are held down.
+priv fn step_with(mut g: Adventure, mut e: bve.app.Engine, held: [str]) {
+    e.actions.step_to([if held.any({ x => x == n }) { 1.0 } else { 0.0 } for n in e.actions.names])
+    g.step(mut e)
+}
+
+test "what chooses Play is not for the panda, and a pause right after it has a sign of its own" {
+    provide { std.sys.Host } {
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+        for _ in 0..60 { step_with(mut g, mut e, []) }
+        // Space is for both.
+        for _ in 0..3 { step_with(mut g, mut e, ["menu.choose", "jump", "stick"]) }
+        assert !g.is_title && !g.panda.is_copter && g.panda.mode is .Air && g.panda.speed.y <= 0.0
+        for _ in 0..6 { step_with(mut g, mut e, []) }
+        assert g.sign.has_panda && !g.sign.is_away()
+        step_with(mut g, mut e, ["pause"])
+        for _ in 0..120 { step_with(mut g, mut e, []) }
+        assert g.is_paused() && !g.sign.has_panda && g.sign.room < 0.05 && g.sign.drop.at < 0.1
+    }
+}
+
+test "what is set over the title is saved on the way back to it" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.open_title(e)
+    press(mut g, mut e, "menu.y", -1.0)
+    press(mut g, mut e, "menu.choose", 1.0)
+    press(mut g, mut e, "menu.x", -1.0)
+    assert g.settings.music == 0.95 && e.unsaved is .None
+    press(mut g, mut e, "menu.back", 1.0)
+    assert g.is_title_page() && e.unsaved == .Some(g.save())
+    // Once is enough.
+    e.unsaved = .None
+    press(mut g, mut e, "menu.back", 1.0)
+    assert g.is_title && e.unsaved is .None
+}
+
+test "the panda puts the plank back that falls off the sign" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.open_title(e)
+    let (lowest, times) = (0.0f32, 0u64)
+    for _ in 0..(15.0 / DT).to_u64() {
+        let was = g.sign.broken is .Some(_)
+        g.sounds.beat.step(DT)
+        g.sign.step(mut e, g.sounds, true, true)
+        lowest = lowest.max(g.sign.plank.at)
+        if was && g.sign.broken is .None { times += 1 }
+    }
+    assert times == 1 && lowest > FALLEN && (g.sign.plank.at - CROOKED).abs() < 0.01 && g.sign.nailed() == 1.0
+}
+
+test "the letters of the sign are only ever hit on the beat, also when the panda hammers, and as the night slows it down" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.open_title(e)
+    g.sounds.prepare(mut e.sound)
+    let (hits, nails) = (0u64, 0u64)
+    for i in 0..(20.0 / DT).to_u64() {
+        let (was, nailed) = (g.sign.letters[0], g.sign.nailed())
+        g.sounds.music(mut e.sound, 0.0, 0.0, 0.0, i.to_f32() * DT / 20.0)
+        g.sign.step(mut e, g.sounds, true, true)
+        // What it would have done by itself.
+        was.step(1.0, 3.3, 0.16, DT)
+        let is_hit = (was.speed - g.sign.letters[0].speed).abs() > 0.5
+        let beat = g.sounds.beat.hit()
+        assert if is_hit { beat is .Some(_) } else { !(beat is .Some(n) && n % 2 == 0) }
+        if is_hit { hits += 1 }
+        if was.speed - g.sign.letters[0].speed > 2.2 && g.sign.broken is .Some(t) && t >= HITS[0] { nails += 1 }
+    }
+    assert hits > 14 && nails == 3
+}
+
+test "a sign that comes down is quiet but for the beat, whenever that is" {
+    let e = bve.app.Engine.new(setup())?
+    for early in 0..80u64 {
+        let (s, sounds, thuds) = (Sign {}, Sounds {}, 0u64)
+        for _ in 0..early { sounds.beat.step(DT) }
+        for _ in 0..(3.0 / DT).to_u64() {
+            let was = s.pitch.speed
+            sounds.beat.step(DT)
+            s.step(mut e, sounds, true, false)
+            if (s.pitch.speed - was).abs() < 0.1 { continue }
+            assert sounds.beat.hit() is .Some(n) && n % 2 == 0 && s.drop.at < 0.1
+            thuds += 1
+        }
+        assert thuds > 0
+    }
+}
+
+test "the sign goes up whenever the menu is closed, also while it still bounces" {
+    let e = bve.app.Engine.new(setup())?
+    for open in 1..240u64 {
+        let s = Sign {}
+        for _ in 0..open { s.step(mut e, Sounds {}, true, false) }
+        let lowest = s.drop.at
+        for _ in 0..(0.6 / DT).to_u64() {
+            s.step(mut e, Sounds {}, false, false)
+            assert s.drop.at >= lowest
+        }
+        assert s.is_away()
+    }
+}
+
 priv const FIELD: str = "
 color grass 00FF00
 color dough FFEEDD

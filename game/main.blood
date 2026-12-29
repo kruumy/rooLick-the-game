@@ -7,7 +7,7 @@ pub fn setup() -> bve.app.Setup {
         models: [
             "data/models/panda.sculpt", "data/models/bamboo.sculpt", "data/models/leaf.sculpt", "data/models/shard.sculpt", "data/models/flag.sculpt",
             "data/models/emperor.sculpt", "data/models/table.sculpt", "data/models/lantern.sculpt", "data/models/drum.sculpt", "data/models/roll.sculpt",
-            "data/models/tuft.sculpt", "data/models/flower.sculpt", "data/models/poppy.sculpt", "data/models/bao.sculpt", "data/models/gyoza.sculpt", "data/models/soup.sculpt",
+            "data/models/tuft.sculpt", "data/models/flower.sculpt", "data/models/poppy.sculpt", "data/models/bao.sculpt", "data/models/gyoza.sculpt", "data/models/soup.sculpt", "data/models/sign.sculpt",
         ],
         files: ["data/tuning.json", "data/looks.json", "data/island.sculpt"], save: .Some("save.json"), reach: AROUND,
     }

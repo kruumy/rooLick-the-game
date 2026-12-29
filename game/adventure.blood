@@ -73,7 +73,9 @@ fn actions() -> Vec<bve.input.Action> {
     wrong: f32 = 0.0
     hint: str = "", hint_left: f32 = 0.0
     told: str = "", told_more: str = "", told_left: f32 = 0.0
-    title: f32 = 6.0
+    /// Whether the title is there, and how much of its view is left, which goes once the panda is off to play.
+    is_title: bool = false, title: f32 = 0.0
+    sign: Sign = Sign {}
     flash: f32 = 0.0
     /// What was saved, until there is a world to put it into.
     saved: Option<Saved> = .None
@@ -168,6 +170,7 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
         g.panda = Panda.new(g.start, 0.0)
         g.camp = g.start
         g.eye.jump_to(0.0)
+        g.open_title(e)
     }
 }
 
@@ -201,9 +204,12 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
+        // All but these are for the game itself.
+        if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
         match o.name {
+            "title" => g.open_title(e),
             "go" => {
                 g.panda = Panda.new(o.vector(0), o.number(3))
                 g.eye.jump_to(o.number(3))
@@ -219,7 +225,6 @@ impl bve.app.Game for Adventure {
             "emperor" => {
                 g.calm(mut e)
                 g.reel = .None
-                g.title = 0.0
                 g.emperor.is_known = true
                 g.panda = Panda.new(g.hill.floor.add(v(0.0, 0.1, 18.0)), 0.0)
                 g.eye.jump_to(0.0)
@@ -248,9 +253,12 @@ impl bve.app.Game for Adventure {
         if g.menu.is_open() { g.attend(mut e) } else if e.actions.is_pressed(PAUSE) {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
+            // The one of the title may still be on its way up.
+            if g.sign.has_panda { g.sign = Sign {} }
         }
         g.sounds.music(mut e.sound, g.panda.flow, g.wrong, g.fear(), g.things.night)
-        if is_still {
+        g.sign.step(mut e, g.sounds, g.menu.is_open(), g.is_title_page())
+        if is_still && !g.is_title {
             g.sounds.hush(mut e.sound)
             return
         }
@@ -278,7 +286,7 @@ impl bve.app.Game for Adventure {
             return
         }
         // Now and then it can only watch.
-        let is_led = g.reel is .Met | .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_led = g.is_title || g.reel is .Met | .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
         let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
         // In a race it only gives up.
         let to_start = again && g.races.now is .None
@@ -293,8 +301,7 @@ impl bve.app.Game for Adventure {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(g.stage_camera(1.0) ?? g.eye.now), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF),
         } }
-        if g.title > 1.0 && (far > 0.1 || w.jump || w.stick || w.tuck || w.pound_now || w.surf_now || g.panda.at.distance(g.start) > 6.0) { g.title = 1.0 }
-        if g.title <= 1.0 { g.title = (g.title - DT).max(0.0) }
+        if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
         g.world.gather(g.things, middle)
         for q in g.emperor.posts() { g.world.near.push(q) }
@@ -403,11 +410,11 @@ impl bve.app.Game for Adventure {
         let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
         // It blinks while nothing can hurt it, once it is on its feet again.
-        let is_hidden = !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
+        let is_hidden = g.is_title || !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
         if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, g.panda.yaw, stick), panda) }
-        draw_stick(g.models, mut s, stick, bar)
-        if g.tuning is .Some(t) { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
+        if !g.is_title { draw_stick(g.models, mut s, stick, bar) }
+        if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
         for r in g.world.rails {
             for i in 1..r.points.len() {
                 if r.points[i].distance_sq(s.camera.eye) > 62500.0 { continue }
@@ -426,7 +433,7 @@ impl bve.app.Game for Adventure {
         }
         for q in g.quakes { q.draw(mut s, e.terrain) }
         for q in g.things.slams { q.draw(mut s, e.terrain) }
-        g.bits.draw(mut s, e.terrain, if g.menu.is_open() { 1.0 } else { between })
+        g.bits.draw(mut s, e.terrain, if g.is_paused() { 1.0 } else { between })
         draw_mist(mut s, e.terrain)
         g.lay_table(mut s, e.terrain, part)
         for w in g.things.vents.items {
@@ -440,7 +447,10 @@ impl bve.app.Game for Adventure {
             }
         }
         if g.eye.fixed is .None && !g.menu.is_open() && g.reel is .None && g.panda.perch is .Some(_) { g.perch.name(mut s, e.actions.button("surf"), part) }
-        if g.eye.fixed is .None { g.show(mut s, e.actions) }
+        if g.eye.fixed is .None {
+            g.sign.draw(mut s, g.models, g.things.night)
+            g.show(mut s, e.actions)
+        }
     }
 
     fn fill(g: Adventure, t: bve.terrain.Terrain, mut c: bve.voxel.Column) { if g.world.stuff is .Some(s) { fill_far(mut c, t, s) } }
@@ -455,6 +465,7 @@ impl bve.app.Game for Adventure {
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
         f.number("hour", SKY.hour_of(g.day))
         f.whether("dough", g.hill.is_dough())
+        f.number("sign.broken", g.sign.broken ?? -1.0)
         f.word("menu", if g.menu.is_open() { g.menu.page() } else { "closed" })
     }
 
@@ -465,7 +476,7 @@ impl bve.app.Game for Adventure {
 }
 
 /// How far everything is from the step before to the last one. A slow step takes three times as long, and is seen all the way.
-fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.menu.is_open() { 1.0 } else { g.tempo.between(between) } }
+fn Adventure.part(g: Adventure, between: f32) -> f32 { if g.is_paused() { 1.0 } else { g.tempo.between(between) } }
 
 /// Clouds are soft: they throw back whoever falls on them.
 fn Adventure.soften(mut g: Adventure, mut e: bve.app.Engine, t: Tuning, way: math.Vec3) {

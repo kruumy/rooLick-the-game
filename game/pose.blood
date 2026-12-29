@@ -64,6 +64,8 @@ pub struct Pose {
     /// How much of a ball it is.
     priv ball: f32 = 0.0
     pub glow: f32 = 0.0
+    /// How far its eyes are shut because it is tired.
+    priv drowse: f32 = 0.0
 }
 
 priv fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3 { x, y, z } }
@@ -383,8 +385,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.turns[TONGUE].step(v((-0.9f32).lerp(0.25, wind) + a.shove.y * 0.01, (a.clock * 11.0).sin() * 0.35 * wind + wind * 0.9, 0.0), 3.5, 0.2, DT)
     a.turns[TONGUE + 1].step(v((-0.5f32).lerp(0.2, wind), (a.clock * 11.0 - 1.2).sin() * 0.7 * wind + wind * 0.5, 0.0), 3.5, 0.2, DT)
 
-    a.blink -= DT
-    if a.blink < 0.0 { a.blink = 1.2 + ((a.clock * 7.7).sin() + 1.0) * 1.7 }
+    a.wink()
     a.eye.step(eye, 4.0, 0.35, DT)
     a.pupil_size = bve.motion.ease(a.pupil_size, pupil, 12.0, DT)
     a.pupil.step(look.add(v((a.shove.x * 0.02).clamp(-0.8, 0.8), (p.speed.y * 0.03).clamp(-0.7, 0.7), 0.0)), 5.0, 0.6, DT)
@@ -397,6 +398,53 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.grips = grips
     for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
     a.glow = bve.motion.ease(a.glow, if p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
+}
+
+/// What it does while it sits somewhere: how its head and its body are turned, how much its legs swing and its arms wave, and what it
+/// holds.
+@derive(Copy) struct Seated {
+    look: math.Vec3 = math.Vec3.ZERO, lean: math.Vec3 = math.Vec3.ZERO, swing: f32 = 1.0, wave: f32 = 0.0
+    mouth: f32 = 0.15, tongue: f32 = 0.0, eye: f32 = 1.0, drowse: f32 = 0.0
+    stick: Stick = Stick {}, grips: [f32; 2] = [-1.0, -1.0]
+}
+/// It is startled, or glad.
+fn Pose.start(mut a: Pose) { a.squash.speed += 6.0 }
+
+/// Goes a step on for a panda that sits, which nothing pushes about.
+fn Pose.lounge(mut a: Pose, x: Seated) {
+    if a.clock == 0.0 { a.stick = x.stick }
+    a.clock += DT
+    let (s, c) = ((a.clock * 3.1).sin() * x.swing, (a.clock * 3.1).cos() * x.swing)
+    let flap = (a.clock * 21.0).sin() * 0.5
+    for (i, to) in [
+        (BODY_PART, v(0.0, x.look.y * 0.25, 0.0)), (HEAD, x.look), (LEG_L, v(1.05 + s * 0.32, 0.0, -0.18)), (LEG_R, v(1.05 - s * 0.32, 0.0, 0.18)),
+        (ARM_L, v(0.35 * (1.0 - x.wave), 0.0, (-0.45f32).lerp(-2.3 + flap, x.wave))), (ARM_R, v(0.35 * (1.0 - x.wave), 0.0, (0.45f32).lerp(2.3 - flap, x.wave))),
+    ] { a.turns[i].step(to, 3.4, 0.5, DT) }
+    // What is loose goes after the head.
+    let nod = a.turns[HEAD].speed
+    a.turns[EAR_L].step(v(-nod.x * 0.06, 0.0, 0.1 - nod.y * 0.04), 6.0, 0.18, DT)
+    a.turns[EAR_R].step(v(-nod.x * 0.06, 0.0, -0.1 - nod.y * 0.04), 6.0, 0.18, DT)
+    for i in 0..3u64 { a.turns[SCARF + i].step(v(if i == 0 { 0.9 } else { 0.1 }, (a.clock * 2.3 - i.to_f32() * 0.9).sin() * 0.16, 0.0), 4.0, 0.3, DT) }
+    a.turns[TONGUE].step(v(-0.9, c * 0.15, 0.0), 3.5, 0.2, DT)
+    a.turns[TONGUE + 1].step(v(-0.5, s * 0.25, 0.0), 3.5, 0.2, DT)
+    a.lean.step(x.lean, 3.0, 0.6, DT)
+    a.squash.step(1.0 + (a.clock * 2.2).sin() * 0.018, 3.4, 0.28, DT)
+    a.squash.at = a.squash.at.clamp(0.7, 1.4)
+    a.mouth.step(x.mouth, 5.0, 0.4, DT)
+    a.tongue.step(x.tongue, 3.5, 0.3, DT)
+    a.eye.step(x.eye, 4.0, 0.35, DT)
+    a.pupil.step(v(-x.look.y, x.look.x, 0.0), 5.0, 0.6, DT)
+    a.wink()
+    a.drowse = x.drowse
+    let near = 1.0 - (-13.0 * DT).exp()
+    a.stick = a.stick.between(x.stick, near)
+    a.stick_before = a.stick
+    a.grips = x.grips
+    for k in 0..2u64 { a.arms[k].step(if x.grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
+}
+priv fn Pose.wink(mut a: Pose) {
+    a.blink -= DT
+    if a.blink < 0.0 { a.blink = 1.2 + ((a.clock * 7.7).sin() + 1.0) * 1.7 }
 }
 
 /// Turns the stick across a pole, to the side that is nearer, and back for a leap. Where it goes may change at once, but the
@@ -504,7 +552,7 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
     // The neck stays while the body wobbles.
     bends[NECK].turn = turn_of(a.turns[BODY_PART].at.scale(-0.6))
     let eye = a.eye.at.clamp(0.7, 1.7)
-    let open: f32 = if a.blink < 0.11 { 0.12 } else { 1.0 }
+    let open: f32 = if a.blink < 0.11 { 0.12 } else { 1.0 - 0.88 * a.drowse }
     for i in [EYE_L, EYE_R] { bends[i].size = v(eye, eye * open, eye) }
     for i in [PUPIL_L, PUPIL_R] {
         bends[i].by = v(a.pupil.at.x.clamp(-1.3, 1.3), a.pupil.at.y.clamp(-1.3, 1.3), 0.0)

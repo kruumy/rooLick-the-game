@@ -2,6 +2,8 @@
 namespace rooLickthegame
 
 priv const TAU: f32 = 6.2831855
+/// Beats a minute of the music, by day and where all is well.
+const TEMPO: f32 = 104.0
 
 pub struct Sounds {
     is_ready: bool = false
@@ -18,7 +20,7 @@ pub struct Sounds {
     /// How long until somebody sings.
     song_left: f32 = 2.0
     // Music.
-    beat: u64 = 0, beat_left: f32 = 1.0, tune_at: i32 = 4, heat: f32 = 0.0
+    beat: bve.sound.Beat = bve.sound.Beat { at: -2.0 }, tune_at: i32 = 4, heat: f32 = 0.0
 }
 
 priv fn Sounds.keep(mut s: Sounds, mut m: bve.sound.Mixer, name: str, move samples: Vec<f32>) { s.one.insert(name.clone(), m.add(move samples)) }
@@ -251,15 +253,13 @@ pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32, dread: f32, night: f32) {
     s.note_left -= DT
     s.heat = bve.motion.ease(s.heat, flow, 0.8, DT)
+    s.beat.tempo = TEMPO * if dread > 0.0 { 0.72 + dread * 0.16 } else { (1.0 - wrong * 0.35) * (1.0 - night * 0.24) }
+    s.beat.step(DT)
+    let .Some(n) = s.beat.hit(4) else { return }
     if dread > 0.0 {
-        s.fear(mut m, dread)
+        s.fear(mut m, dread, n)
         return
     }
-    s.beat_left -= DT * (1.0 - wrong * 0.35) * (1.0 - night * 0.24)
-    if s.beat_left > 0.0 { return }
-    s.beat_left += 60.0 / 104.0 / 4.0
-    let n = s.beat
-    s.beat += 1
     let (bar, at) = (n / 16, n % 16)
     let dice = (bve.sound.hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
     let off = 1.0 + wrong * 0.055 * bve.sound.hiss((n / 3).to_u32())
@@ -279,12 +279,7 @@ pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, flow: f32, wrong: f32
     if s.heat > 0.35 && (at == 0 || at == 8 || at == 11 || (at == 14 && dice > 0.5)) { s.strike(mut m, "tom", 0.36, if at == 8 { 1.5 } else { 1.0 }, -0.2) }
     if s.heat > 0.55 && (at == 0 || at == 4 || at == 7 || at == 12) && dice > 0.25 { s.strike(mut m, "flute", 0.24, pitch(s.tune_at + 2) * off, -0.3) }
 }
-priv fn Sounds.fear(mut s: Sounds, mut m: bve.sound.Mixer, dread: f32) {
-    s.beat_left -= DT * (0.72 + dread * 0.16)
-    if s.beat_left > 0.0 { return }
-    s.beat_left += 60.0 / 104.0 / 4.0
-    let n = s.beat
-    s.beat += 1
+priv fn Sounds.fear(mut s: Sounds, mut m: bve.sound.Mixer, dread: f32, n: u64) {
     let (bar, at) = (n / 16, n % 16)
     let dice = (bve.sound.hiss((n * 7 + 3).to_u32()) + 1.0) * 0.5
     if at % 8 == 0 { s.strike(mut m, "heart", 0.8, 1.0) }

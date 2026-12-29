@@ -99,7 +99,7 @@ priv fn Adventure.wake_up(mut g: Adventure, mut e: bve.app.Engine) {
     g.panda.hearts = HEARTS
     g.hearts_were = HEARTS
     g.eye.jump_to(0.0)
-    g.title = 6.0
+    g.open_title(e)
     e.save(g.save())
 }
 
