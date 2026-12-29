@@ -40,6 +40,35 @@ test "the far world is the same each time, and leaves home alone" {
     assert n > 100 && isle(9, 2, .Grown) is .Some(_)
 }
 
+test "the far world is as high from afar as it is from near, whether it is an island, a cloud or the wall" {
+    let t = bve.terrain.Terrain.new(bve.terrain.Reach { chunks: 1 })
+    let s = Stuff.of(t.palette)
+    let n: u64 = 0
+    for shape in [Shape.Grown, Shape.Cloud] { for z in 4i32..9 { for x in -2i32..3 {
+        let .Some(e) = isle(x, z, shape) else { continue }
+        if e.shape is .Copied || e.brook() is .Some(_) { continue }
+        n += 1
+        for size in [1i32, 2, 4, 8, 16] {
+            let (at, high) = peak(t, s, e.x, e.z, size)
+            if e.column(at[0], at[1]) is .Some((top, _)) { assert (high - top - 1).abs() <= size }
+        }
+    } } }
+    assert n > 20
+    for size in [2i32, 8, 64] { assert peak(t, s, 0, 9000, size).1 == 192 }
+}
+/// The block that the voxel of this size stands for which is at a place, and how high the far world goes there.
+priv fn peak(t: bve.terrain.Terrain, s: Stuff, x: i32, z: i32, size: i32) -> ([i32; 2], i32) {
+    let (i, k) = (down(x, size), down(z, size))
+    let c = bve.voxel.Column.empty(bve.voxel.ColumnAt { x: i >> 5, z: k >> 5 }, -3, 5, size)
+    fill_far(mut c, t, s)
+    let high = c.from[1]
+    for n in 0..((c.end[1] - c.from[1] + 31) / 32).to_u64() {
+        let chunk = c.chunk(n)
+        for y in 0i32..32 { if chunk.cells.len() > 0 && chunk.cells[(y * 1024 + (k & 31) * 32 + (i & 31)).to_u64()] != bve.voxel.AIR { high = c.from[1] + n.to_i32() * 32 + y + 1 } }
+    }
+    ([c.block(i), c.block(k)], high * size)
+}
+
 priv fn wet_count(t: bve.terrain.Terrain) -> u64 {
     let n: u64 = 0
     t.grid.each() { _, voxel => if t.palette.is_liquid(voxel) { n += 1 } }
