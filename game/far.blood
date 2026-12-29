@@ -241,7 +241,7 @@ priv fn bve.voxel.Column.dot(mut c: bve.voxel.Column, x: i32, y: i32, z: i32, v:
 
 /// Puts a piece of home here, as well as it is remembered. What stands there as a model of its own is forgotten.
 priv fn bve.voxel.Column.remember(mut c: bve.voxel.Column, e: Isle, home: bve.terrain.Terrain, s: Stuff) {
-    let (r, slips) = (e.radius.to_i32(), e.slack().to_i32())
+    let (r, given) = (e.radius.to_i32(), home.given())
     let turns = e.hash & 3
     let is_over = part(e.hash, 50) < e.wrong * 0.7
     let is_tall = part(e.hash, 51) < e.wrong * 0.6
@@ -250,15 +250,18 @@ priv fn bve.voxel.Column.remember(mut c: bve.voxel.Column, e: Isle, home: bve.te
     for y in std.num.max(c.from[1], e.y - 2 * r)..std.num.min(c.end[1], e.y + 2 * r + 1) {
         let up = y - e.y
         let (sx, sz) = slip(e, y)
-        for z in std.num.max(c.from[2], e.z - r - slips)..std.num.min(c.end[2], e.z + r + slips + 1) {
-            for x in std.num.max(c.from[0], e.x - r - slips)..std.num.min(c.end[0], e.x + r + slips + 1) {
-                let (dx, dz) = (x - e.x + sx, z - e.z + sz)
-                if dx * dx + dz * dz > r * r { continue }
+        // Where the middle of this layer is.
+        let (mx, mz) = (e.x - sx, e.z - sz)
+        for z in std.num.max(c.from[2], mz - r)..std.num.min(c.end[2], mz + r + 1) {
+            let dz = z - mz
+            let wide = (r * r - dz * dz).to_f32().sqrt().to_i32()
+            for x in std.num.max(c.from[0], mx - wide)..std.num.min(c.end[0], mx + wide + 1) {
+                let dx = x - mx
                 let (hx, hz) = match turns { 0 => (dx, dz), 1 => (dz, -dx), 2 => (-dx, -dz), _ => (-dz, dx) }
                 let hy = if is_over { -up } else { up }
                 if is_tall { hy = down(hy, 2) }
                 if again > 0 && hx > 0 { hx = hx % again }
-                let v = home.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
+                let v = given.at(e.from[0] + hx, e.from[1] + hy, e.from[2] + hz)
                 if home.palette.is_shown(v) { c.set(x, y, z, spoil(v, x, y, z, e.wrong, s)) }
             }
         }

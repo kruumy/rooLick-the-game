@@ -46,7 +46,7 @@ priv fn wet_count(t: bve.terrain.Terrain) -> u64 {
     n
 }
 test "the brooks of the far world stay as they are made" {
-    let around = bve.terrain.Reach { chunks: 3, lowest: -3, highest: 2, home: 0.0 }
+    let around = bve.terrain.Reach { chunks: 3, lowest: -3, highest: 2 }
     let n: u64 = 0
     for z in -6i32..7 {
         for x in -6i32..7 {
