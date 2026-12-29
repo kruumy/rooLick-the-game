@@ -13,7 +13,9 @@ fn Place.new(at: math.Vec3) -> Place { Place { at, before: at } }
     pub left: f32 = 0.0
 }
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
-@derive(Copy) pub struct Drum { pub at: math.Vec3, pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {} }
+/// How large the voxels of a drum are, as the island has it.
+priv const DRUM: f32 = 0.13
+@derive(Copy) pub struct Drum { pub at: math.Vec3, pub up: f32, pub beat: bve.motion.Spring = bve.motion.Spring {}, pub is_far: bool = false }
 @derive(Copy) pub struct Vent { pub at: math.Vec3, pub high: f32, pub up: f32 }
 pub struct Hint { pub at: math.Vec3, pub name: str }
 /// Whoever comes by lights it, and can come back to it.
@@ -387,8 +389,9 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
     }
     for d in t.drums.items {
         let skin = bve.render.Paint { outline: s.new_outline() }
-        m.small.drum.draw(mut s, bve.motion.placed(d.at, 0.0, 0.13), skin)
-        m.small.head.draw(mut s, bve.motion.placed(d.at.add(v(0.0, 0.78 + d.beat.at, 0.0)), 0.0, 0.13), skin)
+        // Those at home stand on the island already.
+        if d.is_far { m.drum.draw_still(mut s, bve.motion.placed(d.at, 0.0, DRUM), skin) }
+        m.skin.draw(mut s, bve.motion.placed(d.at.add(m.skin.joint.scale(DRUM)).add(v(0.0, d.beat.at, 0.0)), 0.0, DRUM), skin)
     }
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]

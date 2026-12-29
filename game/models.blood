@@ -5,12 +5,11 @@ namespace rooLickthegame
 pub struct Small {
     pub tuft: bve.motion.Part = .{}, pub flower: bve.motion.Part = .{}, pub poppy: bve.motion.Part = .{}
     pub bao: bve.motion.Part = .{}, pub gyoza: bve.motion.Part = .{}, pub soup: bve.motion.Part = .{}, pub foot: bve.motion.Part = .{}
-    pub drum: bve.motion.Part = .{}, pub head: bve.motion.Part = .{}
 }
 priv fn Small.of(r: bve.motion.Rig) -> Small fails { bve.voxel.ModelError } {
     Small {
         tuft: r.part("tuft")?, flower: r.part("flower")?, poppy: r.part("poppy")?, bao: r.part("bao")?, gyoza: r.part("gyoza")?,
-        soup: r.part("soup")?, foot: r.part("foot")?, drum: r.part("drum")?, head: r.part("head")?,
+        soup: r.part("soup")?, foot: r.part("foot")?,
     }
 }
 
@@ -45,9 +44,11 @@ pub struct Models {
     pub lord: Lord = .{}
     pub roll: Roll = .{}
     pub lantern: bve.motion.Rig = .{}, pub flame: bve.motion.Part = .{}
+    /// Its skin is what it gives way with.
+    pub drum: bve.motion.Rig = .{}, pub skin: bve.motion.Part = .{}
     pub table: bve.motion.Rig = .{}
     /// These move by themselves.
-    pub leaf: bve.render.Figure = bve.render.Figure.empty(), pub shard: bve.render.Figure = bve.render.Figure.empty(), pub flag: bve.render.Figure = bve.render.Figure.empty()
+    pub leaf: bve.render.Figure = bve.render.Figure.empty(), pub shard: bve.render.Figure = bve.render.Figure.empty()
     /// All that is in the store, by file.
     priv rigs: Map<str, bve.motion.Rig> = Map.new()
 }
@@ -72,10 +73,13 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
             m.flame = r.part("flame")?
             m.lantern = r.clone()
         }
+        "data/models/drum.sculpt" => {
+            m.skin = r.part("head")?
+            m.drum = r.clone()
+        }
         "data/models/table.sculpt" => m.table = r.clone(),
         "data/models/leaf.sculpt" => m.leaf = r.still.clone(),
         "data/models/shard.sculpt" => m.shard = r.still.clone(),
-        "data/models/flag.sculpt" => m.flag = r.still.clone(),
         _ => (),
     }
     if m.rigs.remove(model.file) is .Some(was) { was.free(mut meshes) }

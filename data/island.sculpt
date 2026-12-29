@@ -100,6 +100,10 @@ define lantern
 stamp lamp 0 0 0
 mark lantern 0.5 2 0.5
 end
+// Each has its mark beside it, which says how high it throws whoever lands on it. That is up to the game, so nobody is stopped by it.
+model drum data/models/drum.sculpt 0.13 solid=off
+// Where a race begins, as its mark says.
+model flag data/models/flag.sculpt 0.16 solid=off
 
 // A stalk to whirl around. It is thin, and its joints are darker.
 define stalk
@@ -264,8 +268,11 @@ box -24 1 -6  2 2 8 plank
 box -34 1 -8  2 3 8 plank
 box -45 1 -10  2 5 8 plank
 box -57 1 -12  2 7 8 plank
-mark drum 68.5 1 -20.5 up=30
+stamp drum 68 3 -21
+mark drum 68.5 3 -20.5 up=30
+stamp drum -73 1 -3
 mark drum -72.5 1 -2.5 up=30
+stamp drum 52 1 46
 mark drum 52.5 1 46.5 up=28
 stamp short 58 3 30
 stamp short 68 1 20
@@ -537,7 +544,8 @@ stamp broken -68 9 158
 stamp tree -106 9 168
 stamp cherry -70 9 168
 strew bush 14 -90 150 27 24 71 grass|lush|moss
-mark drum -89.5 12 139.5 up=45
+stamp drum -90 9 139
+mark drum -89.5 9 139.5 up=45
 
 // ---- The drums ----
 
@@ -549,8 +557,11 @@ stamp column 108 13 104
 stamp column 80 13 120
 stamp column 108 13 120
 stamp cherry 104 13 126
+stamp drum 94 14 112
 mark drum 94.5 14 112.5 up=36
+stamp drum 82 13 112
 mark drum 82.5 13 112.5 up=26
+stamp drum 106 13 112
 mark drum 106.5 13 112.5 up=26
 
 mark vent 36.5 42 -143.5 high=34 up=16
@@ -763,6 +774,7 @@ mark hint 84.5 12 -87.5 name=copter
 mark hint -146.5 11 70.5 name=rail
 
 // Races: a flag to touch, and rings to go through.
+stamp flag 12 1 48
 mark flag 12.5 1 48.5 name=meadow gold=20 silver=26 bronze=38
 mark gate 26 5 32 name=meadow
 mark gate 52 4 14 name=meadow
@@ -774,7 +786,8 @@ mark gate -50 10 26 name=meadow
 mark gate -20 4 38 name=meadow
 mark gate 1 5 60 name=meadow
 
-mark flag -168.5 36 21.5 name=slide gold=18 silver=24 bronze=36
+stamp flag -169 37 21
+mark flag -168.5 37 21.5 name=slide gold=18 silver=24 bronze=36
 mark gate -153 30 31 name=slide
 mark gate -146 23 44 name=slide
 mark gate -154 16 58 name=slide
@@ -783,6 +796,7 @@ mark gate -108 15 100 name=slide
 mark gate -66 15 112 name=slide
 mark gate -8 7 126 name=slide
 
+stamp flag 122 5 14
 mark flag 122.5 5 14.5 name=grove gold=28 silver=36 bronze=60
 mark gate 140 10 11 name=grove
 mark gate 158 14 10 name=grove
@@ -797,7 +811,8 @@ mark gate 84 16 -84 name=grove
 mark gate 122 22 -112 name=grove
 mark gate 122 33 -128 name=grove
 
-mark flag -114.5 31 -128.5 name=skyline gold=10.5 silver=14 bronze=22
+stamp flag -115 30 -129
+mark flag -114.5 30 -128.5 name=skyline gold=10.5 silver=14 bronze=22
 mark gate -108 47 -150 name=skyline
 mark gate -84 51 -164 name=skyline
 mark gate -60 56 -176 name=skyline
