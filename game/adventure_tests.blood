@@ -505,6 +505,28 @@ test "a pound throws up the dumplings that its ring runs over, each once, and le
     assert g.things.leaves.len() == leaves + 4 && g.things.stashes.len() == 0
 }
 
+test "a leaf that the panda came near reaches it at any speed, and grows again where it was" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = field()?
+        let home = v(200.0, 40.0, 0.0)
+        for left in [0.0f32, 0.25] {
+            let n = g.things.all.spawn()
+            g.things.leaves.set(n, Leaf { left, ..Leaf.new(home) })
+            g.panda = Panda.new(home.add(v(2.5, 0.0, 10.0)), 0.0)
+            let affairs: Vec<Affair> = []
+            // Faster than it ever falls or runs, and long past the leaf.
+            for _ in 0..180u64 {
+                g.panda.at.z -= 40.0 * DT
+                g.things.step(mut g.panda, e.terrain, t, 0.0, mut affairs)
+            }
+            assert affairs.len() == 1 && affairs[0] is .Leaf(at) && at.distance(home) > 5.0
+            // One out of the ground is gone, even if its time was up on the way.
+            if left > 0.0 { assert g.things.leaves.get(n) is .None } else { assert g.things.leaves.get(n) is .Some(l) && l.away > 0.0 && l.place.at == home }
+        }
+    }
+}
+
 test "a pound opens a gap in a red wave, and only there" {
     let (g, e) = field()?
     g.rouse(mut e, 1)

@@ -67,7 +67,7 @@ fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affai
         let count = t.stashes.items[i].count
         for k in 0..count {
             let way = bve.motion.way_of(k.to_f32() / count.to_f32() * 6.2831855 + at.x)
-            t.leaves.set(t.all.spawn(), Leaf { place: Place.new(at.add(v(0.0, 0.4, 0.0))), speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE })
+            t.leaves.set(t.all.spawn(), Leaf { speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE, ..Leaf.new(at.add(v(0.0, 0.4, 0.0))) })
         }
         t.all.despawn(t.stashes.entity_at(i))
         out.push(.Stash(at))

@@ -226,7 +226,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
     }
     let pace = p.speed.length()
     // Both ears hear the same wind, but never the same part of it, as one is a little faster.
-    let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0) * 1.13, 0.8 + pace * 0.02)
+    let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0) * 0.96, 0.8 + pace * 0.02)
     let to: [f32; 6] = [
         wind, wind, if p.is_copter { 0.9 } else { 0.0 }, if p.mode is .Rail { 0.45 } else { 0.0 },
         if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) * 1.3 } else { 0.0 },

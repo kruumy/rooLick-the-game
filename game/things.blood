@@ -7,11 +7,20 @@ fn Place.new(at: math.Vec3) -> Place { Place { at, before: at } }
 
 @derive(Copy) pub struct Leaf {
     pub place: Place
+    /// Where it grows again, and how long until then.
+    pub home: math.Vec3
     pub away: f32 = 0.0
+    /// How fast it flies to the panda, or 0 until that has come near.
+    pub pull: f32 = 0.0
     /// Of those that come out of the ground, and how long they are still there. 0 is for good.
     pub speed: math.Vec3 = math.Vec3.ZERO
     pub left: f32 = 0.0
 }
+fn Leaf.new(at: math.Vec3) -> Leaf { Leaf { place: Place.new(at), home: at } }
+/// How near the panda has to come for a leaf to fly to it, how fast that begins, and how many times e faster it is after each second.
+priv const LEAF_REACH: f32 = 3.4
+priv const LEAF_PULL: f32 = 16.0
+priv const LEAF_HASTE: f32 = 3.0
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
 /// How near the middle of the panda has to come to a shard to take it. Generous, as most are met in full flight.
 priv const SHARD_REACH: f32 = 2.8
@@ -78,7 +87,7 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
             for i in 0..n.to_u64() {
                 let u = if n > 1.0 { i.to_f32() / (n - 1.0) } else { 0.0 }
                 let at = m.at.add(by.scale(u)).add(v(0.0, 0.9 + m.number("arc", 0.0) * 4.0 * u * (1.0 - u), 0.0))
-                t.leaves.set(t.all.spawn(), Leaf { place: Place.new(at) })
+                t.leaves.set(t.all.spawn(), Leaf.new(at))
             }
         }
         "shard" => {
@@ -114,27 +123,34 @@ fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air | .Splat) || p.is
 
 fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()
-    // Leaves come to the panda when it is near.
+    // Leaves come to the panda once it was near, however fast it goes on.
     for i in 0..t.leaves.len() {
-        if t.leaves.items[i].away > 0.0 {
+        let l = t.leaves.items[i]
+        if l.away > 0.0 {
             t.leaves.items[i].away -= DT
             continue
         }
-        t.leaves.items[i].place.before = t.leaves.items[i].place.at
-        if !t.leaves.items[i].fly(ground) {
+        l.place.before = l.place.at
+        if l.pull == 0.0 && !l.fly(ground) {
             t.all.despawn(t.leaves.entity_at(i))
             continue
         }
+        let to = middle.sub(l.place.at)
+        let far = to.length()
         // Not while it flies up, or nobody would see it.
-        if t.leaves.items[i].speed.y > 0.0 { continue }
-        let at = t.leaves.items[i].place.at
-        let far = at.distance(middle)
-        if far < 1.1 {
-            // They grow again, but for those out of the ground.
-            if t.leaves.items[i].left > 0.0 { t.all.despawn(t.leaves.entity_at(i)) } else { t.leaves.items[i].away = 45.0 }
+        if l.pull == 0.0 && l.speed.y <= 0.0 && far < LEAF_REACH { l.pull = LEAF_PULL }
+        if l.pull > 0.0 && far < 1.1 {
             p.gain(0.02)
-            out.push(.Leaf(at))
-        } else if far < 3.4 { t.leaves.items[i].place.at = at.add(middle.sub(at).scale(DT * 16.0 / far)) }
+            out.push(.Leaf(l.place.at))
+            // They grow again, but for those out of the ground.
+            if l.left > 0.0 { t.all.despawn(t.leaves.entity_at(i)) } else { t.leaves.items[i] = Leaf { away: 45.0, ..Leaf.new(l.home) } }
+            continue
+        }
+        if l.pull > 0.0 {
+            l.place.at = l.place.at.add(to.scale((l.pull * DT / far).min(1.0)))
+            l.pull *= (LEAF_HASTE * DT).exp()
+        }
+        t.leaves.items[i] = l
     }
     t.tidy()
     for x in mut t.shards.items {
