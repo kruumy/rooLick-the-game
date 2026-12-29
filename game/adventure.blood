@@ -287,8 +287,9 @@ impl bve.app.Game for Adventure {
         let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
         let way = ahead.scale(e.actions.value(MOVE_Y)).add(right.scale(e.actions.value(MOVE_X)))
         let far = way.length()
-        // A board would go on without end: whoever is on one gets off.
-        let w = if is_led { Wish { surf_now: g.panda.mode is .Surf } } else { Wish {
+        // A board would go on without end.
+        if is_led { g.panda.get_off() }
+        let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF),
         } }
