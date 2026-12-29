@@ -426,6 +426,47 @@ test "a dive away from everybody is only a dive, and nobody is seen through a wa
     }
 }
 
+test "only what the camera shows is marked, and what the stick points away from is not" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let (ahead, back, left) = (v(0.0, 0.0, -1.0), v(0.0, 0.0, 1.0), v(-1.0, 0.0, 0.0))
+        // Each time there is something to pounce on, to hook and to leap onto at the same place.
+        for (at, way, look, is_there) in [
+            (ahead.scale(5.0), ahead, ahead, true), (ahead.scale(5.0), left, ahead, true), (left.scale(5.0), left, ahead, true),
+            // Behind the camera, wherever the panda goes, and however near.
+            (ahead.scale(5.0), ahead, back, false), (ahead.scale(2.0), ahead, back, false), (back.scale(2.0), left, ahead, false),
+            // In the picture, but the panda goes away from it.
+            (ahead.scale(3.0), back, ahead, false),
+        ] {
+            let side = v(at.z, 0.0, -at.x).normalize_or_zero().scale(20.0)
+            let pole = at.add(v(0.0, 6.0, 0.0))
+            let rails = [bve.motion.Path { points: [pole.sub(side), pole.add(side)] }]
+            let land = Land { terrain, posts: [Post { at, low: 0.0, high: 15.0 }], prey: [Prey { at: pole }], rails }
+            let p = Panda.new(v(0.0, 6.0, 0.0), bve.motion.yaw_of(way))
+            p.step(Wish { way, look }, land, t)
+            assert p.mark.is_some() == is_there && p.post.is_some() == is_there && p.perch.is_some() == is_there
+        }
+        // What is almost straight below, but behind, is no better.
+        let below = Land { terrain, posts: [], prey: [Prey { at: v(0.0, -4.0, 0.9) }], rails: [] }
+        let high = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+        high.step(Wish { way: ahead }, below, t)
+        assert high.mark is .None
+        // Whoever stands still and looks at the camera can leap onto a pole beside it all the same.
+        let beside = Land { terrain, posts: [], prey: [], rails: [bve.motion.Path { points: [v(4.0, 6.0, 20.0), v(4.0, 6.0, -20.0)] }] }
+        let still = Panda.new(v(0.0, 6.0, 0.0), bve.motion.yaw_of(back))
+        still.step(Wish {}, beside, t)
+        assert still.perch is .Some(q) && q.at.z < 0.0
+        // Of two that are as near, the stick picks one.
+        for (way, x) in [(left, -4.0f32), (left.neg(), 4.0)] {
+            let land = Land { terrain, posts: [], prey: [Prey { at: v(-4.0, 6.0, -4.0) }, Prey { at: v(4.0, 6.0, -4.0) }], rails: [] }
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.step(Wish { way }, land, t)
+            assert p.mark is .Some(q) && q.at.x == x
+        }
+    }
+}
+
 test "the Emperor is only prey while it can be struck" {
     let (g, e) = field()?
     g.rouse(mut e, 1)
@@ -490,6 +531,12 @@ test "the button for the board leaps onto the pole that is marked, rides on, and
             for _ in 0..12u64 { p.step(Wish { way }, land, t) }
             assert p.mode is .Rail
         }
+        // Out of a pounce it keeps only the speed from before that.
+        let q = Panda.new(v(0.0, 8.0, 0.0), 0.0)
+        q.speed = v(0.0, 0.0, -30.0)
+        q.pounce = .Some(Pounce { prey: Prey { at: v(0.0, 6.0, -9.0) }, pace: 15.0, left: 1.0 })
+        q.step(Wish { way: v(0.0, 0.0, -1.0), surf_now: true }, land, t)
+        assert q.mode is .Leap && q.pounce is .None && (q.leap.pace - 15.0).abs() < 0.01
         // From one pole to the next, and not onto the one that it is on.
         let p = Panda.new(v(-20.0, 10.0, -5.0), 0.0)
         p.mount(0, 20.0, 1.0, 14.0, t)
