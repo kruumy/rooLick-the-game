@@ -599,6 +599,22 @@ test "each spring roll of the home islands has room for a whirl, and nothing els
     }
 }
 
+test "each drum and each flag of the home islands stands where its mark is, and in nobody's way" {
+    provide { std.sys.Host } {
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
+        assert g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?) == ""
+        let marks: Vec<(str, math.Vec3)> = []
+        for d in g.things.drums.items { marks.push(("data/models/drum.sculpt", d.at)) }
+        for r in g.races.all { marks.push(("data/models/flag.sculpt", r.flag)) }
+        for (file, at) in marks {
+            assert e.terrain.props.any({ p => p.model == file && p.at.distance(at) < 0.01 })
+            assert !e.terrain.is_solid(at.x.floor().to_i32(), at.y.to_i32(), at.z.floor().to_i32())
+        }
+        assert marks.len() == 11 && e.terrain.props.filter({ p => p.model == "data/models/drum.sculpt" || p.model == "data/models/flag.sculpt" }).len() == 11
+    }
+}
+
 /// Water between two banks, three deep, that falls out of the world where x is 9.
 priv const DITCH: str = "
 color grass 00FF00

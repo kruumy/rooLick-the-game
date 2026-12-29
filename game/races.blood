@@ -106,14 +106,7 @@ pub fn Races.ghost(r: Races) -> Option<math.Vec3> {
     .Some(g[k].lerp(g[k + 1], x - k.to_f32()))
 }
 
-fn Races.draw(r: Races, mut s: bve.render.Scene, flag: bve.render.Figure, clock: f32) {
-    for i in 0..r.all.len() {
-        if r.now is .Some(_) { continue }
-        let at = r.all[i].flag
-        if at.distance_sq(s.camera.eye) > 40000.0 { continue }
-        let line = s.new_outline()
-        flag.draw(mut s, bve.motion.placed(at, 0.0, 0.16), bve.render.Paint { outline: line, glow: 0.15 })
-    }
+fn Races.draw(r: Races, mut s: bve.render.Scene, clock: f32) {
     let .Some(i) = r.now else { return }
     let race = r.all[i]
     for k in r.next..std.num.min(r.next + 2, race.gates.len()) {

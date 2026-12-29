@@ -400,7 +400,7 @@ pub fn Things.settle(mut t: Things, e: Isle) -> Vec<bve.ecs.Entity> {
     } }
     if part(e.hash, 90) < 0.4 { if e.spot(0.62, part(e.hash, 91) * 6.283) is .Some(p) {
         let n = t.all.spawn()
-        t.drums.set(n, Drum { at: p, up: 23.0 })
+        t.drums.set(n, Drum { at: p, up: 23.0, is_far: true })
         out.push(n)
     } } else if part(e.hash, 90) < 0.65 { if e.spot(0.5, part(e.hash, 91) * 6.283) is .Some(p) {
         let n = t.all.spawn()

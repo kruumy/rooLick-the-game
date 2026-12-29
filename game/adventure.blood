@@ -416,7 +416,7 @@ impl bve.app.Game for Adventure {
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.wreath.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part)
         g.hoop.draw_hoop(mut s, g.models.leaf, part)
-        g.races.draw(mut s, g.models.flag, s.time)
+        g.races.draw(mut s, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
             let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }

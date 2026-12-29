@@ -1,0 +1,18 @@
+// A drum to bounce on. It stands on y = 0, and its skin is a part of its own, as it gives way under whoever lands on it.
+color gold  FFCB4A
+color red   C8452F
+color hide  EAD9B8
+color wood  7A5233
+color leafy 5FC25A
+
+cone 0 0 0  13 14 2 wood
+cone 0 2 0  14 14 3 red
+cone 0 5 0  13 13 1 hide
+paint box -14 3 -14 28 1 28 red|gold
+
+part head - 0 6 0
+cone 0 0 0  12 12 1 hide
+// A leaf of bamboo, painted on.
+paint box -1 0 -8  2 1 16 leafy
+paint box -3 0 -5  6 1 8 leafy
+paint box -4 0 -3  8 1 4 leafy
