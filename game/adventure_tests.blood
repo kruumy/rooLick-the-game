@@ -545,6 +545,35 @@ test "the button for the board leaps onto the pole that is marked, rides on, and
     }
 }
 
+test "the stick keeps its length on a pole from whatever side the panda comes, and swings back when it leaps on" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let rails = [bve.motion.Path { points: [v(-40.0, 10.0, 0.0), v(40.0, 10.0, 0.0)] }, bve.motion.Path { points: [v(-40.0, 10.0, -8.0), v(40.0, 10.0, -8.0)] }]
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for way in [v(0.0, 0.0, -1.0), v(0.0, 0.0, 1.0), v(1.0, 0.0, 0.0), v(-1.0, 0.0, 0.0)] {
+            let (p, a) = (Panda.new(v(-20.0, 10.0, 0.0), bve.motion.yaw_of(way)), Pose {})
+            // On the board, before it lands.
+            p.speed = way.scale(18.0)
+            p.mode = .Leap
+            for _ in 0..60u64 { a.step(p, t) }
+            p.mount(0, 20.0, 1.0, 18.0, t)
+            for _ in 0..90u64 {
+                p.step(Wish {}, land, t)
+                a.step(p, t)
+                assert (a.stick.a.distance(a.stick.b) - 2.5).abs() < 0.5
+            }
+            // Across the pole, which runs along x.
+            assert a.stick.b.sub(a.stick.a).normalize_or_zero().z.abs() > 0.8
+            p.step(Wish { way: v(0.0, 0.0, -1.0), surf_now: true }, land, t)
+            assert p.mode is .Leap
+            let was = a.stick.b.sub(a.stick.a).normalize_or_zero()
+            a.step(p, t)
+            assert a.stick.b.sub(a.stick.a).normalize_or_zero().dot(was) > 0.8
+        }
+    }
+}
+
 test "a leap that something holds up ends in the air" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
