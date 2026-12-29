@@ -1,0 +1,26 @@
+// A bao. Its eyes are shut in frame 1, for when it sleeps, and the game draws the foot twice.
+color dough F6EBDA
+color fold  E6D2B8
+color crisp C98A4A
+color cheek F2A0A6
+color ink   26202A
+color white FFFFFF
+
+ball 0 4.5 0  6.4 4.6 6.4 dough
+ball 0 8.6 0  3.2 1.8 3.2 fold
+box -1 10 -1  2 1 2 dough
+box -6 3 -6  2 1 1 cheek
+box 4 3 -6  2 1 1 cheek
+box -1 3 -7  2 1 1 ink
+
+part _eyes - 0 0 0
+box -4 4 -7  2 3 1 ink
+box 2 4 -7  2 3 1 ink
+box -4 6 -7  1 1 1 white
+box 2 6 -7  1 1 1 white
+frame 1
+box -4 4 -7  2 1 1 ink
+box 2 4 -7  2 1 1 ink
+
+part foot - 0 0 0
+box -1 -1 -2  2 2 3 crisp

@@ -1,0 +1,8 @@
+// A poppy.
+color stem  5F9A3A leaf
+color heart F2BE4A leaf
+color poppy E8604C leaf
+
+box 0 0 0  1 4 1 stem
+box -1 4 -1  3 2 3 poppy
+box 0 6 0  1 1 1 heart
