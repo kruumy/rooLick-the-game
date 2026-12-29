@@ -31,6 +31,8 @@ const DT: f32 = bve.app.DT
 /// What the player wants, in the world and not on the screen.
 @derive(Copy) pub struct Wish {
     pub way: math.Vec3 = math.Vec3.ZERO
+    /// Where the camera looks, along the ground.
+    pub look: math.Vec3 = math.Vec3.new(0.0, 0.0, -1.0)
     pub jump: bool = false
     pub jump_now: bool = false
     pub stick: bool = false
@@ -39,6 +41,19 @@ const DT: f32 = bve.app.DT
     pub tuck_now: bool = false
     pub pound_now: bool = false
     pub surf_now: bool = false
+}
+
+/// How well the player aims at something so far from the panda, up to 1: where the camera looks, and the stick bends that aside.
+/// None if it is out of the picture, or if the stick points away from it. All that is marked to pounce on, hook or leap onto
+/// goes by this.
+fn Wish.aim(w: Wish, d: math.Vec3) -> Option<f32> {
+    let across = bve.motion.flat_length(d)
+    // Right above or below there is no way to aim.
+    if across < 1.0 { return .Some(1.0) }
+    let to = bve.motion.flat(d).scale(1.0 / across)
+    // The camera stands behind the panda: what is near is in the picture even right beside it, and what is far only ahead.
+    if to.dot(w.look) < ((across - 7.0) * 0.06).max(0.0) || to.dot(w.way) < -0.3 { return .None }
+    .Some(to.dot(w.look.add(w.way).normalize_or_zero()))
 }
 
 /// Something to hook in the air: a post, or an enemy.
@@ -599,15 +614,16 @@ fn Panda.ahead(p: Panda, w: Wish) -> math.Vec3 {
 
 /// The post that the stick would take from here.
 priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post> {
-    let (from, ahead) = (p.middle(), p.ahead(w))
+    let from = p.middle()
     let (best, found): (f32, Option<Post>) = (0.35, .None)
     for q in land.posts {
         let d = bve.motion.flat(q.at.sub(p.at))
         let far = bve.motion.flat_length(d)
         if far > t.sling_reach || from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
-        // The nearest, and rather one ahead, or the last one, or one that bites.
+        let .Some(aim) = w.aim(d) else { continue }
+        // The nearest, and rather one that is aimed at, or the last one, or one that bites.
         let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
-        let score = 1.5 - far / t.sling_reach + if far > 0.1 { d.dot(ahead) / far } else { 1.0 } + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
+        let score = 1.5 - far / t.sling_reach + aim + if is_last { 0.1 } else { 0.0 } + if q.who != bve.ecs.Entity.NONE { 0.2 } else { 0.0 }
         if score > best {
             best = score
             found = .Some(q)

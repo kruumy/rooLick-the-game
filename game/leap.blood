@@ -12,10 +12,11 @@ const ON_POLE: f32 = 0.12
 /// With less of the pole than this ahead, it rather rides the other way.
 priv const ROOM: f32 = 5.0
 
-/// The perch that a leap would go for: near, not behind, and in sight. It rather stays with the last one.
+/// The perch that a leap would go for: near, aimed at, and in sight. It rather stays with the last one.
 priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Perch> {
     if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Swim | .Rail) { return .None }
-    let (from, ahead) = (p.middle(), p.ahead(w))
+    // Straight across a pole, the camera tells which way along it to go on.
+    let (from, ahead) = (p.middle(), p.ahead(w).add(w.look.scale(0.1)))
     let (best, found): (f32, Option<Perch>) = (0.0, .None)
     for i in 0..land.rails.len() {
         if p.mode is .Rail && p.slide.rail == i { continue }
@@ -30,10 +31,9 @@ priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Per
         let far = (near + side * (1.5 + p.pace() * 0.2 * along.abs())).clamp(0.0, long)
         let at = land.rails[i].at(far).0.add(v(0.0, ON_POLE, 0.0))
         let d = at.sub(p.at)
-        let across = bve.motion.flat_length(d)
-        let facing = if across > 2.0 { d.dot(ahead) / across } else { 1.0 }
-        let score = 2.0 - away / t.leap_reach + facing + if last != 0.0 { 0.2 } else { 0.0 }
-        if facing < -0.2 || score <= best { continue }
+        let .Some(aim) = w.aim(d) else { continue }
+        let score = 2.0 - away / t.leap_reach + aim + if last != 0.0 { 0.2 } else { 0.0 }
+        if aim < -0.2 || score <= best { continue }
         let sight = at.add(v(0.0, 0.4, 0.0)).sub(from)
         if land.terrain.cast(from, sight.normalize_or_zero(), sight.length()) is .Some(_) { continue }
         best = score
