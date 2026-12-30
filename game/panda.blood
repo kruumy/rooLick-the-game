@@ -585,7 +585,9 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             return
         }
         p.speed.y = p.speed.y.min(-t.dive)
-        if p.pace() < t.roll_start { p.set_flat(w.way.normalize_or_zero().scale(t.roll_start)) }
+        let way = w.way.normalize_or_zero()
+        p.set_flat(way.scale(p.pace().max(t.roll_start)))
+        p.yaw = bve.motion.yaw_of(way)
         p.events.push(.Dive)
     }
     if p.is_tucked && !w.tuck && p.time > 0.12 { p.is_tucked = false }
