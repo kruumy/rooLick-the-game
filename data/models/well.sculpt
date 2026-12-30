@@ -1,0 +1,87 @@
+// The well of the village. A panda has put a roof with ears on it, and its bucket swings.
+color stone  BDB4A1
+color worn   A89F8D
+color dark   8C8475
+color moss   7C9248
+color moss2  92A855
+color bark   5F4029
+color wood   8A5E3D
+color plank  A9743F
+color clay   B4573F
+color old    96493A
+color edge   7D3B30
+color ink    3A2F33
+color rope   D2B57C
+color iron   4A4548
+color shade  2F5E78
+loop 48 12
+
+// Two rows of stones, and a rim that hands have worn smooth.
+cone 0 -4 0  34 33 23 stone|worn
+paint cone 0 9 0  40 40 1 dark
+define joint
+paint box -1 0 -40  1 9 12 dark
+paint line 13 0 -32  13 9 -32  0.8 dark
+paint line -13 0 -32  -13 9 -32  0.8 dark
+paint line 7 10 -34  7 19 -34  0.8 dark
+paint line -8 10 -34  -8 19 -34  0.8 dark
+paint line 23 10 -25  23 19 -25  0.9 dark
+end
+stamp joint 0 0 0 0
+stamp joint 0 0 0 1
+stamp joint 0 0 0 2
+stamp joint 0 0 0 3
+cone 0 18 0  36 36 4 stone|stone|worn
+carve cone 0 -4 0  21 21 30
+paint ball -26 4 20  12 9 12 moss|moss2
+paint ball 20 21 -26  12 4 8 moss|moss2
+paint ball 30 2 8  6 8 9 moss|moss2
+
+// Posts, and what the rope is wound on.
+mirror on
+box -30 20 -3  5 42 6 bark
+box -31 20 -4  7 3 8 wood
+line -28 30 0  -14 52 0  1.6 wood
+mirror off
+line -31 44 0  34 44 0  1.7 wood
+line -7 44 0  7 44 0  3.6 rope
+line 34 44 0  34 36 0  1.2 iron
+line 34 36 0  39 36 0  1.2 iron
+
+// The roof has a slope to each side, with a row of tiles on every step.
+define slope
+box -38 54 -28  76 3 7 clay|old
+box -38 57 -23  76 3 7 clay|old
+box -38 60 -18  76 3 7 clay|old
+box -38 63 -13  76 3 7 clay|old
+box -38 66 -8  76 3 8 clay|old
+paint box -40 54 -28  80 1 30 edge
+paint box -40 57 -23  80 1 2 edge
+paint box -40 60 -18  80 1 2 edge
+paint box -40 63 -13  80 1 2 edge
+paint box -40 66 -8  80 1 2 edge
+end
+stamp slope 0 0 0
+stamp slope 0 0 0 2
+box -40 69 -3  80 3 6 old
+mirror on
+box -41 53 -26  2 2 52 wood
+ball 24 74 0  7.5 8 4.5 ink
+mirror off
+paint ball -22 66 -16  14 7 8 moss|moss2
+
+// The bucket hangs from the middle, and never quite rests.
+part _bucket - 0 44 0
+move 0   0 44 0  0 0 1 5
+move 12  0 44 0  1 0 0.3 3
+move 24  0 44 0  0 0 1 -5
+move 36  0 44 0  1 0 -0.3 -3
+move 48  0 44 0  0 0 1 5
+box 0 -16 0  1 14 1 rope
+line -6 -21 0  0 -16 0  0.7 iron
+line 6 -21 0  0 -16 0  0.7 iron
+cone 0 -33 0  5.6 7 12 plank|wood
+paint box -9 -31 -9  18 1 18 iron
+paint box -9 -24 -9  18 1 18 iron
+carve cone 0 -31 0  4 5.6 12
+cone 0 -26 0  5 5 1 shade

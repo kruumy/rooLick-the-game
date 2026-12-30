@@ -1,0 +1,52 @@
+// What a panda takes along: a basket for the back, with its lunch in it and its blanket on it.
+color wicker  C99A55
+color wicker2 B5853F
+color rim     8A5E3D
+color dark    4A3120
+color strap   3A2F33
+color shoot   86BE4B
+color node    5F9A3A
+color sprig   6DB548
+color red     C8452F
+color red2    B63B28
+color cream   EADDC0
+color gold    F2BE4A
+color gourd   D9A048
+color cork    6F4C30
+
+cone 0 0 0  10 14 22 wicker|wicker2
+define weave
+paint box -16 3 -16  32 1 32 rim
+paint box -16 8 -16  32 1 32 wicker2
+paint box -16 13 -16  32 1 32 rim
+end
+stamp weave 0 0 0
+paint box -1 0 -16  2 22 32 wicker2
+paint box -16 0 -1  32 22 2 wicker2
+cone 0 21 0  15.2 15.2 3 rim
+carve cone 0 5 0  9.4 13 20
+cone 0 14 0  12 12 1 dark
+// Lunch.
+line -5 12 -4  -9 40 -7  2.2 shoot
+line 1 12 -6  2 46 -9  2.2 shoot
+line 6 12 -3  11 36 -5  2.2 shoot
+paint box -14 26 -14  30 1 20 node
+paint box -14 34 -14  30 1 20 node
+line 2 42 -9  7 48 -8  0.9 sprig
+line 2 44 -9  -3 50 -11  0.9 sprig
+line -9 38 -7  -14 43 -6  0.9 sprig
+// The blanket lies in front of it, rolled up.
+line -14 26 6  14 26 6  5.4 red|red2
+carve box -24 18 0  8 16 14
+carve box 16 18 0  8 16 14
+paint line -20 26 6  20 26 6  3.8 cream
+paint line -20 26 6  20 26 6  2.2 red
+paint box -9 18 -2  2 16 16 gold
+paint box 7 18 -2  2 16 16 gold
+// Straps, and something to drink.
+line -6 21 14  -7 4 13  1.4 strap
+line 6 21 14  7 4 13  1.4 strap
+ball 17 5 6  5.4 5.4 5.4 gourd
+ball 17 12 6  3.4 3.6 3.4 gourd
+paint box 10 9 0  14 1 14 red
+line 17 15 6  17 17 6  1.2 cork

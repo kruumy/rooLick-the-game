@@ -1,0 +1,38 @@
+// The bed of a panda: two blocks wide, and four long to +z. It is still as it was left.
+color bamboo 9CBF55
+color node   6F9A3C
+color straw  D8B565
+color straw2 C9A352
+color white  F4EEDF
+color quilt  C8452F
+color quilt2 B63B28
+color patch  F2BE4A
+color patch2 3F7F86
+color ink    3A2F33
+
+line -5 5 -5  -5 5 49  1.6 bamboo
+line 20 5 -5  20 5 49  1.6 bamboo
+line -6 17 -5  21 17 -5  1.6 bamboo
+line -6 5 49  21 5 49  1.6 bamboo
+define leg
+line 0 0 0  0 8 0  1.8 bamboo
+box -2 6 -2  4 1 4 node
+end
+stamp leg -5 0 49
+stamp leg 20 0 49
+line -5 0 -5  -5 20 -5  1.8 bamboo
+line 20 0 -5  20 20 -5  1.8 bamboo
+line 4 5 -5  4 17 -5  1 bamboo
+line 11 5 -5  11 17 -5  1 bamboo
+box -4 4 -4  24 5 53 straw|straw2
+box -4 9 -4  24 2 53 white
+ball 8 13 3  9 3.4 5 white
+paint ball 2 14 1  2.6 2.6 2.6 ink
+paint ball 14 14 1  2.6 2.6 2.6 ink
+box -5 9 14  26 4 35 quilt|quilt2
+ball 11 12.6 30  9 2.6 13 quilt|quilt2
+box -5 4 22  1 6 27 quilt2
+box 20 3 18  1 7 31 quilt2
+paint box -6 2 36  30 14 6 patch
+paint box 0 2 20  6 14 7 patch2
+box -5 12 11  26 2 5 white

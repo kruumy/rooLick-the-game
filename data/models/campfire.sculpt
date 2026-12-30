@@ -1,0 +1,230 @@
+// A fire that somebody has just left. It burns, sparks and smokes by itself, and lights what is around it.
+color stone  98948F
+color slate  7D7975
+color pale   B4AEA2
+color soot   57504C
+color ash    4A4240
+color cinder 6B625C
+color bark   5F4029
+color bark2  74502F
+color cut    C99A62
+color coal   2E2624
+color hot    FF5A1E glow
+color ember  FF8A2E glow
+color orange FFA531 glow
+color gold   FFD873 glow
+color white  FFF0B8 glow
+color red    FF6A24 glow
+color smoke  B9B2AA
+color haze   CFC9C1
+loop 48 12
+
+// The stones have been moved here by hand, so none is like another.
+cone 0 0 0  17 15 2 ash|cinder|coal
+paint ball 5 2 3  5 2 4 hot|ash
+paint ball -5 2 -5  5 2 4 hot|coal
+paint ball -4 2 7  4 2 3 ember|ash
+ball 19 2 1  5.4 4.6 5 stone|slate
+ball 15.5 2 11  4.6 4 5 pale|stone
+ball 6.5 2 18  5.6 4.4 4.6 slate|stone
+ball -4.5 2 19  5 5 4.8 stone|pale
+ball -14 2 13.5  5.2 4 5 slate|stone
+ball -19 2 4  4.8 5.2 5.4 pale|stone
+ball -17.5 2 -7  5 4.2 5 stone|slate
+ball -10 2 -16  5.4 4.8 4.8 slate|pale
+ball 1 2 -19  5.6 4.2 5 stone|slate
+ball 11.5 2 -15.5  5 5 5 pale|stone
+ball 18 2 -8.5  4.8 4 4.6 slate|stone
+// They are black where they look at the fire.
+paint cone 0 2 0  15.5 17 5 soot|slate
+
+// Logs that lean on each other. Their tips are eaten away.
+define log
+line 13 2 0  1 15 0  2.5 bark|bark2
+paint ball 14.4 1.6 0  1.6 3 3 cut
+paint ball 1 15 0  6 6 5 coal
+paint ball 5 11.5 0  3.4 1.6 4 hot|coal
+end
+stamp log 0 0 1 0
+stamp log 1 0 0 1
+stamp log 0 0 -1 2
+stamp log -1 0 0 3
+line 10 2 -10  2 13 -2  2.2 bark2|bark
+line -10 2 10  -2 13 2  2.2 bark|bark2
+
+light 0 24 0 ember reach=150 power=1.6 flicker=0.16
+
+define flame1
+ball 0 7 0  8.4 7 8.4 orange
+ball 0.6 14 0  6 9 6 orange
+ball 1.6 23 0.6  2.8 6 2.8 red
+ball 0 8 0  6.4 7.6 8.8 gold
+ball 5 13 3  2 5.4 2 red
+ball -6 12 -3  2 5 2 red
+ball -1 8 8  2.4 5 1.8 gold
+end
+define flame2
+ball 0 7 0  8.2 7 8.2 orange
+ball -0.8 15 0.6  5.6 10 5.6 orange
+ball -1.4 26 0  2.4 5.6 2.4 red
+ball 0 8 0  8.6 7.6 6.2 gold
+ball -5 14 4  2 5.8 2 red
+ball 4 13 -5  2 5 2 red
+ball 7.6 8 1  1.8 5 2.4 gold
+end
+define flame3
+ball 0 7 0  8.6 7.2 8.6 orange
+ball 0 13.6 -0.8  6.2 8.6 6.2 orange
+ball 0.6 21.6 -1.6  3 6.6 3 red
+ball 0 8 0  6.2 8.2 8.8 gold
+ball 5.6 12 -3  2 6 2 red
+ball -4 15 -4  2 5 2 red
+ball 1 8 -8.2  2.4 5 1.8 gold
+end
+define flame4
+ball 0 7 0  8.2 7 8.2 orange
+ball 0.6 15 -0.6  5.6 9.6 5.8 orange
+ball 2 25 -0.6  2.2 5 2.2 red
+ball 0 8 0  8.6 7.4 6.6 gold
+ball 3 14 5.4  2 5.4 2 red
+ball -6 13 1  2 6 2 red
+ball -8 7.6 0  1.8 5 2.4 gold
+end
+part _flame - 0 2 0
+stamp flame1 0 0 0
+frame 3
+stamp flame2 0 0 0
+frame 6
+stamp flame3 0 0 0 1
+frame 9
+stamp flame4 0 0 0
+frame 12
+stamp flame1 0 0 0 2
+frame 15
+stamp flame3 0 0 0
+frame 18
+stamp flame2 0 0 0 1
+frame 21
+stamp flame4 0 0 0 3
+frame 24
+stamp flame1 0 0 0
+frame 27
+stamp flame2 0 0 0 2
+frame 30
+stamp flame4 0 0 0
+frame 33
+stamp flame3 0 0 0 3
+frame 36
+stamp flame1 0 0 0 1
+frame 39
+stamp flame4 0 0 0 2
+frame 42
+stamp flame2 0 0 0
+frame 45
+stamp flame3 0 0 0 2
+
+// Sparks go up, each on a way of its own, and out.
+part _spark1 - 0 0 0
+move 0  2 20 0
+move 10  6 38 3
+move 22  3 62 7
+box 0 0 0  1 1 1 gold
+frame 22
+part _spark2 - 0 0 0
+move 8  -3 18 2
+move 20  -9 36 -2
+move 34  -6 66 -7
+frame 8
+box 0 0 0  1 1 1 orange
+frame 34
+part _spark3 - 0 0 0
+move 20  1 22 -3
+move 30  -3 40 -8
+move 44  4 58 -11
+frame 20
+box 0 0 0  1 1 1 gold
+frame 44
+part _spark4 - 0 0 0
+move 28  4 16 4
+move 36  11 30 8
+move 47  13 46 5
+frame 28
+box 0 0 0  1 1 1 red
+frame 47
+
+// Smoke spreads as it goes up, and thins out. It is fine, for the camera often goes through it.
+define puff1
+box 0 0 0  1 1 1 smoke
+end
+define puff2
+box 0 0 0  1 1 1 smoke
+box 2 1 0  1 1 1 haze
+end
+define puff3
+box 0 0 0  1 1 1 haze
+box 3 1 1  1 1 1 haze
+box -2 2 -2  1 1 1 smoke
+end
+part _smoke1 - 0 0 0
+move 0  0 34 0
+move 24  4 58 2
+move 47  12.6 88.7 4.9
+stamp puff1 0 0 0
+frame 8
+stamp puff2 0 0 0
+frame 20
+stamp puff3 0 0 0
+frame 32
+stamp puff2 0 0 0
+frame 42
+stamp puff1 0 0 0
+part _smoke2 - 0 0 0
+move 0  7 71 -3.5
+move 12  12 86 -4
+move 12  -1 32 1
+move 36  2 56 -3
+move 47  6.6 69.8 -3.5
+stamp puff2 0 0 0
+frame 6
+stamp puff1 0 0 0
+frame 12
+stamp puff1 0 0 0
+frame 20
+stamp puff2 0 0 0
+frame 32
+stamp puff3 0 0 0
+frame 44
+stamp puff2 0 0 0
+part _smoke3 - 0 0 0
+move 0  4 58 2
+move 24  13 90 5
+move 24  0 34 0
+move 47  3.8 57 1.9
+stamp puff3 0 0 0
+frame 8
+stamp puff2 0 0 0
+frame 18
+stamp puff1 0 0 0
+frame 24
+stamp puff1 0 0 0
+frame 32
+stamp puff2 0 0 0
+frame 44
+stamp puff3 0 0 0
+part _smoke4 - 0 0 0
+move 0  0.5 44 -1
+move 12  2 56 -3
+move 36  12 86 -4
+move 36  -1 32 1
+move 47  0.4 43 -0.8
+stamp puff2 0 0 0
+frame 8
+stamp puff3 0 0 0
+frame 20
+stamp puff2 0 0 0
+frame 30
+stamp puff1 0 0 0
+frame 36
+stamp puff1 0 0 0
+frame 44
+stamp puff2 0 0 0

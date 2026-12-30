@@ -14,23 +14,23 @@
 // 12 to 18 blocks on. So a gap of 6 is for feet, one of 14 for a vault, one of 30 for a chain; and there is always a way for
 // feet.
 
-color grass  78A846
-color lush   689A3C
-color bright 8DB952
-color dirt   8A5E3D
-color loam   744E33
-color rock   98948F
-color slate  85827F
-color pale   A9A49B
-color stone  BDB4A1
-color worn   A89F8D
+color grass  78A846 grows=patches sprouts=tufts|tufts|tufts|tufts|flowers
+color lush   689A3C grows=patches sprouts=tufts
+color bright 8DB952 grows=patches sprouts=tufts|tufts|flowers
+color dirt   8A5E3D sprouts=pebbles|-|-
+color loam   744E33 sprouts=pebbles|-|-
+color rock   98948F sprouts=pebbles|-|-
+color slate  85827F sprouts=pebbles|-|-
+color pale   A9A49B sprouts=pebbles|-|-
+color stone  BDB4A1 sprouts=pebbles|-|-
+color worn   A89F8D sprouts=pebbles|-|-
 color dark   8C8475
-color moss   7C9248
-color tile   C9BDA4
-color sand   D9C79A
-color wood   7A5233
-color bark   5F4029
-color plank  A9743F
+color moss   7C9248 grows=patches sprouts=tufts|-
+color tile   C9BDA4 sprouts=pebbles|-|-
+color sand   D9C79A grows=drift sprouts=pebbles|-|-
+color wood   7A5233 grows=nothing
+color bark   5F4029 grows=nothing
+color plank  A9743F grows=nothing
 color rope   D2B57C
 color leaf   4F9139 leaf
 color crown  62A644 leaf
@@ -61,11 +61,8 @@ color word   FF7AD9 glow
 color remark 4F8F72 glow
 color nil    101014
 color vine   4C8A3A leaf
-color clay   B4573F
-color old    96493A
-color cloth  E4D5B4
-color straw  D8B565
-color ember  FF8A3A glow
+color clay   B4573F grows=nothing
+color old    96493A grows=nothing
 seed 11
 
 // ---- Things that stand around ----
@@ -152,11 +149,11 @@ line 0.5 0.5 -1.5  0.5 -1.5 1.5  0.8 bark
 line 0.5 -1.5 1.5  1.5 -7 0.5  0.7 bark
 end
 // What broke off, and never fell.
-define crumb
+define crumb  // may float
 ball 0.5 0 0.5  1.9 2.4 1.7 rock|slate
 box 0 2 0  1 1 1 grass
 end
-define crumbs
+define crumbs  // may float
 ball 0.5 0 0.5  1.4 1.6 1.4 rock|slate
 ball 4 -3 2  1 1.2 1 slate
 ball -2 -5 3  0.8 1 0.8 rock
@@ -213,12 +210,32 @@ end
 define flowers
 mark flower 0.5 0 0.5
 end
+// What has come off, at the feet of what is old.
+model pebbles data/models/pebbles.sculpt 0.1 solid=off overgrown=0.15
 // These have marks of their own, so that the game knows what they are. The voxels of a lantern are as small as those of the panda.
-model lantern data/models/lantern.sculpt 0.07
+model lantern data/models/lantern.sculpt 0.07 overgrown=0.7
 // A drum throws whoever lands on it. That is up to the game, so nobody is stopped by it.
 model drum data/models/drum.sculpt 0.13 solid=off
 // Where a race begins.
 model flag data/models/flag.sculpt 0.16 solid=off
+// It lies along x, and the way through is along z.
+model torii data/models/torii.sculpt 0.125 overgrown=1.4
+// It looks to -z, at something.
+model watcher data/models/watcher.sculpt 0.1 overgrown=0.95
+// What is in the village, and on its pond.
+model wellhead data/models/well.sculpt 0.07 overgrown=0.8
+model bed data/models/bed.sculpt 0.07
+model tea data/models/tea.sculpt 0.07
+model laundry data/models/laundry.sculpt 0.07 solid=off
+model beam data/models/beam.sculpt 0.07 overgrown=0.7
+model pier data/models/pier.sculpt 0.07
+model boat data/models/boat.sculpt 0.07 solid=off  // may float
+model koi data/models/koi.sculpt 0.07 solid=off
+// What a camp is made of. The tent is open to +z, and so is the light in it.
+model tent data/models/tent.sculpt 0.07 overgrown=0.8
+model campfire data/models/campfire.sculpt 0.07 overgrown=0.35
+model log data/models/log.sculpt 0.07 overgrown=0.8
+model pack data/models/pack.sculpt 0.07 overgrown=0.6
 
 // A stalk to whirl around. It is thin, and its joints are darker.
 define stalk
@@ -260,18 +277,6 @@ stamp column 4 0 0
 box -7 10 -1  16 2 4 stone|worn
 box -8 12 -2  18 1 6 worn|moss
 end
-// A gate of red wood, as before a shrine.
-define torii
-box -6 0 0  2 11 2 red
-box 5 0 0  2 11 2 red
-box -6 0 0  2 1 2 ink
-box 5 0 0  2 1 2 ink
-box -7 8 0  15 1 2 red
-box -9 11 0  19 1 2 ink
-box -9 12 0  2 1 2 ink
-box 8 12 0  2 1 2 ink
-box 0 9 0  1 2 2 gold
-end
 
 // ---- What the pandas left ----
 
@@ -289,8 +294,8 @@ ball 4 8.5 0.5  1.6 1.9 1.2 ink
 carve box -1 0 3  3 4 1
 carve box -4 1 -1  1 3 3
 carve ball 5.5 6.5 -4.5  4 3.4 3.6
-box -3 0 -2  2 1 4 straw
-box 3 0 -2  1 2 1 plank
+stamp bed -3 0 -2
+stamp tea 2 0 -1
 end
 // One of which only the walls are left.
 define ruin
@@ -305,45 +310,39 @@ box 0 0 -1  2 1 1 clay|old
 box 2 0 1  1 1 2 old
 stamp sapling 1 0 0
 end
-// Open to +z.
-define tent
-box -3 0 -3  7 1 1 cloth
-box -2 1 -3  5 1 1 cloth
-box -1 2 -3  3 1 1 cloth
-box -3 0 -3  1 1 6 cloth
-box 3 0 -3  1 1 6 cloth
-box -2 1 -3  1 1 6 red
-box 2 1 -3  1 1 6 red
-box -1 2 -3  1 1 6 cloth
-box 1 2 -3  1 1 6 cloth
-box 0 3 -4  1 1 8 bark
-box -2 0 -2  2 1 4 straw
-end
 // Somebody was here not long ago.
 define camp
-cone 0.5 0 0.5  2 2 1 rock|slate
-box 0 0 0  1 2 1 ember
-box -4 0 -1  1 1 3 bark
-box 4 0 -1  1 1 3 bark
+stamp campfire 0 0 0
+stamp log -4 0 0
+stamp log 4 0 0 2
 stamp tent 0 0 -6
-box 5 0 -6  2 2 2 plank
-box 5 2 -5  1 1 1 wood
+stamp pack 5 0 -4
 end
-// It looks to -z, at something.
-define watcher
-box -2 0 -2  4 1 4 worn|moss
-ball 0 2.4 0  1.9 1.9 1.7 pale|stone
-ball 0 5 0  2.4 1.8 2 pale|stone
-box -3 6 0  2 2 1 ink
-box 1 6 0  2 2 1 ink
-box -2 5 -2  1 1 1 ink
-box 1 5 -2  1 1 1 ink
-box -1 4 -2  2 1 1 dark
+// Logs to vault over, eight long and two wide, as many on each other as the name says.
+define logs1
+stamp beam 0 0 3
+stamp beam 1 0 4 2
+end
+define logs2
+stamp logs1 0 0 0
+stamp logs1 1 1 7 2
+end
+define logs3
+stamp logs2 0 0 0
+stamp logs1 0 2 0
+end
+define logs5
+stamp logs3 0 0 0
+stamp logs2 0 3 0
+end
+define logs7
+stamp logs5 0 0 0
+stamp logs2 0 5 0
 end
 define well
-box -2 0 -2  5 2 5 stone|worn
-carve box -1 -1 -1  3 3 3
+carve box -1 -1 -1  3 1 3
 box -1 -1 -1  3 1 3 water
+stamp wellhead 0 0 0
 end
 
 // A panda of stone, as large as a house. Whoever made it had met one.
@@ -370,13 +369,13 @@ ball 7 3.6 -12.4  2.2 2.2 1.4 pale
 box -1 31 -2  3 1 3 moss
 end
 // A small island with something to whirl around.
-define islet
+define islet  // may float
 ball 0 -2 0  4.4 3 4.4 rock|slate
 ball 0 -0.4 0  5 1.6 5 grass|lush
 stamp stalk 0 1 0
 end
 // One to stand on.
-define rest
+define rest  // may float
 ball 0 -3 0  4.6 4 4.6 rock|slate
 ball 0 -0.6 0  5.6 1.8 5.6 grass|bright
 stamp bush 2 1 1
@@ -455,18 +454,19 @@ box 30 1 -2  1 2 3 stone|moss
 box 38 1 -4  3 1 1 stone|worn
 box 37 1 -4  1 3 1 worn
 stamp cherry 35 1 -5
+stamp laundry 47 1 16
 
 // Where they practiced: logs to vault over, each higher than the last.
 trail -20 -4  -60 -8  4.4 sand|tile|sand
 stamp torii -65 1 -9 1
-box -24 1 -6  2 2 8 plank
-box -34 1 -8  2 3 8 plank
-box -45 1 -10  2 5 8 plank
-box -57 1 -12  2 7 8 plank
+stamp logs2 -24 1 -6
+stamp logs3 -34 1 -8
+stamp logs5 -45 1 -10
+stamp logs7 -57 1 -12
 // A landing at the pond.
-box -22 1 -24  3 1 6 plank|wood
-box -22 -2 -19  1 5 1 bark
-box -20 -2 -19  1 5 1 bark
+stamp pier -21 1 -21
+stamp boat -26 1 -18 1
+stamp koi -24 1 -13
 
 // Trees keep together: oaks behind the village, cherries on the hill in the west, willows at the water, pines in the north.
 stamp oak 56 7 -36
@@ -477,13 +477,13 @@ stamp oak -60 6 24
 strew cherry 5 -52 34 13 11 17 grass|lush|bright
 strew willow 2 -10 38 4 5 24 grass|lush|bright
 stamp willow -34 1 48
-stamp willow -34 1 -26
+stamp willow -34 1 -26  // may sink
 strew pine 6 -62 -26 10 9 19 grass|lush|bright
 strew pine 3 -22 -58 6 5 20 grass|lush|bright
 strew tree 4 52 50 10 6 21 grass|lush|bright
 strew bush 10 -52 32 18 15 5 grass|lush|bright
 strew bush 10 50 -34 20 14 6 grass|lush|bright
-strew bush 7 50 50 14 8 7 grass|lush|bright
+strew bush 7 50 50 14 8 301 grass|lush|bright
 strew boulder 5 -30 -48 14 10 3 grass|lush|bright
 strew boulder 4 56 -20 14 6 4 grass|lush|bright
 strew pebble 14 0 0 72 60 9 grass|lush|bright
@@ -493,14 +493,14 @@ carve line -19 3 -46  -34 3 -48  2.1
 carve ball -38 3.4 -49  5.6 2.7 4.4
 box -43 0 -53  10 1 8 tile|worn|sand
 stamp lantern -36 1 -51
-box -42 1 -50  2 1 3 straw
-box -39 1 -52  2 1 1 plank
+stamp bed -41 1 -50
+stamp tea -38 1 -51
 stamp watcher -8 1 -45 3
 stamp watcher 30 1 56 2
 
 stamp drum 64 4 -25 up=30
 stamp drum -81 1 2 up=30
-stamp drum 54 1 53 up=28
+stamp drum 54 1 55 up=28
 stamp short 58 3 30
 
 // ---- The landing ----
@@ -532,11 +532,11 @@ stream 148 -1  141 -8  2.2 1 water sand|rock|dirt
 stream 141 -8  126 -17  2.2 1 water sand|rock|dirt
 stamp stalk 124 5 9
 stamp stalk 132 5 18
-stamp stalk 140 5 8
+stamp stalk 140 5 8  // may sink
 stamp stalk 137 5 -4
 stamp stalk 147 6 -11
-stamp stalk 149 6 19
-stamp stalk 158 9 10
+stamp stalk 149 6 19  // may sink
+stamp stalk 158 9 10  // may sink
 stamp stalk 166 7 -3
 stamp stalk 168 6 19
 stamp stalk 158 5 30
@@ -548,7 +548,7 @@ stamp short 172 5 -8
 stamp short 134 5 35
 stamp short 163 5 37
 stamp camp 171 5 30
-strew bush 12 150 8 30 20 22 grass|lush
+strew bush 12 150 8 30 20 302 grass|lush
 strew boulder 5 150 8 28 18 23 grass|lush
 stamp lantern 128 5 15
 stamp lantern 128 5 7
@@ -609,10 +609,10 @@ stamp column 148 15 -120
 stamp broken 148 15 -134
 stamp column 148 15 -142
 stamp oak 92 15 -140
-stamp tree 144 15 -108
-stamp tree 104 15 -102
+stamp tree 144 15 -109
+stamp tree 104 15 -108
 stamp tree 152 15 -128
-strew bush 14 122 -128 36 36 32 grass|lush|bright
+strew bush 14 122 -128 36 36 301 grass|lush|bright
 // A room deep inside. Its door is at the back.
 carve box 121 15 -149  3 4 14
 carve box 116 15 -139  13 6 10
@@ -686,14 +686,14 @@ carve box 13 24 -102  2 5 3
 // Who kept the gate had a room in the wall, with a window to the crack.
 carve box 2 29 -112  9 6 13
 carve box 0 30 -108  2 4 4
-box 8 29 -111  3 1 5 straw
-box 2 29 -101  2 2 1 plank
+stamp bed 9 29 -111
+stamp tea 3 29 -102 2
 stamp lantern 9 29 -101
 // And there is a cellar in the other half, whose door is in the west.
 carve box -20 1 -112  10 6 12
 carve box -24 1 -108  5 4 4
 box -11 3 -107  1 2 2 rune
-box -19 1 -111  3 2 2 plank
+stamp pack -18 1 -110
 box -19 1 -102  2 1 2 clay
 stamp lantern -12 1 -111
 stamp watcher -30 1 -106 1
@@ -749,12 +749,12 @@ bridge -19 42 -95.5  -48.5 45 -102  2 5 plank|wood rope wood
 stamp torii -54 46 -103 1
 stamp camp -61 46 -113
 stamp hut -75 46 -106 3
-stamp lantern -56 46 -97
+stamp lantern -56 46 -95
 stamp lantern -69 46 -99
-stamp cherry -64 46 -98
+stamp cherry -67 46 -98
 stamp cherry -73 46 -114
 stamp watcher -59 46 -97 0
-strew boulder 6 -66 -107 8 7 51 grass|lush|bright
+strew boulder 6 -66 -107 8 7 300 grass|lush|bright
 strew bush 7 -64 -106 13 12 52 grass|lush|bright
 fringe creeper 12 -64 -106 20 19 53 grass|lush|bright
 stamp heap -66 25 -98
@@ -848,8 +848,8 @@ stamp lantern -144 31 -98
 stamp lantern -132 31 -98
 stamp tree -164 31 -108
 stamp tree -114 31 -104
-stamp oak -152 31 -98
-stamp cherry -158 31 -98
+stamp oak -155 31 -98 1
+stamp cherry -160 31 -106
 
 // ---- The slide: a high hill, and a groove that winds down from its top ----
 
@@ -863,10 +863,10 @@ box -175 38 11  9 1 8 clay|old
 box -173 39 13  5 1 4 old
 stamp lantern -167 36 19
 stamp tree -182 11 42
-stamp camp -178 11 48
+stamp camp -166 11 53 3
 strew cherry 3 -140 18 6 8 65 grass|lush
-strew bush 9 -162 30 30 30 66 grass|lush
-strew boulder 6 -162 30 34 18 63 grass|lush
+strew bush 9 -162 30 30 30 302 grass|lush
+strew boulder 6 -162 30 34 18 300 grass|lush
 ramp -166 34 24 -152 27 32 7 sand|tile|sand
 ramp -152 27 32 -146 20 44 7 sand|tile|sand
 ramp -146 20 44 -154 13 58 7 sand|tile|sand
@@ -974,10 +974,10 @@ stamp watcher -90 9 172
 stamp column -108 9 140
 stamp broken -72 9 141
 stamp column -112 9 158
-stamp broken -68 9 158
+stamp broken -68 9 157
 stamp tree -106 9 168
 stamp cherry -70 9 168
-strew bush 14 -90 150 27 24 71 grass|lush|moss
+strew bush 14 -90 150 27 24 304 grass|lush|moss
 stamp drum -90 9 139 up=45
 
 // ---- The drums ----
@@ -1213,12 +1213,12 @@ ramp -44 63 -202  -34 62 -199  8 puff|cloud|puff
 box -77 55 -211  20 2 13 worn|stone
 box -87 77 -223  13 2 11 worn|stone
 stamp torii -81 79 -221
-stamp broken -86 78 -217
+stamp broken -86 79 -217
 stamp arch -62 56 -219 1
 stamp column -70 57 -204
 stamp broken -86 58 -201
-stamp hut -98 56 -205 3
-stamp lantern -76 79 -219
+stamp hut -94 56 -204 3
+stamp lantern -76 79 -218
 stamp lantern -74 57 -202
 stamp drum -60 57 -210 up=34
 
@@ -1450,7 +1450,7 @@ stamp pebble 205 3 92
 paint cone 172.5 2 92.5  9.5 9.5 1 loam|dirt
 ball 172.5 3 92.5  10.5 8.6 10.5 lush|lush|grass
 ball 172.5 11.6 92.5  2.4 1.6 2.4 lush
-stamp cherry 172 12 92
+stamp cherry 172 12 92  // may sink
 mark hill 172.5 3 92.5 wide=30 sod=12
 mark hint 141.5 3 80.5 name=goal
 mark hint -7.5 -1 119.5 name=pound
@@ -1502,5 +1502,5 @@ color fold  D3BA92
 
 // Lights where there were none.
 stamp lantern 15 1 6
-stamp lantern 0 70 -205
-stamp lantern -156 11 60
+stamp lantern 1 70 -205
+stamp lantern -161 11 60

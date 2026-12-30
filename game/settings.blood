@@ -11,7 +11,7 @@ namespace rooLickthegame
     /// How many pixels the world has for one of the picture, how far and how exact shadows are, and whether they are made of squares.
     pub detail: f32 = 1.0, pub shadows: u64 = 1, pub shadow_detail: u64 = 1, pub has_squares: bool = true
     pub is_smooth: bool = true, pub has_mirrors: bool = true, pub sight: u64 = 1, pub grass: f32 = 1.0
-    pub outlines: u64 = 1, pub outlined: u64 = 1, pub shaking: f32 = 1.0
+    pub outlines: u64 = 1, pub outlined: u64 = 0, pub shaking: f32 = 1.0
 }
 priv const USUAL_ANGLE: f32 = 56.0
 

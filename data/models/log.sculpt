@@ -1,0 +1,31 @@
+// A trunk to sit on. It lies along z.
+color bark  5F4029
+color bark2 6F4C30
+color dark  4A3120
+color cut   D2A56C
+color ring  B5824C
+color moss  7C9248
+color moss2 92A855
+color cap   C8452F
+color dot   F7ECD2
+color stem  EADDC0
+
+line 0 6 -23  0 6 23  7.2 bark|bark2|dark
+carve box -10 -4 -34  20 24 12
+carve box -10 -4 22  20 24 12
+paint line 0 6 -23  0 6 23  5.8 cut
+paint line 0 6 -23  0 6 23  4.4 ring
+paint line 0 6 -23  0 6 23  3.4 cut
+paint line 0 6 -23  0 6 23  1.4 ring
+// Whoever sits here often has worn it smooth.
+paint ball 0 13.5 3  4.6 1.6 11 cut|ring
+paint ball -5 11 -16  4 5 6 moss|moss2
+paint ball 6 6 15  3 5 6 moss|moss2
+line 5 8 -8  11 13 -10  2 bark2
+paint ball 12 14 -10.4  1.6 1.8 2 cut
+line -7.5 0 11  -9 5 11  1.2 stem
+ball -9 6 11  3.4 2.4 3.4 cap
+box -10 8 10  1 1 1 dot
+box -8 7 12  1 1 1 dot
+line -8 0 6  -9 2 6  0.8 stem
+ball -9 3.4 6  2.2 1.6 2.2 cap

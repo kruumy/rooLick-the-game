@@ -1,0 +1,78 @@
+// A gate of red wood, as before a shrine. Its rope holds paper that the wind has. The way through it is along z.
+color red    C8452F
+color red2   B63B28
+color deep   8E2F22
+color ink    3A2F33
+color ink2   4A3D41
+color gold   F2BE4A
+color rope   D9C07E
+color rope2  BFA262
+color white  F7F3E8
+color moss   7C9248
+color stone  A89F8D
+color worn   8C8475
+loop 48 12
+
+mirror on
+cone 44 0 4  11 10 4 stone|worn
+cone 44 3 4  9.4 8.6 12 ink
+cone 44 15 4  8 7 74 red|red|red2
+paint box 30 15 -10  30 1 30 gold
+cone 44 82 4  9 9 5 ink
+paint ball 49 0 10  7 6 6 moss
+mirror off
+// The lower beam goes through the posts, and is held by wedges.
+box -60 64 0  120 8 8 red|red2
+paint box -61 64 -1  4 8 10 ink
+paint box 57 64 -1  4 8 10 ink
+mirror on
+box 34 72 1  5 3 6 deep
+box 50 72 1  5 3 6 deep
+mirror off
+// The upper one bends up at its ends.
+box -70 87 -2  140 5 12 red|red2
+box -76 92 -5  152 4 18 ink|ink2
+box -73 96 -3  146 2 14 ink|ink2
+mirror on
+box 52 96 -5  26 2 18 ink|ink2
+box 60 98 -5  20 2 18 ink|ink2
+box 66 100 -5  16 2 18 ink|ink2
+box 72 102 -5  12 2 18 ink2
+box 56 90 -3  16 3 14 red2
+box 81 97 -6  2 8 20 gold
+mirror off
+// Its name, which nobody can read any more.
+box -7 71 -1  14 17 10 gold
+box -5 73 -2  10 13 12 ink
+box -1 75 -3  2 9 14 gold
+box -3 81 -3  6 2 14 gold
+box -3 77 -3  6 1 14 gold
+
+line -37 61 4  -18 54 4  1.9 rope|rope2
+line -18 54 4  0 52 4  2.1 rope|rope2
+line 0 52 4  18 54 4  2.1 rope|rope2
+line 18 54 4  37 61 4  1.9 rope|rope2
+
+define paper
+box -2 -4 0  4 4 1 white
+box 0 -8 0  4 4 1 white
+box -2 -12 0  4 4 1 white
+box 0 -16 0  4 4 1 white
+end
+part _paper1 - -20 53 4
+move 0   -20 53 4  1 0 0 -8
+move 24  -20 53 4  1 0 0 16
+move 48  -20 53 4  1 0 0 -8
+stamp paper 0 0 0
+part _paper2 - 0 51 4
+move 0   0 51 4  1 0 0 4
+move 14  0 51 4  1 0 0 -8
+move 38  0 51 4  1 0 0 16
+move 48  0 51 4  1 0 0 4
+stamp paper 0 0 0
+part _paper3 - 20 53 4
+move 0   20 53 4  1 0 0 14
+move 6   20 53 4  1 0 0 16
+move 30  20 53 4  1 0 0 -8
+move 48  20 53 4  1 0 0 14
+stamp paper 0 0 0

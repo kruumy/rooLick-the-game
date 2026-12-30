@@ -1,0 +1,54 @@
+// A low table with tea that is still warm, and a cushion at it.
+color wood   8A5E3D
+color wood2  7A5233
+color dark   5F4029
+color cloth  C8452F
+color gold   F2BE4A
+color pot    3F7F86
+color pot2   4F9399
+color cup    F4EEDF
+color tea    B87630
+color bao    F6EBDA
+color pinch  DCC9AA
+color steam  EDE8E0
+loop 36 12
+
+cone 0 9 0  14 14 3 wood|wood2
+paint cone 0 9 0  20 20 1 dark
+define leg
+line 8 0 8  7 9 7  1.8 dark
+end
+stamp leg 0 0 0 0
+stamp leg 0 0 0 1
+stamp leg 0 0 0 2
+stamp leg 0 0 0 3
+box -4 12 -14  8 1 28 cloth
+box -4 11 -15  8 1 1 cloth
+box -4 11 14  8 1 1 cloth
+paint box -4 12 -12  8 1 1 gold
+paint box -4 12 11  8 1 1 gold
+ball 0 17 -4  5 4 5 pot|pot2
+ball 0 21.6 -4  1.4 1.2 1.4 gold
+line 4 16 -4  9 20 -4  1.1 pot
+line -5 15 -4  -8 18 -4  0.9 pot
+line -8 18 -4  -5 20 -4  0.9 pot
+define cup
+cone 0 12 0  1.8 2.6 4 cup
+paint box -1 15 -1  2 1 2 tea
+end
+stamp cup 6 0 5
+stamp cup -8 0 5
+ball 0 14.4 6  3.4 2.6 3.4 bao
+ball 0 17 6  1.2 1 1.2 pinch
+ball 2 2 24  9 3 8 cloth
+ball 2 5 24  1.2 1 1.2 gold
+
+part _steam - 9 21 -4
+move 0   9 21 -4
+move 30  12 36 -2
+box 0 0 0  1 2 1 steam
+frame 8
+ball 0 0 0  1.3 1.8 1.3 steam
+frame 22
+box 0 0 0  1 1 1 steam
+frame 30
