@@ -22,6 +22,8 @@ priv const LEAF_REACH: f32 = 3.4
 priv const LEAF_PULL: f32 = 16.0
 priv const LEAF_HASTE: f32 = 3.0
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
+/// What a shard is called in what is saved, and what the hen says of it.
+pub struct ShardNote { pub name: str, pub riddle: str }
 /// How near the middle of the panda has to come to a shard to take it. Generous, as most are met in full flight.
 priv const SHARD_REACH: f32 = 2.8
 /// How large the voxels of a drum are, as the island has it.
@@ -56,7 +58,7 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
     pub leaves: bve.ecs.Pool<Leaf> = bve.ecs.Pool.new<Leaf>()
     pub shards: bve.ecs.Pool<Shard> = bve.ecs.Pool.new<Shard>()
     /// By their numbers.
-    pub shard_names: Vec<str> = []
+    pub shard_notes: Vec<ShardNote> = []
     pub drums: bve.ecs.Pool<Drum> = bve.ecs.Pool.new<Drum>()
     pub vents: bve.ecs.Pool<Vent> = bve.ecs.Pool.new<Vent>()
     pub hints: bve.ecs.Pool<Hint> = bve.ecs.Pool.new<Hint>()
@@ -96,7 +98,7 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
         "shard" => {
             let number = t.shards.len()
             t.shards.set(t.all.spawn(), Shard { at: m.at.add(v(0.0, 0.8, 0.0)), number })
-            t.shard_names.push(m.word("at", "$number"))
+            t.shard_notes.push(ShardNote { name: m.word("at", "$number"), riddle: m.word("says", "It is... somewhere. There. Look!") })
         }
         "drum" => {
             t.drums.set(t.all.spawn(), Drum { at: m.at, up: m.number("up", 22.0) })
@@ -122,7 +124,9 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
 }
 
 /// How hard the panda is to those it runs into.
-fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air | .Cloud | .Splat) || p.is_tucked || p.pace() > 13.5 || p.twirl > 0.0 }
+fn Panda.is_fierce(p: Panda) -> bool { p.is_striking() || p.pace() > 13.5 }
+/// Whether it does something that hits, and is not only fast.
+fn Panda.is_striking(p: Panda) -> bool { !(p.mode is .Run | .Air | .Cloud | .Splat) || p.is_tucked || p.twirl > 0.0 }
 
 fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()

@@ -99,6 +99,7 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
         for (at, long) in [(0.0f32, 0.22f32), (0.38, 0.6)] { if t > at && t < at + long { all += (bve.sound.slide(t - at, 400.0, 360.0, long) * 0.6 + n * 0.03) * ((t - at) / long * std.f32.PI).sin() } }
         all
     }))
+    s.keep(mut m, "cluck", bve.sound.make(0.13, |t: f32, n: f32| -> f32 { (bve.sound.slide(t, 760.0, 430.0, 0.07) * 2.0).clamp(-0.7, 0.7) * bve.sound.fade(t, 34.0) * (t * 220.0).min(1.0) * 0.7 + n * bve.sound.fade(t, 90.0) * 0.12 }))
     s.keep(mut m, "heart", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 74.0, 42.0, 0.3) * bve.sound.fade(t, 14.0) }))
     // Instruments, all on C.
     s.keep(mut m, "marimba", bve.sound.make(0.8, |t: f32, n: f32| -> f32 { bve.sound.sine(t, 261.63) * bve.sound.fade(t, 7.5) * 0.7 + bve.sound.sine(t, 1046.5) * bve.sound.fade(t, 26.0) * 0.25 + n * bve.sound.fade(t, 300.0) * 0.1 }))

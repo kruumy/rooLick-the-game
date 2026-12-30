@@ -1,0 +1,38 @@
+/// How it looks when somebody talks: a dark box with a golden rim at the lower edge, and the name on it.
+namespace rooLickthegame
+
+/// How high the box is, and how far from the lower edge, in heights of the picture.
+priv const BOX_TALL: f32 = 0.2
+priv const BOX_LOW: f32 = 0.04
+priv const BOX: math.Vec4 = math.Vec4 { w: 0.86, ..DARK }
+
+/// How high an answer is.
+priv const ANSWER: f32 = 0.062
+
+/// Somebody says something, with the answers right over the box.
+fn said(who: str, move pages: Vec<str>, move answers: Vec<bve.ui.Row> = []) -> bve.ui.Talk {
+    let menu = bve.ui.Menu.new()
+    menu.tall = ANSWER
+    menu.wide = 0.5
+    menu.top = 0.5 - BOX_LOW - BOX_TALL - 0.035 - ANSWER * answers.len().to_f32()
+    bve.ui.Talk.new(who, move pages, move answers, move menu)
+}
+
+fn show_talk(mut ui: bve.render.Ui, t: bve.ui.Talk, w: f32, h: f32, k: f32) {
+    if !t.is_open { return }
+    let dot = 1.5 * k
+    let (wide, high) = ((w * 0.92).min(400.0 * k), BOX_TALL * h)
+    // It comes up from below.
+    let (x, y) = ((w - wide) * 0.5, h * (1.0 - BOX_LOW) - high + (1.0 - (t.time * 7.0).min(1.0)) * 24.0 * k)
+    ui.rect(x, y, wide, high, BOX, 7.0 * k)
+    ui.rim(x, y, wide, high, GOLD, 7.0 * k, k)
+    ui.rect(x + 12.0 * k, y - 10.0 * k, bve.render.text_width(dot, t.who) + 14.0 * k, 18.0 * k, GOLD, 5.0 * k)
+    ui.text(x + 19.0 * k, y - 7.0 * k, dot, math.Vec4 { w: 1.0, ..DARK }, t.who)
+    let lines = t.lines(dot, wide - 28.0 * k)
+    for i in 0..lines.len() { ui.label(x + 14.0 * k, y + (15.0 + i.to_f32() * 14.0) * k, dot, WHITE, lines[i]) }
+    if t.is_asking() {
+        t.menu.draw(mut ui, t.answers, w, h, k, bve.ui.Style { shade: math.Vec4.ZERO, panel: BOX })
+    } else if t.is_told() {
+        ui.tail(x + wide - 16.0 * k, y + high - (17.0 + (t.time * 5.0).sin() * 1.5) * k, math.Vec2 { x: 0.0, y: 1.0 }, 7.0 * k, 4.0 * k, GOLD)
+    }
+}

@@ -1,0 +1,86 @@
+// A hen who tells fortunes, for leaves. She looks to -z, and stands on y = 0. The game turns her head, opens her beak and lifts her wings.
+color down   F6EEDD
+color down2  E9DCC4
+color wing   D9C6A6
+color shawl  5B3A8C
+color shawl2 6D49A3
+color gold   F2BE4A
+color comb   D8402F
+color comb2  B93226
+color beak   F0A02E
+color beak2  D4841F
+color lid    B99BC9
+color ink    26202A
+color white  FFFFFF
+color leg    E39A35
+loop 60 10
+
+// Legs, and a body like a loaf.
+mirror on
+box 2 0 -1  2 4 2 leg
+box 1 0 -4  1 1 5 leg
+box 3 0 -4  1 1 5 leg
+mirror off
+ball 0 9 1  7.6 6.4 8.4 down|down2
+ball 0 12 -2  6 5 5.4 down
+// A shawl with stars on it, tied in front.
+paint ball 0 14 0  9.4 5.6 9.6 shawl|shawl2
+cone 0 14 -1  7.2 4.6 4 shawl|shawl2
+mirror on
+paint box 3 13 -8  1 1 3 gold
+paint box 6 11 -4  3 1 1 gold
+paint box 5 13 4  3 1 1 gold
+paint box 2 11 7  1 1 4 gold
+mirror off
+ball 0 12 -8  1.6 1.6 1.4 gold
+box -2 8 -9  1 4 1 shawl2
+box 1 7 -9  1 5 1 shawl
+
+part _tail - 0 11 8
+move 0  0 11 8  1 0 0 0
+move 30  0 11 8  1 0 0 10
+move 60  0 11 8  1 0 0 0
+line 0 0 0  0 8 5  2 down|wing
+line -2 0 0  -4 7 4  1.6 wing|down2
+line 2 0 0  4 7 4  1.6 wing|down2
+line 0 1 0  0 10 3  1.2 down2
+
+part head - 0 17 -2
+ball 0 5 0  4.6 5.4 4.6 down
+// A kerchief with a gold rim, and rings that hang from it.
+paint ball 0 7.4 1.6  5.2 4.6 5 shawl|shawl2
+paint box -5 6 -5  10 1 1 gold
+mirror on
+box 4 1 0  1 1 1 gold
+box 4 -1 -1  1 2 1 gold
+box 4 -2 0  1 1 1 gold
+box 4 -1 1  1 2 1 gold
+// Eyes that have seen what it costs.
+box 1 4 -5  3 3 1 white
+box 2 4 -6  1 2 1 ink
+mirror off
+ball 0 11 -2  1.2 1.8 1.6 comb
+ball 0 12 0.6  1.2 2.4 1.6 comb|comb2
+ball 0 11 3  1.2 1.8 1.6 comb2
+box -1 2 -8  2 2 4 beak
+box -1 3 -9  2 1 1 beak2
+part _lids head 0 0 0
+box -4 6 -6  3 1 2 lid
+box 1 6 -6  3 1 2 lid
+frame 44
+box -4 4 -7  3 3 1 lid
+box 1 4 -7  3 3 1 lid
+frame 46
+box -4 6 -6  3 1 2 lid
+box 1 6 -6  3 1 2 lid
+
+part jaw head 0 2 -4
+box -1 -1 -3  2 1 3 beak2
+box -1 -4 -1  2 3 1 comb
+
+part left - -7 13 0
+ball -0.6 -4 1  1.8 4.8 5 wing|down2
+box -2 -8 4  2 2 4 wing
+part right - 7 13 0
+ball 0.6 -4 1  1.8 4.8 5 wing|down2
+box 0 -8 4  2 2 4 wing

@@ -232,6 +232,7 @@ model pier data/models/pier.sculpt 0.07
 model boat data/models/boat.sculpt 0.07 solid=off  // may float
 model koi data/models/koi.sculpt 0.07 solid=off
 // What a camp is made of. The tent is open to +z, and so is the light in it.
+model stall data/models/stall.sculpt 0.07 overgrown=0.3
 model tent data/models/tent.sculpt 0.07 overgrown=0.8
 model campfire data/models/campfire.sculpt 0.07 overgrown=0.35
 model log data/models/log.sculpt 0.07 overgrown=0.8
@@ -432,6 +433,8 @@ box -7 4 15  11 1 1 worn
 stamp torii 0 1 60
 stamp lantern -7 1 54
 stamp lantern 8 1 54
+// A hen lives here, too, and knows where everything is. It costs.
+stamp stall -10 1 46
 stamp arch 12 1 -22
 stamp broken 14 1 -36
 stamp column 4 1 -36
@@ -760,7 +763,7 @@ fringe creeper 12 -64 -106 20 19 53 grass|lush|bright
 stamp heap -66 25 -98
 stamp heap -52 27 -114 1
 stamp step -72 48 -138
-mark shard -65.5 50 -106.5 at=bath
+mark shard -65.5 50 -106.5 at=bath says="A bath with a view. Bring a towel."
 mark leaves -22 43.5 -96 dx=-25 dy=2.2 dz=-5.5 n=6
 mark bun -56.5 46 -109.5 kind=bao
 mark bun -70.5 53 -124.5 kind=soup
@@ -1224,25 +1227,25 @@ stamp drum -60 57 -210 up=34
 
 // ---- What there is to find ----
 
-mark shard 13.5 14 -20.5 at=arch
-mark shard -43 13 -40 at=spring
-mark shard 157.5 20 12.5 at=stalk
-mark shard 122 42.5 -129 at=ziggurat
-mark shard -4 31 -104 at=canyon
-mark shard 6 73 -209 at=crown
-mark shard -138 38 -121 at=temple
-mark shard -154 29.5 36 at=slide
-mark shard 84.5 36 122.5 at=drums
-mark shard 178.5 36 -53.5 at=lonely
-mark shard -89.5 44 153.5 at=idol
-mark shard 36.5 60 -143.5 at=high
-mark shard -38 2.5 -49 at=cave
-mark shard 6 31 -106 at=keeper
-mark shard 122.5 18 -130 at=tomb
-mark shard -132.5 28.5 -122.5 at=crypt
-mark shard -89.5 15 153 at=belly
-mark shard 30.5 -13 78.5 at=below
-mark shard -80 83 -220 at=clouds
+mark shard 13.5 14 -20.5 at=arch says="A bow of stone, and nobody to shoot it."
+mark shard -43 13 -40 at=spring says="Water that begins. Something shines above it."
+mark shard 157.5 20 12.5 at=stalk says="The tallest stalk in the grove. It sways. I feel ill."
+mark shard 122 42.5 -129 at=ziggurat says="Stairs, stairs, stairs. At the top: worth it."
+mark shard -4 31 -104 at=canyon says="Two walls that never made up. High between them."
+mark shard 6 73 -209 at=crown says="North, and up, and north. A crown without a head."
+mark shard -138 38 -121 at=temple says="They prayed under this roof. Mostly for lunch."
+mark shard -154 29.5 36 at=slide says="A long way down. It waits where the fun begins."
+mark shard 84.5 36 122.5 at=drums says="Boom. Boom. Higher. Boom."
+mark shard 178.5 36 -53.5 at=lonely says="An island nobody visits. It pretends not to mind."
+mark shard -89.5 44 153.5 at=idol says="A big stone face. It wears it like a hat."
+mark shard 36.5 60 -143.5 at=high says="Higher than is sensible. I would not. I am a chicken."
+mark shard -38 2.5 -49 at=cave says="Dark, damp, and it echoes. Somebody dropped this."
+mark shard 6 31 -106 at=keeper says="The keeper of the gate went out. The room is still there."
+mark shard 122.5 18 -130 at=tomb says="Under all those stairs, somebody sleeps. Tiptoe."
+mark shard -132.5 28.5 -122.5 at=crypt says="Beneath the temple. Do not read what is on the walls."
+mark shard -89.5 15 153 at=belly says="The idol ate it. Look inside."
+mark shard 30.5 -13 78.5 at=below says="Somebody camps below the edge of the meadow. Look down."
+mark shard -80 83 -220 at=clouds says="Past the last garden, on nothing at all."
 
 mark leaves 0.5 0 118 dz=-14 n=4
 mark leaves 0.5 2 64 dz=-16 n=5

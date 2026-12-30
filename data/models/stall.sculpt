@@ -1,0 +1,160 @@
+// The stall of the hen who tells fortunes. It is open to +z. She stands on the box behind the table, and is drawn by the game.
+color cloth  5B3A8C
+color cloth2 4C2F78
+color pale   E9D9B4
+color pale2  DCC99E
+color gold   F2BE4A
+color wood   8A5E36
+color wood2  7A5230
+color dark   4A3328
+color rug    A93A3A
+color rug2   8F2F35
+color red    C8452F
+color sack   C9AE7C
+color sack2  B99C69
+color leafy  5FC25A
+color stem   3F8A3E
+color ink    2A2130
+color egg    C9A6FF glow
+color egg2   F3E4FF glow
+color lamp   FFB057 glow
+color lamp2  FFD98A glow
+loop 48 12
+// Where she stands and where she looks things up. She looks from one to the other.
+mark teller 0 11 -9
+mark egg 0 21 13
+
+// A rug with a rim, and fringes.
+box -36 0 -24  72 1 52 rug|rug2
+paint box -36 0 -24  72 1 2 gold
+paint box -36 0 26  72 1 2 gold
+paint box -36 0 -24  2 1 52 gold
+paint box 34 0 -24  2 1 52 gold
+box -8 1 -16  16 10 14 wood|wood2
+paint box -8 4 -16  16 1 14 dark
+paint box -8 7 -16  16 1 14 dark
+
+// The table, under a cloth that hangs down in points.
+box -25 1 5  50 14 17 cloth|cloth2
+box -27 15 3  54 2 21 cloth|cloth2
+paint box -27 15 3  54 1 21 gold
+define point
+box -4 12 0  8 3 1 pale
+box -3 10 0  6 2 1 pale
+box -2 8 0  4 2 1 pale2
+box -1 7 0  2 1 1 gold
+end
+stamp point -18 0 23
+stamp point -9 0 23
+stamp point 0 0 23
+stamp point 9 0 23
+stamp point 18 0 23
+// A cushion with a dent. What lies over it does not lie on it.
+ball 0 18.4 13  7 2.2 6 red|rug
+box -7 17 7  1 1 1 gold
+box 6 17 7  1 1 1 gold
+box -7 17 18  1 1 1 gold
+box 6 17 18  1 1 1 gold
+// Cards, dealt already, and a pile of leaves from whoever was here before.
+box -22 17 14  5 1 7 pale
+paint box -20 17 16  1 1 3 red
+box -15 17 12  5 1 7 pale
+paint box -13 17 14  1 1 3 cloth
+ball 18 17 13  5 2 4.4 leafy|stem
+box 14 18 9  3 1 2 leafy
+
+// Four posts, and a roof in stripes that hangs a little in the middle of each side.
+define post
+box -1 1 -1  3 53 3 wood|wood2
+box -2 1 -2  5 3 5 dark
+box -2 50 -2  5 2 5 gold
+end
+stamp post -34 0 -21
+stamp post 33 0 -21
+stamp post -34 0 21
+stamp post 33 0 21
+box -38 53 -25  76 3 51 cloth|cloth2
+box -32 56 -21  64 3 43 cloth|cloth2
+box -25 59 -16  50 3 33 cloth|cloth2
+box -17 62 -11  34 3 23 cloth|cloth2
+box -9 65 -6  18 3 13 cloth|cloth2
+paint box -30 53 -30  8 20 62 pale|pale2
+paint box -14 53 -30  8 20 62 pale|pale2
+paint box 6 53 -30  8 20 62 pale|pale2
+paint box 22 53 -30  8 20 62 pale|pale2
+ball 0 70 0.5  2.6 2.8 2.6 gold
+define hem
+box -4 50 0  8 3 1 gold
+box -3 48 0  6 2 1 gold
+box -1 47 0  2 1 1 gold
+end
+define hems
+stamp hem -32 0 0
+stamp hem -16 0 0
+stamp hem 0 0 0
+stamp hem 16 0 0
+stamp hem 32 0 0
+end
+stamp hems 0 0 25
+stamp hems 0 0 -25
+// A cloth behind her, with an eye that sees all, and a moon.
+box -33 10 -23  66 43 1 cloth2
+paint ball 0 40 -22.5  12 5.4 2 pale
+paint ball 0 40 -22.5  4.4 4.4 2 gold
+paint ball 0 40 -22.5  2 2.6 2 ink
+paint ball -22 42 -22.5  5 5 2 gold
+paint ball -20 43 -22.5  4.4 4.4 2 cloth2
+define star
+paint box -1 -3 -24  1 7 3 gold
+paint box -4 0 -24  7 1 3 gold
+end
+stamp star 22 44 0
+stamp star -26 26 0
+stamp star 26 24 0
+stamp star 14 32 0
+
+// Sacks of what she has earned.
+ball -27 5 -9  6.4 6 6.4 sack|sack2
+box -29 10 -11  5 3 5 sack2
+box -30 11 -12  7 1 7 red
+ball -27 14 -9  4 2 4 leafy|stem
+ball -26 4 1  5 4.4 5 sack2|sack
+ball -26 8 1  3.6 1.6 3.6 leafy|stem
+
+// A board that says what it costs: a leaf, and very many of them.
+line 42 1 26  42 34 26  1.4 wood
+box 35 14 27  15 17 2 wood|wood2
+paint box 36 15 28  13 15 1 dark
+ball 42.5 24 29  3 4 1 leafy
+box 42 18 29  1 3 1 stem
+box 38 16 29  2 1 1 gold
+box 42 16 29  2 1 1 gold
+box 46 16 29  2 1 1 gold
+
+// Lamps on both sides, which swing.
+part _lampleft - -34 50 24
+move 0  -34 50 24  0 0 1 -6
+move 24  -34 50 24  0 0 1 6
+move 48  -34 50 24  0 0 1 -6
+box 0 -5 0  1 5 1 dark
+box -2 -7 -2  5 2 5 dark
+ball 0.5 -10 0.5  3.4 3.6 3.4 lamp|lamp2
+box -2 -15 -2  5 1 5 dark
+part _lampright - 33 50 24
+move 0  33 50 24  0 0 1 6
+move 24  33 50 24  0 0 1 -6
+move 48  33 50 24  0 0 1 6
+box 0 -5 0  1 5 1 dark
+box -2 -7 -2  5 2 5 dark
+ball 0.5 -10 0.5  3.4 3.6 3.4 lamp|lamp2
+box -2 -15 -2  5 1 5 dark
+light 0 -10 6 lamp reach=80 power=1.1 flicker=0.05
+
+// The egg that knows. It hangs over the cushion, and turns.
+part _egg - 0 26 13
+move 0  0 25 13  0 1 0 0
+move 24  0 26.6 13  0 1 0 180
+move 48  0 25 13  0 1 0 360
+ball 0 0 0  4 5.2 4 egg|egg2
+ball 0 2 0  2.6 4.6 2.6 egg2
+light 0 0 0 egg reach=60 power=1 flicker=0.12

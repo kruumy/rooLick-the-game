@@ -94,6 +94,7 @@ fn Adventure.come_to(mut g: Adventure) {
     g.hearts_were = HEARTS
     g.eye.jump_to(if g.hill.is_there() && g.camp.distance(g.hill.floor) < g.hill.wide * 2.0 { bve.motion.yaw_of(g.hill.floor.sub(g.camp)) } else { g.panda.yaw })
     g.opening = 1.0
+    g.teller.leave()
     g.revert()
 }
 /// Goes on with the dark. Answers whether it is over.
@@ -105,29 +106,12 @@ fn Adventure.faint(mut g: Adventure, was: f32) -> bool {
 /// How dark it is after so long, from none to all of it and back.
 fn dark_at(t: f32) -> f32 { if t < MOVED { (t / 0.42).min(1.0) } else { 1.0 - ((t - DAWNS) / (DARK_FOR - DAWNS)).clamp(0.0, 1.0) } }
 
-/// It gets dark in a circle, from 0, which is not at all, to 1.
-fn iris(mut ui: bve.render.Ui, w: f32, h: f32, much: f32) {
-    if much <= 0.0 { return }
-    let rows: u64 = 45
-    let tall = h / rows.to_f32()
-    let r = (1.0 - much) * (w * w + h * h).sqrt() * 0.52
-    let c = math.Vec4 { x: 0.02, y: 0.01, z: 0.03, w: 1.0 }
-    for i in 0..rows {
-        let y = (i.to_f32() + 0.5) * tall - h * 0.5
-        // In steps, as everything here is.
-        let half = ((r * r - y * y).max(0.0).sqrt() / tall).floor() * tall
-        if half <= 0.0 { ui.rect(0.0, i.to_f32() * tall, w, tall + 1.0, c) } else {
-            ui.rect(0.0, i.to_f32() * tall, w * 0.5 - half, tall + 1.0, c)
-            ui.rect(w * 0.5 + half, i.to_f32() * tall, w * 0.5 - half, tall + 1.0, c)
-        }
-    }
-}
 fn Adventure.show_dark(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
     if g.reel is .Fainted {
         let t = g.reel_time
-        iris(mut ui, w, h, dark_at(t))
+        ui.iris(w, h, dark_at(t))
         if t > 0.42 && t < 1.05 { ui.centered(w * 0.5, h * 0.47, k * 2.0, math.Vec4 { x: 1.0, y: 0.45, z: 0.4, w: 1.0 }, "back to the light") }
-    } else if g.opening > 0.0 { iris(mut ui, w, h, g.opening * g.opening) }
+    } else if g.opening > 0.0 { ui.iris(w, h, g.opening * g.opening) }
 }
 
 /// Three hearts. The last one is nervous, a lost one breaks, and a new one is proud of itself. They hang from the branch, and swing.

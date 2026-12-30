@@ -6,7 +6,7 @@ priv const OVER: f32 = 13.0
 priv const NEAR: f32 = 30.0
 
 /// Whether the hill calls: it is awake, was never beaten, and there is nothing else to do.
-pub fn Adventure.is_called(g: Adventure) -> bool { g.hill.is_there() && g.is_awake() && g.fastest <= 0.0 && g.emperor.act is .Asleep && g.reel is .None && g.races.now is .None && g.title <= 0.0 }
+pub fn Adventure.is_called(g: Adventure) -> bool { g.hill.is_there() && g.is_awake() && g.fastest <= 0.0 && g.emperor.act is .Asleep && g.is_at_leisure() && g.title <= 0.0 }
 
 /// An eye of dough, and what it looks at. The boss bar has some of these too.
 fn draw_eye(mut ui: bve.render.Ui, x: f32, y: f32, size: f32, open: f32, look: math.Vec3, k: f32) {
@@ -21,29 +21,9 @@ fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera
     let far = bve.motion.flat_length(g.hill.floor.sub(g.panda.at))
     let much = g.beacon * ((far - NEAR) / 12.0).clamp(0.0, 1.0)
     if much < 0.05 { return }
-    let (p, off) = c.mark(g.hill.floor.add(v(0.0, OVER, 0.0)), w, h, 34.0 * k)
-    // Only the eye does not fit in if the hill can be seen.
-    let (_, below) = c.mark(g.hill.floor, w, h, 34.0 * k)
-    let way = if below is .None { below } else { off }
-    let beat = 0.5 + 0.5 * (g.clock * 3.0).sin()
-    let size = 11.0 * k * much
-    // Down from the sky at first, and never quite still.
-    let y = p.y + (g.clock * 1.9).sin() * 2.0 * k - (1.0 - g.beacon) * 90.0 * k
-    let ink = bve.render.fainter(INK, 0.9)
-    // It points at the hill, or to where the hill would be.
-    let to = way ?? math.Vec2 { x: 0.0, y: 1.0 }
-    for (more, color) in [(1.6f32 * k, ink), (0.0, GOLD)] {
-        let from = size * 1.2 + beat * 2.0 * k
-        ui.tail(p.x + to.x * from, y + to.y * from, to, 14.0 * k, 6.0 * k * much, color, more)
-        ui.rect(p.x - size * 1.36 - more, y - size * 0.98 - more, size * 2.72 + more * 2.0, size * 1.96 + more * 2.0, color, size * 0.98 + more)
-    }
-    ui.rect(p.x - size * 1.2, y - size * 0.82, size * 2.4, size * 1.64, math.Vec4 { x: 0.30, y: 0.47, z: 0.19, w: 1.0 }, size * 0.82)
+    // Down from the sky at first.
+    let p = bve.ui.Pointer { at: g.hill.floor, over: OVER, half: math.Vec2 { x: 13.0, y: 9.0 }, fill: math.Vec4 { x: 0.30, y: 0.47, z: 0.19, w: 1.0 }, much, here: g.beacon }.draw(mut ui, c, w, h, k, g.clock, "the hill  ${far.to_u64()}")
     // It blinks now and then, and looks at whoever plays.
-    let blink = (g.clock * 0.31) % 1.0
-    let open = if blink < 0.035 { 0.12 } else { 1.0 }
-    draw_eye(mut ui, p.x, y, size * 0.92, open, v((g.clock * 0.6).sin() * 0.5, (g.clock * 0.43).cos(), 0.0), k)
-    // Not where the way leads.
-    let under = if to.y > 0.5 { -size * 1.0 - 13.0 * k } else { size * 1.0 + 6.0 * k }
-    let text = "the hill  ${far.to_u64()}"
-    ui.caption(p.x, y + under, k, bve.render.fainter(WHITE, much), text, w)
+    let open = if (g.clock * 0.31) % 1.0 < 0.035 { 0.12 } else { 1.0 }
+    draw_eye(mut ui, p.x, p.y, 10.0 * k * much, open, v((g.clock * 0.6).sin() * 0.5, (g.clock * 0.43).cos(), 0.0), k)
 }

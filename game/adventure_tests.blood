@@ -1812,3 +1812,79 @@ test "each line behind the wall does what it says, and a great cloud leaves the 
         }
     }
 }
+
+priv const STALL: str = "
+color grass 00FF00
+box -30 0 -30 60 1 60 grass
+mark start 0 1 20
+mark shard 25 3 25 at=far
+mark shard 8 3 0 at=near says=\"Right there.\"
+mark teller 0 2 0
+mark egg 0 2 1"
+
+/// Has the panda say yes to all that the hen says, until she is done or this many steps are over.
+priv fn Adventure.agree(mut g: Adventure, mut e: bve.app.Engine, steps: u64) {
+    let choose = e.actions.find("menu.choose") ?? 0
+    for i in 0..steps {
+        if !g.teller.talk.is_open { return }
+        let values: Vec<f32> = Vec.filled(actions().len(), 0.0)
+        values[choose] = if i % 4 == 0 { 1.0 } else { 0.0 }
+        e.actions.step_to(values)
+        g.consult(mut e)
+    }
+}
+
+test "the hen shows the nearest shard for leaves, once for each, and that is kept" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(STALL)) == "" && g.teller.is_there
+    g.skip_title()
+    // Without enough of them she shows nothing.
+    g.leaves = PRICE - 1
+    g.address()
+    g.agree(mut e, 200)
+    assert !g.teller.is_busy() && g.leaves == PRICE - 1 && g.foretold() is .None
+    g.leaves = PRICE + 5
+    g.address()
+    g.agree(mut e, 200)
+    assert g.teller.doing is .Pays && g.leaves == 5 && g.hunted == "near"
+    // Whoever quits now has not paid for nothing.
+    let h = Adventure.new()
+    assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(STALL)) == "" && h.load(mut e, g.save()) == ""
+    assert h.leaves == 5 && h.foretold() is .Some(x) && x.at.x == 8.0
+    for _ in 0..500 { if g.teller.is_busy() { g.consult(mut e) } }
+    assert g.reel is .Foretold && g.teller.owed() == 0 && g.teller.visit.at.x == 8.0 && g.teller.sees == "Right there."
+    g.reel = .None
+    // To see it again costs nothing.
+    g.address()
+    g.agree(mut e, 200)
+    assert g.teller.doing is .Gazes && g.leaves == 5
+    g.teller.leave()
+    for x in mut g.things.shards.items { if g.things.shard_notes[x.number].name == "near" { x.is_taken = true } }
+    assert g.foretold() is .None
+    g.leaves = PRICE
+    g.address()
+    g.agree(mut e, 200)
+    assert g.hunted == "far" && g.leaves == 0
+    // With all of them found there is nothing to sell.
+    g.teller.leave()
+    for x in mut g.things.shards.items { x.is_taken = true }
+    g.leaves = PRICE
+    g.address()
+    g.agree(mut e, 200)
+    assert g.leaves == PRICE && !g.teller.is_busy() && g.teller.told == 1
+}
+
+test "whoever faints at the hen is not with her any more" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(STALL)) == ""
+    g.skip_title()
+    g.address()
+    assert g.teller.is_busy()
+    g.come_to()
+    assert !g.teller.is_busy() && !g.teller.talk.is_open
+}
+
+test "a file from before the hen can still be read" {
+    let text = Adventure.new().save().replace(",\"hunted\":\"\"", "")
+    assert !text.contains("hunted") && (try std.json.decode<Saved>(text)) is .Ok(s) && s.hunted == ""
+}

@@ -87,11 +87,7 @@ pub fn Wreath.name(a: Wreath, mut s: bve.render.Scene, button: str, between: f32
     let (w, h, camera) = (s.width, s.height, s.camera)
     let k = point(w, h)
     let .Some(p) = camera.project(a.before.lerp(q.at, between), w, h) else { return }
-    let (wide, high) = (button.len().to_f32() * 6.0 * k + 8.0 * k, 14.0 * k)
-    let (x, y) = (p.x - wide * 0.5, p.y - high - 22.0 * k * a.wide.at.clamp(0.8, 2.0))
-    s.ui.rect(x, y, wide, high, bve.render.fainter(DARK, a.much), 4.0 * k)
-    s.ui.rim(x, y, wide, high, bve.render.fainter(WHITE, a.much), 4.0 * k, k)
-    s.ui.centered(p.x, y + 3.5 * k, k, bve.render.fainter(WHITE, a.much), button)
+    bve.ui.keycap(mut s.ui, p.x, p.y - 7.0 * k - 22.0 * k * a.wide.at.clamp(0.8, 2.0), k, button, "", a.much)
 }
 
 /// How far around what the stick takes the hoop is. Once it has it, this is as far as the panda whirls.

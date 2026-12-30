@@ -1,0 +1,301 @@
+/// The hen in the meadow, who tells fortunes: for so many leaves she shows where a shard is that is still to be found.
+namespace rooLickthegame
+
+/// What she takes, how near one has to come to talk to her, and from where on she calls.
+const PRICE: u64 = 200
+priv const NEAR_HER: f32 = 3.6
+priv const CALLS_FROM: f32 = 13.0
+/// How long the leaves fly, how long it takes to look into the egg after that, and how long she hides from whoever hits her.
+priv const PAYS: f32 = 1.8
+priv const GAZES: f32 = 1.1
+priv const HIDES: f32 = 1.5
+priv const HEN: f32 = 0.07
+
+/// What she does. She hides from whoever hits her, and once she is paid she looks into the egg.
+@derive(Copy, Eq, Show) pub enum Doing { Waits, Hides, Talks, Pays, Gazes }
+fn Doing.word(d: Doing) -> str { match d { .Waits => "waits", .Hides => "hides", .Talks => "talks", .Pays => "pays", .Gazes => "gazes" } }
+
+/// Its marks are in the model of the stall.
+@derive(bve.inspect.Inspect) pub struct Teller {
+    pub at: math.Vec3 = math.Vec3.ZERO
+    pub egg: math.Vec3 = math.Vec3.ZERO
+    pub is_there: bool = false
+    /// What she does, and for how long she has.
+    doing: Doing = .Waits, time: f32 = 0.0
+    talk: bve.ui.Talk = bve.ui.Talk.none()
+    /// How far the camera has gone to her, where her head has turned, how far her beak is open, and how she hops.
+    focus: f32 = 0.0, head: f32 = 0.0, beak: f32 = 0.0, hop: bve.motion.Spring = bve.motion.Spring {}
+    /// How often she was hit.
+    hits: u64 = 0
+    /// What she says by the way, how long still, and how much of that is seen.
+    says: str = "", says_left: f32 = 0.0, bubble: f32 = 0.0
+    is_known: bool = false, told: u64 = 0
+    /// What is seen in the egg, and what she says of it.
+    @bve.inspect.Inspect(skip) visit: bve.motion.Visit = bve.motion.Visit {}
+    sees: str = ""
+}
+
+/// Takes a mark in, if it is one of hers.
+fn Teller.take(mut t: Teller, m: bve.voxel.Mark) {
+    match m.name {
+        "teller" => {
+            t.at = m.at
+            t.is_there = true
+        }
+        "egg" => t.egg = m.at,
+        _ => (),
+    }
+}
+/// Whether the panda has to wait for her.
+fn Teller.is_busy(t: Teller) -> bool { t.doing is .Talks | .Pays | .Gazes }
+/// Leaves that are gone already, but have not come to her.
+fn Teller.owed(t: Teller) -> u64 { if t.doing is .Pays { (PRICE.to_f32() * (1.0 - t.time / PAYS).max(0.0)).ceil().to_u64() } else { 0 } }
+priv fn Teller.begin(mut t: Teller, doing: Doing) {
+    t.doing = doing
+    t.time = 0.0
+}
+/// Whoever was with her is gone.
+fn Teller.leave(mut t: Teller) {
+    t.begin(.Waits)
+    t.talk = bve.ui.Talk.none()
+    t.focus = 0.0
+}
+priv fn Teller.ahead(t: Teller) -> math.Vec3 { bve.motion.flat(t.egg.sub(t.at)).normalize_or_zero() }
+priv fn Teller.say(mut t: Teller, what: str, long: f32) {
+    t.says = what.clone()
+    t.says_left = long
+}
+
+/// The shard that was foretold, until it is found.
+fn Adventure.foretold(g: Adventure) -> Option<Shard> {
+    for x in g.things.shards.items { if !x.is_taken && g.things.shard_notes[x.number].name == g.hunted { return .Some(x) } }
+    .None
+}
+/// The one that is nearest to her of those that are missing.
+priv fn Adventure.missing(g: Adventure) -> Option<Shard> {
+    let (best, least): (Option<Shard>, f32) = (.None, std.f32.INFINITY)
+    for x in g.things.shards.items {
+        let far = x.at.distance(g.teller.egg)
+        if x.is_taken || far >= least { continue }
+        best = .Some(x)
+        least = far
+    }
+    best
+}
+
+/// Whether the button that is for the board is for her now.
+fn Adventure.is_at_teller(g: Adventure) -> bool {
+    g.teller.is_there && g.is_at_leisure() && g.teller.doing is .Waits && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.teller.egg.sub(v(0.0, 1.4, 0.0)).add(g.teller.ahead())) < NEAR_HER
+}
+
+/// For whoever has all of them, and is welcome to these for free.
+priv const FORTUNES: [str; 6] = [
+    "You will meet a tall wall, far out. Read it. It was written about you.", "Clouds remember. The great ones throw what they cannot keep.", "There is a pearl where nobody looks twice. So look three times.",
+    "Beware of whoever only moves while you look away.", "The hill is not full. The hill is never full.", "I see a panda with every shard, talking to a chicken. Go outside.",
+]
+priv const SCOLDS: [str; 4] = ["I saw that coming!", "Rude! My Hensight warned me, and still: rude!", "These feathers are not free!", "Again? The egg weeps."]
+priv const WHO: str = "Clair-de-Bawk"
+
+/// What there is to talk about now.
+fn Adventure.talk_of(g: Adventure) -> bve.ui.Talk {
+    if g.missing() is .None { return said(WHO, ["You have them all. There is nothing left to sell you. This one is free.", FORTUNES[g.teller.told % FORTUNES.len()]]) }
+    if g.foretold() is .Some(_) { return said(WHO, ["My Hensight has found you one already. Fetch that one first. I can show it to you again, no charge. I am not a monster."], [bve.ui.button("again", "Show me again"), bve.ui.back("I know the way")]) }
+    let pages: Vec<str> = if g.teller.is_known { ["Back again. My Hensight said you would be."] } else { ["Psst. Panda. You are looking for something golden.", "Do not ask how I know. It is a gift. I call it Hensight."] }
+    if g.leaves < PRICE {
+        pages.push("My Hensight costs $PRICE leaves. It tells me that you have ${g.leaves}. Come back rich.")
+        return said(WHO, move pages)
+    }
+    pages.push("$PRICE leaves, and my Hensight finds you a shard. Watch the egg. What I do with leaves is my business.")
+    said(WHO, move pages, [bve.ui.button("pay", "Pay $PRICE leaves"), bve.ui.back("Not now")])
+}
+
+/// Goes one step on with her, and with whoever talks to her.
+fn Adventure.consult(mut g: Adventure, mut e: bve.app.Engine) {
+    if !g.teller.is_there { return }
+    let to = g.panda.at.sub(g.teller.at)
+    let far = to.length()
+    g.teller.time += DT
+    g.teller.says_left = (g.teller.says_left - DT).max(0.0)
+    g.teller.beak = bve.motion.ease(g.teller.beak, 0.0, 14.0, DT)
+    g.teller.hop.step(0.0, 3.0, 0.3, DT)
+    let own = bve.motion.yaw_of(g.teller.ahead())
+    g.teller.head = bve.motion.ease(g.teller.head, if far < CALLS_FROM { bve.motion.turn_toward(0.0, bve.motion.yaw_of(to) - own, 1.2) } else { 0.0 }, 7.0, DT)
+    match g.teller.doing {
+        .Waits => g.attract(mut e, far),
+        .Hides => if g.teller.time >= HIDES {
+            // Up from behind the table.
+            g.teller.begin(.Waits)
+            g.teller.hop.speed = 7.0
+            g.teller.say(SCOLDS[(g.teller.hits - 1) % SCOLDS.len()], 3.0)
+            g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 0.8, 1.3)
+        },
+        .Talks => g.converse(mut e),
+        .Pays => {
+            if g.teller.time >= PAYS { g.gaze(mut e) } else if (g.teller.time / 0.075).to_u64() > ((g.teller.time - DT) / 0.075).to_u64() { g.sounds.leaf(mut e.sound) }
+        }
+        .Gazes => if g.teller.time >= GAZES {
+            g.teller.begin(.Waits)
+            g.show_foretold(mut e)
+        },
+    }
+    g.teller.focus = bve.motion.ease(g.teller.focus, if g.teller.is_busy() { 1.0 } else { 0.0 }, 5.0, DT)
+    g.teller.bubble = bve.motion.ease(g.teller.bubble, if g.teller.says_left > 0.0 { 1.0 } else { 0.0 }, 12.0, DT)
+}
+
+/// While she waits she can be talked to, or hit, and calls whoever does not know her.
+priv fn Adventure.attract(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
+    if !g.is_at_leisure() { return }
+    if far < 3.4 && g.panda.is_striking() {
+        g.teller.begin(.Hides)
+        g.teller.hits += 1
+        g.teller.says_left = 0.0
+        g.sounds.play_at(mut e.sound, g.teller.at, "squeal", 0.7, 1.2)
+        g.sounds.play_at(mut e.sound, g.teller.at, "puff", 0.6, 1.4)
+        let chest = g.teller.at.add(v(0.0, 0.9, 0.0))
+        for color in [0xF6EEDDu32, 0xD9C6A6, 0x6D49A3] { g.bits.spray(14, chest, v(0.0, 3.5, 0.0), 4.5, bve.motion.Bit { color: bve.render.hex(color), size: 0.15, left: 1.9, weight: 0.12, drag: 2.2 }) }
+    } else if g.is_at_teller() {
+        if !g.tempo.is_pressed(SURF) { return }
+        g.address()
+        g.teller.hop.speed = 3.0
+        g.panda.speed = math.Vec3.ZERO
+        g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 0.8)
+    } else if g.teller.says_left <= 0.0 && far < CALLS_FROM && !g.teller.is_known { g.teller.say("Psst! Panda!", 0.3) }
+}
+/// Begins to talk to her.
+fn Adventure.address(mut g: Adventure) {
+    g.teller.talk = g.talk_of()
+    g.teller.is_known = true
+    g.teller.says_left = 0.0
+    g.teller.begin(.Talks)
+}
+priv fn Adventure.converse(mut g: Adventure, mut e: bve.app.Engine) {
+    let heard = g.teller.talk.step(mut e.actions, DT)
+    if !g.teller.talk.is_open { g.teller.begin(.Waits) }
+    match heard {
+        // Not for each, or it would be a drum roll.
+        .Letter => if g.teller.beak < 0.35 {
+            g.teller.beak = 1.0
+            g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 0.35, 1.0 + g.bits.dice() * 0.16)
+        },
+        .Turned => g.sounds.play(mut e.sound, "plant", 0.4),
+        .Moved => g.sounds.play(mut e.sound, "plant", 0.25, 1.5),
+        .Over => if g.missing() is .None { g.teller.told += 1 },
+        .Chosen("pay") => if g.missing() is .Some(x) && g.leaves >= PRICE {
+            g.leaves -= PRICE
+            g.hunted = g.things.shard_notes[x.number].name.clone()
+            g.teller.begin(.Pays)
+            e.save(g.save())
+        },
+        .Chosen("again") => g.gaze(mut e),
+        .Chosen(_) | .Nothing => (),
+    }
+}
+priv fn Adventure.gaze(mut g: Adventure, mut e: bve.app.Engine) {
+    g.teller.begin(.Gazes)
+    g.sounds.play(mut e.sound, "choir", 0.45, 1.5)
+    g.bits.star(g.teller.egg, 24, 9.0, bve.render.hex(0xC9A6FF))
+}
+/// Out of the egg, and away to the shard.
+priv fn Adventure.show_foretold(mut g: Adventure, mut e: bve.app.Engine) {
+    let .Some(x) = g.foretold() else { return }
+    g.teller.sees = g.things.shard_notes[x.number].riddle.clone()
+    g.teller.visit = bve.motion.Visit.new(e.terrain, bve.render.Camera.looking_at(g.teller.egg.add(v(0.0, 16.0, 0.0)).add(g.teller.ahead().scale(9.0)), x.at), x.at)
+    g.begin_reel(.Foretold)
+    g.flash = 1.0
+    g.sounds.play(mut e.sound, "whoosh", 0.8, 0.6)
+}
+
+/// Goes on with what the egg shows. Answers whether that is over.
+fn Adventure.behold(mut g: Adventure, mut e: bve.app.Engine, was: f32) -> bool {
+    let (t, visit) = (g.reel_time, g.teller.visit.clone())
+    if was < visit.arrives() && t >= visit.arrives() {
+        g.sounds.play(mut e.sound, "gate", 0.6, 0.8)
+        g.bits.star(visit.at, 26, 16.0, bve.render.hex(0xFFE27A))
+    }
+    let is_bored = t > 0.6 && [JUMP, bve.ui.CHOOSE, bve.ui.BACK].any({ x => e.actions.is_pressed(x) })
+    if t < visit.lasts() && !is_bored { return false }
+    g.flash = 0.7
+    g.teller.focus = 0.0
+    g.teller.say("Off you go. No refunds.", 3.5)
+    true
+}
+
+/// The camera that listens to her: over the table, and into the egg at last.
+fn Adventure.teller_camera(g: Adventure, own: bve.render.Camera) -> Option<bve.render.Camera> {
+    let t = g.teller
+    if t.focus < 0.01 { return .None }
+    let ahead = t.ahead()
+    let side = v(-ahead.z, 0.0, ahead.x)
+    let into = if t.doing is .Gazes { bve.motion.part_of(t.time, 0.0, GAZES) } else { 0.0 }
+    let eye = t.at.add(ahead.scale(4.9)).add(side.scale(2.9)).add(v(0.0, 2.0, 0.0)).lerp(t.egg.add(ahead.scale(0.5)), into)
+    let far = bve.render.Camera.looking_at(eye, t.at.add(v(0.0, 0.75, 0.0)).lerp(t.egg, into.max(if t.doing is .Pays | .Gazes { 0.35 } else { 0.0 })), 0.85)
+    let u = bve.motion.smooth(t.focus)
+    .Some(own.toward(far, u))
+}
+
+fn Adventure.draw_teller(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3) {
+    let t = g.teller
+    if !t.is_there || t.at.distance_sq(s.camera.eye) > 14400.0 { return }
+    // How far she is with it.
+    let glow = match t.doing { .Pays => bve.motion.part_of(t.time, 0.0, 0.4), .Gazes => 1.0, _ => 0.0 }
+    if !(t.doing is .Hides) {
+        let hen = g.models.hen
+        let paint = bve.render.Paint { outline: s.new_outline() }
+        let q = (1.0 + t.hop.at * 0.5).clamp(0.6, 1.5)
+        let root = math.Transform.from_scale_rotation_translation(v(HEN / q.sqrt(), HEN * q, HEN / q.sqrt()), math.Quat.from_rotation_y(bve.motion.yaw_of(t.ahead())), t.at.add(v(0.0, t.hop.at.max(0.0) * 0.5, 0.0)))
+        hen.draw_still(mut s, root, paint)
+        // She raises her wings over the egg while it works.
+        let up = if t.doing is .Pays | .Gazes { glow * (1.9 + 0.25 * (s.time * 13.0).sin()) } else { 0.06 * (s.time * 2.1).sin() + t.beak * 0.12 }
+        let bends = hen.bends(s.time)
+        for i in 0..hen.parts.len() {
+            let turn = match hen.parts[i].name {
+                "head" => math.Quat.from_rotation_y(t.head).mul(math.Quat.from_rotation_z((s.time * 1.3).sin() * 0.07)),
+                "jaw" => math.Quat.from_rotation_x(-0.55 * t.beak),
+                "left" => math.Quat.from_rotation_z(-up),
+                "right" => math.Quat.from_rotation_z(up),
+                _ => continue,
+            }
+            bends[i].turn = bends[i].turn.mul(turn)
+        }
+        hen.draw(mut s, hen.pose(root, bends), paint)
+    }
+    if glow <= 0.0 { return }
+    let much = if t.doing is .Pays { bve.motion.part_of(t.time, 0.2, PAYS) } else { 1.0 }
+    s.light(bve.render.Light { at: t.egg.add(v(0.0, 0.4, 0.0)), color: v(0.75, 0.5, 1.0).scale(much * 2.5), reach: 9.0 })
+    if !(t.doing is .Pays) { return }
+    let from = panda.add(v(0.0, 0.9, 0.0))
+    let paint = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
+    for i in 0..24u64 {
+        let u = (t.time - i.to_f32() * 0.05) / 0.6
+        if u <= 0.0 || u >= 1.0 { continue }
+        let a = i.to_f32() * 2.4
+        let at = from.lerp(t.egg, bve.motion.smooth(u)).add(v(a.cos() * 0.5, 1.6 + a.sin() * 0.5, a.sin() * 0.5).scale((u * std.f32.PI).sin()))
+        g.models.leaf.draw(mut s, bve.motion.placed(at, a + s.time * 6.0, 0.09 * (1.0 - u * 0.5)), paint, .Some(0.0))
+    }
+}
+
+/// What she says, the button to talk to her, and the way to what she has seen.
+fn Adventure.show_teller(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let t = g.teller
+    if g.foretold() is .Some(x) && g.is_at_leisure() && !t.is_busy() {
+        let far = g.panda.middle().distance(x.at)
+        let much = ((far - 7.0) / 5.0).clamp(0.0, 1.0)
+        if much > 0.05 {
+            let p = bve.ui.Pointer { at: x.at, over: 1.6, fill: math.Vec4 { x: 0.36, y: 0.23, z: 0.55, w: 1.0 }, much }.draw(mut ui, c, w, h, k, g.clock, "the shard  ${far.to_u64()}")
+            let dot = 1.5 * k * much
+            draw_picture(mut ui, SHARD, bve.render.Easel.square(p.x - 3.5 * dot, p.y - 4.5 * dot, dot), 0.0) { i, j, _ => if i * 2 + j < 7 { WHITE } else if j > 4 { bve.render.hex(0xD99A2B).extend(1.0) } else { GOLD } }
+        }
+    }
+    if !t.is_there { return }
+    if c.project(t.at.add(v(0.0, 2.4, 0.0)), w, h) is .Some(p) {
+        bve.ui.bubble(mut ui, p.x, p.y, k, t.says, t.bubble, w)
+        if g.is_at_teller() && t.bubble < 0.3 { bve.ui.keycap(mut ui, p.x, p.y - 10.0 * k, k, a.button("surf"), "talk") }
+    }
+    show_talk(mut ui, t.talk, w, h, k)
+}
+
+/// The black bars have what she says of it, and a cut goes through the egg.
+fn Adventure.show_vision(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
+    ui.rect(0.0, 0.0, w, h, math.Vec4 { x: 0.86, y: 0.76, z: 1.0, w: g.teller.visit.cover(g.reel_time) })
+    if g.reel_time > 0.5 { ui.centered(w * 0.5, h * 0.93, k, WHITE, g.teller.sees) }
+}

@@ -31,12 +31,6 @@ priv fn advice(name: str) -> [str; 2] {
         _ => ["", ""],
     }
 }
-priv fn filled(text: str, a: bve.input.Actions) -> str {
-    let out = text.clone()
-    for name in ["jump", "stick", "tuck", "pound", "surf", "move", "look"] { out = out.replace("[$name]", a.button(name)) }
-    out
-}
-
 /// How many pixels a point is in such a picture. All that is written over it is measured in points, and has room in any that is [[LEAST_WIDE]].
 fn point(wide: f32, high: f32) -> f32 { (high / 400.0).min(wide / LEAST_WIDE).max(1.0) }
 /// How many points a picture is wide at least: as many as what hangs in the corner and the Emperor's bar need beside each other.
@@ -53,7 +47,8 @@ const RIM: f32 = 1.5
 priv fn Adventure.show_always(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
     let aside = g.hud.aside.at
     if aside > 0.98 { return }
-    g.show_bamboo(mut ui, w * 0.5, h - (20.0 - 60.0 * aside) * k, k)
+    // Who is talked to has that place.
+    if !(g.teller.doing is .Talks) { g.show_bamboo(mut ui, w * 0.5, h - (20.0 - 60.0 * aside) * k, k) }
     // One thing, that hangs in the corner. Only the face swings by itself before it.
     let left = CORNER - 220.0 * aside
     let (x, y) = ((left + g.hud.sway.at * 0.25) * k, (CORNER + g.hud.hop.at * 0.15) * k)
@@ -74,8 +69,8 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     // What is counted comes with the panda.
     if g.title > 0.3 { return }
     let aside = g.curtain()
-    if g.reel is .Eaten | .Woken || g.emperor.act is .Fed {
-        if g.reel is .Woken { g.show_always(mut s.ui, w, h, k) }
+    if g.reel is .Eaten | .Woken | .Foretold || g.emperor.act is .Fed {
+        if g.reel is .Woken | .Foretold { g.show_always(mut s.ui, w, h, k) }
         g.show_feast(mut s, a, w, h, k)
         return
     }
@@ -116,11 +111,12 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     if g.hint_left > 0.0 && g.races.now is .None && aside == 0.0 {
         let much = (g.hint_left * 4.0).min(1.0)
         let lines = advice(g.hint)
-        let (one, two) = (filled(lines[0], a), filled(lines[1], a))
+        let (one, two) = (a.filled(lines[0]), a.filled(lines[1]))
         let wide = std.num.max(one.len(), two.len()).to_f32() * 6.0 * k + 20.0 * k
         s.ui.rect(w * 0.5 - wide * 0.5, h * 0.72, wide, 32.0 * k, bve.render.fainter(DARK, much), 5.0 * k)
         s.ui.centered(w * 0.5, h * 0.72 + 6.0 * k, k, bve.render.fainter(WHITE, much), one)
         s.ui.centered(w * 0.5, h * 0.72 + 18.0 * k, k, bve.render.fainter(WHITE, much), two)
     }
+    g.show_teller(mut s.ui, camera, a, w, h, k)
     g.show_dark(mut s.ui, w, h, k)
 }
