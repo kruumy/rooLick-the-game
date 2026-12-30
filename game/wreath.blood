@@ -56,7 +56,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
     let to_eye = s.camera.eye.sub(at)
     let far = to_eye.length().max(0.1)
     let face = to_eye.scale(1.0 / far)
-    let to_whom = math.Quat.from_rotation_y(std.f32.atan2(face.x, face.z)).mul(math.Quat.from_rotation_x(-face.y.asin()))
+    let to_whom = bve.motion.facing(face.neg())
     // From far away it is larger than it should be, or nobody would see it. It is in front of its prey, and of the grass there.
     let grow = (far / 14.0).clamp(1.0, 2.2)
     let middle = at.add(face.scale((q.size + 0.6).min(far * 0.5)))
@@ -66,7 +66,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
     let round = ((q.size * 1.25).min(3.0) + 0.65 * grow) * a.wide.at.max(0.3)
     let size = v(0.055, 0.075, 0.055).scale(grow * (0.85 + q.size * 0.3) * a.much)
     for i in 0..LEAVES {
-        let turn = to_whom.mul(math.Quat.from_rotation_z(a.turn + i.to_f32() / LEAVES.to_f32() * 6.2831855))
+        let turn = to_whom.mul(math.Quat.from_rotation_z(a.turn + i.to_f32() / LEAVES.to_f32() * std.f32.TAU))
         leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, middle.add(turn.mul_vec3(v(0.0, round, 0.0)))), paint, .Some(0.0))
     }
     // Small ones run ahead of the panda, in the bow that it would fly.
@@ -76,7 +76,7 @@ pub fn Wreath.draw(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Figure, 
     for i in 0..n {
         let u = (i.to_f32() + (s.time * 4.0) % 1.0) / n.to_f32()
         let on = panda.add(way.scale(u)).add(v(0.0, way.length() * BOW * 2.0 * u * (1.0 - u), 0.0))
-        s.cube(bve.motion.placed(on, s.time * 3.0 + i.to_f32(), 0.09 * a.much * (u * 3.1415927).sin()), dot)
+        s.cube(bve.motion.placed(on, s.time * 3.0 + i.to_f32(), 0.09 * a.much * (u * std.f32.PI).sin()), dot)
     }
 }
 
@@ -117,9 +117,9 @@ pub fn Wreath.draw_hoop(a: Wreath, mut s: bve.render.Scene, leaf: bve.render.Fig
     let size = v(0.07, 0.1, 0.07).scale(grow * a.much * (1.0 - 1.1 * (a.wide.at - 1.0)).clamp(0.4, 1.0))
     let count: u64 = 8
     for i in 0..count {
-        let u = a.turn + i.to_f32() / count.to_f32() * 6.2831855
+        let u = a.turn + i.to_f32() / count.to_f32() * std.f32.TAU
         // They point along the way, and inward while that changes.
-        let to = leaning(u + 1.5707964, face).scale(a.side).sub(leaning(u, face).scale(1.0 - a.side.abs())).normalize_or_zero()
+        let to = leaning(u + std.f32.HALF_PI, face).scale(a.side).sub(leaning(u, face).scale(1.0 - a.side.abs())).normalize_or_zero()
         let turn = math.Quat.from_rotation_arc(math.Vec3.Y.neg(), to)
         leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, at.add(leaning(u, face).scale(far))), paint, .Some(0.0))
     }

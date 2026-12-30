@@ -28,39 +28,96 @@ test "what was saved comes back, even if the island was built anew" {
     assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.shards_found() == 1
 }
 
-test "the far world is the same each time, and leaves home alone" {
-    let n: u64 = 0
-    for z in -8i32..9 {
-        for x in -8i32..9 {
-            let .Some(e) = isle(x, z, .Grown) else { continue }
-            n += 1
-            assert (e.x.to_f32() * e.x.to_f32() + e.z.to_f32() * e.z.to_f32()).sqrt() - e.radius > HOME
+test "the sky is the same each time, leaves home alone, and has far fewer islands than clouds" {
+    let (s, other) = (Sky.new(), Sky.new())
+    let (land, great, small) = (0u64, 0u64, 0u64)
+    assert s.sites.len() == other.sites.len()
+    for i in 0..s.sites.len() {
+        let e = s.sites[i].isle
+        assert e.middle() == other.sites[i].isle.middle() && e.shape == other.sites[i].isle.shape
+        assert bve.motion.flat_length(e.middle()) - s.sites[i].wide.to_f32() > HOME - 14.0
+        if e.shape is .Grown | .Copied { land += 1 } else if e.is_stop() { great += 1 } else { small += 1 }
+    }
+    assert land > 40 && land < 160 && great > land * 4 && small > 300
+}
+
+test "the great clouds are farther apart and smaller the farther out they are, and nearly each has a next one" {
+    let s = Sky.new()
+    let (gaps, wide, n): ([f32; 2], [f32; 2], [f32; 2]) = ([0.0; 2], [0.0; 2], [0.0; 2])
+    let lost: f32 = 0.0
+    for t in s.sites {
+        let u = outness(t.isle.x.to_f32(), t.isle.z.to_f32())
+        if !t.isle.swallows() || u > 0.33 && u < 0.6 || u > 0.93 { continue }
+        let k: u64 = if u < 0.5 { 0 } else { 1 }
+        let .Some(o) = t.next else {
+            lost += 1.0
+            continue
+        }
+        n[k] += 1.0
+        gaps[k] += (bve.motion.flat_length(t.isle.middle().sub(s.sites[o].isle.middle())) - t.isle.radius - s.sites[o].isle.radius).max(0.0)
+        wide[k] += t.isle.radius
+    }
+    assert gaps[1] / n[1] > gaps[0] / n[0] + 4.0 && wide[1] / n[1] < wide[0] / n[0]
+    assert lost < (n[0] + n[1]) * 0.05
+}
+
+test "one can get from home to the wall by what the clouds give" {
+    let s = Sky.new()
+    // From the cloud north of the gate, over those between the places that are there only once.
+    let at = s.sites.find_index({ t => t.isle.shape is .Heap && t.isle.z == -318 }) ?? 0
+    let reached = Vec.filled(s.sites.len(), false)
+    let left: Vec<u64> = [at]
+    reached[at] = true
+    let best: f32 = 0.0
+    while (try left.pop()) is .Ok(i) {
+        let a = s.sites[i].isle
+        best = best.max(bve.motion.flat_length(a.middle()))
+        for k in 0..s.sites.len() {
+            let b = s.sites[k].isle
+            if reached[k] || !b.is_stop() { continue }
+            // As far as one shot at the right moment goes, without the copter, and landing in the middle. The tall ones are left from halfway up.
+            let far = bve.motion.flat_length(b.middle().sub(a.middle())) - b.radius * 0.6 - if a.shape is .Head | .Whale { a.radius * 0.5 } else { 0.0 }
+            if far < 66.0 / (1.0 - a.wrong * 0.28) && (b.y - a.y).to_f32() < 24.0 + if a.shape is .Tower { 26.0 } else { 0.0 } {
+                reached[k] = true
+                left.push(k)
+            }
         }
     }
-    assert n > 100 && isle(9, 2, .Grown) is .Some(_)
+    assert best > WALL - 90.0
 }
 
 test "the far world is as high from afar as it is from near, whether it is an island, a cloud or the wall" {
     let t = bve.terrain.Terrain.new(bve.terrain.Reach { chunks: 1 })
-    let s = Stuff.of(t.palette)
+    let (s, sky) = (Stuff.of(t.palette), Sky.new())
     let n: u64 = 0
-    for shape in [Shape.Grown, Shape.Cloud] { for z in 4i32..9 { for x in -2i32..3 {
-        let .Some(e) = isle(x, z, shape) else { continue }
-        if e.shape is .Copied || e.brook() is .Some(_) { continue }
+    for x in sky.sites {
+        let e = x.isle
+        // The top is that of the ground, and not of a stalk that leans over the middle.
+        if !(e.shape is .Grown) || e.brook() is .Some(_) || e.stalks().any({ p => (p.0[0] - e.x).abs() < 5 && (p.0[2] - e.z).abs() < 5 }) { continue }
         n += 1
+        if n > 24 { break }
         for size in [1i32, 2, 4, 8, 16] {
-            let (at, high) = peak(t, s, e.x, e.z, size)
+            let (at, high) = peak(t, s, sky, e.x, e.z, size)
             if e.column(at[0], at[1]) is .Some((top, _)) { assert (high - top - 1).abs() <= size }
         }
-    } } }
-    assert n > 20
-    for size in [2i32, 8, 64] { assert peak(t, s, 0, 9000, size).1 == 192 }
+    }
+    assert n > 10
+    n = 0
+    for x in sky.sites {
+        let e = x.isle
+        if !(e.shape is .Heap) || e.cube > 0 || e.slides() > 0 { continue }
+        n += 1
+        if n > 12 { break }
+        let near = peak(t, s, sky, e.x, e.z, 1).1
+        for size in [2i32, 4, 8] { assert (peak(t, s, sky, e.x, e.z, size).1 - near).abs() <= size * 2 + 1 }
+    }
+    for size in [2i32, 8, 64] { assert peak(t, s, sky, 0, 9000, size).1 == 192 }
 }
 /// The block that the voxel of this size stands for which is at a place, and how high the far world goes there.
-priv fn peak(t: bve.terrain.Terrain, s: Stuff, x: i32, z: i32, size: i32) -> ([i32; 2], i32) {
-    let (i, k) = (down(x, size), down(z, size))
+priv fn peak(t: bve.terrain.Terrain, s: Stuff, sky: Sky, x: i32, z: i32, size: i32) -> ([i32; 2], i32) {
+    let (i, k) = (bve.voxel.floored(x, size), bve.voxel.floored(z, size))
     let c = bve.voxel.Column.empty(bve.voxel.ColumnAt { x: i >> 5, z: k >> 5 }, -3, 5, size)
-    fill_far(mut c, t, s)
+    fill_far(mut c, t, s, sky)
     let high = c.from[1]
     for n in 0..((c.end[1] - c.from[1] + 31) / 32).to_u64() {
         let chunk = c.chunk(n)
@@ -76,35 +133,33 @@ priv fn wet_count(t: bve.terrain.Terrain) -> u64 {
 }
 test "the brooks of the far world stay as they are made" {
     let around = bve.terrain.Reach { chunks: 3, lowest: -3, highest: 2 }
-    let n: u64 = 0
-    for z in -6i32..7 {
-        for x in -6i32..7 {
-            let .Some(e) = isle(x, z, .Grown) else { continue }
-            let .Some(b) = e.brook() else { continue }
-            n += 1
-            if n > 2 { continue }
-            let t = bve.terrain.Terrain.new(around)
-            for (name, kind) in [("stone", bve.voxel.Kind.Solid), ("sand", .Solid), ("water", .Water)] { let _ = t.palette.define(name, bve.voxel.Material { color: 0x808080, kind }) }
-            let s = Stuff.of(t.palette)
-            t.follow(v(e.x.to_f32(), 0.0, e.z.to_f32()))
-            for _ in 0..12 {
-                let due = t.due()
-                let columns = [t.column(at) for at in due]
-                for c in mut columns { fill_far(mut c, t, s) }
-                provide { std.tasks.PoolTasks } { t.tend(due, move columns) }
-            }
-            let end: [i32; 2] = [e.x + b.end * b.way[0], e.z + b.end * b.way[1]]
-            // As if someone had touched it.
-            t.set(end[0], b.level + 1, end[1], 1)
-            t.set(end[0], b.level + 1, end[1], 0)
-            let before = wet_count(t)
-            for _ in 0..60 { t.flow(0.1) }
-            let near = t.falls().to_vec().filter { f => (f.at.x.floor().to_i32() - end[0]).abs() + (f.at.z.floor().to_i32() - end[1]).abs() <= 1 }
-            assert before > 300 && wet_count(t) == before && near.len() == 3
-            assert t.at(end[0], -96, end[1]) == s.water
+    let (n, sky): (u64, Sky) = (0, Sky.new())
+    for x in sky.sites {
+        let e = x.isle
+        let .Some(b) = e.brook() else { continue }
+        n += 1
+        if n > 2 { continue }
+        let t = bve.terrain.Terrain.new(around)
+        for (name, kind) in [("stone", bve.voxel.Kind.Solid), ("sand", .Solid), ("water", .Water)] { let _ = t.palette.define(name, bve.voxel.Material { color: 0x808080, kind }) }
+        let s = Stuff.of(t.palette)
+        t.follow(v(e.x.to_f32(), 0.0, e.z.to_f32()))
+        for _ in 0..12 {
+            let due = t.due()
+            let columns = [t.column(at) for at in due]
+            for c in mut columns { fill_far(mut c, t, s, sky) }
+            provide { std.tasks.PoolTasks } { t.tend(due, move columns) }
         }
+        let end: [i32; 2] = [e.x + b.end * b.way[0], e.z + b.end * b.way[1]]
+        // As if someone had touched it.
+        t.set(end[0], b.level + 1, end[1], 1)
+        t.set(end[0], b.level + 1, end[1], 0)
+        let before = wet_count(t)
+        for _ in 0..60 { t.flow(0.1) }
+        let near = t.falls().to_vec().filter { f => (f.at.x.floor().to_i32() - end[0]).abs() + (f.at.z.floor().to_i32() - end[1]).abs() <= 1 }
+        assert before > 300 && wet_count(t) == before && near.len() == 3
+        assert t.at(end[0], -96, end[1]) == s.water
     }
-    assert n > 8
+    assert n > 5
 }
 
 test "what was saved before there were settings is still read" {
@@ -1006,6 +1061,8 @@ test "each drum, flag and lantern of the home islands does what it is there for,
             assert e.terrain.props.any({ p => p.model == file && p.at.distance(at) < 0.01 })
             assert !e.terrain.is_solid(at.x.floor().to_i32(), at.y.to_i32(), at.z.floor().to_i32())
         }
+        // Nobody can walk on a cloud.
+        for b in g.things.buns.items { if b.kind is .Bao | .Gyoza | .Spring { assert e.terrain.ground(b.place.at, 1.0, 3.0) is .Some(_) } }
         let lamps = [p.at for p in e.terrain.props if p.model == "data/models/lantern.sculpt"]
         assert !lamps.is_empty() && lamps.len() == g.things.lanterns.len()
         for l in g.things.lanterns.items { assert lamps.any({ at => at.add(v(0.0, 2.03, 0.0)).distance(l.at) < 0.01 }) }
@@ -1086,7 +1143,6 @@ priv fn drop_onto(text: str, high: f32, w: Wish, mode: Mode = .Air) -> (u32, boo
     for i in 0..600u64 {
         g.panda.events.clear()
         g.panda.step(Wish { pound_now: w.pound_now && i == 60, ..w }, g.world.land(e.terrain), t)
-        g.soften(mut e, t, math.Vec3.ZERO)
         if g.panda.mode is .Splat { was_flat = true }
     }
     assert g.panda.at.y < high && !(g.panda.mode is .Splat)
@@ -1099,7 +1155,7 @@ test "a long fall costs a heart for each time it is so long, unless it is tucked
         assert drop_onto(PLAIN, 45.0, Wish { tuck: true })? == (0, false)
         assert drop_onto(PLAIN, 45.0, Wish { pound_now: true })? == (0, false)
         assert drop_onto(PLAIN, 45.0, still, .Surf)? == (2, true)
-        assert drop_onto(PLAIN.replace("grass", "cloud"), 45.0, still)?.0 == 0
+        assert drop_onto(CLOUDED, 45.0, still)?.0 == 0
         assert drop_onto(DITCH.replace("stream -4 0  12 0", "stream -4 6  12 6"), 45.0, still)? == (0, false)
     }
 }
@@ -1138,16 +1194,20 @@ priv const PLAIN: str = "
 color grass 00FF00
 box -20 -1 -20 41 1 41 grass
 mark start 0 0 0"
+priv const CLOUDED: str = "
+color cloud FFFFFF mist
+box -20 -1 -20 41 1 41 cloud
+mark start 0 0 0"
 
 test "the shadow of the panda is where it would land, red if that would hurt, and not over an abyss" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
-        for (island, high, is_tucked, is_red) in [(PLAIN, 10.0f32, false, false), (PLAIN, 45.0, false, true), (PLAIN, 45.0, true, false), (PLAIN.replace("grass", "cloud"), 45.0, false, false)] {
+        for (island, high, is_tucked, is_red) in [(PLAIN, 10.0f32, false, false), (PLAIN, 45.0, false, true), (PLAIN, 45.0, true, false), (CLOUDED, 45.0, false, false)] {
             let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
             assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(island)) == ""
             let p = Panda { is_tucked, fall_from: high, ..Panda.new(v(0.5, high, 6.5), 0.0) }
             let .Some(s) = p.shadow(p.at, e.terrain, t) else { assert false }
-            let .Some(floor) = e.terrain.ground(p.at, 0.0, 99.0) else { assert false }
+            let .Some(floor) = e.terrain.below(p.at, 99.0) else { assert false }
             assert s.floor == floor.y && s.at == p.at && (s.rim.x > 1.0 && s.rim.y < 0.2) == is_red
             assert p.shadow(v(500.5, high, 0.5), e.terrain, t) is .None
             // At the feet it is soft and without a line, and one with that from the sun.
@@ -1364,6 +1424,391 @@ test "speed holds the flow from hop to hop, and running alone does not" {
             }
             assert g.panda.at.y > 0.9 && hops == (hop_count > 3)
             if hops && pace > 12.0 { assert g.panda.flow > 0.79 } else { assert g.panda.flow < 0.4 }
+        }
+    }
+}
+
+// ---- Great clouds, and who lives between them ----
+
+/// Drops a panda from so high into a cloud with this color, and answers it after it is out and how far it got at the height of the
+/// cloud's middle. It steers once it is in there, and jumps when it is squeezed so much, or never.
+priv fn thrown(color: str, high: f32, jump_at: f32, is_known: bool = false) -> (Panda, f32) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\ncolor ${color} DCE6F4 mist\nball 0 0 0 18 10 9 ${color}\nbox 60 0 60 3 1 3 grass\nmark start 61 1 61")) == ""
+    g.panda = Panda.new(v(0.5, high, 0.5), 0.0)
+    g.panda.is_known = is_known
+    let (was_in, has_jumped) = (false, false)
+    for _ in 0..900u64 {
+        let jump = g.panda.mode is .Cloud && g.panda.squeeze >= jump_at && !has_jumped
+        if jump { has_jumped = true }
+        g.panda.events.clear()
+        g.panda.step(Wish { way: if was_in { math.Vec3.NEG_Z } else { math.Vec3.ZERO }, jump_now: jump }, g.world.land(e.terrain), t)
+        if g.panda.mode is .Cloud { was_in = true }
+        if was_in && g.panda.mode is .Air && g.panda.speed.y < 0.0 && g.panda.at.y < 0.0 { return (g.panda.clone(), g.panda.at.z.abs()) }
+    }
+    assert false
+}
+test "a great cloud takes the panda in and throws it out, farther when it is ripe and after a harder fall" {
+    provide { std.sys.Host } {
+        let (alone, ripe) = (thrown("deep", 14.0, 9.0)?, thrown("deep", 14.0, RIPE)?)
+        let (early, high) = (thrown("deep", 14.0, 0.25)?, thrown("deep", 60.0, RIPE)?)
+        assert early.1 < alone.1 && alone.1 + 12.0 < ripe.1 && ripe.1 < high.1
+        // The way from cloud to cloud counts on this: see the test of it.
+        assert ripe.1 > 66.0
+        for p in [alone.0, ripe.0, early.0, high.0] { assert p.hearts == HEARTS }
+    }
+}
+test "however deep the panda is in a great cloud, it comes out over the top, and can float from there" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for (jump_at, way) in [(9.0f32, math.Vec3.ZERO), (9.0, math.Vec3.NEG_Z), (0.25, math.Vec3.NEG_Z), (RIPE, math.Vec3.X)] {
+            let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+            assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\ncolor deep DCE6F4 mist\nball 0 0 0 20 40 20 deep\nbox 60 0 60 3 1 3 grass\nmark start 61 1 61")) == ""
+            g.panda = Panda.new(v(0.5, -20.0, 0.5), 0.0)
+            let (highest, was_shot) = (-99.0f32, false)
+            for _ in 0..500u64 {
+                let is_ripe = g.panda.mode is .Cloud && g.panda.squeeze >= jump_at
+                // It steers on, and floats once it falls.
+                let floats = was_shot && g.panda.speed.y < 0.0
+                if was_shot && highest > 41.0 && g.panda.at.y < 41.0 { break }
+                g.panda.step(Wish { way, jump_now: is_ripe && !was_shot || floats && !g.panda.is_copter, jump: floats }, g.world.land(e.terrain), t)
+                was_shot = was_shot || g.panda.is_shot
+                highest = highest.max(g.panda.at.y)
+            }
+            assert was_shot && highest > 44.0 && g.panda.hearts == HEARTS
+            // Far enough to be past the edge.
+            if way != math.Vec3.ZERO { assert bve.motion.flat_length(g.panda.at) > 40.0 }
+        }
+    }
+}
+test "nobody comes down in the cloud that has thrown them out, wherever they were in it and also if they do not steer" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        // Wide below, and high on one side.
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\ncolor deep DCE6F4 mist\nball 0 0 0 34 9 34 deep\nball -12 14 0 12 22 12 deep\nbox 80 0 80 3 1 3 grass\nmark start 81 1 81")) == ""
+        for (x, z) in [(0.5f32, 0.5f32), (-14.0, 2.0), (25.0, 3.0), (3.0, -26.0)] { for (yaw, way, jump_at) in [(0.0f32, math.Vec3.ZERO, 9.0f32), (1.6, math.Vec3.ZERO, 0.25), (3.0, math.Vec3.ZERO, RIPE), (0.0, math.Vec3.X, 9.0), (0.0, math.Vec3.NEG_X, 0.25)] {
+            g.panda = Panda.new(v(x, 0.0, z), yaw)
+            let shots: u64 = 0
+            for _ in 0..1000u64 {
+                g.panda.events.clear()
+                if g.panda.at.y < -20.0 { break }
+                g.panda.step(Wish { way, jump_now: g.panda.mode is .Cloud && g.panda.squeeze >= jump_at }, g.world.land(e.terrain), t)
+                for x in g.panda.events { if x is .Shot { .. } { shots += 1 } }
+            }
+            assert shots == 1 && g.panda.at.y < -20.0
+        } }
+    }
+}
+test "a small cloud throws whoever touches it on at once and only once, from below, from a side or from above, the way that they move" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\ncolor cloud FFFFFF mist\nball 0 0 0 6 3 6 cloud\nbox 60 0 60 3 1 3 grass\nmark start 61 1 61")) == ""
+        for (at, speed, way) in [(v(0.5, -7.0, 0.5), v(0.0, 20.0, -4.0), math.Vec3.ZERO), (v(0.5, 0.0, 9.0), v(0.0, 2.0, -15.0), math.Vec3.ZERO), (v(0.5, 9.0, 0.5), v(0.0, -5.0, -5.0), math.Vec3.ZERO), (v(9.0, 0.0, 0.5), v(-15.0, 2.0, 0.0), math.Vec3.NEG_Z)] {
+            g.panda = Panda.new(at, 0.0)
+            g.panda.mode = .Air
+            g.panda.speed = speed
+            let (held, shots, highest) = (0.0f32, 0u64, -99.0f32)
+            for _ in 0..200u64 {
+                g.panda.events.clear()
+                g.panda.step(Wish { way }, g.world.land(e.terrain), t)
+                if g.panda.mode is .Cloud { held += DT }
+                for x in g.panda.events { if x is .Shot { .. } {
+                    shots += 1
+                    assert g.panda.speed.z <= -13.9 && g.panda.speed.x.abs() < 0.1 && g.panda.speed.y > 16.0
+                } }
+                highest = highest.max(g.panda.at.y)
+                if shots > 0 && g.panda.speed.y < 0.0 { break }
+            }
+            assert shots == 1 && held > 0.05 && held < 0.2 && highest > 5.0 && g.panda.hearts == HEARTS
+        }
+    }
+}
+test "storms and those with teeth let nobody wait, unless the sky knows them" {
+    provide { std.sys.Host } {
+        for color in ["storm", "soot"] {
+            assert thrown(color, 14.0, 9.0)?.0.hearts < HEARTS
+            assert thrown(color, 14.0, RIPE)?.0.hearts == HEARTS
+            assert thrown(color, 14.0, 9.0, true)?.0.hearts == HEARTS
+        }
+    }
+}
+
+/// Has somebody from the open sky around a panda that stands still for so long, with a camera that looks this way.
+priv fn beside(b: Beast, seconds: f32, way: math.Vec3) -> (Beast, Panda) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+    let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(math.Vec3.ZERO, 0.0), [])
+    all.beasts.set(all.all.spawn(), b)
+    let camera = bve.render.Camera { eye: v(0.0, 1.0, 0.0), way }
+    for i in 0..(seconds / DT).to_u64() { all.step_beasts(mut p, t, i.to_f32() * DT, Sky {}, camera, 1.78, mut heard) }
+    (all.beasts.items[0], move p)
+}
+test "whoever stares comes nearer only while nobody looks" {
+    provide { std.sys.Host } {
+        let b = Beast.new(.Stare, v(0.0, 0.8, -40.0), 1.0)
+        assert beside(b, 2.0, math.Vec3.NEG_Z)?.0.place.at == b.place.at
+        assert beside(b, 2.0, math.Vec3.Z)?.0.place.at.z > -30.0
+        assert beside(b, 8.0, math.Vec3.Z)?.1.hearts < HEARTS
+        // And it is gone when it was looked at for long enough.
+        assert beside(b, 6.0, math.Vec3.NEG_Z)?.0.mood is .Gone
+    }
+}
+test "whoever holds out a leaf bites who comes near, and lets others go by" {
+    provide { std.sys.Host } {
+        assert beside(Beast.new(.Seraph, v(0.0, 0.8, -40.0), 1.0), 5.0, math.Vec3.NEG_Z)?.1.hearts == HEARTS
+        assert beside(Beast.new(.Seraph, v(0.0, 0.8, -8.0), 1.0), 5.0, math.Vec3.NEG_Z)?.1.hearts < HEARTS
+    }
+}
+test "wheels say where their light goes before it does, and only whoever is there then is hurt" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for dodges in [false, true] {
+            let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(math.Vec3.ZERO, 0.0), [])
+            all.beasts.set(all.all.spawn(), Beast.new(.Ophan, v(0.0, 6.0, -25.0), 0.0))
+            for i in 0..(5.0 / DT).to_u64() {
+                let b = all.beasts.items[0]
+                // As far as it runs in the time that is left.
+                if dodges && b.mood is .Aim && b.time > DECIDED { p.at.x += 9.0 * DT }
+                all.step_beasts(mut p, t, i.to_f32() * DT, Sky {}, bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }, 1.78, mut heard)
+            }
+            assert heard.any({ x => x is .Choir(_) }) && heard.any({ x => x is .Smite(_) })
+            assert (p.hearts == HEARTS) == dodges
+        }
+    }
+}
+test "whoever falls out of the sky has a sign that is not that of a dumpling" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for breed in [Breed.Seraph, .Host, .Ophan, .Stare] {
+            let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(v(0.0, 1.0, 0.0), 0.0), [])
+            p.speed = v(0.0, -12.0, 0.0)
+            all.beasts.set(all.all.spawn(), Beast.new(breed, math.Vec3.ZERO, 0.0, 1.5))
+            let camera = bve.render.Camera { eye: v(0.0, 0.0, 9.0), way: math.Vec3.NEG_Z }
+            // One landing on it does not do.
+            let hits = all.beasts.items[0].hearts
+            assert hits > 1
+            for i in 0..hits {
+                p.at = all.beasts.items[0].place.at.add(v(0.0, 1.0, 0.0))
+                p.speed = v(0.0, -12.0, 0.0)
+                all.step_beasts(mut p, t, 0.0, Sky {}, camera, 1.78, mut heard)
+                assert all.beasts.items[0].hearts == hits - 1 - i && heard.any({ x => x is .Fall { .. } }) == (i + 1 == hits)
+                // It cannot be hit again at once.
+                all.beasts.items[0].spared = 0.0
+            }
+            assert heard.any({ x => match x { .Fall { breed: own, .. } => own == breed, _ => false } }) && !heard.any({ x => x is .Burst { .. } })
+            assert p.speed.y > 10.0 && p.hearts == HEARTS && all.beasts.items[0].mood is .Gone
+        }
+        for rows in [SERAPH[..], OPHAN[..], HOST[..], STARED[..]] { for r in rows { assert r.len() == rows[0].len() } }
+    }
+}
+test "a host lifts whoever it catches, takes them toward home and hurts nobody, and lets go of who pulls" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\nbox 0 0 -300 9 1 9 grass\nmark start 0 1 -300")) == ""
+        let camera = bve.render.Camera { eye: v(0.0, 0.0, 900.0), way: math.Vec3.Z }
+        for pulls in [false, true] {
+            let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(v(0.5, 1.0, -299.5), 0.0), [])
+            all.beasts.set(all.all.spawn(), Beast.new(.Host, v(0.5, 2.0, -301.0), 0.0, 1.4))
+            let (held, highest) = (0.0f32, 0.0f32)
+            for i in 0..400u64 {
+                p.step(Wish { jump_now: pulls && p.grip is .Some(_) && i % 8 == 0 }, g.world.land(e.terrain), t)
+                all.step_beasts(mut p, t, i.to_f32() * DT, Sky {}, camera, 1.78, mut heard)
+                highest = highest.max(p.at.y)
+                if p.grip is .Some(_) { held += DT } else if held > 0.0 { break }
+            }
+            assert heard.any({ x => x is .Grab(_) }) && p.hearts == HEARTS && p.speed.y > 10.0
+            let b = all.beasts.items[0]
+            if pulls { assert held < 1.0 && b.hearts == b.breed.hearts(b.size) - 1 } else { assert held > 2.0 && highest > 6.0 && p.at.z > -270.0 && b.hearts == b.breed.hearts(b.size) }
+        }
+    }
+}
+test "a line of the source is changed by whoever runs into it, once each time, and changed back the next" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    assert g.take(mut e, "data/tuning.json", provide { std.sys.Host } { std.bytes.of_str(std.sys.Fs.read_text("data/tuning.json")?) }) == ""
+    for i in 0..EDITS.len() {
+        for is_on in [true, false] {
+            for _ in 0..3 {
+                g.panda.at = edit_at(i).0.sub(v(0.0, 0.8, 0.0))
+                g.edit(mut e)
+                assert (g.edits == 1u32 << i.to_u32()) == is_on && (g.edits == 0) != is_on
+            }
+            g.panda.at = vec_of(HEAD_AT)
+            g.edit(mut e)
+        }
+    }
+}
+test "what was changed is as it was after a visit home, and is not kept" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    g.edits = 5
+    let h = Adventure.new()
+    assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && h.load(mut e, g.save()) == "" && h.edits == 0
+    // One from before is still good.
+    assert h.load(mut e, g.save().replace("\"is_known\":false", "\"is_known\":false,\"edits\":3")) == "" && h.edits == 0
+    g.panda.at = vec_of(HEAD_AT)
+    g.edit(mut e)
+    assert g.edits == 5
+    g.panda.at = math.Vec3.ZERO
+    g.edit(mut e)
+    assert g.edits == 0
+}
+test "each gate in the wall leads to the end once and is shut then, and one walks out through the one in the north" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    // Through the one in the north one walks.
+    for i in 1..PORTS {
+        g.panda.at = port(i).middle().add(v(0.0, 24.0, 0.0))
+        g.go_through(mut e)
+        assert g.panda.at.distance(vec_of(END)) > 100.0
+        let out = bve.motion.flat(gate_at(i)).normalize_or_zero()
+        for is_first in [true, false] {
+            g.panda.at = gate_at(i).sub(out)
+            g.panda.speed = out.scale(8.0)
+            g.go_through(mut e)
+            assert (g.panda.at.distance(vec_of(END)) < 60.0) == is_first
+        }
+        // The slab keeps whoever runs into it out.
+        assert g.panda.speed.dot(out) <= 0.01 && bve.motion.flat_length(g.panda.at) < bve.motion.flat_length(gate_at(i)) - 2.0
+    }
+    // The marker only leads to those that still open.
+    assert nearest_gate(gate_at(3), g.sealed).0 == 0 && nearest_gate(gate_at(3)).0 == 3
+    for speed in [-8.0f32, 8.0] {
+        g.panda.at = gate_at(0)
+        g.panda.speed = v(0.0, 0.0, speed)
+        g.go_through(mut e)
+        assert g.panda.at == gate_at(0) && !g.is_sealed(0)
+    }
+}
+test "whoever goes north has it easier than elsewhere, and what can be bounced on is no road" {
+    let sky = Sky.new()
+    let n: u64 = 0
+    for i in 0..sky.sites.len() {
+        let a = sky.sites[i].isle
+        if a.is_way {
+            let .Some(k) = sky.sites[i].next else { continue }
+            let b = sky.sites[k].isle
+            n += 1
+            // Small ones hang where it is farther.
+            let steps = 1u64
+            for t in sky.sites { if t.isle.shape is .Puffs && a.gap(t.isle) < a.gap(b) && b.gap(t.isle) < a.gap(b) && (t.isle.y - a.y).abs() < 30 { steps += 1 } }
+            assert a.gap(b) < 42.0 || a.gap(b) < 90.0 && steps > 2
+            assert (b.y - a.y).to_f32() < 28.0
+        }
+        let t = Things {}
+        let _ = t.settle(sky, i)
+        let thrones = 0u64
+        for b in t.beasts.items { if b.breed is .Throne { thrones += 1 } }
+        assert thrones < 2 && !(a.is_way && thrones > 0)
+    }
+    assert n > 12
+}
+test "nothing hangs before a door in the wall, and the way north ends within reach of the first" {
+    let sky = Sky.new()
+    for i in 0..PORTS {
+        let e = port(i)
+        for far in [6.0f32, 14.0, 24.0] { assert sky.is_open(e.place(0.0, 9.0, far), 6.0) }
+    }
+    assert sky.sites.any({ t => t.isle.is_way && t.isle.swallows() && t.isle.gap(port(0)) < 56.0 })
+}
+test "whoever lives in the sky is in the open, and there are still many" {
+    let (sky, n) = (Sky.new(), 0u64)
+    for i in 0..sky.sites.len() {
+        let t = Things {}
+        let _ = t.settle(sky, i)
+        for b in t.beasts.items {
+            if b.breed is .Eye { continue }
+            n += 1
+            assert sky.is_open(b.home, b.wide())
+        }
+    }
+    assert n > 150
+}
+test "both eyes of something great are open when somebody is near" {
+    provide { std.sys.Host } {
+        for side in [-1.0f32, 1.0] {
+            let open = 0u64
+            for i in 0..10u64 { if beside(Beast.new(.Eye, v(side * 19.0, 9.0, -30.0), 2.0 + side * 0.03, 7.4), 1.0 + i.to_f32() * 0.3, math.Vec3.NEG_Z)?.0.open > 0.5 { open += 1 } }
+            assert open > 7
+        }
+    }
+}
+test "the sky still knows whoever found the pearl after the game is begun again" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+    g.things.pearls.set(g.things.all.spawn(), Pearl { at: g.panda.middle() })
+    g.find_pearl(mut e)
+    let h = Adventure.new()
+    assert g.is_known && h.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == "" && !h.is_known
+    assert h.load(mut e, g.save()) == "" && h.is_known
+}
+
+test "whoever begins again while a host has them is let go, and is told how to get loose until then" {
+    provide { std.sys.Host } {
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(SCRAP)) == ""
+        assert g.take(mut e, "data/tuning.json", std.bytes.of_str(std.sys.Fs.read_text("data/tuning.json")?)) == ""
+        let t = g.tuning ?? return
+        let camera = bve.render.Camera { eye: v(0.0, 0.0, 900.0), way: math.Vec3.Z }
+        for far in [30.0f32, 400.0] {
+            let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(v(0.0, 40.0, 0.0), 0.0), [])
+            all.beasts.set(all.all.spawn(), Beast.new(.Host, v(0.0, 41.0, -1.0), 0.0, 1.4))
+            all.step_beasts(mut p, t, 0.0, Sky {}, camera, 1.78, mut heard)
+            // The hint goes with the grip, so that this has to be there at once.
+            assert heard.any({ x => x is .Grab(_) }) && p.grip is .Some(_)
+            for i in 0..60u64 {
+                p.step(Wish {}, g.world.land(e.terrain), t)
+                all.step_beasts(mut p, t, i.to_f32() * DT, Sky {}, camera, 1.78, mut heard)
+            }
+            assert p.grip is .Some(_)
+            p.return_to(v(far, 40.0, 0.0))
+            all.step_beasts(mut p, t, 1.0, Sky {}, camera, 1.78, mut heard)
+            assert p.grip is .None && p.speed == math.Vec3.ZERO && p.at.x == far
+            // Nor does it when they meet again.
+            p.at = all.beasts.items[0].place.at.add(v(0.0, -20.0, 0.0))
+            all.step_beasts(mut p, t, 1.0, Sky {}, camera, 1.78, mut heard)
+            assert p.grip is .None && p.speed == math.Vec3.ZERO && all.beasts.items[0].mood is .Idle
+        }
+    }
+}
+test "whoever sits in a cloud attacks nobody" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda { mode: .Cloud, ..Panda.new(math.Vec3.ZERO, 0.0) }, [])
+        all.beasts.set(all.all.spawn(), Beast.new(.Seraph, v(0.0, 0.8, -1.0), 0.0))
+        all.step_beasts(mut p, t, 0.0, Sky {}, bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.Z }, 1.78, mut heard)
+        assert p.hearts < HEARTS && all.beasts.items[0].hearts == Breed.Seraph.hearts(1.0)
+    }
+}
+test "a stare that comes back is in the open" {
+    provide { std.sys.Host } {
+        let (t, sky, n) = (std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?, Sky.new(), 0u64)
+        for x in sky.sites {
+            if !x.isle.swallows() || x.isle.hash % 9 != 0 { continue }
+            let (all, p, heard): (Things, Panda, Vec<Affair>) = (Things {}, Panda.new(x.isle.middle(), 0.0), [])
+            all.beasts.set(all.all.spawn(), Beast { mood: .Gone, time: 9.0, ..Beast.new(.Stare, x.isle.middle(), 1.0) })
+            for _ in 0..20 { if all.beasts.items[0].mood is .Gone { all.step_beasts(mut p, t, 0.0, sky, bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.Z }, 1.78, mut heard) } }
+            let b = all.beasts.items[0]
+            assert !(b.mood is .Gone) && sky.is_open(b.place.at, b.wide())
+            n += 1
+        }
+        assert n > 10
+    }
+}
+test "each line behind the wall does what it says, and a great cloud leaves the copter as it is" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let all = t.edited(15)
+        assert all.jump == 19.5 && all.fall == 21.0 && all.copter_time == 60.0 && all.run == 17.0 && t.edited(0).jump == t.jump && t.edited(1).run == t.run
+        for (edits, least, most) in [(0u32, 2.0f32, 4.0f32), (4, 55.0, 60.1)] {
+            let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+            assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("color grass 00FF00\ncolor deep DCE6F4 mist\nball 0 0 0 18 10 9 deep\nbox 60 0 60 3 1 3 grass\nmark start 61 1 61")) == ""
+            g.panda = Panda.new(v(0.5, 14.0, 0.5), 0.0)
+            for _ in 0..900u64 { if !g.panda.is_shot { g.panda.step(Wish {}, g.world.land(e.terrain), t.edited(edits)) } }
+            assert g.panda.is_shot && g.panda.copter_left > least && g.panda.copter_left < most
         }
     }
 }

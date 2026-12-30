@@ -91,7 +91,7 @@ priv fn Bun.unwind(mut b: Bun, mut p: Panda, mut out: Vec<Affair>) {
         b.wrap.side = p.hold.side
     }
     p.hold.speed += UNWINDING * DT
-    b.wrap.wound += p.hold.speed / p.hold.radius * DT / TURN
+    b.wrap.wound += p.hold.speed / p.hold.radius * DT / std.f32.TAU
     let (low, high) = b.band()
     let from = b.place.at.add(bve.motion.flat(d).normalize_or_zero().scale(0.5)).add(v(0.0, (low + high) * 0.5, 0.0))
     if b.wrap.wound >= 1.0 {
@@ -171,7 +171,6 @@ fn Things.run_slams(mut t: Things, mut p: Panda) {
 /// The bands of the crust, and the pieces in one.
 const CUTS: u64 = 3
 const CRUMBS: u64 = 8
-priv const TURN: f32 = 6.2831855
 /// Blocks to a voxel of it.
 priv const GRAIN: f32 = 0.09
 /// How much thicker the crust is than its model.
@@ -201,7 +200,7 @@ fn Bun.draw_rolled(b: Bun, mut s: bve.render.Scene, m: Roll, at: math.Vec3, yaw:
             let loose = b.looseness(i / CRUMBS, i % CRUMBS)
             if loose >= 1.0 { continue }
             // It bends outward before it breaks.
-            let way = (i % CRUMBS).to_f32() * TURN / CRUMBS.to_f32() + TURN / 16.0
+            let way = (i % CRUMBS).to_f32() * std.f32.TAU / CRUMBS.to_f32() + std.f32.TAU / 16.0
             let out = turn.mul_vec3(v(way.cos(), 0.15, way.sin())).scale(0.3 * loose * loose)
             m.crust[i].draw(mut s, math.Transform { translation: crust.translation.add(out), ..crust }, paint)
         }
@@ -216,7 +215,7 @@ priv fn Bun.looseness(b: Bun, band: u64, piece: u64) -> f32 {
     if !is_next { return if band < b.wrap.off.to_u64() { 1.0 } else { 0.0 } }
     if b.is_bare() { return 1.0 }
     if b.wrap.wound == 0.0 { return 0.0 }
-    let past = b.wrap.side * ((piece.to_f32() + 0.5) / CRUMBS.to_f32() - b.wrap.first / TURN)
+    let past = b.wrap.side * ((piece.to_f32() + 0.5) / CRUMBS.to_f32() - b.wrap.first / std.f32.TAU)
     ((b.wrap.wound - (past - past.floor())) * CRUMBS.to_f32() + 0.5).clamp(0.0, 1.0)
 }
 /// Where the band is that comes off now, from its place up.

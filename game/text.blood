@@ -1,0 +1,123 @@
+/// What the world turns out to be made of: the text that hangs in the sky far out, and that the wall at the end is written with. It looks
+/// like the source of a game, and remembers more than one should.
+namespace rooLickthegame
+
+/// No line is longer than there is room for on the wall, see `MARGIN`.
+const TEXT: str = """
+fn World.remember(mut w: World, place: Isle) -> Home {
+// It was green here once.
+let home = w.memories.first() ?? return Home.empty()
+for panda in home.pandas { panda.wave() }
+if home.pandas.is_empty() { return home.again() }
+// Copied from home. The copy is getting worse.
+let isle = home.clone().with_errors(place.far)
+isle.trees = isle.trees.map({ t => t.almost() })
+isle.gate = .Some(Gate { leads_to: .Nowhere })
+// Nobody will look at it from below.
+isle.below = .Unfinished
+
+fn Cloud.hold(mut c: Cloud, mut p: Panda) {
+// Soft. It should feel like being remembered.
+c.pressure += c.much_of(p) * DT
+if c.pressure > c.can_bear { c.let_go(mut p) }
+match c.mood { .Calm => c.drift(), .Storm => c.look_at(p) }
+// Why does it look? It was never given eyes.
+c.eye = .Some(p.at)
+while p.is_inside(c) { c.whisper(p.name) }
+let way_out = c.up().add(p.wish.scale(0.6))
+p.speed = way_out.scale(c.pressure)
+
+fn Sky.fill(mut s: Sky, seed: u32) {
+for i in 0..CLOUDS { s.add(Cloud.like(s.last())) }
+// One of them is not a cloud.
+let whale = s.find("whale") ?? return
+whale.sleeps = true
+whale.dreams_of = .Some(s.home)
+if s.is_full() { s.forget(s.oldest()) }
+s.stars.retain({ x => x.is_looking })
+// There were more stars in the first version.
+
+fn Angel.new(at: Vec3) -> Angel {
+// Do not be afraid.
+let a = Angel { at, wings: 6, eyes: 0 }
+while a.eyes < a.wings * 100 { a.open(1) }
+a.halo = Ring.around(a.nothing())
+a.face = .None  // there was no room left for it
+if a.is_seen() { a.hold_still() } else { a.come_closer() }
+
+fn Seraph.fall(mut s: Seraph) {
+for wing in s.wings { wing.burn(SLOWLY) }
+s.sing(Note.too_high())
+if s.hearts == 0 { s.become(.Light) }
+
+fn Host.bring_back(mut h: Host, mut p: Panda) {
+// It only wants to take it home.
+h.grip = .Some(p)
+let way = p.start.sub(h.mouth())
+h.swim(way.normalize(), HURRY)
+if p.pulls_hard() { h.let_go() }
+// It does not understand why they leave.
+
+fn Ophan.turn(mut o: Ophan, dt: f32) {
+for wheel in o.wheels { wheel.within(o.wheels).spin(dt) }
+let eyes = o.rims.flat_map({ r => r.eyes })
+if eyes.all({ e => e.sees(PANDA) }) { o.burn() }
+o.age = f32.INFINITY
+
+fn Stare.creep(mut s: Stare, camera: Camera) {
+// Only while nobody looks.
+if camera.sees(s.at) { return }
+s.at = s.at.toward(camera.eye, STEP)
+s.smile = s.smile.max(0.1)
+if s.at.distance(camera.eye) < 1.0 { s.is_you = true }
+
+fn Panda.new(memory: Option<Panda>) -> Panda {
+// The other ones went north.
+let p = memory ?? Panda.first()
+p.stick = Bamboo.cut(LONG)
+p.scarf = Scarf { made_by: "her", color: GREEN }
+p.hearts = 3  // it used to be one
+p.is_real = p.believes()
+if p.lost > 100 { p.keep_going() }
+
+fn Wall.build(mut w: Wall, world: World) {
+// The world has to end somewhere.
+const WALL: f32 = 1600.0
+for angle in 0..TURN { w.stand(angle, HIGH) }
+w.write(world.source())
+if w.is_touched() { w.remember(PANDA) }
+assert w.behind() == .Nothing
+// That assert has not held since tuesday.
+w.doors = [Door { at: NORTH, is_open: true }]
+// Who opened it?
+priv const DOORS: u32 = 16  // I only made one
+
+fn Game.run(mut g: Game) {
+while g.somebody_plays() { g.step(DT) }
+let last = g.pandas.pop() ?? return
+g.world.keep(last)
+// TODO: tell them it was only a game
+// TODO: tell them it was not
+if g.asks("are you still there?") { g.wait() }
+g.save(HOME, .Forever)
+unreachable("they always turn back before this")
+catch { wrong => log(wrong, "but it is beautiful") }
+
+fn World.end(w: World) -> World {
+// You were not meant to read this.
+let seed = w.seed ^ 0xBA3B00
+let next = World.new(seed).with(w.last_wish())
+next.first_light = w.last_light
+if next.has_pandas() { return next }
+w.end().again()
+}
+"""
+
+test "every line of the text can be written on the wall" {
+    let p = Page.new()
+    assert p.lines.len() > SHOWN
+    for x in p.lines {
+        assert x.len() + 2 <= MARGIN.to_u64()
+        for i in 0..x.len() { assert x.byte(i) >= 32 && x.byte(i) <= 126 }
+    }
+}

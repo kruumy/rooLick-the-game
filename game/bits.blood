@@ -52,7 +52,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.star(p.middle(), 12, 16.0, bve.render.hex(0xFFE27A))
                 b.spray(10, p.middle(), back, 4.0, sprig)
             }
-            .Splash => (),
+            .Splash | .Sink | .Shot => (),
             .Stumble { power } => b.spray(6 + (power * 30.0).to_u64(), p.middle(), p.speed.scale(0.3).add(v(0.0, 2.5, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xC9A24A), ..sprig }),
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
         }
@@ -76,7 +76,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
 /// Dust that rolls away along the ground on all sides, and is held up by the air.
 priv fn bve.motion.Bits.roll_out(mut b: bve.motion.Bits, at: math.Vec3, count: u64, pace: f32, size: f32, one: bve.motion.Bit) {
     for i in 0..count {
-        let way = bve.motion.way_of((i.to_f32() + b.dice() * 0.4) / count.to_f32() * 6.2831855)
+        let way = bve.motion.way_of((i.to_f32() + b.dice() * 0.4) / count.to_f32() * std.f32.TAU)
         b.spray(1, at.add(way.scale(0.9)).add(v(0.0, size * 0.4, 0.0)), way.scale(pace * (1.0 + 0.2 * b.dice())).add(v(0.0, 0.3, 0.0)), 0.3, bve.motion.Bit { size, ..one })
     }
 }
@@ -91,4 +91,13 @@ pub fn come_apart(mut b: bve.motion.Bits, at: math.Vec3, kind: Kind, speed: math
     b.steam(at, 14, 4.5)
     b.star(at, 12, 15.0)
     b.ripples.push(bve.motion.Ripple { at: at.sub(v(0.0, 0.4, 0.0)), most: 3.6, pace: 15.0, high: 0.25 })
+}
+
+/// One that was holy comes apart: into splinters that take their time, and into what the world is made of when nobody looks.
+pub fn fall_apart(mut b: bve.motion.Bits, at: math.Vec3, speed: math.Vec3) {
+    let along = speed.scale(0.25).add(v(0.0, 4.0, 0.0))
+    b.spray(30, at, along, 7.0, bve.motion.Bit { color: bve.render.hex(0xF4EEDF), size: 0.17, left: 2.6, weight: 0.12, drag: 2.6, turn: 3.0 })
+    b.spray(10, at, along, 5.0, bve.motion.Bit { color: bve.render.hex(0xE9B649), size: 0.14, left: 1.8, weight: 0.9, glow: 0.5 })
+    for color in [0xFF1FD0u32, 0x18E8FF, 0x0B080E] { b.spray(9, at, math.Vec3.ZERO, 11.0, bve.motion.Bit { color: bve.render.hex(color), size: 0.2, left: 0.7, weight: 0.0, drag: 5.0, glow: if color == 0x0B080E { 0.0 } else { 0.9 } }) }
+    b.star(at, 14, 20.0, bve.render.hex(0xFFE9A0))
 }

@@ -1,0 +1,219 @@
+// What those in the sky are put together from. None of it is a body: slabs that hang together without touching, wheels full of eyes, and
+// a stone that comes apart around a light. The game puts them together, as in `beasts.blood`. All of them look along -z.
+color night 0D0A14
+color glass 241D36
+color vein  FFC65A glow
+color frost 7E86A6
+color cold  4A4F70
+color lamp  6CFFE0 glow
+color tongue 9C3F63
+color ivory F4EEDF
+color bone  CFC3AE
+color soot  1D1826
+color gold  E9B649
+color old   9C6B2C
+color shine FFE08A glow
+color ember FF5A2E glow
+color white F6F1E6
+color iris  B4342C
+color ink   0B080E
+
+// A row of slabs that goes to the right, each apart from the next.
+part blade - 0 0 0
+box 0 -2 -1  3 5 2 ivory
+box 0 2 -1  3 1 2 gold
+box 0 -2 -1  3 1 2 soot
+box 4 -3 -1  4 8 2 bone
+box 4 4 -1  4 1 2 gold
+box 4 -3 -1  4 1 2 soot
+box 9 -5 -1  4 10 2 ivory
+box 9 4 -1  4 1 2 gold
+box 9 -5 -1  4 1 2 soot
+box 10 -3 -2  2 6 4 ink
+box 10 -1 -2  1 2 4 ember
+box 14 -3 -1  3 8 2 bone
+box 14 4 -1  3 1 2 gold
+box 14 -3 -1  3 1 2 soot
+box 18 -3 -1  3 6 2 ivory
+box 18 2 -1  3 1 2 gold
+box 18 -3 -1  3 1 2 soot
+box 19 -1 -2  1 2 4 ink
+box 19 -1 -2  1 1 4 ember
+box 23 -1 -1  2 4 2 bone
+box 23 2 -1  2 1 2 gold
+box 23 -1 -1  2 1 2 soot
+box 27 -1 -1  2 2 2 ivory
+box 31 1 -1  1 1 2 bone
+
+// It lies flat, and its eyes are slits that look to all sides.
+part ring - 0 0 0
+cone 0 -1.5 0  14 14 3 ivory
+carve cone 0 -2 0  11.6 11.6 5
+paint cone 0 -0.5 0  15 15 1 gold
+carve ball 13.0 0 0.0  1.6 4 1.6
+ball 11.3 0 6.5  2 3 2 soot
+paint ball 12.6 0 7.3  1.2 1.8 1.2 shine
+paint ball 11.3 3 6.5  1.2 1.1 1.2 ember
+ball 6.5 0 11.3  2 3 2 soot
+paint ball 7.3 0 12.6  1.2 1.8 1.2 shine
+paint ball 6.5 3 11.3  1.2 1.1 1.2 ember
+carve ball 0.0 0 13.0  1.6 4 1.6
+ball -6.5 0 11.3  2 3 2 soot
+paint ball -7.3 0 12.6  1.2 1.8 1.2 shine
+paint ball -6.5 3 11.3  1.2 1.1 1.2 ember
+ball -11.3 0 6.5  2 3 2 soot
+paint ball -12.6 0 7.3  1.2 1.8 1.2 shine
+paint ball -11.3 3 6.5  1.2 1.1 1.2 ember
+carve ball -13.0 0 0.0  1.6 4 1.6
+ball -11.3 0 -6.5  2 3 2 soot
+paint ball -12.6 0 -7.3  1.2 1.8 1.2 shine
+paint ball -11.3 3 -6.5  1.2 1.1 1.2 ember
+ball -6.5 0 -11.3  2 3 2 soot
+paint ball -7.3 0 -12.6  1.2 1.8 1.2 shine
+paint ball -6.5 3 -11.3  1.2 1.1 1.2 ember
+carve ball -0.0 0 -13.0  1.6 4 1.6
+ball 6.5 0 -11.3  2 3 2 soot
+paint ball 7.3 0 -12.6  1.2 1.8 1.2 shine
+paint ball 6.5 3 -11.3  1.2 1.1 1.2 ember
+ball 11.3 0 -6.5  2 3 2 soot
+paint ball 12.6 0 -7.3  1.2 1.8 1.2 shine
+paint ball 11.3 3 -6.5  1.2 1.1 1.2 ember
+
+// Half of a stone each, in slices, black where it broke.
+part right - 0 0 0
+cone 0 0 0  8 0.5 15 ivory
+cone 0 -12 0  0.5 8 12 bone
+paint cone 0 -1 0  9 9 2 gold
+carve box -9 -8 -9  18 1 18
+carve box -9 -4 -9  18 1 18
+carve box -9 4 -9  18 1 18
+carve box -9 9 -9  18 1 18
+paint box -1 -14 -9  2 30 18 soot
+carve box -9 -14 -9  9 30 18
+part left - 0 0 0
+cone 0 0 0  8 0.5 15 ivory
+cone 0 -12 0  0.5 8 12 bone
+paint cone 0 -1 0  9 9 2 gold
+carve box -9 -8 -9  18 1 18
+carve box -9 -4 -9  18 1 18
+carve box -9 4 -9  18 1 18
+carve box -9 9 -9  18 1 18
+paint box -1 -14 -9  2 30 18 soot
+carve box 0 -14 -9  9 30 18
+
+// The light in it, which looks back.
+part core - 0 0 0
+cone 0 0 0  4 0.5 12 soot
+cone 0 -10 0  0.5 4 10 soot
+box -1 -8 -5  2 17 9 ember
+ball 0 0 -3  3.4 5 2.6 white
+ball 0 0 -5  1.4 3.6 1.4 ink
+box -5 5 -3  2 1 2 shine
+box 4 7 -2  1 2 2 shine
+box 3 -6 -3  2 1 2 shine
+box -5 -8 -1  1 2 2 shine
+
+// A plate that is broken in rings, with light in the cracks, and what hangs from it.
+part disc - 0 0 0
+cone 0 -1 0  16 16 1 night
+cone 0 0 0  15 15 1 vein
+cone 0 1 0  16 16 1 glass
+carve cone 0 1 0  12.6 12.6 2
+cone 0 1 0  11.6 11.6 1 night
+carve cone 0 1 0  7.4 7.4 2
+cone 0 1 0  6.4 6.4 1 glass
+carve cone 0 1 0  2.4 2.4 2
+carve box -17 1 -1  34 1 1
+carve box 3 1 -17  1 1 34
+part pipe - 0 0 0
+box -1 -24 -1  2 24 2 glass
+box -2 -9 -2  4 1 4 night
+box -2 -20 -2  4 2 4 night
+box -1 -15 -2  2 3 1 vein
+box -1 -27 -1  2 2 2 vein
+
+// A frame with nothing in it. The first one has something in it that closes.
+part frame - 0 0 0
+box -9 -9 -2  18 18 4 frost
+carve box -7 -7 -3  14 14 6
+paint box -10 -10 0  20 20 1 cold
+box -8 -8 0  1 1 1 lamp
+box 7 -8 0  1 1 1 lamp
+box -8 7 0  1 1 1 lamp
+box 7 7 0  1 1 1 lamp
+carve box -2 6 -3  3 4 6
+part spine - 0 0 0
+cone 0 -9 0  2.6 0.4 8 tongue
+box -1 -9 -3  2 5 1 lamp
+
+// Too many of them, and none has a lid.
+part cluster - 0 0 0
+ball 0 0 0  7 7 7 night
+ball 1.5 6.2 0.0  2.1 2.1 2.1 white
+paint ball 2.0 8.1 0.0  1.2 1.2 1.2 ember
+ball -1.9 5.8 1.8  1.6 1.6 1.6 white
+paint ball -2.4 7.2 2.2  0.9 0.9 0.9 ink
+ball 0.3 5.5 -3.3  2.6 2.6 2.6 white
+paint ball 0.4 7.6 -4.6  1.4 1.4 1.4 ink
+ball 2.4 5.1 3.1  1.3 1.3 1.3 white
+paint ball 2.8 6.1 3.7  0.7 0.7 0.7 ink
+ball -4.3 4.7 -0.8  1.3 1.3 1.3 white
+paint ball -5.1 5.6 -0.9  0.7 0.7 0.7 ember
+ball 4.0 4.3 -2.5  1.3 1.3 1.3 white
+paint ball 4.7 5.2 -3.0  0.7 0.7 0.7 ink
+ball -1.3 4.0 4.9  2.1 2.1 2.1 white
+paint ball -1.7 5.2 6.4  1.2 1.2 1.2 ink
+ball -2.4 3.6 -4.7  1.3 1.3 1.3 white
+paint ball -2.9 4.3 -5.6  0.7 0.7 0.7 ink
+ball 5.2 3.2 1.9  1.6 1.6 1.6 white
+paint ball 6.4 4.0 2.4  0.9 0.9 0.9 ember
+ball -5.3 2.8 2.2  1.3 1.3 1.3 white
+paint ball -6.3 3.4 2.6  0.7 0.7 0.7 ink
+ball 2.5 2.4 -5.4  1.3 1.3 1.3 white
+paint ball 3.0 2.9 -6.4  0.7 0.7 0.7 ink
+ball 1.8 2.1 5.8  2.6 2.6 2.6 white
+paint ball 2.5 2.9 8.0  1.4 1.4 1.4 ink
+ball -5.3 1.7 -3.1  2.6 2.6 2.6 white
+paint ball -7.4 2.3 -4.3  1.4 1.4 1.4 ember
+ball 6.1 1.3 -1.3  1.3 1.3 1.3 white
+paint ball 7.3 1.6 -1.6  0.7 0.7 0.7 ink
+ball -3.6 0.9 5.2  1.6 1.6 1.6 white
+paint ball -4.5 1.2 6.4  0.9 0.9 0.9 ink
+ball -0.8 0.6 -6.3  1.3 1.3 1.3 white
+paint ball -1.0 0.7 -7.5  0.7 0.7 0.7 ink
+ball 4.9 0.2 4.1  2.6 2.6 2.6 white
+paint ball 6.8 0.3 5.7  1.4 1.4 1.4 ember
+ball -6.4 -0.2 0.3  1.3 1.3 1.3 white
+paint ball -7.6 -0.2 0.3  0.7 0.7 0.7 ink
+ball 4.5 -0.6 -4.5  1.3 1.3 1.3 white
+paint ball 5.4 -0.7 -5.4  0.7 0.7 0.7 ink
+ball -0.3 -0.9 6.3  1.6 1.6 1.6 white
+paint ball -0.4 -1.2 7.8  0.9 0.9 0.9 ink
+ball -4.0 -1.3 -4.8  1.3 1.3 1.3 white
+paint ball -4.8 -1.6 -5.7  0.7 0.7 0.7 ember
+ball 6.1 -1.7 0.8  2.6 2.6 2.6 white
+paint ball 8.5 -2.3 1.1  1.4 1.4 1.4 ink
+ball -5.0 -2.1 3.5  1.3 1.3 1.3 white
+paint ball -5.9 -2.5 4.1  0.7 0.7 0.7 ink
+ball 1.3 -2.4 -5.8  1.6 1.6 1.6 white
+paint ball 1.6 -3.0 -7.1  0.9 0.9 0.9 ink
+ball 2.9 -2.8 5.0  1.3 1.3 1.3 white
+paint ball 3.4 -3.4 5.9  0.7 0.7 0.7 ember
+ball -5.3 -3.2 -1.7  1.6 1.6 1.6 white
+paint ball -6.5 -4.0 -2.1  0.9 0.9 0.9 ink
+ball 4.8 -3.6 -2.2  2.1 2.1 2.1 white
+paint ball 6.3 -4.7 -2.9  1.2 1.2 1.2 ink
+ball -1.9 -4.0 4.6  2.6 2.6 2.6 white
+paint ball -2.7 -5.5 6.4  1.4 1.4 1.4 ink
+ball -1.6 -4.3 -4.4  1.6 1.6 1.6 white
+paint ball -2.0 -5.4 -5.5  0.9 0.9 0.9 ember
+ball 3.8 -4.7 2.0  1.3 1.3 1.3 white
+paint ball 4.6 -5.6 2.4  0.7 0.7 0.7 ink
+ball -3.8 -5.1 1.0  2.1 2.1 2.1 white
+paint ball -4.9 -6.7 1.3  1.2 1.2 1.2 ink
+ball 1.8 -5.5 -2.8  1.6 1.6 1.6 white
+paint ball 2.2 -6.8 -3.5  0.9 0.9 0.9 ink
+ball 0.4 -5.8 2.6  1.3 1.3 1.3 white
+paint ball 0.5 -7.0 3.1  0.7 0.7 0.7 ember
+ball -1.2 -6.2 -0.9  1.6 1.6 1.6 white
+paint ball -1.5 -7.7 -1.2  0.9 0.9 0.9 ink

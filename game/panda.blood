@@ -11,7 +11,7 @@
 /// - Straight down out of the air it pounds the ground: with a button of its own, or by a tuck with nobody marked and no way to go.
 /// - Tucked in the air while an enemy is marked it pounces on it, bounces off, and can go for the next one.
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles, which it leaps onto from anywhere near.
-/// - In deep water it swims: see `swim.blood`.
+/// - In deep water it swims: see `swim.blood`. A cloud takes it in and shoots it out again: see `cloud.blood`.
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
 /// - Jumping again in the air spins the stick, to float.
 ///
@@ -21,11 +21,11 @@ namespace rooLickthegame
 /// How long a step takes. All of the game counts on it.
 const DT: f32 = bve.app.DT
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Splat }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Cloud, Splat }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Sink { power: f32 }, Shot { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -118,6 +118,19 @@ pub struct Panda {
     pub is_copter: bool = false
     pub copter_left: f32 = 1.0
     pub twirl: f32 = 0.0
+    /// The last cloud that it was in, how long that has held it, as a part of how long it does, and whether it is still on its way out.
+    pub cloud: Cloud = .Soft
+    pub squeeze: f32 = 0.0
+    /// How hard it fell into that, from 0 to 1: the cloud gives it back.
+    pub plunge: f32 = 0.0
+    pub is_shot: bool = false
+    /// How fast it came into that, and how long ago it was in one.
+    pub entry: math.Vec3 = math.Vec3.ZERO
+    pub since_cloud: f32 = 9.0
+    /// Where somebody holds it.
+    pub grip: Option<math.Vec3> = .None
+    /// The sky knows it: every cloud does its best at once, and none of them harms it.
+    pub is_known: bool = false
     pub events: Vec<Event> = []
     /// Where it last stood safely.
     pub safe: math.Vec3
@@ -162,6 +175,8 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
     pub prey: [Prey]
     /// Poles to slide along.
     pub rails: [bve.motion.Path]
+    /// What each voxel of mist does: see [[clouds_of]].
+    pub clouds: [Cloud] = []
 }
 
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
@@ -200,7 +215,17 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_pound += DT
     p.rail_wait -= DT
     p.spared = (p.spared - DT).max(0.0)
+    // Whoever is carried goes where that goes, but not through walls.
+    if p.grip is .Some(to) {
+        let d = to.sub(p.at)
+        p.speed = d.scale((1.0 / DT).min(45.0 / d.length().max(0.001)))
+        p.leave_ground()
+        p.fall_from = p.at.y
+        let _ = p.go(land)
+        return
+    }
     p.get_wet(land, t)
+    p.sink_in(land)
     p.look_for_perch(w, land, t)
     p.look_for_prey(w, land, t)
     p.post = if p.mode is .Air | .Pound | .Swim || p.mode is .Surf && !p.is_down { p.find_post(w, land, t) } else { .None }
@@ -217,6 +242,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Rail => p.grind(w, land, t),
         .Pound => p.pound(w, land, t),
         .Swim => p.swim(w, land, t),
+        .Cloud => p.float_in(w, land, t),
         .Splat => p.lie(land, t),
     }
     p.drift(land, t)
@@ -457,7 +483,7 @@ priv fn Panda.bend(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.speed.y = 0.0
     let wall = p.go(land)
     // Up the arc of the stick.
-    let y = p.vault.from + 2.3 * (u * 1.5707964).sin()
+    let y = p.vault.from + 2.3 * (u * std.f32.HALF_PI).sin()
     let up = (y - p.at.y).clamp(0.0, 0.3)
     if up > 0.0 { let _ = land.terrain.move_body(BODY, mut p.at, math.Vec3.new(0.0, up, 0.0)) }
     if wall is .Some(_) && u > 0.3 {
@@ -916,6 +942,7 @@ pub fn Panda.return_to(mut p: Panda, at: math.Vec3) {
     p.at = at
     p.before = at
     p.speed = math.Vec3.ZERO
+    p.grip = .None
     p.lose_flow()
     p.is_tucked = false
     p.leave_ground()

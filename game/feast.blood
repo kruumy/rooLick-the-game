@@ -73,7 +73,7 @@ fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
             }
             if was == 0.0 {
                 g.panda.return_to(floor.add(v(0.0, 0.1, 0.0)))
-                g.panda.yaw = 3.1415927
+                g.panda.yaw = std.f32.PI
             }
             // On its feet, until it is not.
             g.panda.mode = if t < PINCH { .Run } else { .Air }
@@ -210,7 +210,7 @@ priv fn Adventure.shatter(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3
     for (color, much) in [(0xF7F1E4u32, 1.0f32), (0xC4231B, 0.6)] {
         let piece = bve.motion.Bit { color: bve.render.hex(color), size: 0.15 + wide * 0.02, left: 1.9, is_solid: true }
         for i in 0..((8.0 + wide * 4.0) * much).to_u64() {
-            let way = bve.motion.way_of(g.bits.dice() * 3.1415927)
+            let way = bve.motion.way_of(g.bits.dice() * std.f32.PI)
             g.bits.spray(1, at.add(way.scale(wide * (0.55 + 0.4 * g.bits.dice()))).add(v(0.0, 0.4, 0.0)), way.scale(5.0).add(v(0.0, 5.5, 0.0)), 2.6, piece)
         }
     }
@@ -495,7 +495,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terra
     let floor = g.hill.floor
     if g.is_far_out() && t > AWAY + 1.2 {
         let foot = v(0.0, -9.0, 0.0)
-        let bowl = math.Transform.from_scale_rotation_translation(math.Vec3.splat(BOWL), math.Quat.IDENTITY, foot)
+        let bowl = bve.motion.turned(foot, math.Quat.IDENTITY, BOWL)
         for x in g.models.table.parts { x.draw(mut s, bowl) }
         // And the table under it: a cube is two blocks wide.
         for i in 0..24u64 {

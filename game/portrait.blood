@@ -58,7 +58,7 @@ fn Adventure.mien(g: Adventure) -> Mien {
     if h.awe > 0.0 { return .Awed }
     if h.chew > 0.0 { return .Chewing }
     if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
-    if p.mode is .Swim { return .Puffed }
+    if p.mode is .Swim | .Cloud { return .Puffed }
     if p.mode is .Roll { return .Dizzy }
     if p.flow > GOLDEN || p.pace() > 22.0 { return .Wild }
     if p.hearts == 1 { return .Nervous }
@@ -150,7 +150,7 @@ priv fn Hud.show_disc(h: Hud, mut ui: bve.render.Ui, x: f32, y: f32, k: f32, clo
     ui.picture(on, DISC, DISC, (RIM * k).round(), INK) { i, j =>
         let (dx, dy) = (i.to_f32() + 0.5 - half, j.to_f32() + 0.5 - half)
         let far = dx.hypot(dy)
-        let turn = std.f32.atan2(dy, dx) / 6.2831855 + 0.5
+        let turn = std.f32.atan2(dy, dx) / std.f32.TAU + 0.5
         if far > half { CLEAR } else if far > half - RIND {
             // Lit from the upper left, with its joints.
             let light = -(dx + dy) / far

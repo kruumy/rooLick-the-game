@@ -13,6 +13,10 @@
     "like": "day", "sky_high": [0.12, 0.10, 0.20], "sky_low": [0.55, 0.50, 0.58], "mist": [0.48, 0.44, 0.52], "air": 0.0015, "saturation": 0.55, "vignette": 0.75,
     "own": [1, 0, 0, 0], "loose": 6.4, "fringe": 0.006
   },
+  "deep": {
+    "like": "wrong", "sun_color": [0.20, 0.34, 0.42], "sky_high": [0.010, 0.022, 0.042], "sky_low": [0.045, 0.096, 0.118], "mist": [0.042, 0.090, 0.112], "ambient": 0.62, "air": 0.0052,
+    "saturation": 0.80, "vignette": 0.95, "bloom": 1.0, "wind": [0, 0, 0]
+  },
   "dread": { "like": "day", "sun_color": [0.92, 0.86, 0.70], "sky_high": [0.46, 0.50, 0.47], "sky_low": [0.86, 0.83, 0.70], "mist": [0.84, 0.81, 0.69], "ambient": 0.95, "air": 0.0062, "saturation": 0.64, "vignette": 0.62, "wind": [0, 0, 0] },
   "inside": { "like": "day", "air": 0.0018, "sun_color": [0.86, 0.48, 0.29], "sky_high": [0.52, 0.30, 0.20], "sky_low": [0.86, 0.52, 0.34], "mist": [0.80, 0.48, 0.34], "ambient": 0.74, "vignette": 0.95, "wind": [0, 0, 0] }
 }

@@ -1,0 +1,227 @@
+/// The panda in a great cloud, which has room inside: it sinks in, the cloud swells around it, and out it goes over the top, like a cork.
+///
+/// The cloud lets go by itself after a while. Whoever jumps when it is ripe, which is seen and heard, goes much farther, and the stick says
+/// where to. Whoever falls harder is thrown farther, and it is ripe sooner. Storms are ripe sooner still, but it is better not to wait for them to let go;
+/// and the black ones have teeth.
+///
+/// Small clouds do the same, but in no time: from whichever side it comes, the panda goes in, and is thrown on the way that it moves.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Cloud { Small, Soft, Storm, Maw }
+/// How long it holds the panda at most.
+fn Cloud.patience(c: Cloud) -> f32 { match c { .Small => 0.13, .Soft => 1.15, .Storm => 0.85, .Maw => 1.0 } }
+/// From this part of that on it is ripe, and before this one nobody gets out.
+const RIPE: f32 = 0.6
+priv const HELD: f32 = 0.2
+
+/// How far over the top of the cloud it is shot, and how fast ahead: too early, by the cloud, and when it is ripe.
+priv const NUDGED: (f32, f32) = (8.0, 14.0)
+priv const SHOVE: (f32, f32) = (17.0, 23.0)
+priv const CORKED: (f32, f32) = (28.0, 29.0)
+/// Out of a wide cloud it goes higher and not faster, up to so far over the top.
+priv const HIGHEST: f32 = 64.0
+/// How long it can float after that, in seconds: there is all of the sky to choose from. Far out, where all weighs less, it is a little less.
+priv const GLIDE: f32 = 3.2
+/// A gap in a cloud that is larger than this ends it, up and to the side, and at most so far is it looked at to the side and down.
+priv const HOLE: f32 = 6.0
+priv const GAP: f32 = 3.0
+priv const WIDEST: f32 = 120.0
+priv const UNDER: f32 = 40.0
+
+/// What a small one gives at least: how fast up, how much of that for a hard fall, and how fast ahead.
+priv const TOSSED: (f32, f32, f32) = (17.0, 9.0, 14.0)
+/// Whoever was thrown out is left alone for so long, or it would be thrown twice where a cloud has a gap.
+priv const LET_GO: f32 = 0.2
+
+/// How fast it goes about in there, and how soon it does what it wants to.
+priv const WADE: f32 = 9.0
+priv const STODGY: f32 = 3.0
+
+/// What each voxel of a palette does to whoever falls into it, by the names of the island. Only those of mist are asked for.
+fn clouds_of(p: bve.voxel.Palette) -> Vec<Cloud> {
+    let all: Vec<Cloud> = Vec.filled(p.len(), .Soft)
+    for (name, c) in [("cloud", Cloud.Small), ("puff", .Small), ("storm", .Storm), ("gloom", .Storm), ("soot", .Maw)] { if p.find(name) is .Some(n) { all[n.to_u64()] = c } }
+    all
+}
+priv fn is_cloud(t: bve.terrain.Terrain, at: math.Vec3) -> bool { t.palette.is_mist(t.voxel_at(at)) }
+
+/// Falls into a cloud, if there is one here.
+fn Panda.sink_in(mut p: Panda, land: Land) {
+    if !is_cloud(land.terrain, p.middle()) {
+        p.since_cloud += DT
+        return
+    }
+    let c = land.clouds[land.terrain.voxel_at(p.middle()).to_u64()]
+    let since = p.since_cloud
+    p.since_cloud = 0.0
+    // One that holds it does so to the end, also where a small one touches it.
+    if !(p.mode is .Cloud) || !(c is .Small || p.cloud is .Small) { p.cloud = c }
+    if !(p.mode is .Air | .Pound | .Surf | .Roll) || p.is_down || p.pounce is .Some(_) { return }
+    // On its way out it is not caught again, but others may throw it on.
+    if p.is_shot && p.speed.y > 0.0 && (since < LET_GO || !(c is .Small)) { return }
+    // What is solid in a cloud is still ground.
+    if !(c is .Small) && land.terrain.ground(p.at, 0.5, 2.5) is .Some(_) { return }
+    p.entry = p.speed
+    let power = (-p.speed.y / 34.0).clamp(0.0, 1.0)
+    p.is_tucked = false
+    p.squeeze = power * 0.18
+    p.plunge = power
+    p.events.push(.Sink { power })
+    p.enter(.Cloud)
+    // Whoever falls out of the world comes back to the last one that means well.
+    if c is .Soft { p.safe = p.at }
+}
+
+fn Panda.float_in(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.refresh(t)
+    p.fall_from = p.at.y
+    if !(p.cloud is .Small) && !is_cloud(land.terrain, p.middle()) && !is_cloud(land.terrain, p.at) {
+        p.enter(.Air)
+        return
+    }
+    if p.cloud is .Small {
+        p.toss(w, land, t)
+        return
+    }
+    let was = p.squeeze
+    p.squeeze += DT / p.cloud.patience()
+    if was < RIPE && p.squeeze >= RIPE { p.events.push(.Snap) }
+    // It sinks until the cloud has it, and never out of it below.
+    let is_low = !is_cloud(land.terrain, p.at.sub(v(0.0, 1.6, 0.0)))
+    let lift = if is_low { 5.0f32 } else if p.squeeze < RIPE { -0.6 } else { 1.6 }
+    let to = w.way.scale(WADE).add(v(0.0, lift, 0.0))
+    p.speed = v(bve.motion.ease(p.speed.x, to.x, STODGY, DT), bve.motion.ease(p.speed.y, to.y, if is_low && p.speed.y < 0.0 { 22.0 } else { STODGY }, DT), bve.motion.ease(p.speed.z, to.z, STODGY, DT))
+    // Nor to a side: it is held until it is thrown.
+    let on = bve.motion.flat(p.speed).normalize_or_zero()
+    if !is_cloud(land.terrain, p.middle().add(on.scale(1.4))) { p.speed = v(0.0, p.speed.y, 0.0) }
+    if w.way.length() > 0.1 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 9.0 * DT) }
+    let _ = p.go(land)
+    if p.speed.y < 0.0 && p.feel(land, t) {
+        p.enter(.Run)
+        return
+    }
+    let is_friend = p.is_known
+    if p.since_jump == 0.0 && p.squeeze > HELD {
+        p.since_jump = 9.0
+        p.shoot(w, land, t, if p.squeeze >= RIPE || is_friend { CORKED } else { NUDGED }, if p.squeeze >= RIPE || is_friend { 1.0 } else { 0.3 })
+        return
+    }
+    if p.squeeze < 1.0 { return }
+    if p.cloud is .Soft || is_friend {
+        p.shoot(w, land, t, if is_friend { CORKED } else { SHOVE }, 0.6)
+        return
+    }
+    // Too late: lightning, or teeth. Either way it is out, but back where it came from.
+    let back = p.ahead(w).neg()
+    if p.lose(1) { p.events.push(.Lost) }
+    p.lose_flow()
+    p.shoot(Wish { way: back, ..w }, land, t, SHOVE, 0.4)
+}
+
+/// A small cloud gives way, and then it throws: over its top, and on where the panda was going or wants to.
+priv fn Panda.toss(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.squeeze += DT / p.cloud.patience()
+    p.speed = bve.motion.ease3(p.speed, p.entry.scale(0.2), 16.0, DT)
+    let _ = p.go(land)
+    if p.squeeze < 1.0 { return }
+    let top = top_over(land.terrain, p.at, p.at.y - 1.0, GAP)
+    let up = TOSSED.0 + TOSSED.1 * p.plunge
+    let left = p.copter_left
+    p.speed = v(p.entry.x, 0.0, p.entry.z)
+    p.bounce((up * up + 2.0 * t.rise * p.weight * (top - p.at.y).max(0.0)).sqrt().max(p.entry.y), t)
+    // Nothing that it had is taken from it.
+    p.copter_left = p.copter_left.max(left)
+    p.fling(w.way, TOSSED.2)
+    if p.pace() > 1.0 { p.yaw = bve.motion.yaw_of(p.speed) }
+    p.is_shot = true
+    p.events.push(.Shot { power: p.plunge })
+    p.earn(.Air, 0.06)
+}
+
+/// How high the cloud goes over a place, from so low on, and with gaps that are no larger than that.
+priv fn top_over(t: bve.terrain.Terrain, at: math.Vec3, low: f32, gap: f32) -> f32 {
+    let (y, top) = (low, at.y)
+    while y <= top + gap {
+        if is_cloud(t, v(at.x, y, at.z)) { top = top.max(y) }
+        y += 1.0
+    }
+    top
+}
+/// How high the cloud goes on the way out of it, and how far that is.
+priv fn way_out(t: bve.terrain.Terrain, at: math.Vec3, way: math.Vec3) -> (f32, f32) {
+    let (top, edge, far) = (at.y, 0.0f32, 0.0f32)
+    while far - edge <= GAP && far < WIDEST {
+        let p = at.add(way.scale(far))
+        let (y, last) = (at.y - UNDER, at.y)
+        while y <= last + HOLE {
+            if is_cloud(t, v(p.x, y, p.z)) {
+                last = last.max(y)
+                edge = far
+            }
+            y += 1.0
+        }
+        top = top.max(last)
+        far += 2.0
+    }
+    (top, edge)
+}
+/// How long it takes from so far below the top to so far over it, and down to the top again.
+priv fn airtime(below: f32, over: f32, rise: f32, fall: f32) -> f32 { (2.0 * (below + over) / rise).sqrt() + (2.0 * over / fall).sqrt() }
+/// Up, and as much to where it aims, and always out: over the top however deep it was, and past the edge however wide the cloud is, also if nobody steers.
+priv fn Panda.shoot(mut p: Panda, w: Wish, land: Land, t: Tuning, how: (f32, f32), power: f32) {
+    let much = 0.92 + 0.16 * p.plunge
+    let way = p.ahead(w)
+    let (top, edge) = way_out(land.terrain, p.at, way)
+    let (over, on, rise) = (how.0 * much, how.1 * much, t.rise * p.weight)
+    // By the time that it is down at the top again it has to be past the edge.
+    let long = airtime(top - p.at.y, over, rise, t.fall * p.weight)
+    while long * on < edge + 3.0 && over < HIGHEST {
+        over += 2.0
+        long = airtime(top - p.at.y, over, rise, t.fall * p.weight)
+    }
+    // Without the stick it goes on more slowly, but no less far than it has to.
+    let least = (edge + 3.0) / long
+    p.speed = way.scale(least.max(on * w.way.length().clamp(0.5, 1.0))).add(v(0.0, (2.0 * rise * (top - p.at.y + over)).sqrt(), 0.0))
+    p.yaw = bve.motion.yaw_of(way)
+    p.copter_left = p.copter_left.max(GLIDE * (1.0 - (1.0 - p.weight) * 0.8))
+    p.is_shot = true
+    p.events.push(.Shot { power })
+    p.earn(.Cloud, 0.05 + power * 0.13)
+    p.enter(.Air)
+}
+
+// ---- What is seen of it ----
+
+/// The camera goes in after the panda, and then there is nothing else to be seen.
+fn Adventure.cloud_over(mut g: Adventure, t: bve.terrain.Terrain) {
+    g.veil.step(g.eye.now.eye, t, DT)
+    for e in g.panda.events {
+        let at = g.panda.middle()
+        match e {
+            .Sink { power } => if g.panda.cloud is .Small { g.bits.steam(at, 10, 5.0) } else {
+                g.bits.gust(at, 14 + (power * 20.0).to_u64(), 6.0 + power * 8.0, t.color(t.voxel_at(at)))
+                g.hint = "cloud"
+                g.hint_left = 1.6
+            }
+            .Shot { power } => if g.panda.cloud is .Small { g.bits.steam(at, 14, 6.0 + power * 5.0) } else {
+                let color = g.veil.color.lerp(math.Vec3.ONE, 0.3)
+                g.bits.steam(at, 16 + (power * 26.0).to_u64(), 6.0 + power * 6.0, color)
+                g.bits.gust(at, 26, 9.0 + power * 9.0, color)
+                if power > 0.9 { g.bits.star(at, 18, 20.0, bve.render.hex(0xFFE27A)) }
+                g.eye.punch(-3.0 - power * 7.0)
+                g.eye.jolt(0.2 + power * 0.4)
+                g.shake = g.shake.max(0.3 + power * 0.6)
+            }
+            _ => (),
+        }
+    }
+    // It trembles before it lets go.
+    if g.panda.mode is .Cloud && !(g.panda.cloud is .Small) { g.shake = g.shake.max(g.panda.squeeze * g.panda.squeeze * 0.45) }
+}
+
+/// Hides the world behind a cloud that the camera is in. A storm flickers.
+fn Adventure.veil_look(g: Adventure, mut l: bve.render.Look) {
+    let is_flash = g.panda.mode is .Cloud && g.panda.cloud is .Storm && (g.clock * 23.0).sin() * (g.clock * 7.0).sin() > 0.72
+    g.veil.cover(mut l, if is_flash { 1.7 } else { 1.0 })
+    l.own.x *= 1.0 - g.veil.much * 0.7
+}

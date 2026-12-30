@@ -24,7 +24,7 @@ pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn
         let to = -0.30 + if p.is_down { -(p.slope.x * p.speed.x + p.slope.y * p.speed.z) / pace * -0.45 } else { (p.speed.y * 0.012).clamp(-0.35, 0.0) }
         e.pitch = bve.motion.ease(e.pitch, to.clamp(-0.75, 0.05), 1.4 * much, DT)
     }
-    e.far = bve.motion.ease(e.far, 8.2 + pace * 0.13 + p.flow * 0.8 + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
+    e.far = bve.motion.ease(e.far, 8.2 + pace * 0.13 + p.flow * 0.8 + if p.mode is .Cloud && !(p.cloud is .Small) { -3.0 * p.squeeze } else { 0.0 } + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
     e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013, 4.0, DT)
     let lean = p.leaning(e, ground, quarry is .Some(_))
     // It never leans farther while the player looks around.
@@ -33,7 +33,9 @@ pub fn watch(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn
     let to = head.add(bve.motion.flat(p.speed).scale(0.07))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
-    let rate: f32 = if p.is_down || p.mode is .Leap | .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 } else { 1.6 }
+    let rate: f32 = if p.is_down || p.mode is .Leap | .Rail { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 + (p.speed.y - 20.0).max(0.0) * 0.4 } else { 1.6 }
+    // Through a small cloud it only follows: the panda is out again before it could be anywhere else.
+    e.minds_mist = !(p.cloud is .Small) || p.since_cloud > 0.6
     e.step(head, to, v(13.0, rate, 13.0), ground, DT)
 }
 

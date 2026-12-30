@@ -40,13 +40,25 @@ color bamboo 86BE4B
 color node   5F9A3A
 color sprig  6DB548 leaf
 color water  3E9FDB water
-color cloud  FBFCFF
-color puff   EAF1FB
+// All clouds take in whoever touches them: these are small, and throw them on at once.
+color cloud  FBFCFF mist
+color puff   EAF1FB mist
+// Those that hold them for a while, and what else there is far out.
+color deep   FBFCFF mist
+color haze   DCE6F4 mist
+color storm  DCE2EC mist
+color gloom  BCC5D6 mist
+color soot   211C2A mist
+color warm   FCF9F4 mist
+color cool   EEF4FA mist
+color tooth  F1E7CC
 color red    C8452F
 color ink    3A2F33
 color gold   F2BE4A
 color rune   6FF2D0 glow
 color null   F800F8 glow
+color word   FF7AD9 glow
+color remark 4F8F72 glow
 color nil    101014
 color vine   4C8A3A leaf
 color clay   B4573F
@@ -168,12 +180,12 @@ ball 10 1.4 3  5 3 4.6 cloud|puff
 ball 1 8 0  4 3.6 3.6 cloud
 end
 define tower
-ball 0 0 0  17 4 13 puff|cloud
-ball -5 5 -2  10 7 8 cloud|puff
-ball 6 5 3  9 6 7 puff|cloud
-ball 1 12 0  8 7 7 cloud
-ball -3 19 1  6 5.4 5.4 cloud|puff
-ball 2 24 -1  4.4 4 4 cloud
+ball 0 0 0  17 4 13 haze|deep
+ball -5 5 -2  10 7 8 deep|haze
+ball 6 5 3  9 6 7 haze|deep
+ball 1 12 0  8 7 7 deep
+ball -3 19 1  6 5.4 5.4 deep|haze
+ball 2 24 -1  4.4 4 4 deep
 end
 define wisp
 ball 0 0 0  15 0.9 2.6 puff|cloud
@@ -182,13 +194,13 @@ ball -10 0 -3  8 0.8 1.8 cloud
 end
 // As high as an island is wide.
 define giant
-ball 0 0 0  22 5 17 puff|cloud
-ball -9 7 3  13 9 11 cloud|puff
-ball 9 6 -4  12 8 10 puff|cloud
-ball 0 16 -1  12 10 11 cloud|puff
-ball 6 24 3  8 7 7 cloud
-ball -5 27 -3  8 7.4 7 cloud|puff
-ball 0 35 0  6 5 5.4 cloud
+ball 0 0 0  22 5 17 haze|deep
+ball -9 7 3  13 9 11 deep|haze
+ball 9 6 -4  12 8 10 haze|deep
+ball 0 16 -1  12 10 11 deep|haze
+ball 6 24 3  8 7 7 deep
+ball -5 27 -3  8 7.4 7 deep|haze
+ball 0 35 0  6 5 5.4 deep
 end
 define shelf
 ball 0 0 0  20 1.8 12 puff|cloud
@@ -1197,7 +1209,9 @@ line -49 65 -210  -49 65 -222  2.6 cloud|puff
 ramp -73 78 -214  -58 71 -204  7 puff|cloud|puff
 ramp -58 71 -204  -44 63 -202  7 puff|cloud|puff
 ramp -44 63 -202  -34 62 -199  8 puff|cloud|puff
-// What still looks out.
+// What still looks out: its two floors, and what stands on them.
+box -77 55 -211  20 2 13 worn|stone
+box -87 77 -223  13 2 11 worn|stone
 stamp torii -81 79 -221
 stamp broken -86 78 -217
 stamp arch -62 56 -219 1
@@ -1313,7 +1327,6 @@ mark bun -137.5 11 38.5 kind=spring
 mark bun -89.5 9 133.5 kind=spring
 mark bun 84.5 13 111.5 kind=spring
 mark bun -68.5 57 -205.5 kind=bao
-mark bun -52.5 58.5 -214.5 kind=gyoza
 // Those that hang in the air are steps: soup to bounce off, and spring rolls to whirl around.
 mark bun 48.5 6 72.5 kind=kite
 mark bun 66.5 13 94.5 kind=soup
@@ -1333,6 +1346,7 @@ mark bun -144.5 28 -76.5 kind=kite
 mark bun -140.5 16 -6.5 kind=kite
 mark bun -128.5 16 90.5 kind=kite
 mark bun -104.5 14 116.5 kind=soup
+mark bun -52.5 61 -214.5 kind=soup
 
 mark hint 0.5 -1 124 name=move
 mark hint 0.5 -1 112 name=vault

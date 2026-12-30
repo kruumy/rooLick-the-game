@@ -1,8 +1,9 @@
 /// Pictures that jump out of what happens, and what flies from the world to the edge of the picture.
 namespace rooLickthegame
 
-/// A dumpling that is eaten, a panda with its mouth full of Emperor, a chopstick that comes out, a heart that is won, and a gate that is passed.
-@derive(Copy) pub enum Sight { Eaten(Kind), Chomp, Plop, Heart, Gate }
+/// A dumpling that is eaten, a panda with its mouth full of Emperor, a chopstick that comes out, a heart that is won, a gate that is passed, and
+/// one of the sky that fell.
+@derive(Copy) pub enum Sight { Eaten(Kind), Chomp, Plop, Heart, Gate, Fallen(Breed) }
 @derive(Copy) pub struct Pop { pub at: math.Vec3, pub sight: Sight, pub size: f32, pub time: f32 = 0.0 }
 /// A leaf or a shard on its way to where it is counted.
 @derive(Copy) pub struct Flight { pub from: math.Vec3, pub time: f32 = 0.0, pub is_shard: bool = false }
@@ -15,6 +16,8 @@ pub struct Pops {
     pub shard_beat: f32 = 0.0
 }
 priv const POP: f32 = 0.9
+/// How long one is there.
+priv fn Sight.lasts(s: Sight) -> f32 { if s is .Fallen(_) { 1.35 } else { POP } }
 priv const FLIGHT: f32 = 0.55
 
 pub fn Pops.show_up(mut p: Pops, at: math.Vec3, sight: Sight, size: f32) { if p.all.len() < 12 { p.all.push(Pop { at, sight, size }) } }
@@ -23,7 +26,7 @@ pub fn Pops.step(mut p: Pops) {
     p.leaf_beat = bve.motion.ease(p.leaf_beat, 0.0, 9.0, DT)
     p.shard_beat = bve.motion.ease(p.shard_beat, 0.0, 5.0, DT)
     for x in mut p.all { x.time += DT }
-    p.all = p.all.filter { x => x.time < POP }
+    p.all = p.all.filter { x => x.time < x.sight.lasts() }
     let left: Vec<Flight> = []
     for was in p.flights {
         let f = Flight { time: was.time + DT * if was.is_shard { 0.6 } else { 1.0 }, ..was }
@@ -43,6 +46,18 @@ priv fn left_of(i: u64, j: u64, letter: u8, time: f32) -> math.Vec4 {
     if least < 0.0 { CLEAR } else if least < 1.5 { bve.render.hex(if (i * 3 + j) % 4 == 0 { 0x6FBF4A } else { 0xC46A3C }).extend(1.0) } else { ink_of(letter) }
 }
 
+/// Shows somebody who should not be, and now is not: calm at first, and then all that is wrong comes out, and in the end it is gone bit by bit.
+priv fn draw_broken(mut ui: bve.render.Ui, rows: [str], on: bve.render.Easel, rim: f32, time: f32) {
+    // It comes in fits.
+    let beat = (time * 18.0).to_u32()
+    let much = if time < 0.16 { 0.0f32 } else { 0.25 + 0.75 * bve.voxel.chance(beat, 71) }
+    let is_turned = time > 0.3 && bve.voxel.chance(beat, 72) > 0.35
+    ui.torn(on, rows[0].len(), rows.len(), rim, INK, bve.render.Torn { much, gone: bve.motion.part_of(time, 0.8, 1.3), beat }) { i, j =>
+        let c = rows[j].byte(i)
+        if c == ' ' { CLEAR } else if is_turned { ink_of(match c { 'w' | 'e' => 'q', 'G' | 'Y' | 'k' => 'r', 'r' => 'w', _ => 'h' }) } else { ink_of(c) }
+    }
+}
+
 priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f32) {
     let rows: [str] = match p.sight {
         .Eaten(.Bao) => BAO,
@@ -53,9 +68,14 @@ priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f
         .Plop => CHOPSTICK,
         .Heart => HEART,
         .Gate => GATE,
+        .Fallen(.Ophan) | .Fallen(.Throne) | .Fallen(.Eye) => OPHAN,
+        .Fallen(.Seraph) => SERAPH,
+        .Fallen(.Host) => HOST,
+        .Fallen(.Stare) => STARED,
     }
     let (left, top) = (x - rows[0].len().to_f32() * dot * 0.5, y - rows.len().to_f32() * dot * 0.5)
     match p.sight {
+        .Fallen(_) => draw_broken(mut ui, rows, bve.render.Easel.square(left, top, dot), rim, p.time),
         .Eaten(_) => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { i, j, c => left_of(i, j, c, p.time) },
         .Heart => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { i, j, _ => heart_ink(i, j, RED) },
         _ => draw_picture(mut ui, rows, bve.render.Easel.square(left, top, dot), rim) { _, _, c => ink_of(c) },
@@ -64,11 +84,18 @@ priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f
 
 fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32, h: f32, k: f32, shards: (f32, f32)) {
     for x in p.all {
-        let u = x.time / POP
-        let .Some(q) = camera.project(x.at.add(v(0.0, u * 1.6, 0.0)), w, h) else { continue }
+        let u = x.time / x.sight.lasts()
+        let seen = camera.project(x.at.add(v(0.0, u * 1.6, 0.0)), w, h)
+        // Whoever bounces off is soon far above it, and is to see it all the same.
+        let (px, py) = match (seen, x.sight) {
+            (.Some(q), .Fallen(_)) => (q.x.clamp(h * 0.17, w - h * 0.17), q.y.clamp(h * 0.17, h * 0.8)),
+            (.None, .Fallen(_)) => (w * 0.5, h * 0.8),
+            (.Some(q), _) => (q.x, q.y),
+            _ => continue,
+        }
         // Too large at first, then right, and at last it is gone.
         let much = (1.0 + 0.9 * (-x.time * 16.0).exp() * (x.time * 40.0).cos()) * ((1.0 - u) * 6.0).min(1.0)
-        x.draw(mut s.ui, q.x, q.y, k * x.size * 1.6 * much, k * much)
+        x.draw(mut s.ui, px, py, k * x.size * 1.6 * much, k * much)
     }
     for f in p.flights {
         let .Some(q) = camera.project(f.from, w, h) else { continue }
@@ -76,7 +103,7 @@ fn Pops.show(p: Pops, mut s: bve.render.Scene, camera: bve.render.Camera, w: f32
         let e = bve.motion.smooth(u)
         let (tx, ty) = if f.is_shard { ((17.0 + shards.0) * k, (19.0 + shards.1) * k) } else { ((17.0 + LEAVES_AT.0) * k, (17.0 + LEAVES_AT.1) * k) }
         // Not straight: that would be dull.
-        let (x, y) = (q.x.clamp(0.0, w).lerp(tx, e) + (u * 3.1415927).sin() * 40.0 * k, q.y.clamp(0.0, h).lerp(ty, e) + (u * 3.1415927).sin() * 26.0 * k)
+        let (x, y) = (q.x.clamp(0.0, w).lerp(tx, e) + (u * std.f32.PI).sin() * 40.0 * k, q.y.clamp(0.0, h).lerp(ty, e) + (u * std.f32.PI).sin() * 26.0 * k)
         let size = (if f.is_shard { 9.0f32 } else { 5.0 }) * k * (1.3 - u * 0.6)
         let c = if f.is_shard { GOLD } else { GREEN }
         for i in 1..4u64 { s.ui.rect(x - (tx - q.x) * 0.012 * i.to_f32() - size * 0.3, y - (ty - q.y) * 0.012 * i.to_f32() - size * 0.3, size * 0.6, size * 0.6, bve.render.fainter(c, 0.3), size * 0.2) }

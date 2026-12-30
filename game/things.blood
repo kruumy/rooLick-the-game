@@ -34,7 +34,7 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
 @derive(Copy) pub struct Lantern { pub at: math.Vec3, pub is_lit: bool = false, pub flare: f32 = 0.0, pub is_far: bool = false }
 
 @derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup, Spring, Kite }
-@derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Tossed, Gone }
+@derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Tossed, Grip, Gone }
 /// A dumpling. It would rather not be eaten.
 @derive(Copy) pub struct Bun {
     pub kind: Kind
@@ -63,6 +63,8 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
     pub lanterns: bve.ecs.Pool<Lantern> = bve.ecs.Pool.new<Lantern>()
     pub stashes: bve.ecs.Pool<Stash> = bve.ecs.Pool.new<Stash>()
     pub buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>()
+    pub beasts: bve.ecs.Pool<Beast> = bve.ecs.Pool.new<Beast>()
+    pub pearls: bve.ecs.Pool<Pearl> = bve.ecs.Pool.new<Pearl>()
     /// The rings that run from where spring rolls came down.
     pub slams: Vec<bve.motion.Ripple> = []
     /// How much it is night, from 0 to 1: lanterns shine farther then, and dumplings sleep.
@@ -70,12 +72,13 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
 }
 
 /// What happened among them, for sounds and dust.
-@derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3), Stash(math.Vec3), Boing(math.Vec3), Slam(math.Vec3), Chip(math.Vec3), Peel { at: math.Vec3, left: u32 } }
+@derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3), Stash(math.Vec3), Boing(math.Vec3), Slam(math.Vec3), Chip(math.Vec3), Peel { at: math.Vec3, left: u32 }, Zap(math.Vec3), Growl(math.Vec3), Moan(math.Vec3), Whisper(math.Vec3), Hush(math.Vec3), Fall { at: math.Vec3, breed: Breed }, Choir(math.Vec3), Smite(math.Vec3), Hit { at: math.Vec3, breed: Breed, left: u32 }, Grace(math.Vec3), Grab(math.Vec3) }
 
 /// All of them stand where they are, while something else is told.
 fn Things.halt(mut t: Things) {
     for l in mut t.leaves.items { l.place.before = l.place.at }
     for b in mut t.buns.items { b.place.before = b.place.at }
+    for b in mut t.beasts.items { b.place.before = b.place.at }
 }
 
 /// Makes what a mark of the island stands for, if it stands for one of these.
@@ -112,14 +115,14 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
         }
         "bun" => {
             let kind: Kind = match m.word("kind", "bao") { "gyoza" => .Gyoza, "soup" => .Soup, "spring" => .Spring, "kite" => .Kite, _ => .Bao }
-            t.buns.set(t.all.spawn(), Bun.new(kind, m.at, (m.at.x * 1.7 + m.at.z * 0.9).abs() % 6.28))
+            t.buns.set(t.all.spawn(), Bun.new(kind, m.at, (m.at.x * 1.7 + m.at.z * 0.9).abs() % std.f32.TAU))
         }
         _ => (),
     }
 }
 
 /// How hard the panda is to those it runs into.
-fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air | .Splat) || p.is_tucked || p.pace() > 13.5 || p.twirl > 0.0 }
+fn Panda.is_fierce(p: Panda) -> bool { !(p.mode is .Run | .Air | .Cloud | .Splat) || p.is_tucked || p.pace() > 13.5 || p.twirl > 0.0 }
 
 fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()
@@ -424,6 +427,8 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         let fear = wreath.around(t.buns.entity_at(i))
         let is_asleep = b.is_asleep(t.night)
         let q = (b.squash.at * (1.0 - 0.16 * fear) * if is_asleep { 0.84 + 0.05 * (clock * 1.6 + b.seed).sin() } else { 1.0 }).clamp(0.5, 1.6)
+        // Those from far out are longer than they should be.
+        q *= 1.0 + wrongness(b.home.x, b.home.z) * 0.5 * (b.seed % 1.0)
         let wide = 1.0 / q.sqrt()
         let size: f32 = match b.kind { .Bao => 0.085, .Gyoza => 0.095, _ => 0.1 }
         let at = p.before.lerp(p.at, between)
@@ -437,12 +442,13 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         let body = math.Transform.from_scale_rotation_translation(v(size * wide, size * q, size * wide), turn, at.add(turn.mul_vec3(v(0.0, 0.10, 0.0))))
         // The next frame of those that sleep has their eyes shut.
         model.body.draw(mut s, body, paint, .Some(if is_asleep { 1.0 } else { 0.0 }))
+        if !is_asleep { draw_growths(mut s, m, b, body, wrongness(b.home.x, b.home.z)) }
         if model.foot is .Some(one) {
             let kick = (clock * 24.0 + b.seed).sin() * 0.16 * (bve.motion.flat_length(b.speed) / 5.0).min(1.0)
             for side in [-0.22f32, 0.22] {
                 let stands = if b.mood is .Tossed { turn } else { math.Quat.from_rotation_y(p.yaw) }
                 let foot = at.add(stands.mul_vec3(v(side, 0.09, if side > 0.0 { kick } else { -kick })))
-                one.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.085), stands, foot), paint)
+                one.draw(mut s, bve.motion.turned(foot, stands, 0.085), paint)
             }
         }
     }

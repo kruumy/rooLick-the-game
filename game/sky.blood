@@ -1,0 +1,500 @@
+/// What hangs in the sky beyond home, and where: great clouds that hold whoever falls into them, small ones that throw them on, and a few islands.
+///
+/// All of it is laid out once, from the inside out. Near home the clouds are wide, white, and one shot from each other. The farther out,
+/// the smaller they are and the farther apart, and the stranger: like the sea, which has other animals the deeper it gets. A handful of
+/// places are there only once, on a winding way north from the gate of home to what is behind the wall.
+namespace rooLickthegame
+
+/// `Grown` and `Copied` are islands. All others are clouds, or made like them.
+@derive(Copy, Eq, Show) pub enum Shape { Grown, Copied, Puffs, Heap, Shelf, Tower, Ring, Bell, Face, Whale, Head, Port, End }
+@derive(Copy) pub struct Isle {
+    pub shape: Shape
+    pub x: i32
+    pub y: i32
+    pub z: i32
+    pub radius: f32
+    pub hill: f32 = 0.0
+    /// How wrong it is, from 0 to 1.
+    pub wrong: f32 = 0.0
+    pub hash: u32
+    /// What it is a copy of.
+    pub from: [i32; 3] = [0, 0, 0]
+    /// Whether it is on the way north, which leads from home to the end.
+    pub is_way: bool = false
+    /// What is this wrong comes in cubes so large, or not if it is 0.
+    pub cube: i32 = 0
+}
+pub fn Isle.middle(e: Isle) -> math.Vec3 { v(e.x.to_f32(), e.y.to_f32(), e.z.to_f32()) }
+/// Whether it is large and there is a reason to go there.
+pub fn Isle.is_stop(e: Isle) -> bool { !(e.shape is .Puffs) }
+/// Whether whoever falls into it is thrown out again.
+pub fn Isle.swallows(e: Isle) -> bool { e.shape is .Heap | .Tower | .Ring | .Bell | .Face }
+
+/// What a lobe is made of. `Air` takes away.
+@derive(Copy, Eq, Show) pub enum Dab { Air, Cloud, Puff, Deep, Haze, Storm, Gloom, Soot, Warm, Tooth, Dark, Rune, Null, Grass, Dirt, Cool }
+/// Their names at home.
+const DABS: [(Dab, str); 15] = [
+    (.Cloud, "cloud"), (.Puff, "puff"), (.Deep, "deep"), (.Haze, "haze"), (.Storm, "storm"), (.Gloom, "gloom"), (.Soot, "soot"), (.Warm, "warm"), (.Cool, "cool"),
+    (.Tooth, "tooth"), (.Dark, "nil"), (.Rune, "rune"), (.Null, "null"), (.Grass, "grass"), (.Dirt, "dirt"),
+]
+priv fn Stuff.dab(s: Stuff, d: Dab) -> u16 {
+    for i in 0..DABS.len() { if DABS[i].0 == d { return s.dabs[i] } }
+    bve.voxel.AIR
+}
+/// What it is where it is in its own shadow.
+priv fn Dab.below(d: Dab) -> Dab { match d { .Cloud => .Puff, .Deep => .Haze, .Storm => .Gloom, .Warm | .Cool => .Haze, _ => d } }
+
+/// A round piece of a cloud, and up to how high it is in its own shadow.
+@derive(Copy) pub struct Lobe { pub ball: bve.voxel.Ball, pub dab: Dab, pub shade: f32 = -1000.0 }
+
+/// Something in the sky: `wide` is how far it reaches to the sides, and `next` who is the nearest one farther out.
+pub struct Site { pub isle: Isle, pub lobes: Vec<Lobe> = [], pub wide: i32 = 0, pub next: Option<u64> = .None }
+pub struct Sky { pub sites: Vec<Site> = [], pub page: Page = Page {} }
+
+// ---- The places that are there only once ----
+
+/// Behind the wall. It is straight north, where the gate of home looks.
+pub const END: [i32; 3] = [0, 34, -1688]
+priv const WHALE: [i32; 3] = [46, 26, -540]
+priv const CALM: [i32; 3] = [-170, 34, -812]
+priv const BROKEN: [i32; 3] = [70, 46, -1090]
+pub const HEAD_AT: [i32; 3] = [-60, 40, -1370]
+/// Whoever goes another way than north meets one of these, the first of them well before the wall. Each has a hash of its own.
+const OTHER_HEADS: [([i32; 3], u32); 3] = [([858, 52, 60], 23), ([-1010, 60, -130], 21), ([-90, 44, 1180], 22)]
+
+pub fn vec_of(p: [i32; 3]) -> math.Vec3 { v(p[0].to_f32(), p[1].to_f32(), p[2].to_f32()) }
+/// How far it is out from home to the wall, from 0 to 1.
+pub fn outness(x: f32, z: f32) -> f32 { (((x * x + z * z).sqrt() - HOME) / (WALL - HOME)).clamp(0.0, 1.0) }
+/// How far the world has come apart at a place, from 0 to 1. Behind the wall all is well again.
+pub fn wrongness(x: f32, z: f32) -> f32 {
+    let end = ((x - END[0].to_f32()) * (x - END[0].to_f32()) + (z - END[2].to_f32()) * (z - END[2].to_f32())).sqrt()
+    (((x * x + z * z).sqrt() - HOME - 160.0) / 1100.0).clamp(0.0, 1.0) * ((end - 34.0) / 40.0).clamp(0.0, 1.0)
+}
+
+// ---- Where all is ----
+
+/// How far apart islands are, how often a place for a cloud is looked for, and how often for scraps.
+priv const APART: f32 = 175.0
+priv const TRIES: u32 = 5200
+priv const SCRAPS: u32 = 900
+/// Beside whom the clouds of home end: from there the first of the great ones are to be reached.
+priv const DOORS: [[i32; 3]; 6] = [[6, -8, 304], [308, 0, 34], [-310, 4, 34], [14, 52, -318], [240, 8, -238], [-250, 16, -208]]
+
+pub fn Sky.new() -> Sky {
+    let s = Sky { page: Page.new() }
+    s.add(Isle { shape: .Whale, x: WHALE[0], y: WHALE[1], z: WHALE[2], radius: 74.0, hash: 11, is_way: true })
+    // Towers stand all around, and in the middle it is quiet.
+    s.add(Isle { shape: .Grown, x: CALM[0], y: CALM[1], z: CALM[2], radius: 21.0, hill: 6.0, hash: 40, wrong: 0.07, is_way: true })
+    for i in 0..7u32 {
+        let way = bve.motion.way_of(i.to_f32() * 0.8976)
+        s.add(Isle { shape: .Tower, x: CALM[0] + (way.x * 84.0).to_i32(), y: CALM[1] - 34 + (i % 3).to_i32() * 7, z: CALM[2] + (way.z * 84.0).to_i32(), radius: 17.0, hash: 900 + i, wrong: 0.3 })
+    }
+    s.add(Isle { shape: .Copied, x: BROKEN[0], y: BROKEN[1], z: BROKEN[2], radius: 38.0, from: [-4, 26, -104], hash: upside_down(), wrong: 0.66, is_way: true })
+    s.add(Isle { shape: .Head, x: HEAD_AT[0], y: HEAD_AT[1], z: HEAD_AT[2], radius: 62.0, hash: 13, wrong: 0.9, is_way: true })
+    for (p, hash) in OTHER_HEADS {
+        s.add(Isle { shape: .Head, x: p[0], y: p[1], z: p[2], radius: 62.0, hash, wrong: wrongness(p[0].to_f32(), p[2].to_f32()) })
+    }
+    s.add(Isle { shape: .End, x: END[0], y: END[1], z: END[2], radius: 104.0, hash: 14 })
+    // The first thing that anybody saw, as it was: a hash that 4 divides turns nothing, and there is nothing wrong with it.
+    s.add(Isle { shape: .Copied, x: END[0], y: END[1] - 2, z: END[2], radius: 25.0, from: [8, -1, 134], hash: 4 })
+    // A light under what is left of the gate, and a way from each of these places to the next.
+    s.add(Isle { shape: .Grown, x: BROKEN[0] + 6, y: BROKEN[1] - 52, z: BROKEN[2] + 34, radius: 11.0, hash: 41, wrong: 0.6 })
+    let stops: [[i32; 3]] = [DOORS[3], WHALE, CALM, BROKEN, HEAD_AT, [END[0], END[1], END[2] + 104]]
+    let rooms: [f32] = [27.0, 40.0, 100.0, 40.0, 84.0, 76.0]
+    for i in 1..stops.len() {
+        let (p, q) = (vec_of(stops[i - 1]), vec_of(stops[i]))
+        let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
+        let (from, to) = (p.add(way.scale(rooms[i - 1])), q.sub(way.scale(rooms[i])))
+        let (u, long) = (outness(q.x, q.z), bve.motion.flat_length(to.sub(from)))
+        // Whoever goes north has a story to get to: it is never far to the next, nor much higher.
+        let n = (long / (56.0 + 8.0 * u)).ceil().to_u64()
+        for k in 0..n {
+            let at = from.lerp(to, (k.to_f32() + 0.5) / n.to_f32())
+            let h = FAR.hash(i.to_i32(), k.to_i32(), 5, 5)
+            at = at.add(v(-way.z, 0.0, way.x).scale((bve.voxel.chance(h, 1) - 0.5) * 20.0)).add(v(0.0, (bve.voxel.chance(h, 2) - 0.6) * 16.0, 0.0))
+            s.add(Isle { shape: if u > 0.6 && k % 3 == 1 { .Bell } else { .Heap }, is_way: true, x: at.x.to_i32(), y: at.y.to_i32(), z: at.z.to_i32(), radius: 27.0 - 3.0 * u, wrong: wrongness(at.x, at.z), hash: h })
+        }
+    }
+    for i in 0..PORTS { s.add(port(i)) }
+    for i in 0..DOORS.len() { s.add(Isle { shape: .Heap, x: DOORS[i][0], y: DOORS[i][1], z: DOORS[i][2], radius: 27.0, hash: 700 + i.to_u32() }) }
+    for i in 0..700u32 { s.try_land(FAR.hash(i.to_i32(), 1, 1, 77)) }
+    for i in 0..TRIES { s.try_cloud(FAR.hash(i.to_i32(), 2, 2, 77)) }
+    s.link()
+    let stops = s.sites.len()
+    for i in 0..stops { s.step_up(i) }
+    for i in 0..SCRAPS { s.try_scraps(FAR.hash(i.to_i32(), 3, 3, 77)) }
+    s
+}
+/// The doors in the wall: whoever comes there from another side than the north is never far from one, and each leads to the same place.
+/// The first is the way in itself.
+pub const PORTS: u32 = 16
+pub fn port(i: u32) -> Isle {
+    let way = bve.motion.way_of(i.to_f32() * std.f32.TAU / PORTS.to_f32())
+    let far = WALL - 26.0
+    Isle { shape: .Port, x: (way.x * far).to_i32(), y: END[1], z: (way.z * far).to_i32(), radius: 15.0, wrong: 0.0, hash: 1200 + i }
+}
+/// The number of a copy that stands on its head, and is else as it was.
+priv fn upside_down() -> u32 {
+    let h: u32 = 500
+    while !(bve.voxel.chance(h, 50) < 0.4 && bve.voxel.chance(h, 51) > 0.7 && bve.voxel.chance(h, 52) > 0.6) { h += 1 }
+    h
+}
+
+/// A place between home and the wall, as likely here as there.
+priv fn anywhere(h: u32) -> (f32, f32) {
+    let (near, far) = (HOME + 34.0, WALL - 40.0)
+    let r = (near * near + (far * far - near * near) * bve.voxel.chance(h, 1)).sqrt()
+    let a = bve.voxel.chance(h, 2) * std.f32.TAU
+    (a.cos() * r, a.sin() * r)
+}
+/// The sky goes up and down like land does, over many clouds.
+priv fn level(x: f32, z: f32) -> f32 { 18.0 + FAR.perlin2(x * 0.0043 + 0.5, z * 0.0043 + 0.5).value * 64.0 }
+/// How far it is from the edge of one to that of another, seen from above.
+fn Isle.gap(a: Isle, b: Isle) -> f32 { bve.motion.flat_length(a.middle().sub(b.middle())) - a.radius - b.radius }
+
+/// Whether it would hang before a door in the wall, where one comes from and whoever guards it is.
+priv fn Isle.shuts(e: Isle, door: Isle) -> bool { door.shape is .Port && bve.motion.flat_length(e.middle().sub(door.place(0.0, 0.0, 12.0))) < 26.0 + e.radius * 1.5 }
+
+/// Whether there is only air so far around a place.
+fn Sky.is_open(s: Sky, at: math.Vec3, room: f32) -> bool {
+    for t in s.sites {
+        let (e, d) = (t.isle, at.sub(t.isle.middle()))
+        if d.x.abs() > t.wide.to_f32() + room || d.z.abs() > t.wide.to_f32() + room { continue }
+        if e.shape is .Grown | .Copied {
+            if d.y.abs() < e.radius + room { return false }
+            continue
+        }
+        if t.lobes.any({ l => !(l.dab is .Air) && e.ball(l).is_near(at, room) }) { return false }
+    }
+    true
+}
+/// The nearest such place straight above one, if there is any.
+fn Sky.open_over(s: Sky, at: math.Vec3, room: f32) -> Option<math.Vec3> {
+    for k in 0..12u32 {
+        let p = at.add(v(0.0, k.to_f32() * 6.0, 0.0))
+        if s.is_open(p, room) { return .Some(p) }
+    }
+    .None
+}
+
+priv fn Sky.try_land(mut s: Sky, h: u32) {
+    let (x, z) = anywhere(h)
+    let (u, wrong) = (outness(x, z), wrongness(x, z))
+    let radius = (13.0 + bve.voxel.chance(h, 5) * 12.0) * (1.0 - u * 0.45)
+    let e = Isle { shape: .Grown, x: x.to_i32(), y: (level(x, z) + (bve.voxel.chance(h, 3) - 0.5) * 30.0).to_i32(), z: z.to_i32(), radius, hill: bve.voxel.chance(h, 7) * bve.voxel.chance(h, 7) * 13.0, wrong, hash: h }
+    if bve.voxel.chance(h, 4) < 0.10 + wrong * 0.6 {
+        let m = MEMORIES[(bve.voxel.chance(h, 8) * 9.99).to_u64()]
+        e.shape = .Copied
+        e.from = [m[0], m[1], m[2]]
+        e.radius = m[3].to_f32() * (1.0 - u * 0.25)
+    }
+    for t in s.sites { if e.shuts(t.isle) || e.gap(t.isle) < if t.isle.swallows() { 10.0 } else { APART - 40.0 + u * 90.0 } { return } }
+    s.add(e)
+}
+
+priv fn Sky.try_cloud(mut s: Sky, h: u32) {
+    let (x, z) = anywhere(h)
+    let (u, wrong) = (outness(x, z), wrongness(x, z))
+    // Banks, and open sky between them.
+    if bve.voxel.chance(h, 6) > 0.62 + FAR.perlin2(x * 0.0061 + 9.0, z * 0.0061).value * 1.5 { return }
+    let shape = kind_of(bve.voxel.chance(h, 8), u)
+    let much = (if bve.voxel.chance(h, 5) > 0.82 { 1.35f32 } else { 0.62 + bve.voxel.chance(h, 5) * 0.5 }) * (1.0 - u * 0.2)
+    let radius = much * match shape { .Shelf => 34.0, .Tower => 17.0, .Ring => 27.0, .Bell => 20.0, .Face => 38.0, _ => 31.0 }
+    let spread = (bve.voxel.chance(h, 3) - 0.5) * (bve.voxel.chance(h, 9) + 0.5) * (56.0 + 10.0 * u)
+    let y = (level(x, z) + spread).clamp(-34.0, 112.0) + match shape { .Tower => -26.0, .Bell => 22.0, _ => 0.0 }
+    let cube: i32 = if bve.voxel.chance(h, 11) < (wrong - 0.25) * 0.75 { 3 + (bve.voxel.chance(h, 12) * 5.0).to_i32() } else { 0 }
+    let e = Isle { shape, x: x.to_i32(), y: y.max(-46.0).to_i32(), z: z.to_i32(), radius, wrong, hash: h, cube }
+    let room = (10.0 + 22.0 * u) * (0.7 + bve.voxel.chance(h, 10) * 0.6)
+    // Nothing hangs before a great face.
+    for t in s.sites { if e.shuts(t.isle) || e.gap(t.isle) < if t.isle.shape is .Head { 55.0 } else if t.isle.swallows() { room - 0.2 * (e.radius + t.isle.radius) } else { room.min(16.0) } { return } }
+    s.add(e)
+}
+/// Which clouds there are so far out.
+priv fn kind_of(dice: f32, u: f32) -> Shape {
+    let all: [(Shape, f32)] = [(.Heap, 1.0 - 0.55 * u), (.Shelf, 0.16), (.Tower, 0.24), (.Ring, 0.12), (.Bell, 0.07 + 0.22 * u), (.Face, (u - 0.28).max(0.0) * 0.8)]
+    let sum: f32 = 0.0
+    for (_, w) in all { sum += w }
+    let left = dice * sum
+    for (k, w) in all {
+        left -= w
+        if left <= 0.0 { return k }
+    }
+    .Heap
+}
+
+/// Finds for each the nearest one that is farther out.
+priv fn Sky.link(mut s: Sky) {
+    for i in 0..s.sites.len() {
+        let a = s.sites[i].isle
+        let from = bve.motion.flat_length(a.middle())
+        let (best, least): (Option<u64>, f32) = (.None, 130.0)
+        for k in 0..s.sites.len() {
+            let b = s.sites[k].isle
+            // Those on the way north lead to each other.
+            if k == i || a.is_way && !b.is_way || bve.motion.flat_length(b.middle()) < from + 18.0 || b.shape is .End | .Port { continue }
+            let gap = a.gap(b).max(0.0) + (b.y - a.y).to_f32().max(0.0) * 0.9
+            if gap >= least { continue }
+            least = gap
+            best = .Some(k)
+        }
+        s.sites[i].next = best
+    }
+}
+/// Hangs a few small ones on the way to the next where that is high or far. There are fewer of these farther out.
+priv fn Sky.step_up(mut s: Sky, i: u64) {
+    let .Some(k) = s.sites[i].next else { return }
+    let (a, b) = (s.sites[i].isle, s.sites[k].isle)
+    let (gap, rise) = (a.gap(b), (b.y - a.y).to_f32())
+    if (gap < 34.0 && rise < 18.0) || !a.is_way && bve.voxel.chance(a.hash, 90) < outness(a.x.to_f32(), a.z.to_f32()) * 0.3 { return }
+    let d = b.middle().sub(a.middle())
+    let way = bve.motion.flat(d).normalize_or_zero()
+    let n = std.num.clamp((gap / 26.0 + rise.max(0.0) / 15.0).to_u32(), 1, 4)
+    for j in 1..n + 1 {
+        let u = j.to_f32() / (n + 1).to_f32()
+        let h = FAR.hash(a.hash.to_i32(), j.to_i32(), 7, 7)
+        let at = a.middle().add(way.scale(a.radius + gap * u)).add(v(-way.z, 0.0, way.x).scale((bve.voxel.chance(h, 1) - 0.5) * 18.0))
+        s.try_small(Isle { shape: .Puffs, x: at.x.to_i32(), y: a.y + 4 + (rise * u).to_i32(), z: at.z.to_i32(), radius: 4.5 + bve.voxel.chance(h, 5) * 2.5, wrong: wrongness(at.x, at.z), hash: h })
+    }
+}
+priv fn Sky.try_scraps(mut s: Sky, h: u32) {
+    let (x, z) = anywhere(h)
+    let small = bve.voxel.chance(h, 5) * bve.voxel.chance(h, 5)
+    s.try_small(Isle { shape: .Puffs, x: x.to_i32(), y: (level(x, z) + (bve.voxel.chance(h, 3) - 0.5) * 150.0).clamp(-58.0, 150.0).to_i32(), z: z.to_i32(), radius: 4.0 + small * 8.0, wrong: wrongness(x, z), hash: h, cube: if bve.voxel.chance(h, 11) < wrongness(x, z) - 0.3 { 3 } else { 0 } })
+}
+priv fn Sky.try_small(mut s: Sky, e: Isle) {
+    for t in s.sites { if e.shuts(t.isle) || t.isle.gap(e) < 2.0 && (t.isle.is_stop() || (t.isle.y - e.y).abs() < 9) { return } }
+    s.add(e)
+}
+
+/// Takes one in, and works out what it is made of.
+priv fn Sky.add(mut s: Sky, e: Isle) {
+    let t = Site { isle: e, lobes: e.lobes(), wide: if e.shape is .Grown | .Copied { e.reach() } else { 0 } }
+    for l in t.lobes { t.wide = std.num.max(t.wide, ((l.ball.x - e.x.to_f32()).abs() + l.ball.wide).max((l.ball.z - e.z.to_f32()).abs() + l.ball.deep).ceil().to_i32() + 1 + e.cube + e.slides()) }
+    s.sites.push(t)
+}
+/// How far a layer of a cloud slips at most. Those with a face keep it.
+fn Isle.slides(e: Isle) -> i32 { if e.wrong < 0.35 || e.shape is .Face | .Port | .Head | .Whale | .End | .Copied | .Grown { 0 } else { e.slack().to_i32() } }
+
+// ---- What clouds are made of ----
+
+/// Puts lobes together around a middle. Forward is where whatever has a face looks.
+priv struct Maker { e: Isle, ahead: math.Vec3, out: Vec<Lobe> = [], count: u32 = 100, shade: f32 = -1000.0 }
+priv fn Maker.dice(mut m: Maker) -> f32 {
+    m.count += 1
+    bve.voxel.chance(m.e.hash, m.count)
+}
+/// `x` is to its right, `y` up, and `z` forward.
+priv fn Maker.at(m: Maker, x: f32, y: f32, z: f32) -> math.Vec3 { m.e.middle().add(v(-m.ahead.z, 0.0, m.ahead.x).scale(x)).add(m.ahead.scale(z)).add(v(0.0, y, 0.0)) }
+priv fn Maker.ball(mut m: Maker, x: f32, y: f32, z: f32, wide: f32, up: f32, down: f32, dab: Dab) {
+    let p = m.at(x, y, z)
+    m.out.push(Lobe { ball: bve.voxel.Ball { x: p.x, y: p.y, z: p.z, wide, deep: wide, up, down }, dab, shade: m.e.y.to_f32() + m.shade })
+}
+/// The same with small ones all over its upper side: it billows.
+priv fn Maker.billow(mut m: Maker, x: f32, y: f32, z: f32, wide: f32, up: f32, down: f32, dab: Dab) {
+    m.ball(x, y, z, wide, up, down, dab)
+    if wide < 5.0 { return }
+    for _ in 0..4u32 {
+        let (a, high, size) = (m.dice() * std.f32.TAU, m.dice(), wide * (0.26 + m.dice() * 0.22))
+        let out = (1.0 - high * high * 0.8).sqrt() * wide * 0.86
+        m.ball(x + a.cos() * out, y + high * up * 0.8, z + a.sin() * out, size, size * 0.85, size * 0.5, dab)
+    }
+}
+
+/// Where it looks. Whatever has a face looks home.
+priv fn Isle.ahead(e: Isle) -> math.Vec3 {
+    if e.shape is .Face | .Head | .Port | .End { bve.motion.flat(e.middle()).normalize_or_zero().neg() } else if e.shape is .Whale { v(0.86, 0.0, 0.51) } else { bve.motion.way_of(bve.voxel.chance(e.hash, 13) * std.f32.TAU) }
+}
+/// A place in or on it: to its right, up and forward from its middle.
+fn Isle.place(e: Isle, x: f32, y: f32, z: f32) -> math.Vec3 { Maker { e, ahead: e.ahead() }.at(x, y, z) }
+
+fn Isle.lobes(e: Isle) -> Vec<Lobe> {
+    let m = Maker { e, ahead: e.ahead() }
+    let r = e.radius
+    // No two are quite as white.
+    let white: Dab = if bve.voxel.chance(e.hash, 14) < 0.24 { .Warm } else if bve.voxel.chance(e.hash, 14) < 0.5 { .Cool } else { .Deep }
+    match e.shape {
+        .Grown | .Copied => (),
+        .Puffs => {
+            m.shade = -0.6
+            m.ball(0.0, 0.0, 0.0, r, r * 0.34, r * 0.24, .Cloud)
+            for _ in 0..3u32 {
+                let (a, size) = (m.dice() * std.f32.TAU, r * (0.4 + m.dice() * 0.3))
+                m.ball(a.cos() * r * 0.7, m.dice() * r * 0.25 - 0.5, a.sin() * r * 0.7, size, size * 0.5, size * 0.35, .Cloud)
+            }
+            // Small ones that never got their color.
+            if e.wrong > 0.6 && bve.voxel.chance(e.hash, 15) < 0.15 { for l in mut m.out { l.dab = .Null } }
+        }
+        .Heap => m.heap(r, white),
+        .Shelf => {
+            // Flat, and longer than wide: one skips along it.
+            m.shade = -1.0
+            for i in 0..6u32 {
+                let u = i.to_f32() / 5.0 * 2.0 - 1.0
+                m.ball((m.dice() - 0.5) * r * 0.25, u * 1.5, u * r * 0.85, r * (0.30 - 0.14 * u.abs()), 1.6, 3.2, .Cloud)
+            }
+            for _ in 0..4u32 { m.ball((m.dice() - 0.5) * r * 0.5, 1.6, (m.dice() - 0.5) * r * 1.3, 2.0 + m.dice() * 2.6, 1.6 + m.dice() * 2.0, 2.0, .Cloud) }
+        }
+        .Tower => {
+            // A chimney that leans this way and that, with ledges to bounce up along.
+            let high = r * 4.0
+            let n = 9u32
+            for i in 0..n {
+                let u = i.to_f32() / (n - 1).to_f32()
+                let size = r * (1.0 - 0.35 * (u * 7.0).sin().abs() - 0.25 * u)
+                m.billow((u * 5.0).sin() * r * 0.4, u * high, (u * 4.0).cos() * r * 0.4, size, size * 0.8, size * 0.6, white)
+            }
+            for i in 0..5u32 {
+                let a = i.to_f32() * 2.1 + e.hash.to_f32() % 7.0
+                m.ball(a.cos() * r * 1.25, (i.to_f32() + 0.3) * high / 5.0, a.sin() * r * 1.25, 4.2, 1.6, 1.2, .Cloud)
+            }
+        }
+        .Ring => {
+            let is_up = bve.voxel.chance(e.hash, 16) < 0.6
+            let n = 16u32
+            for i in 0..n {
+                let a = i.to_f32() / n.to_f32() * std.f32.TAU
+                let size = r * (0.24 + m.dice() * 0.10)
+                if is_up { m.ball(a.cos() * r * 0.74, a.sin() * r * 0.74 + r * 0.4, 0.0, size, size, size, white) } else { m.billow(a.cos() * r * 0.76, (a * 2.0).sin() * 3.0, a.sin() * r * 0.76, size * 1.1, size, size * 0.8, white) }
+            }
+        }
+        .Bell => m.bell(r, white),
+        .Face => m.face(r, if e.wrong > 0.55 { .Storm } else { white }),
+        .Port => m.port(),
+        .Whale => m.whale(),
+        .Head => m.head(),
+        .End => m.end(),
+    }
+    m.out
+}
+
+/// A cloud as on a good day: flat below, and heaped up in the middle.
+priv fn Maker.heap(mut m: Maker, r: f32, dab: Dab) {
+    let (long, over) = (1.0 + m.dice() * 0.35, m.dice() < (m.e.wrong - 0.3) * 0.5)
+    if m.shade < -999.0 { m.shade = r * 0.06 }
+    let from = m.out.len()
+    m.ball(0.0, 0.0, 0.0, r * 0.72, r * 0.5, r * 0.3, dab)
+    for i in 0..6u32 {
+        let (a, size) = (i.to_f32() * 1.047 + m.dice() * 0.7, r * (0.30 + m.dice() * 0.17))
+        m.billow(a.cos() * (r - size) * long, m.dice() * r * 0.08, a.sin() * (r - size) / long, size, size * (0.7 + m.dice() * 0.4), size * 0.4, dab)
+    }
+    for i in 0..3u32 {
+        let (a, size) = (i.to_f32() * 2.09 + m.dice(), r * (0.30 + m.dice() * 0.14))
+        m.billow(a.cos() * r * 0.34 * long, r * (0.32 + m.dice() * 0.14), a.sin() * r * 0.34, size, size * 0.95, size, dab)
+    }
+    let size = r * (0.2 + m.dice() * 0.16)
+    m.billow((m.dice() - 0.5) * r * 0.4, r * (0.68 + m.dice() * 0.3), (m.dice() - 0.5) * r * 0.4, size, size, size * 1.3, dab)
+    if !over { return }
+    // Some hang the wrong way around.
+    let y = m.e.y.to_f32()
+    for i in from..m.out.len() {
+        let l = m.out[i]
+        m.out[i] = Lobe { ball: bve.voxel.Ball { y: 2.0 * y - l.ball.y, up: l.ball.down, down: l.ball.up, ..l.ball }, ..l }
+    }
+}
+/// A bell with a skirt and strings: something that lives down there, or a cloud that looks like it.
+priv fn Maker.bell(mut m: Maker, r: f32, dab: Dab) {
+    m.shade = -1.0
+    m.billow(0.0, 0.0, 0.0, r, r * 0.8, 3.0, dab)
+    m.ball(0.0, -5.0, 0.0, r * 0.66, r * 0.35, 3.0, .Air)
+    m.ball(0.0, 0.0, 0.0, r * 0.45, r * 0.5, r * 0.3, .Warm)
+    for i in 0..9u32 {
+        let a = i.to_f32() * 0.698
+        m.ball(a.cos() * r * 0.88, -1.0, a.sin() * r * 0.88, r * 0.2, 2.0, 4.0, dab)
+        if i % 2 != 0 { continue }
+        let long = 5 + (m.dice() * 5.0).to_u32()
+        for k in 0..long {
+            let (u, bend) = (k.to_f32(), m.e.hash.to_f32() % 9.0 + i.to_f32())
+            let out = r * 0.7 + (u * 0.8 + bend).sin() * 2.6
+            m.ball(a.cos() * out, -5.0 - u * 4.0, a.sin() * out, (2.3 - u * 0.16).max(0.9), 2.7, 2.7, if k % 3 == 2 { .Warm } else { dab })
+        }
+    }
+}
+/// It has seen you. What looks out of its eyes is in `beasts.blood`.
+priv fn Maker.face(mut m: Maker, r: f32, dab: Dab) {
+    m.shade = -r * 0.55
+    m.billow(0.0, 0.0, 0.0, r * 0.8, r * 0.82, r * 0.74, dab)
+    for x in [-0.42f32, 0.42] {
+        m.billow(x * r, r * 0.28, r * 0.1, r * 0.42, r * 0.4, r * 0.4, dab)
+        m.billow(x * r * 0.9, -r * 0.4, r * 0.1, r * 0.44, r * 0.36, r * 0.3, dab)
+    }
+    for (x, tall) in [(-0.36f32, 0.24f32), (0.36, 0.19)] {
+        m.ball(x * r, r * 0.2, r * 0.5, r * 0.23, r * tall, r * tall, .Air)
+        m.ball(x * r, r * 0.2, r * 0.64, r * 0.24, r * tall, r * tall, .Air)
+        // From afar the eyes are only this.
+        m.ball(x * r, r * 0.2, r * 0.34, r * 0.21, r * tall * 0.9, r * tall * 0.9, .Tooth)
+        m.ball(x * r, r * 0.2, r * 0.51, r * 0.08, r * 0.11, r * 0.11, .Dark)
+    }
+}
+/// It is asleep, or slow. Somebody had a garden on its back.
+priv fn Maker.whale(mut m: Maker) {
+    m.shade = -5.0
+    // From its tail to its nose: where, how high, and how thick.
+    for (z, y, wide, tall) in [(-68.0f32, 9.0f32, 4.0f32, 3.0f32), (-60.0, 6.0, 5.0, 4.0), (-51.0, 3.0, 7.0, 6.0), (-41.0, 1.0, 10.0, 8.0), (-29.0, 0.0, 14.0, 11.0), (-15.0, 0.0, 18.0, 14.0), (0.0, 0.0, 21.0, 16.0), (15.0, 0.0, 22.0, 16.0), (29.0, -1.0, 21.0, 15.0), (42.0, -2.0, 18.0, 12.0), (52.0, -3.0, 13.0, 8.0)] { m.ball(0.0, y, z, wide, tall * 0.85, tall, .Deep) }
+    for side in [-1.0f32, 1.0] {
+        // Flukes, and fins.
+        for k in 0..5u32 { m.ball(side * (3.0 + k.to_f32() * 4.0), 11.0 + k.to_f32() * 1.2, -72.0 - k.to_f32() * 2.6, 5.4 - k.to_f32() * 0.6, 1.8, 1.6, .Deep) }
+        for k in 0..6u32 { m.ball(side * (19.0 + k.to_f32() * 4.6), -7.0 - k.to_f32() * 1.6, 20.0 - k.to_f32() * 4.0, 6.4 - k.to_f32() * 0.7, 1.8, 1.6, .Deep) }
+        m.ball(side * 17.0, -2.0, 40.0, 3.2, 3.0, 3.0, .Dark)
+        // Where its mouth goes.
+        for k in 0..12u32 {
+            let u = k.to_f32() / 11.0
+            m.ball(side * (19.4 - u * 9.0), -5.4 + u * 1.4, 41.0 + u * 18.0, 1.8, 0.8, 0.8, .Haze)
+        }
+    }
+    // Its garden.
+    for (x, z, wide) in [(0.0f32, 8.0f32, 13.0f32), (2.0, 21.0, 11.0), (-3.0, -7.0, 10.0)] {
+        m.ball(x, 11.4, z, wide, 1.8, 3.0, .Dirt)
+        m.ball(x, 12.6, z, wide, 1.6, 0.6, .Grass)
+    }
+}
+/// Somebody you know, but as large as an island, and nobody is in there. Its mouth is open.
+priv fn Maker.head(mut m: Maker) {
+    m.shade = -30.0
+    m.billow(0.0, 0.0, 0.0, 50.0, 42.0, 40.0, .Haze)
+    for side in [-1.0f32, 1.0] {
+        m.billow(side * 26.0, -16.0, 8.0, 27.0, 22.0, 22.0, .Haze)
+        m.billow(side * 40.0, 38.0, -4.0, 15.0, 15.0, 15.0, .Soot)
+        // The patches around its eyes hang down, as they should not.
+        for k in 0..5u32 { m.ball(side * (20.0 + k.to_f32() * 1.8), 10.0 - k.to_f32() * 6.0, 38.0 - k.to_f32() * 1.2, 12.5 - k.to_f32() * 1.6, 10.0, 9.0, .Soot) }
+        m.ball(side * 19.0, 9.0, 50.0, 8.6, 8.0, 8.0, .Air)
+        m.ball(side * 19.0, 9.0, 40.0, 8.4, 8.0, 8.0, .Tooth)
+        m.ball(side * 19.0, 9.0, 46.4, 3.0, 4.4, 4.4, .Dark)
+    }
+    m.ball(0.0, -5.0, 48.0, 7.0, 4.0, 3.6, .Dark)
+    // Into its mouth, and down.
+    for z in [56.0f32, 47.0, 38.0, 29.0, 20.0, 11.0] { m.ball(0.0, -26.0, z, 15.0, 9.0, 10.0, .Air) }
+    m.ball(0.0, -22.0, 2.0, 25.0, 17.0, 15.0, .Air)
+    // What one stands on in there.
+    m.ball(0.0, -39.0, 2.0, 25.0, 4.0, 4.0, .Dark)
+    for z in [16.0f32, 27.0, 38.0, 48.0] { m.ball(0.0, -38.0, z, 13.0, 3.0, 4.0, .Dark) }
+    for z in [20.0f32, 28.0, 36.0, 44.0, 52.0, 60.0] { for x in [-6.0f32, 6.0] { m.ball(x, -35.2, z, 0.9, 1.2, 0.9, .Rune) } }
+    for i in 0..9u32 {
+        let u = i.to_f32() / 4.0 - 1.0
+        let z = 57.0 - u * u * 11.0
+        for k in 0..4u32 { m.ball(u * 14.0, -17.5 - k.to_f32() * 1.7 + u * u * 1.5, z, 1.9 - k.to_f32() * 0.4, 1.2, 1.2, .Tooth) }
+        if i % 2 == 0 && u.abs() > 0.4 { for k in 0..3u32 { m.ball(u * 14.0, -35.0 + k.to_f32() * 1.6, z, 1.9 - k.to_f32() * 0.5, 1.2, 1.2, .Tooth) } }
+    }
+}
+/// Something to stand on before a gate, which looks home, and what is solid within its slabs: `Adventure.draw_ports` shows them.
+priv fn Maker.port(mut m: Maker) {
+    m.ball(0.0, -1.6, 1.0, 12.0, 1.4, 3.0, .Tooth)
+    m.ball(0.0, -1.6, 8.0, 8.0, 1.4, 2.4, .Tooth)
+    for x in [-11.0f32, 11.0] { m.ball(x, 40.0, 0.0, 1.7, 44.0, 46.0, .Dark) }
+}
+/// A way through the wall, and room for a piece of home behind it. What comes out of it is the only good light around.
+priv fn Maker.end(mut m: Maker) {
+    for i in 0..15u32 { m.ball(0.0, 6.0, 26.0 + i.to_f32() * 6.0, 9.0, 8.0, 8.0, .Air) }
+    m.ball(0.0, 8.0, 0.0, 40.0, 30.0, 26.0, .Air)
+    for i in 0..34u32 { m.ball(0.0, -1.6, 21.0 + i.to_f32() * 3.0, 6.0, 1.4, 2.0, .Tooth) }
+}
+
+/// A lobe in cubes and in slices that slipped, as all of this is.
+priv fn Isle.ball(e: Isle, l: Lobe) -> bve.voxel.Ball { bve.voxel.Ball { cube: e.cube, slack: e.slides(), ..l.ball } }
+/// Puts a lobe where it belongs.
+fn put_lobe(mut c: bve.voxel.Column, e: Isle, l: Lobe, s: Stuff) {
+    let (lit, shaded) = (s.dab(l.dab), s.dab(l.dab.below()))
+    c.ball(e.ball(l)) { y, high =>
+        let (x, z) = if e.slides() > 0 { slip(e, y) } else { (0i32, 0i32) }
+        (x, z, if high < l.shade { shaded } else { lit })
+    }
+}

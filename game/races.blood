@@ -119,7 +119,7 @@ fn Races.draw(r: Races, mut s: bve.render.Scene, clock: f32) {
         let color = if is_next { math.Vec4 { x: 1.0, y: 0.78, z: 0.25, w: 1.0 } } else { math.Vec4 { x: 0.6, y: 0.8, z: 0.9, w: 1.0 } }
         let n: u64 = 24
         for j in 0..n {
-            let a = j.to_f32() / n.to_f32() * 6.2831855 + clock * if is_next { 1.2 } else { 0.3 }
+            let a = j.to_f32() / n.to_f32() * std.f32.TAU + clock * if is_next { 1.2 } else { 0.3 }
             let at = race.gates[k].add(side.scale(a.cos() * RING * 0.92)).add(v(0.0, a.sin() * RING * 0.92, 0.0))
             let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(way)).mul(math.Quat.from_rotation_z(a))
             s.block(at, v(0.12, 0.2, 0.1), bve.render.Paint { tint: color, glow: if is_next { 0.9 } else { 0.1 } }, turn)

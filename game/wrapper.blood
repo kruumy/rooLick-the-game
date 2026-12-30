@@ -8,7 +8,7 @@ priv const REACH: f32 = 44.0
 priv const THIRD: f32 = 2.0943952
 
 /// Which of the three sides is there. The stick of each is in front of its middle.
-fn side_of(around: f32) -> u64 { ((((around + THIRD * 0.5) / 6.2831855) % 1.0 + 1.0) % 1.0 * 3.0).to_u64() % 3 }
+fn side_of(around: f32) -> u64 { ((((around + THIRD * 0.5) / std.f32.TAU) % 1.0 + 1.0) % 1.0 * 3.0).to_u64() % 3 }
 
 /// Where the dough is, so far around and so far up from 0 to 1, and which way is in.
 pub fn Emperor.lining(e: Emperor, around: f32, up: f32) -> (math.Vec3, math.Vec3) {
@@ -45,7 +45,7 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, m: Lord, panda: mat
     if is_there {
         let (fold, dip) = (s.new_outline(), s.new_outline())
         for j in 0..PLEATS {
-            let around = (j.to_f32() + 0.5) / PLEATS.to_f32() * 6.2831855
+            let around = (j.to_f32() + 0.5) / PLEATS.to_f32() * std.f32.TAU
             let is_fold = j % 2 == 0
             let shiver = (s.time * 1.3 + j.to_f32() * 0.7).sin() * 0.12 + if e.act is .Strain { (s.time * 46.0 + j.to_f32() * 2.0).sin() * 0.12 } else { 0.0 }
             let (from, in_from) = e.lining(around, 0.0)
@@ -59,9 +59,9 @@ fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, m: Lord, panda: mat
                 // Whoever looks from behind sees through it.
                 let is_seen = eye.sub(middle).dot(inward) > 0.3
                 if is_seen {
-                    let wide = bve.motion.flat_length(middle.sub(e.middle)) * 3.1415927 / PLEATS.to_f32()
+                    let wide = bve.motion.flat_length(middle.sub(e.middle)) * std.f32.PI / PLEATS.to_f32()
                     let shade = if is_fold { 1.0 } else { 0.86 } - u * 0.1
-                    s.plank(a, b.add(b.sub(a).scale(0.06)), bve.motion.way_of(around + 1.5707964), wide * 1.12 + 0.05, 0.3, bve.render.Paint { outline: if is_fold { fold } else { dip }, tint: math.Vec4 { x: 0.96 * shade, y: 0.86 * shade, z: 0.70 * shade, w: 1.0 }, glow: 0.1 + 0.05 * u })
+                    s.plank(a, b.add(b.sub(a).scale(0.06)), bve.motion.way_of(around + std.f32.HALF_PI), wide * 1.12 + 0.05, 0.3, bve.render.Paint { outline: if is_fold { fold } else { dip }, tint: math.Vec4 { x: 0.96 * shade, y: 0.86 * shade, z: 0.70 * shade, w: 1.0 }, glow: 0.1 + 0.05 * u })
                 }
                 from = to
                 in_from = inward
@@ -134,7 +134,7 @@ priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, lean: math.Vec3, size: f3
         let (from, wide) = (math.Vec3.ZERO, 0.0f32)
         for i in 0..FOLDS + 1 {
             let u = i.to_f32() / (FOLDS - FRILL).to_f32()
-            let a = j.to_f32() / CREASES.to_f32() * 6.2831855 + q.twist * spring * WRING * u.min(1.0) * u.min(1.0) + shiver
+            let a = j.to_f32() / CREASES.to_f32() * std.f32.TAU + q.twist * spring * WRING * u.min(1.0) * u.min(1.0) + shiver
             let (body, frill) = (u.min(1.0), (u - 1.0).max(0.0))
             let far = neck + (foot - neck) * (1.0 - body) * (1.0 - body) + frill * 1.9 * size + if is_fold { 0.10 } else { 0.0 }
             let up = 0.03 + high * body * body.sqrt() + frill * 1.5 * size + if is_fold { 0.10 } else { 0.0 }
@@ -147,7 +147,7 @@ priv fn Pin.draw_knot(q: Pin, mut s: bve.render.Scene, lean: math.Vec3, size: f3
                 // The more a pleat lies aslant, the less wide it is.
                 let side = around.sub(way.scale(around.dot(way))).normalize_or_zero()
                 let shade = if is_fold { 1.0 } else { 0.76 - 0.12 * tight.max(0.0) } * (0.92 + 0.08 * u)
-                s.plank(from, to.add(way.scale(0.05)), side, wide.max(far) * 3.1415927 / CREASES.to_f32() * side.dot(around) * 1.1 + 0.02, 0.09, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.95 * shade, y: 0.84 * shade, z: 0.68 * shade, w: 1.0 }, glow })
+                s.plank(from, to.add(way.scale(0.05)), side, wide.max(far) * std.f32.PI / CREASES.to_f32() * side.dot(around) * 1.1 + 0.02, 0.09, bve.render.Paint { outline: line, tint: math.Vec4 { x: 0.95 * shade, y: 0.84 * shade, z: 0.68 * shade, w: 1.0 }, glow })
             }
             from = to
             wide = far
@@ -160,10 +160,10 @@ priv fn Emperor.draw_jaws(e: Emperor, mut s: bve.render.Scene, m: Lord, up: f32,
     let size = e.gape / 1.8 * 0.27 * FINE * much
     if size < 0.02 { return }
     let line = s.new_outline()
-    for half in [0.0f32, 3.1415927] {
+    for half in [0.0f32, std.f32.PI] {
         // Flat on the ground they look up; closed they stand, with their teeth together.
-        let turn = math.Quat.from_rotation_y(half).mul(math.Quat.from_rotation_x(1.5707964 - up * 1.35))
+        let turn = math.Quat.from_rotation_y(half).mul(math.Quat.from_rotation_x(std.f32.HALF_PI - up * 1.35))
         let at = e.to.add(v(0.0, 0.1 + up * 0.4 * e.gape, 0.0))
-        m.lip.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(size), turn, at), bve.render.Paint { outline: line })
+        m.lip.draw(mut s, bve.motion.turned(at, turn, size), bve.render.Paint { outline: line })
     }
 }

@@ -1,0 +1,350 @@
+/// Far out the world is so thin that what it is made of shows through: lines of code, which are in `text.blood`. They hang in the sky, the
+/// wall at the end is all written with them, what happens is told as calls, and whoever gets behind the wall can change some of it.
+namespace rooLickthegame
+
+/// The lines of it, and the letters to write them with.
+pub struct Page { pub lines: Vec<str> = [], dots: bve.render.Dots = bve.render.Dots.empty() }
+fn Page.new() -> Page { Page { lines: TEXT.lines().map({ x => x.trim().clone() }).filter({ x => !x.is_empty() }), dots: bve.render.Dots.new() } }
+
+/// What a word is to whoever reads it: a name, a word of the language or a number, or a remark.
+@derive(Copy, Eq, Show) enum Ink { Name, Word, Remark }
+priv const WORDS: [str; 18] = ["fn", "let", "if", "else", "for", "in", "while", "match", "return", "pub", "priv", "mut", "const", "struct", "enum", "true", "false", "is"]
+priv fn is_letter(c: u8) -> bool { c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' }
+/// Takes a line apart into pieces of one color each.
+fn pieces_of(line: str) -> Vec<(str, Ink)> {
+    let out: Vec<(str, Ink)> = []
+    let i: u64 = 0
+    while i < line.len() {
+        if line[i..].starts_with("//") {
+            out.push((line[i..].clone(), .Remark))
+            break
+        }
+        let end = i + 1
+        while end < line.len() && is_letter(line.byte(end)) == is_letter(line.byte(i)) && line.byte(end) != '/' { end += 1 }
+        let word = line[i..end].clone()
+        let ink: Ink = if WORDS[..].any({ w => w == word }) || word.byte(0) >= '0' && word.byte(0) <= '9' { .Word } else { .Name }
+        out.push((word, ink))
+        i = end
+    }
+    out
+}
+/// The color of all that the source tells.
+const CODED: u32 = 0x7CF5D8
+priv fn Ink.color(i: Ink) -> u32 { match i { .Name => CODED, .Word => 0xFF7AD9, .Remark => 0x5FA884 } }
+
+// ---- The wall ----
+
+/// How large a dot is there, in blocks, and how high a line, in dots.
+priv const DOT: i32 = 3
+priv const LINE_TALL: i32 = 11
+/// How many letters there are from the beginning of a line to that of the next one beside it.
+priv const MARGIN: i32 = 78
+/// So far before the wall it is written.
+priv const BEFORE: f32 = 3.0
+
+/// Writes on the wall, all around, for whoever comes from within.
+fn write_wall(mut c: bve.voxel.Column, p: Page, s: Stuff) {
+    if c.size > 2 || p.lines.is_empty() { return }
+    for z in c.from[2]..c.end[2] { for x in c.from[0]..c.end[0] {
+        let (bx, bz) = (c.block(x).to_f32() + 0.5, c.block(z).to_f32() + 0.5)
+        let far = (bx * bx + bz * bz).sqrt() - WALL + BEFORE
+        if far < 0.0 || far >= c.size.to_f32() * 1.2 { continue }
+        // To the right for whoever looks out.
+        let dot = (std.f32.atan2(bx, -bz) * WALL).floor().to_i32()
+        let along = bve.voxel.floored(dot, DOT) + 200000
+        for y in c.from[1]..c.end[1] {
+            let up = bve.voxel.floored(400 - c.block(y), DOT)
+            if up % LINE_TALL >= bve.render.LETTER_TALL { continue }
+            let (row, column) = (up / LINE_TALL, along / (MARGIN * bve.render.LETTER_WIDE))
+            let line = p.lines[((column * 23 + row).to_u64() + 5) % p.lines.len()]
+            let i = (along / bve.render.LETTER_WIDE % MARGIN).to_u64()
+            if i >= line.len() || !p.dots.has(line.byte(i), along % bve.render.LETTER_WIDE, up % LINE_TALL) { continue }
+            let remark = line.find("//") ?? line.len()
+            c.set(x, y, z, s.code[if i >= remark { 2 } else if row % 5 == 2 { 1 } else { 0 }])
+        }
+    } }
+}
+
+// ---- In the sky ----
+
+/// Those lines that hang in the sky, and those that can be changed, as they are and as they become.
+pub struct Written { lines: Vec<bve.render.Figure> = [], edits: Vec<bve.render.Figure> = [] }
+priv const SHOWN: u64 = 64
+/// How far apart they hang, and how far away they are seen.
+priv const LINES_APART: math.Vec3 = math.Vec3 { x: 58.0, y: 34.0, z: 58.0 }
+
+priv fn written(p: Page, line: str, mut meshes: bve.render.Store) -> bve.render.Figure {
+    let parts = pieces_of(line)
+    bve.render.Figure.written(p.dots, [(text.clone(), ink.color()) for (text, ink) in parts], mut meshes)
+}
+/// Makes those that can be seen one by one. After that they stay.
+fn Adventure.write_lines(mut g: Adventure, mut meshes: bve.render.Store) {
+    if !g.written.lines.is_empty() { return }
+    let page = g.world.sky.page
+    for i in 0..SHOWN { g.written.lines.push(written(page, page.lines[(i * 37 + 11) % page.lines.len()], mut meshes)) }
+    let now = g.tuning ?? return
+    for x in EDITS { for n in [now.put(x.name, x.to), x.to] { g.written.edits.push(written(page, "${x.name}: $n  // ${x.about}", mut meshes)) } }
+}
+
+fn Adventure.draw_code(g: Adventure, mut s: bve.render.Scene) {
+    if g.written.lines.is_empty() { return }
+    g.draw_edits(mut s)
+    let much = (g.wrong - 0.12) * 0.55
+    if much <= 0.0 { return }
+    let eye = s.camera.eye
+    let cell = eye.div(LINES_APART).floor()
+    for i in -3i32..4 { for j in -2i32..3 { for k in -3i32..4 {
+        let (cx, cy, cz) = (cell.x.to_i32() + i, cell.y.to_i32() + j, cell.z.to_i32() + k)
+        let h = FAR.hash(cx, cy, cz, 31)
+        if bve.voxel.chance(h, 1) > much { continue }
+        // Now and then one is another, and for a moment none.
+        let beat = (g.clock * 0.35 + bve.voxel.chance(h, 6) * 9.0)
+        if beat % 1.0 < 0.03 + g.wrong * 0.04 { continue }
+        let at = v(cx.to_f32() + 0.2 + bve.voxel.chance(h, 2) * 0.6, cy.to_f32() + 0.2 + bve.voxel.chance(h, 3) * 0.6, cz.to_f32() + 0.2 + bve.voxel.chance(h, 4) * 0.6).mul(LINES_APART)
+        if at.distance(eye) < 15.0 { continue }
+        // They are to be read on the way out, and are a little askew.
+        let out = bve.motion.flat(at).normalize_or_zero()
+        let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(out) + (bve.voxel.chance(h, 5) - 0.5) * 1.1).mul(math.Quat.from_rotation_z((bve.voxel.chance(h, 7) - 0.5) * 0.3 * g.wrong))
+        let size = 0.07 + bve.voxel.chance(h, 8) * bve.voxel.chance(h, 8) * 0.16
+        let n = FAR.hash(h.to_i32(), beat.floor().to_i32(), 1, 8).to_u64() % g.written.lines.len()
+        g.written.lines[n].draw(mut s, math.Transform.from_scale_rotation_translation(v(size, size, size * 0.6), turn, at), bve.render.Paint { glow: 0.5, casts: false })
+    } } }
+}
+
+// ---- What can be changed ----
+
+/// A line behind the wall: which number of [[Tuning]] it is about, what that becomes, and what that is good for.
+struct Edit { name: str, to: f32, about: str }
+const EDITS: [Edit; 4] = [
+    Edit { name: "jump", to: 19.5, about: "how high" },
+    Edit { name: "fall", to: 21.0, about: "the moon is nice" },
+    Edit { name: "copter_time", to: 60.0, about: "just fly" },
+    Edit { name: "run", to: 17.0, about: "who set this so low" },
+]
+/// Changes a number by its name, and answers what it was.
+priv fn Tuning.put(mut t: Tuning, name: str, to: f32) -> f32 {
+    match name {
+        "jump" => std.mem.replace(mut t.jump, to),
+        "fall" => std.mem.replace(mut t.fall, to),
+        "copter_time" => std.mem.replace(mut t.copter_time, to),
+        "run" => std.mem.replace(mut t.run, to),
+        _ => to,
+    }
+}
+/// Where each hangs. They are around what was the first of home.
+fn edit_at(i: u64) -> (math.Vec3, f32) {
+    let side: f32 = if i % 2 == 0 { -1.0 } else { 1.0 }
+    (vec_of(END).add(v(side * 13.0, 4.2, if i < 2 { 9.0 } else { -7.0 })), side * -0.5)
+}
+/// The numbers as they are with the lines that were changed.
+fn Tuning.edited(t: Tuning, edits: u32) -> Tuning {
+    let out = t
+    for i in 0..EDITS.len() { if edits >> i.to_u32() & 1 == 1 { let _ = out.put(EDITS[i].name, EDITS[i].to) } }
+    out
+}
+/// Whoever runs or jumps into a line changes it, and changes it back the next time.
+fn Adventure.edit(mut g: Adventure, mut e: bve.app.Engine) {
+    let near: Option<u64> = .None
+    for i in 0..EDITS.len() {
+        let (at, yaw) = edit_at(i)
+        let d = math.Quat.from_rotation_y(-yaw).mul_vec3(g.panda.middle().sub(at))
+        if d.x.abs() < 7.5 && d.y.abs() < 1.6 && d.z.abs() < 1.3 { near = .Some(i) }
+    }
+    if near is .Some(i) { if g.editing is .None {
+        g.edits = g.edits ^ (1u32 << i.to_u32())
+        let is_on = g.edits >> i.to_u32() & 1 == 1
+        g.tear = 1.0
+        g.flash = 0.35
+        g.panda.bounce(9.0, g.tuning ?? return)
+        g.sounds.play(mut e.sound, "broken", 0.8, if is_on { 1.4 } else { 0.8 })
+        g.bits.star(edit_at(i).0, 30, 18.0, bve.render.hex(CODED))
+    } }
+    g.editing = near
+    if bve.motion.flat_length(g.panda.at) < HOME { g.revert() }
+}
+/// Nothing that was changed lasts: it is as it was once the panda is home, or lost.
+fn Adventure.revert(mut g: Adventure) {
+    if g.edits == 0 { return }
+    g.edits = 0
+    g.tear = 0.6
+    g.log.write("source.revert()")
+}
+priv fn Adventure.draw_edits(g: Adventure, mut s: bve.render.Scene) {
+    if vec_of(END).distance_sq(s.camera.eye) > 40000.0 { return }
+    for i in 0..EDITS.len() {
+        let (at, yaw) = edit_at(i)
+        let is_on = (g.edits >> i.to_u32() & 1).to_u64()
+        let bob = v(0.0, (g.clock * 1.4 + i.to_f32()).sin() * 0.15, 0.0)
+        g.written.edits[i * 2 + is_on].draw(mut s, bve.motion.turned(at.add(bob), math.Quat.from_rotation_y(yaw), 0.062), bve.render.Paint { glow: 0.5 + is_on.to_f32() * 0.7, casts: false })
+    }
+}
+
+// ---- What happens, as calls ----
+
+/// How long a line of it is there, and how many there are at once.
+priv const LOGGED: f32 = 5.0
+priv const LOGS: u64 = 7
+/// From how wrong a place is on they are told.
+const TOLD_FROM: f32 = 0.2
+pub struct Log { lines: Vec<(str, f32)> = [] }
+fn Log.write(mut l: Log, line: str) {
+    if l.lines.len() >= LOGS { let _ = try l.lines.remove(0) }
+    l.lines.push((line.clone(), 0.0))
+}
+fn Adventure.step_log(mut g: Adventure) {
+    for i in 0..g.log.lines.len() { g.log.lines[i].1 += DT }
+    g.log.lines = g.log.lines.filter { x => x.1 < LOGGED }
+    if g.wrong < TOLD_FROM { return }
+    for x in g.panda.events {
+        let line = match x {
+            .Shot { power } => "panda.shoot(way, power: ${tenths(power)})",
+            .Sink { power } => "panda.enter(.Cloud)  // plunge ${tenths(power)}",
+            .Jump => "panda.speed.y = tuning.jump",
+            .Copter => "panda.is_copter = true",
+            .Pounce => "panda.pounce = .Some(beast)",
+            .Pound { .. } => "panda.pound()",
+            .Hook => "panda.whirl(post)",
+            .Lost => "panda.hearts -= 1",
+            _ => continue,
+        }
+        g.log.write(line)
+    }
+}
+priv fn tenths(x: f32) -> f32 { (x * 10.0).round() / 10.0 }
+fn Adventure.show_log(g: Adventure, mut ui: bve.render.Ui, h: f32, k: f32) {
+    let y = h - 18.0 * k
+    for n in 0..g.log.lines.len() {
+        let (line, time) = g.log.lines[g.log.lines.len() - 1 - n].clone()
+        let much = ((LOGGED - time) * 1.5).min(1.0) * (1.0 - n.to_f32() * 0.1)
+        // It is typed.
+        let shown = std.num.min((time * 70.0).to_u64() + 1, line.len())
+        let x = 12.0 * k
+        for (text, ink) in pieces_of(line[..shown]) {
+            ui.label(x, y, k, bve.render.fainter(bve.render.hex(ink.color()).extend(1.0), much), text)
+            x += text.len().to_f32() * 6.0 * k
+        }
+        y -= 11.0 * k
+    }
+}
+
+// ---- The gates in the wall ----
+
+/// From how far one sees where the next door is.
+priv const CALLS: f32 = 520.0
+/// Where one goes through a gate.
+fn gate_at(i: u32) -> math.Vec3 { port(i).middle().add(v(0.0, 7.0, 0.0)) }
+/// The gate that is nearest, and how far that is, without those that a bit in `but` stands for.
+fn nearest_gate(at: math.Vec3, but: u32 = 0) -> (u32, f32) {
+    let (best, least) = (0u32, 1.0e9f32)
+    for i in 0..PORTS {
+        let far = gate_at(i).distance(at)
+        if far < least && but >> i & 1 == 0 {
+            least = far
+            best = i
+        }
+    }
+    (best, least)
+}
+fn Adventure.is_sealed(g: Adventure, i: u32) -> bool { g.sealed >> i & 1 == 1 }
+/// How near somebody has to be for a gate to open.
+priv const OPENS: f32 = 74.0
+/// Half of what each of the two slabs of a gate measures. Shut, they are one.
+priv const SLAB: math.Vec3 = math.Vec3 { x: 7.0, y: 52.0, z: 2.0 }
+/// Both of them as one, in a gate that is shut.
+priv fn slab_at(at: math.Vec3) -> bve.motion.Block { bve.motion.Block { at: at.add(v(0.0, SLAB.y - 14.0, 0.0)), half: v(SLAB.x * 2.0, SLAB.y, SLAB.z), turn: math.Quat.from_rotation_y(bve.motion.yaw_of(bve.motion.flat(at))) } }
+priv const PALE: math.Vec4 = math.Vec4 { x: 0.86, y: 0.95, z: 1.0, w: 1.0 }
+priv const SLATE: math.Vec4 = math.Vec4 { x: 0.012, y: 0.013, z: 0.018, w: 1.0 }
+
+/// The gates open for whoever comes near. Through the one in the north one walks. Each other leads to the same place,
+/// but only once: it shuts behind whoever went in, and the way back is the one in the north.
+fn Adventure.go_through(mut g: Adventure, mut e: bve.app.Engine) {
+    if bve.motion.flat_length(g.panda.at) < WALL - CALLS { return }
+    let (i, far) = nearest_gate(g.panda.middle())
+    let at = gate_at(i)
+    if g.is_sealed(i) {
+        g.gate = 0.0
+        g.stop_at(at)
+        return
+    }
+    let is_near = far < OPENS
+    if is_near && g.gate == 0.0 { g.sounds.play_big(mut e.sound, at, "moan", 0.7, 0.45) }
+    g.gate = if is_near { (g.gate + DT / 2.6).min(1.0) } else { (g.gate - DT / 1.6).max(0.0) }
+    if far > 7.5 || i == 0 || g.panda.speed.dot(bve.motion.flat(at)) <= 0.0 { return }
+    g.sealed = g.sealed | (1u32 << i)
+    g.gate = 0.0
+    g.log.write("goto end;  // nobody was meant to find this")
+    g.panda.return_to(vec_of(END).add(v(0.0, 2.0, 52.0)))
+    g.panda.safe = g.panda.at
+    g.panda.yaw = 0.0
+    g.eye.jump_to(0.0)
+    g.tear = 1.0
+    g.flash = 0.8
+    g.sounds.play(mut e.sound, "broken", 0.9, 0.6)
+    g.sounds.play(mut e.sound, "choir", 0.6, 1.2)
+    e.save(g.save())
+}
+/// Nobody goes through a gate that is shut.
+priv fn Adventure.stop_at(mut g: Adventure, at: math.Vec3) {
+    let .Some(by) = slab_at(at).way_out(g.panda.at, 0.6) else { return }
+    let out = by.normalize_or_zero()
+    g.panda.at = g.panda.at.add(by)
+    g.panda.speed = g.panda.speed.sub(out.scale(g.panda.speed.dot(out).min(0.0)))
+}
+/// Two slabs without a flaw, far too tall, and a line of light where they meet. One that is sealed has none.
+fn Adventure.draw_ports(g: Adventure, mut s: bve.render.Scene) {
+    if bve.motion.flat_length(s.camera.eye) < WALL - CALLS * 1.6 { return }
+    let slate = bve.render.Paint { tint: SLATE }
+    let nearest = nearest_gate(g.panda.middle()).0
+    for i in 0..PORTS {
+        let at = gate_at(i)
+        let far = at.distance(s.camera.eye)
+        if far > CALLS * 1.6 { continue }
+        let whole = slab_at(at)
+        if g.is_sealed(i) {
+            whole.draw(mut s, slate)
+            continue
+        }
+        let turn = whole.turn
+        let open = if i == nearest { bve.motion.smooth(g.gate) } else { 0.0 }
+        // From afar the line is as thick as from near.
+        let thin = 0.05 + far * 0.0011
+        for side in [-1.0f32, 1.0] {
+            let x = side * (SLAB.x + open * 8.4)
+            s.block(whole.at.add(turn.mul_vec3(v(x, 0.0, 0.0))), SLAB, slate, turn)
+            for z in [-SLAB.z, SLAB.z] { s.block(whole.at.add(turn.mul_vec3(v(x - side * SLAB.x, 0.0, z))), v(thin, SLAB.y, 0.06), bve.render.Paint { tint: PALE, glow: 0.7, casts: false }, turn) }
+        }
+        if open > 0.0 { s.light(bve.render.Light { at: at.add(turn.mul_vec3(v(0.0, 0.0, -1.0))), color: v(0.75, 0.9, 1.0).scale(open * 0.8), reach: 24.0 }) }
+        if i == 0 || open == 0.0 { continue }
+        // Nothing is behind the others but frames, one in the other, without an end.
+        s.block(whole.at.add(turn.mul_vec3(v(0.0, 0.0, -2.6))), v(15.0, SLAB.y, 0.5), slate, turn)
+        for k in 0..7u64 {
+            let u = (k.to_f32() + (g.clock * 0.35) % 1.0) / 7.0
+            let size = (1.0 - u) * (1.0 - u)
+            s.frame(at.add(turn.mul_vec3(v(0.0, 2.0 * size, -2.0 + size * 0.1))), v(7.6 * size, 11.0 * size, 0.02), 0.05 + size * 0.05, bve.render.Paint { tint: PALE, glow: (u * 6.0).min(1.0) * 0.8 * open, casts: false }, turn)
+        }
+    }
+    s.draw_hall(g.panda.middle(), slate)
+}
+/// Shows where the nearest gate is that still opens, for whoever is near the wall but not behind it.
+fn Adventure.point_at_gate(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    let away = bve.motion.flat_length(g.panda.at)
+    if away < WALL - CALLS || away > WALL - 20.0 { return }
+    let (i, far) = nearest_gate(g.panda.middle(), g.sealed)
+    if far < 24.0 { return }
+    let (p, off) = c.mark(gate_at(i), w, h, 30.0 * k)
+    let color = bve.render.hex(CODED).extend(1.0)
+    ui.caption(p.x, p.y + 9.0 * k, k, color, "goto end  ${far.to_u64()}", w)
+    for (more, ink) in [(k, INK), (0.0f32, color)] { ui.tail(p.x, p.y, off ?? math.Vec2 { x: 0.0, y: 0.0 }, 14.0 * k, 3.5 * k, ink, more) }
+}
+/// The hall behind the gate in the north: frames of the same slate, each with a line in it that wakes when somebody comes.
+priv fn bve.render.Scene.draw_hall(mut s: bve.render.Scene, panda: math.Vec3, slate: bve.render.Paint) {
+    let end = vec_of(END)
+    if end.distance(s.camera.eye) > 420.0 { return }
+    for i in 0..7u32 {
+        let at = end.add(v(0.0, 6.6, 32.0 + i.to_f32() * 11.0))
+        let much = 1.0 - bve.motion.smooth(((at.z - panda.z).abs() / 26.0 + (panda.y - at.y).abs() / 60.0).min(1.0))
+        s.frame(at, v(8.6, 9.6, 0.9), 1.1, slate)
+        s.frame(at, v(7.46, 8.46, 0.05), 0.04, bve.render.Paint { tint: PALE, glow: 0.12 + much * 0.9, casts: false })
+        if much > 0.05 { s.light(bve.render.Light { at: at.add(v(0.0, 6.0, 0.0)), color: v(0.75, 0.9, 1.0).scale(much * 0.6), reach: 14.0 }) }
+    }
+}

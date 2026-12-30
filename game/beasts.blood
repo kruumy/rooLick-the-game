@@ -1,0 +1,563 @@
+/// Who lives in the open sky. They were holy once, and nobody has told them that it is over. They have no bodies: they are shapes that
+/// hang together without touching, and that look at you.
+///
+/// - `Throne` is a plate with pipes under it. It carries whoever lands on it, and the light below it burns.
+/// - `Seraph` is a stone in a cage of blades that holds out a leaf. Whoever comes for that sees what is in the stone.
+/// - `Host` is a long row of frames that goes around in circles, with something in it. Its first one hurts, but the others carry.
+/// - `Ophan` is wheels within wheels around too many eyes. When they all turn to somebody, that is where its light goes.
+/// - `Stare` is a door that never moves while you look at it.
+/// - `Eye` belongs to a cloud. It only looks.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Breed { Throne, Seraph, Host, Ophan, Stare, Eye }
+priv const LINKS: u64 = 15
+@derive(Copy) pub struct Beast {
+    pub breed: Breed
+    pub place: Place
+    pub home: math.Vec3
+    pub size: f32 = 1.0
+    pub speed: math.Vec3 = math.Vec3.ZERO
+    pub mood: Mood = .Idle
+    pub time: f32 = 0.0
+    pub seed: f32 = 0.0
+    pub squash: bve.motion.Spring = bve.motion.Spring { at: 1.0 }
+    /// Where an `Ophan` aims.
+    pub aim: math.Vec3 = math.Vec3.NEG_Z
+    /// How far it or its lids are open, or how far its wheels are turned to where it aims.
+    pub open: f32 = 0.0
+    /// How far the cage of a `Seraph` has turned.
+    pub spin: f32 = 0.0
+    /// Where a `Host` came by: its links go there after it.
+    pub trail: [math.Vec3; 15] = [math.Vec3.ZERO; 15]
+    pub is_seen: bool = false
+    /// How many hits it still takes, how long nothing can hit it again, and how long ago the last one was.
+    pub hearts: u32 = 1
+    pub spared: f32 = 0.0
+    pub since_hit: f32 = 99.0
+    /// How often somebody that a `Host` holds has pulled.
+    pub pulls: u32 = 0
+    /// How the wheels of an `Ophan` are turned.
+    pub wheels: [math.Quat; 3] = [math.Quat.IDENTITY; 3]
+    pub looks: u32 = 0
+}
+fn Beast.new(breed: Breed, at: math.Vec3, seed: f32, size: f32 = 1.0) -> Beast { Beast { breed, place: Place.new(at), home: at, seed, size, trail: [at; 15], hearts: breed.hearts(size) } }
+/// How many hits it takes. Whoever is as large as a house takes more.
+fn Breed.hearts(b: Breed, size: f32) -> u32 { match b { .Throne | .Eye => 1, .Stare => 2, .Seraph => 2, .Host => 3, .Ophan => 3 } + if size > 4.0 { 3 } else if size > 2.0 { 1 } else { 0 } }
+/// How far it reaches from its middle, wherever it hangs.
+fn Beast.wide(b: Beast) -> f32 { b.size * match b.breed { .Throne | .Stare => 2.0, .Host => 1.5, _ => 2.7 } + if b.breed is .Throne { 3.0 } else { 1.2 } }
+fn name_of(b: Breed) -> str { match b { .Throne => "throne", .Seraph => "seraph", .Host => "host", .Ophan => "ophan", .Stare => "stare", .Eye => "eye" } }
+priv fn Beast.turn_to(mut b: Beast, m: Mood) {
+    b.mood = m
+    b.time = 0.0
+}
+
+/// Farther from the panda than this they wait.
+priv const AWAKE: f32 = 120.0
+/// How near a leaf has to be to be eaten by whoever holds it, how long it opens before that, and how fast and long it lunges.
+priv const BAIT: f32 = 11.0
+priv const GAPE: f32 = 0.42
+priv const LUNGE: f32 = 25.0
+priv const LUNGE_TIME: f32 = 0.7
+/// How near somebody has to be for an `Ophan` to aim, how long it does, from when on it has decided where, and how long its light is there.
+priv const SIGHT: f32 = 46.0
+priv const AIMS: f32 = 1.25
+priv const DECIDED: f32 = 0.85
+priv const SHINES: f32 = 0.4
+/// How far apart the links of a `Host` are.
+priv const LINK: f32 = 1.35
+/// How long somebody can look at a `Stare` before it goes to stand elsewhere.
+priv const BORED: f32 = 5.0
+/// Nothing comes nearer to a lantern that is lit.
+priv const HAVEN: f32 = 13.0
+
+/// Whom the panda can dive onto.
+fn Things.add_beasts(t: Things, near: math.Vec3, reach: f32, mut out: Vec<Prey>) {
+    for i in 0..t.beasts.len() {
+        let b = t.beasts.items[i]
+        if b.mood is .Gone || b.spared > 0.0 || b.breed is .Throne | .Eye || (b.breed is .Seraph && b.mood is .Charge) { continue }
+        if b.place.at.distance_sq(near) < reach * reach { out.push(Prey { at: b.place.at, size: 1.0 * b.size, who: t.beasts.entity_at(i) }) }
+    }
+}
+
+/// `camera` is what the player sees.
+fn Things.step_beasts(mut t: Things, mut p: Panda, tune: Tuning, clock: f32, sky: Sky, camera: bve.render.Camera, aspect: f32, mut out: Vec<Affair>) {
+    p.grip = .None
+    if t.beasts.len() == 0 { return }
+    let is_safe = t.lanterns.items.any({ l => l.is_lit && l.at.distance(p.at) < HAVEN })
+    for b in mut t.beasts.items {
+        if b.place.at.distance(p.at) > AWAKE + b.size * 12.0 {
+            b.place.before = b.place.at
+            continue
+        }
+        b.place.before = b.place.at
+        b.time += DT
+        b.since_hit += DT
+        b.spared = (b.spared - DT).max(0.0)
+        b.squash.step(1.0, 3.0, 0.2, DT)
+        if b.mood is .Gone {
+            b.come_back(p, sky)
+            continue
+        }
+        match b.breed {
+            .Throne => b.hang(mut p, tune, clock, mut out),
+            .Seraph => b.offer(mut p, tune, clock, is_safe, mut out),
+            .Host => b.wind_on(mut p, tune, clock, is_safe, mut out),
+            .Ophan => b.judge(mut p, tune, clock, is_safe, mut out),
+            .Stare => b.creep(mut p, tune, is_safe, camera, aspect, mut out),
+            .Eye => b.gaze(p, clock),
+        }
+    }
+}
+
+/// Another one comes from where nobody is.
+priv fn Beast.come_back(mut b: Beast, p: Panda, sky: Sky) {
+    if b.time < if b.breed is .Stare { 7.0 } else { 16.0 } { return }
+    let at = b.home
+    if b.breed is .Stare {
+        // It never comes from where it was, nor out of a cloud.
+        b.looks += 1
+        at = sky.open_over(p.at.add(bve.motion.way_of(b.seed + b.looks.to_f32() * 2.4).scale(62.0)).add(v(0.0, 8.0, 0.0)), b.wide()) ?? return
+    } else if at.distance(p.at) < 34.0 { return }
+    b = Beast { looks: b.looks, ..Beast.new(b.breed, at, b.seed, b.size) }
+}
+/// It loses a heart, and falls if that was the last one.
+priv fn Beast.take_hit(mut b: Beast, mut out: Vec<Affair>) {
+    b.since_hit = 0.0
+    b.hearts -= 1
+    if b.hearts == 0 {
+        out.push(.Fall { at: b.place.at, breed: b.breed })
+        b.turn_to(.Gone)
+        return
+    }
+    out.push(.Hit { at: b.place.at, breed: b.breed, left: b.hearts })
+    // It reels, and is angrier after.
+    b.spared = 0.55
+    b.squash.speed -= 9.0
+    b.turn_to(if b.breed is .Seraph { .Dizzy } else { .Idle })
+}
+/// Whoever comes at it from above, or hard, hits it, and the last hit ends it. All others are hurt. Answers whether it was hit.
+priv fn Beast.meets(mut b: Beast, mut p: Panda, tune: Tuning, reach: f32, mut out: Vec<Affair>) -> bool {
+    if b.spared > 0.0 || p.middle().distance(b.place.at) > reach + b.size * 0.9 { return false }
+    let is_under = p.speed.y < -2.0 && p.middle().y > b.place.at.y + 0.7 * b.size
+    if p.pounce is .Some(_) || p.is_fierce() || is_under {
+        p.earn(p.mode, 0.24)
+        p.bounce(19.0, tune)
+        b.speed = b.place.at.sub(p.at).normalize_or_zero().scale(9.0)
+        b.take_hit(mut out)
+        return true
+    }
+    if p.hurt(p.at.sub(b.place.at)) { out.push(.Puff(p.at)) }
+    false
+}
+
+priv fn Beast.hang(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
+    // It breathes.
+    let beat = (clock * 1.1 + b.seed).sin()
+    b.place.at = b.home.add(v((clock * 0.23 + b.seed).sin() * 3.0, beat * 1.1, (clock * 0.19 + b.seed * 2.0).cos() * 3.0))
+    let d = p.at.sub(b.place.at)
+    let flat = bve.motion.flat_length(d)
+    let top = 1.4 * b.size
+    if flat < 1.6 * b.size && d.y > top * 0.5 && d.y < top + 0.8 && p.speed.y <= 0.0 {
+        p.at.y = b.place.at.y + top + 0.1
+        p.bounce(31.0 + if p.mode is .Pound { 7.0 } else { 0.0 }, tune)
+        p.earn(.Air, 0.2)
+        b.squash.speed -= 11.0
+        out.push(.Grace(p.at))
+    } else if flat < 1.0 * b.size && d.y < 0.2 && d.y > -4.6 * b.size && p.hurt(d) { out.push(.Zap(p.middle())) }
+}
+
+priv fn Beast.offer(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_safe: bool, mut out: Vec<Affair>) {
+    let to = p.middle().sub(b.place.at)
+    let far = to.length()
+    b.spin += (0.3 + b.open * 0.9) * DT
+    match b.mood {
+        .Aim => {
+            b.open = bve.motion.ease(b.open, 0.8, 5.0, DT)
+            b.place.yaw = bve.motion.turn_toward(b.place.yaw, bve.motion.yaw_of(to), 9.0 * DT)
+            b.speed = to.normalize_or_zero().scale(-3.0)
+            if b.time > GAPE {
+                b.turn_to(.Charge)
+                // Ahead of where it is, but not all the way: whoever turns gets away.
+                b.speed = to.add(p.speed.scale(far / LUNGE * 0.6)).normalize_or_zero().scale(LUNGE)
+                out.push(.Charge(b.place.at))
+            }
+        }
+        .Charge => {
+            // It closes on whoever is there, and never at once.
+            b.open = bve.motion.ease(b.open, if far < 2.5 + b.size { 0.35 } else { 1.0 }, 7.0, DT)
+            if b.time > LUNGE_TIME { b.turn_to(.Dizzy) }
+        }
+        .Dizzy => {
+            b.open = bve.motion.ease(b.open, 0.3, 2.5, DT)
+            b.speed = bve.motion.ease3(b.speed, math.Vec3.ZERO, 4.0, DT)
+            if b.time > 1.7 { b.turn_to(.Flee) }
+        }
+        _ => {
+            let there = b.home.add(v((clock * 0.31 + b.seed).sin() * 2.5, (clock * 0.7 + b.seed).sin() * 0.9, (clock * 0.27 + b.seed).cos() * 2.5))
+            b.open = bve.motion.ease(b.open, 0.0, 1.8, DT)
+            b.speed = bve.motion.ease3(b.speed, there.sub(b.place.at).scale(1.3), 3.0, DT)
+            // It always holds out its leaf to whoever is around.
+            if far < 60.0 { b.place.yaw = bve.motion.turn_toward(b.place.yaw, bve.motion.yaw_of(to), 1.4 * DT) }
+            if far < BAIT && !is_safe && b.time > 1.0 {
+                b.turn_to(.Aim)
+                out.push(.Growl(b.place.at))
+            }
+        }
+    }
+    b.place.at = b.place.at.add(b.speed.scale(DT))
+    let _ = b.meets(mut p, tune, 1.0, mut out)
+}
+
+priv fn Beast.wind_on(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_safe: bool, mut out: Vec<Affair>) {
+    let to = p.middle().sub(b.place.at)
+    let is_after = b.mood is .Charge
+    let a = clock * 0.33 + b.seed
+    // It lifts whom it has off the ground first.
+    let goal = if b.mood is .Grip { b.place.at.add(bve.motion.flat(b.place.at).normalize_or_zero().scale(-30.0)).add(v(0.0, if b.time < 0.7 { 26.0 } else { 6.0 * (b.time * 3.0).sin() }, 0.0)) } else if is_after { p.middle() } else { b.home.add(v(a.cos() * 24.0, (a * 2.3).sin() * 9.0, a.sin() * 24.0)) }
+    let pace: f32 = if b.mood is .Grip { 25.0 } else if is_after { 13.5 + b.rage() * 3.0 } else { 9.0 }
+    let way = goal.sub(b.place.at).normalize_or_zero().add(v(0.0, (clock * 5.0 + b.seed).sin() * 0.25, 0.0))
+    b.speed = bve.motion.ease3(b.speed, way.scale(pace), if is_after { 1.5 } else { 2.2 }, DT)
+    b.place.at = b.place.at.add(b.speed.scale(DT))
+    b.place.yaw = bve.motion.turn_toward(b.place.yaw, bve.motion.yaw_of(b.speed), 6.0 * DT)
+    if b.mood is .Idle && to.length() < 30.0 && b.time > 4.0 - b.rage() * 1.2 && !is_safe {
+        b.turn_to(.Charge)
+        out.push(.Moan(b.place.at))
+    } else if is_after && (b.time > 5.5 || is_safe) { b.turn_to(.Idle) }
+    // Its head first: right behind it, a link would save it from whoever lands on both.
+    if b.mood is .Grip {
+        b.carry(mut p, tune, mut out)
+    } else if to.length() < 1.2 + b.size * 0.9 && p.spared <= 0.0 && !p.is_fierce() && !(p.speed.y < -2.0 && to.y > 0.7 * b.size) {
+        // It does not bite: it has somebody to bring back.
+        b.turn_to(.Grip)
+        b.pulls = 0
+        out.push(.Grab(b.place.at))
+        p.lose_flow()
+        p.enter(.Air)
+        p.grip = .Some(b.mouth())
+    } else if b.meets(mut p, tune, 0.8, mut out) { return }
+    // Each link goes after the one before it.
+    let before = b.place.at
+    for i in 0..LINKS {
+        let d = b.trail[i].sub(before)
+        let far = d.length()
+        if far > LINK * b.size { b.trail[i] = before.add(d.scale(LINK * b.size / far)) }
+        before = b.trail[i]
+        let off = p.at.sub(before)
+        if bve.motion.flat_length(off) < 1.0 * b.size && off.y > 0.0 && off.y < 1.1 * b.size && p.speed.y < 0.0 && !(p.mode is .Cloud) {
+            p.bounce(16.0, tune)
+            p.earn(.Air, 0.06)
+            out.push(.Boing(before))
+        }
+    }
+}
+
+/// How long a `Host` holds somebody at most, and how often that one has to pull to be free.
+const GRIPS: f32 = 2.6
+priv const TUGS: u32 = 4
+priv fn Beast.mouth(b: Beast) -> math.Vec3 { b.place.at.add(b.speed.normalize_or_zero().scale(0.9 * b.size)).sub(v(0.0, 0.8, 0.0)) }
+/// Takes the panda along, back to where it came from. Whoever gets loose hits it.
+priv fn Beast.carry(mut b: Beast, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
+    // Something was in the way, or that one began again somewhere else.
+    if p.at.distance(b.mouth()) > 4.0 + b.size * 2.0 {
+        b.turn_to(.Idle)
+        return
+    }
+    if p.since_jump == 0.0 {
+        b.pulls += 1
+        b.squash.speed -= 5.0
+        out.push(.Boing(b.place.at))
+    }
+    let is_free = b.pulls >= TUGS
+    if !is_free && b.time < GRIPS {
+        p.grip = .Some(b.mouth())
+        return
+    }
+    p.speed = bve.motion.flat(b.speed).scale(if is_free { -0.5 } else { 0.6 })
+    p.bounce(if is_free { 24.0 } else { 17.0 }, tune)
+    // Long enough to get away from it.
+    p.spared = p.spared.max(1.3)
+    if is_free { b.take_hit(mut out) } else { b.turn_to(.Idle) }
+}
+/// How much worse it is for each hit that it took.
+priv fn Beast.rage(b: Beast) -> f32 { (b.breed.hearts(b.size) - b.hearts).to_f32().min(3.0) }
+
+priv fn Beast.creep(mut b: Beast, mut p: Panda, tune: Tuning, is_safe: bool, camera: bve.render.Camera, aspect: f32, mut out: Vec<Affair>) {
+    let to = p.middle().sub(b.place.at)
+    let far = to.length()
+    let was_seen = b.is_seen
+    b.is_seen = false
+    for y in [-1.4f32, 0.0, 1.6] { b.is_seen = b.is_seen || camera.sees(b.place.at.add(v(0.0, y * b.size, 0.0)), aspect) }
+    b.place.yaw = if b.is_seen { b.place.yaw } else { bve.motion.yaw_of(to) }
+    if b.is_seen {
+        // Each time it has another face.
+        if !was_seen {
+            b.looks += 1
+            b.time = 0.0
+            if far < 22.0 { out.push(.Hush(b.place.at)) }
+        }
+        if b.time > BORED { b.turn_to(.Gone) }
+    } else if !is_safe && far < 95.0 {
+        let step = to.normalize_or_zero().scale((far * 0.5).clamp(5.5, 19.0) * DT)
+        if (b.time * 0.6).floor() != ((b.time - DT) * 0.6).floor() { out.push(.Whisper(b.place.at)) }
+        b.place.at = b.place.at.add(step)
+        // Nobody sees it glide.
+        b.place.before = b.place.at
+    }
+    let had = p.hearts
+    let _ = b.meets(mut p, tune, 0.7, mut out)
+    if p.hearts < had {
+        out.push(.Growl(b.place.at))
+        b.turn_to(.Gone)
+    }
+}
+
+priv fn Beast.judge(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_safe: bool, mut out: Vec<Affair>) {
+    b.place.at = b.home.add(v(0.0, (clock * 0.6 + b.seed).sin() * 1.2, 0.0))
+    let to = p.middle().sub(b.place.at)
+    b.open = bve.motion.ease(b.open, if b.mood is .Idle { 0.0 } else { 1.0 }, 2.6, DT)
+    // Its wheels go around by themselves, and are only pulled to where it aims: nothing jumps.
+    for k in 0..3u64 {
+        let u = k.to_f32()
+        let free = math.Quat.from_axis_angle(v(u - 0.8, 1.0, 0.4 - u * 0.5).normalize_or_zero(), (0.55 - u * 0.12) * (1.0 - b.open * 0.7) * DT).mul(b.wheels[k])
+        b.wheels[k] = if b.mood is .Idle { free } else { free.slerp(bve.motion.facing(b.aim).mul(math.Quat.from_rotation_x(std.f32.HALF_PI)), 1.0 - (-3.2 * DT).exp()) }.normalize_or_identity()
+    }
+    match b.mood {
+        .Aim => {
+            if b.time < DECIDED { b.aim = bve.motion.ease3(b.aim, to.normalize_or_zero(), 9.0, DT).normalize_or_zero() }
+            if b.time > AIMS {
+                b.turn_to(.Charge)
+                out.push(.Smite(b.place.at))
+            }
+        }
+        .Charge => {
+            // Whoever is in the light, up to where nobody can see it any more.
+            let along = to.dot(b.aim)
+            if along > 0.0 && along < b.sight() * 2.0 && to.sub(b.aim.scale(along)).length() < b.beam() + 0.5 && p.hurt(b.aim) { out.push(.Zap(p.middle())) }
+            if b.time > SHINES { b.turn_to(.Idle) }
+        }
+        _ => if b.time > 2.6 - b.rage() * 0.6 && to.length() < b.sight() && !is_safe {
+            b.aim = to.normalize_or_zero()
+            b.turn_to(.Aim)
+            out.push(.Choir(b.place.at))
+        }
+    }
+    let _ = b.meets(mut p, tune, 0.7, mut out)
+}
+priv fn Beast.sight(b: Beast) -> f32 { SIGHT + b.size * 5.0 }
+/// How wide its light is, from the middle.
+priv fn Beast.beam(b: Beast) -> f32 { 0.4 + b.size * 0.28 }
+
+/// It opens when somebody comes near, and shuts for a moment now and then.
+priv fn Beast.gaze(mut b: Beast, p: Panda, clock: f32) {
+    let far = b.place.at.distance(p.at)
+    let is_shut = (clock * 0.31 + b.seed) % 1.0 < 0.04
+    b.open = bve.motion.ease(b.open, if far < 60.0 + b.size * 9.0 && !is_shut { 1.0 } else { 0.0 }, if is_shut { 26.0 } else { 3.0 }, DT)
+}
+
+/// How something is turned that turns every way.
+priv fn free_of(clock: f32, seed: f32) -> math.Quat { math.Quat.from_rotation_y(clock * 0.8 + seed).mul(math.Quat.from_rotation_x(clock * 0.57)) }
+/// Draws a blade that begins so far out from a middle, one of several around it: `around` says which way it goes, seen from ahead, and
+/// `ahead` how far it is folded to the front.
+priv fn Angel.draw_blade(m: Angel, mut s: bve.render.Scene, at: math.Vec3, turn: math.Quat, around: f32, ahead: f32, out: f32, size: f32, paint: bve.render.Paint) {
+    let q = turn.mul(math.Quat.from_rotation_z(around))
+    m.blade.draw(mut s, bve.motion.turned(at.add(q.mul_vec3(v(out, 0.0, 0.0))), q.mul(math.Quat.from_rotation_y(ahead)), size), paint)
+}
+/// Draws the two halves of a stone, so far apart.
+priv fn Angel.draw_stone(m: Angel, mut s: bve.render.Scene, at: math.Vec3, turn: math.Quat, open: f32, size: f32, paint: bve.render.Paint) {
+    for side in [-1.0f32, 1.0] {
+        let place = bve.motion.turned(at.add(turn.mul_vec3(v(side * open * 8.0, side * open * 3.0, 0.0).scale(size))), turn.mul(math.Quat.from_rotation_y(side * open * -0.9)).mul(math.Quat.from_rotation_z(side * open * -0.3)), size)
+        if side < 0.0 { m.left.draw(mut s, place, paint) } else { m.right.draw(mut s, place, paint) }
+    }
+}
+/// The wheel lies flat before it is turned.
+priv const WHEEL: f32 = 14.0
+
+fn Things.draw_beasts(t: Things, mut s: bve.render.Scene, m: Models, panda: math.Vec3, clock: f32, between: f32) {
+    let eye = s.camera.eye
+    let a = m.angel
+    let upright = math.Quat.from_rotation_x(std.f32.HALF_PI)
+    for i in 0..t.beasts.len() {
+        let b = t.beasts.items[i]
+        let far = b.place.at.distance(eye)
+        if b.mood is .Gone || far > 170.0 + b.size * 40.0 { continue }
+        let at = b.place.before.lerp(b.place.at, between)
+        // It is red for a moment when it is hit.
+        let sore = (1.0 - b.since_hit * 2.2).max(0.0)
+        let line = bve.render.Paint { outline: s.new_outline(), seed: b.seed, tint: math.Vec4 { x: 1.0, y: 0.12, z: 0.10, w: sore * 0.8 }, glow: sore }
+        let turn = math.Quat.from_rotation_y(b.place.yaw)
+        let to = panda.sub(at).normalize_or_zero()
+        match b.breed {
+            .Throne => {
+                // A plate that hangs in the air, and pipes under it that go up and down, each for itself.
+                let (r, q) = (1.7 * b.size, b.squash.at.clamp(0.4, 1.6))
+                let top = at.add(v(0.0, 1.25 * b.size * q, 0.0))
+                a.disc.draw(mut s, bve.motion.turned(top, math.Quat.from_rotation_y(clock * 0.12 + b.seed), r / 16.0), line)
+                for k in 0..13u32 {
+                    let u = k.to_f32()
+                    let way = bve.motion.way_of(u * 2.4 + clock * 0.12).scale(r * 0.92 * (u / 13.0).sqrt())
+                    let long = 0.35 + bve.voxel.chance(k, 65) * 0.75
+                    let sinks = ((clock * (0.5 + bve.voxel.chance(k, 66)) + u).sin() * 0.5 - 0.7) * 0.5 * b.size * q
+                    a.pipe.draw(mut s, math.Transform.from_scale_rotation_translation(v(1.0, long, 1.0).scale(0.085 * b.size), math.Quat.from_rotation_y(u), top.add(way).add(v(0.0, sinks, 0.0))), line)
+                }
+                // The light that burns.
+                for k in 0..11u32 {
+                    let (way, u) = (bve.motion.way_of(k.to_f32() * 2.4 + clock * 0.3), (bve.voxel.chance(k, 61) + clock * (0.4 + bve.voxel.chance(k, 62) * 0.5)) % 1.0)
+                    s.block(at.add(way.scale(0.95 * b.size * bve.voxel.chance(k, 64).sqrt())).sub(v(0.0, u * 4.4 * b.size, 0.0)), v(0.035, (0.5 + bve.voxel.chance(k, 63)) * b.size, 0.035).scale(1.0 - u * 0.6), bve.render.Paint { tint: SHINE, glow: 1.3, casts: false })
+                }
+                s.light(bve.render.Light { at: at.sub(v(0.0, 1.5 * b.size, 0.0)), color: v(1.3, 0.95, 0.45), reach: 7.0 * b.size })
+            }
+            .Seraph => {
+                let (size, open) = (0.12 * b.size, b.open.clamp(0.0, 1.0))
+                let shiver = if b.mood is .Aim { (clock * 60.0).sin() * 0.06 } else { 0.0 }
+                let head = at.add(v(shiver, 0.2 * b.size, 0.0))
+                // The stone comes apart, and what was in it is there.
+                a.core.draw(mut s, bve.motion.turned(head, turn, size * (0.75 + open * 0.5)), bve.render.Paint { glow: open * 0.3, ..line })
+                a.draw_stone(mut s, head, turn, open, size, line)
+                // A cage, and then a star.
+                // One blade after the other goes out, as a flower does, and they lag behind when it lunges. It has fewer after a hit.
+                let drag = (b.speed.length() / LUNGE).min(1.0) * if b.mood is .Charge { 0.45 } else { 0.0 }
+                let blades = 4 + std.num.min(b.hearts, 2).to_u64()
+                for k in 0..blades {
+                    let wave = (clock * 1.6 + k.to_f32() * 1.1 + b.seed).sin()
+                    let out = bve.motion.smooth((open * 1.45 - (k * 5 % blades).to_f32() * 0.09).clamp(0.0, 1.0))
+                    a.draw_blade(mut s, head, turn, k.to_f32() * std.f32.TAU / blades.to_f32() + b.spin, 1.25 - out * 1.2 + drag + wave * 0.07, (9.5 + wave + out * 4.0) * size, size * (0.95 + out * 0.3), line)
+                }
+                let gift = head.add(turn.mul_vec3(v(0.0, -2.0, -23.0).scale(size)))
+                m.leaf.draw(mut s, bve.motion.placed(gift, clock, 0.1), bve.render.Paint { glow: 0.5, casts: false }, .Some(m.leaf.frame_at(clock + b.seed)))
+                s.light(bve.render.Light { at: gift, color: v(0.5, 1.1, 0.6).lerp(v(1.8, 0.3, 0.15), open), reach: 9.0 })
+            }
+            .Host => {
+                // A way that leads through frame after frame, each turned a little more. In the first one something opens and closes.
+                let q = bve.motion.facing(b.speed.normalize_or_zero())
+                let bite = if b.mood is .Charge { (clock * 9.0).sin() * 0.5 + 0.5 } else { (clock * 0.9 + b.seed).sin() * 0.12 + 0.2 }
+                for k in 0..3u64 { a.frame.draw(mut s, bve.motion.turned(at.add(q.mul_vec3(v(0.0, 0.0, (k.to_f32() - 1.0) * -0.5 * b.size))), q.mul(math.Quat.from_rotation_z(clock * (0.5 - k.to_f32() * 0.55))), b.size * (0.125 - k.to_f32() * 0.02)), line) }
+                for k in 0..9u64 {
+                    let turned = q.mul(math.Quat.from_rotation_z(k.to_f32() * 0.698 + clock * 0.5))
+                    a.spine.draw(mut s, bve.motion.turned(at.sub(turned.mul_vec3(v(0.0, (1.0 - bite) * 0.55 * b.size, 0.3))), turned, b.size * 0.09), line)
+                }
+                s.light(bve.render.Light { at, color: v(0.25, 1.1, 0.95), reach: 6.0 * b.size })
+                let before = at
+                for n in 0..LINKS {
+                    let p = b.trail[n]
+                    let u = n.to_f32()
+                    let less = 1.0 - (u / LINKS.to_f32()).pow(3.0) * 0.6
+                    let along = bve.motion.facing(before.sub(p).normalize_or_zero())
+                    a.frame.draw(mut s, bve.motion.turned(p, along.mul(math.Quat.from_rotation_z(u * 0.31 - clock * 0.8)), b.size * 0.105 * less * (1.0 + 0.12 * (clock * 5.0 - u * 0.9).sin())), line)
+                    // Something goes through it, from the front to the back.
+                    let near = ((clock * 0.5 + b.seed) % 1.0 * 19.0 - u).abs()
+                    if near < 2.0 { a.cluster.draw(mut s, bve.motion.turned(p, along.mul(math.Quat.from_rotation_x(clock * 5.0)), b.size * 0.07 * less * (1.0 - near * 0.5)), bve.render.Paint { glow: 0.2, ..line }) }
+                    before = p
+                }
+            }
+            .Ophan => {
+                let aligned = bve.motion.facing(b.aim).mul(upright)
+                for k in 0..3u64 {
+                    let u = k.to_f32()
+                    // It loses one with each hit but the first ones.
+                    if k >= b.hearts.to_u64() { continue }
+                    a.ring.draw(mut s, bve.motion.turned(at.sub(b.aim.scale(b.open * (u - 1.0) * 0.55 * b.size)), b.wheels[k], b.size * (2.2 - u * 0.42) / WHEEL), bve.render.Paint { glow: 0.08 + b.open * 0.35, ..line })
+                }
+                a.cluster.draw(mut s, bve.motion.turned(at, free_of(clock, b.seed).slerp(aligned, b.open), b.size * (0.085 + b.open * 0.02)), bve.render.Paint { glow: 0.1 + b.open * 0.4, ..line })
+                // Needles that point nowhere, and then all of them at one place.
+                for k in 0..22u32 {
+                    let (y, turned) = (1.0 - (k.to_f32() + 0.5) / 11.0, k.to_f32() * 2.4 + clock * 0.2)
+                    let out = v(turned.cos() * (1.0 - y * y).sqrt(), y, turned.sin() * (1.0 - y * y).sqrt())
+                    let foot = at.add(out.scale(b.size * (2.7 + (clock * 2.0 + k.to_f32() * 1.7).sin() * 0.25)))
+                    // They swing there on an arc, one after the other, also those that pointed away.
+                    let u = bve.motion.smooth((b.open * 1.5 - bve.voxel.chance(k, 68) * 0.5).clamp(0.0, 1.0))
+                    let side = out.cross(b.aim).cross(b.aim).normalize_or_zero().scale((u * std.f32.PI).sin() * -0.8)
+                    s.line(foot, foot.add(out.lerp(b.aim, u).add(side).normalize_or_zero().scale(b.size * (0.9 + bve.voxel.chance(k, 67) * 1.3))), 0.035 * b.size, bve.render.Paint { tint: if k % 5 == 0 { SHINE } else { PITCH }, glow: if k % 5 == 0 { 0.9 } else { 0.0 }, casts: false })
+                }
+                // First only a thread, to be gone from.
+                let end = at.add(b.aim.scale(b.sight() * 2.0))
+                if b.mood is .Aim {
+                    let is_set = b.time > DECIDED
+                    s.line(at, end, if is_set { 0.05 + ((clock * 50.0).sin() * 0.5 + 0.5) * 0.05 } else { 0.03 }, bve.render.Paint { tint: if is_set { SHINE } else { BLOOD }, glow: 1.2, casts: false })
+                } else if b.mood is .Charge {
+                    let wide = b.beam() * (1.0 - b.time / SHINES * 0.7)
+                    s.line(at, end, wide * 0.55, bve.render.Paint { tint: WHITE_HOT, glow: 2.0, casts: false })
+                    for k in 0..6u64 {
+                        let off = aligned.mul_vec3(bve.motion.way_of(k.to_f32() * 1.0472 + clock * 9.0).scale(wide))
+                        s.line(at.add(off), end.add(off), 0.05, bve.render.Paint { tint: SHINE, glow: 1.6, casts: false })
+                    }
+                }
+                s.light(bve.render.Light { at: at.add(b.aim.scale(b.size)), color: v(1.6, 1.0, 0.4).scale(0.4 + b.open * 1.4), reach: 10.0 + 4.0 * b.size })
+            }
+            .Stare => {
+                // While it is far it is only a pale spot. It is never quite in one place.
+                let jump = if bve.sound.hiss((clock * 20.0).to_u32() + (b.seed * 100.0).to_u32()) > 0.86 { 0.35f32 } else { 0.0 }
+                let tall = 1.0 + 0.08 * (b.looks % 4).to_f32() + jump * 0.5
+                let lean = turn.mul(math.Quat.from_rotation_z(((b.looks % 5).to_f32() - 2.0) * 0.12))
+                let place = math.Transform.from_scale_rotation_translation(v(1.0 - jump * 0.3, tall, 1.0).scale(0.13 * b.size), lean, at.add(v(jump, -1.7 * b.size, 0.0)))
+                m.stare.draw(mut s, place, bve.render.Paint { outline: line.outline, casts: false }, .Some((b.looks % 3).to_f32()))
+                // Each time that it is seen there is more of it. None of that moves.
+                for k in 0..3 + (b.looks % 6) * 4 {
+                    let (x, y) = (bve.voxel.chance(k, 81) * 2.0 - 1.0, bve.voxel.chance(k, 82) * 2.0 - 1.0)
+                    let off = v(x * (1.0 + bve.voxel.chance(k, 83) * 1.6) + if x < 0.0 { -0.7f32 } else { 0.7 } + jump, y * 3.2, (bve.voxel.chance(k, 84) - 0.5) * 1.2).scale(b.size)
+                    let is_slit = k % 6 == 5
+                    s.block(at.add(lean.mul_vec3(off)), if is_slit { v(0.03, 0.22, 0.03) } else { v(0.05 + bve.voxel.chance(k, 85) * 0.10, 0.15 + bve.voxel.chance(k, 86) * 0.6, 0.05) }.scale(b.size), bve.render.Paint { tint: if is_slit { WHITE_HOT } else { PITCH }, glow: if is_slit { 0.9 } else { 0.0 }, outline: if is_slit { 0 } else { line.outline }, casts: false }, lean)
+                }
+            }
+            .Eye => {
+                if b.open < 0.04 { continue }
+                // Not quite at you, now and then.
+                let away = if (clock * 0.23 + b.seed * 3.0) % 1.0 < 0.12 { v((clock * 9.0).sin(), 0.4, 0.0).scale(20.0) } else { math.Vec3.ZERO }
+                let turned = bve.motion.facing(panda.add(away).sub(at).normalize_or_zero())
+                m.eyeball.draw(mut s, math.Transform.from_scale_rotation_translation(v(1.0, b.open, 1.0).scale(b.size / 8.0), turned, at), bve.render.Paint { glow: 0.22, casts: false })
+            }
+        }
+    }
+}
+priv const SHINE: math.Vec4 = math.Vec4 { x: 1.0, y: 0.82, z: 0.42, w: 1.0 }
+priv const WHITE_HOT: math.Vec4 = math.Vec4 { x: 1.0, y: 0.96, z: 0.84, w: 1.0 }
+priv const BLOOD: math.Vec4 = math.Vec4 { x: 0.9, y: 0.10, z: 0.08, w: 1.0 }
+priv const PITCH: math.Vec4 = math.Vec4 { x: 0.02, y: 0.015, z: 0.03, w: 1.0 }
+
+/// What dumplings are like that grew up out there: longer, and with eyes where there should be none.
+fn draw_growths(mut s: bve.render.Scene, m: Models, b: Bun, body: math.Transform, odd: f32) {
+    if odd < 0.15 { return }
+    for i in 0..(odd * 6.0).to_u32() {
+        let a = bve.voxel.chance((b.seed * 100.0).to_u32() + i, 31) * std.f32.TAU
+        let high = 3.0 + bve.voxel.chance((b.seed * 100.0).to_u32() + i, 32) * 6.5
+        let out = 6.6 * (1.0 - ((high - 4.5) / 6.0) * ((high - 4.5) / 6.0)).max(0.0).sqrt()
+        let at = body.transform_point3(v(a.cos() * out, high, a.sin() * out))
+        let size = (0.7 + bve.voxel.chance(i, 33) * 1.3) * 0.085
+        m.eyeball.draw(mut s, bve.motion.turned(at, bve.motion.facing(s.camera.eye.sub(at).normalize_or_zero()), size * 0.22), bve.render.Paint { seed: a })
+    }
+}
+
+/// What is written over those that took a hit: how many more it takes.
+fn Adventure.show_wounds(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    for b in g.things.beasts.items {
+        if b.mood is .Gone || b.since_hit > 6.0 || b.place.at.distance(c.eye) > 90.0 { continue }
+        let .Some(p) = c.project(b.place.at.add(v(0.0, 2.6 * b.size, 0.0)), w, h) else { continue }
+        let much = ((6.0 - b.since_hit) * 2.0).min(1.0)
+        ui.centered(p.x, p.y, k, bve.render.fainter(if b.since_hit < 0.4 { RED } else { bve.render.hex(CODED).extend(1.0) }, much), "${name_of(b.breed)}.hearts = ${b.hearts}")
+    }
+}
+
+// ---- What a `Throne` gives ----
+
+/// How long the panda leaves rings of light behind, and how long each of them is there.
+priv const GRACED: f32 = 1.3
+priv const HALO: f32 = 1.5
+fn Adventure.step_halos(mut g: Adventure) {
+    if g.halos.is_empty() { return }
+    for i in 0..g.halos.len() { g.halos[i].1 += DT }
+    let (last, time) = g.halos[g.halos.len() - 1]
+    if g.panda.mode is .Air && g.panda.speed.y > 0.0 && g.halos.len() < 9 && time > GRACED / 9.0 * 0.6 && last.distance(g.panda.at) > 1.6 { g.halos.push((g.panda.at, 0.0)) }
+    g.halos = g.halos.filter { x => x.1 < HALO }
+}
+/// Rings that open where the panda came by, each of twelve splinters of gold.
+fn Adventure.draw_halos(g: Adventure, mut s: bve.render.Scene) {
+    for n in 0..g.halos.len() {
+        let (at, time) = g.halos[n]
+        let u = time / HALO
+        let (wide, fade) = (0.9 + 2.6 * (1.0 - (-time * 4.0).exp()), (1.0 - u) * (1.0 - u))
+        for k in 0..12u64 {
+            let a = k.to_f32() * std.f32.TAU / 12.0 + time * (if n % 2 == 0 { 1.1f32 } else { -1.1 })
+            let way = bve.motion.way_of(a)
+            s.block(at.add(way.scale(wide)), v(0.05, 0.05, 0.34).scale(fade.sqrt()), bve.render.Paint { tint: SHINE, glow: 1.4 * fade, casts: false }, math.Quat.from_rotation_y(a + 0.5))
+        }
+    }
+}

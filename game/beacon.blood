@@ -33,12 +33,8 @@ fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera
     // It points at the hill, or to where the hill would be.
     let to = way ?? math.Vec2 { x: 0.0, y: 1.0 }
     for (more, color) in [(1.6f32 * k, ink), (0.0, GOLD)] {
-        for i in 0..9u64 {
-            let u = i.to_f32() / 8.0
-            let half = 6.0 * k * (1.0 - u) * much + more
-            let at = size * 1.2 + (u * 14.0 + beat * 2.0) * k
-            ui.rect(p.x + to.x * at - half, y + to.y * at - half, half * 2.0, half * 2.0, color, half * 0.4)
-        }
+        let from = size * 1.2 + beat * 2.0 * k
+        ui.tail(p.x + to.x * from, y + to.y * from, to, 14.0 * k, 6.0 * k * much, color, more)
         ui.rect(p.x - size * 1.36 - more, y - size * 0.98 - more, size * 2.72 + more * 2.0, size * 1.96 + more * 2.0, color, size * 0.98 + more)
     }
     ui.rect(p.x - size * 1.2, y - size * 0.82, size * 2.4, size * 1.64, math.Vec4 { x: 0.30, y: 0.47, z: 0.19, w: 1.0 }, size * 0.82)
@@ -49,6 +45,5 @@ fn Adventure.point_out(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera
     // Not where the way leads.
     let under = if to.y > 0.5 { -size * 1.0 - 13.0 * k } else { size * 1.0 + 6.0 * k }
     let text = "the hill  ${far.to_u64()}"
-    let half = text.len().to_f32() * 3.0 * k
-    ui.centered(p.x.clamp(half + 6.0 * k, w - half - 6.0 * k), y + under, k, bve.render.fainter(WHITE, much), text)
+    ui.caption(p.x, y + under, k, bve.render.fainter(WHITE, much), text, w)
 }

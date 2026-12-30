@@ -1,0 +1,230 @@
+/// What is found beyond home, and what blows there: `sky.blood` says where all of it hangs.
+namespace rooLickthegame
+
+/// A place on top of an island, so much of the way out.
+priv fn Isle.spot(e: Isle, u: f32, a: f32) -> Option<math.Vec3> {
+    let (x, z) = (e.x + (a.cos() * u * e.radius).to_i32(), e.z + (a.sin() * u * e.radius).to_i32())
+    if e.column(x, z) is .Some((top, _)) { .Some(v(x.to_f32() + 0.5, top.to_f32() + 1.0, z.to_f32() + 0.5)) } else { .None }
+}
+
+/// The way from the edge of one to that of the next, bent to the side and up as far as is asked for.
+priv fn between(a: Isle, b: Isle, side: f32, up: f32) -> bve.motion.Path {
+    let (p, q) = (a.middle().add(v(0.0, if a.shape is .Grown { 3.5 } else { a.radius * 0.35 }, 0.0)), b.middle().add(v(0.0, if b.shape is .Grown { 3.5 } else { b.radius * 0.55 }, 0.0)))
+    let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
+    let (from, to) = (p.add(way.scale(a.radius * 0.85)), q.sub(way.scale(b.radius * 0.8)))
+    let points: Vec<math.Vec3> = []
+    for i in 0..13u64 {
+        let u = i.to_f32() / 12.0
+        let bow = 4.0 * u * (1.0 - u)
+        points.push(from.lerp(to, u).add(v(-way.z, 0.0, way.x).scale(side * bow)).add(v(0.0, up * bow, 0.0)))
+    }
+    bve.motion.Path { points: move points }
+}
+/// What leads from one to the next: a pole, a wind, or nothing.
+@derive(Copy, Eq, Show) pub enum Link { None, Pole, Wind }
+fn Sky.link_of(s: Sky, i: u64) -> Link {
+    let e = s.sites[i].isle
+    let .Some(k) = s.sites[i].next else { return .None }
+    if e.shape is .Puffs || s.sites[k].isle.shape is .Copied { return .None }
+    let dice = bve.voxel.chance(e.hash, 60)
+    if e.shape is .Grown { return if dice < 0.35 { .Pole } else if dice < 0.75 { .Wind } else { .None } }
+    if dice < 0.2 { .Wind } else { .None }
+}
+fn Sky.path(s: Sky, i: u64) -> Option<bve.motion.Path> {
+    let .Some(k) = s.sites[i].next else { return .None }
+    let e = s.sites[i].isle
+    .Some(between(e, s.sites[k].isle, (bve.voxel.chance(e.hash, 61) - 0.5) * if s.link_of(i) is .Pole { 22.0 } else { 44.0 }, if s.link_of(i) is .Pole { -2.5 } else { 9.0 }))
+}
+
+/// Fills a place with things, and tells which.
+fn Things.settle(mut t: Things, sky: Sky, i: u64) -> Vec<bve.ecs.Entity> {
+    let out: Vec<bve.ecs.Entity> = []
+    let e = sky.sites[i].isle
+    match e.shape {
+        .Grown => t.furnish(e, mut out),
+        .Whale => {
+            t.hang_lantern(e.place(2.0, 14.5, 21.0), mut out)
+            t.put_stash(e.place(-6.0, 14.2, 8.0), mut out)
+            t.put_vent(e.place(0.0, 13.4, 35.0), 42.0, mut out)
+            for k in 0..4u32 { t.put_bun(.Bao, e.place(k.to_f32() * 4.0 - 7.0, 14.6, 3.0 - k.to_f32() * 3.0), mut out) }
+            for k in 0..12u32 { t.put_leaf(e.place(0.0, 17.0 + (k.to_f32() * 0.5).sin() * 1.5, -14.0 - k.to_f32() * 4.5), mut out) }
+        }
+        .Head => {
+            for side in [-1.0f32, 1.0] { t.put_beast(Beast.new(.Eye, e.place(side * 19.0, 9.0, 47.0), 2.0 + side * 0.03, 7.4), mut out) }
+            t.hang_lantern(e.place(-9.0, -32.5, 4.0), mut out)
+            for a in 0..3u32 { t.put_stash(e.place(a.to_f32() * 8.0 - 8.0, -34.4, -8.0), mut out) }
+            for k in 0..9u32 { t.put_leaf(e.place(0.0, -31.0, 62.0 - k.to_f32() * 6.0), mut out) }
+            t.put_vent(e.place(9.0, -34.4, 6.0), 9.0, mut out)
+            t.put_vent(e.place(0.0, -33.8, 56.0), 60.0, mut out)
+        }
+        .End => {
+            t.pearls.set(t.put(mut out), Pearl { at: e.place(7.5, 0.0, -2.0) })
+            t.hang_lantern(e.place(1.0, 1.0, 9.0), mut out)
+            // It was put before the way in, and nobody has called it back.
+            t.put_beast(Beast.new(.Ophan, e.place(0.0, 32.0, 146.0), 0.0, 6.0), mut out)
+            for k in 0..16u32 { t.put_leaf(e.place(0.0, 2.5, 112.0 - k.to_f32() * 6.0), mut out) }
+        }
+        .Face => for side in [-1.0f32, 1.0] { t.put_beast(Beast.new(.Eye, e.place(side * 0.36 * e.radius, 0.2 * e.radius, 0.43 * e.radius), bve.voxel.chance(e.hash, 19) * 6.0, e.radius * 0.17), mut out) },
+        .Ring => for k in 0..8u32 {
+            let a = k.to_f32() * 0.785
+            t.put_leaf(e.place(a.cos() * e.radius * 0.3, a.sin() * e.radius * 0.3 + if bve.voxel.chance(e.hash, 16) < 0.6 { e.radius * 0.4 } else { 4.0 }, 0.0), mut out)
+        },
+        .Copied => for k in 0..6u32 {
+            let a = k.to_f32() * 1.047
+            t.put_leaf(e.middle().add(v(a.cos() * 9.0, 7.0 + k.to_f32(), a.sin() * 9.0)), mut out)
+        },
+        _ => (),
+    }
+    if e.shape is .Puffs {
+        if bve.voxel.chance(e.hash, 63) < 0.22 { for k in 0..3u32 { t.put_leaf(e.middle().add(v(0.0, 4.0 + k.to_f32() * 2.2, 0.0)), mut out) } }
+        if bve.voxel.chance(e.hash, 64) < 0.10 && e.wrong < 0.5 { t.put_bun(.Soup, e.middle().add(v(0.0, 7.0, 0.0)), mut out) }
+        return out
+    }
+    t.fill_gap(sky, i, mut out)
+    if !(e.shape is .End | .Port | .Whale | .Head) { t.haunt(sky, e, mut out) }
+    out
+}
+
+priv fn Things.put(mut t: Things, mut out: Vec<bve.ecs.Entity>) -> bve.ecs.Entity {
+    let n = t.all.spawn()
+    out.push(n)
+    n
+}
+priv fn Things.put_leaf(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.leaves.set(t.put(mut out), Leaf.new(at)) }
+priv fn Things.put_bun(mut t: Things, k: Kind, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.buns.set(t.put(mut out), Bun.new(k, at, (at.x.abs() * 0.7 + at.z.abs() * 0.3) % std.f32.TAU)) }
+priv fn Things.put_beast(mut t: Things, b: Beast, mut out: Vec<bve.ecs.Entity>) { t.beasts.set(t.put(mut out), b) }
+/// The same in the open: what a cloud has swallowed can neither be seen nor fought. It goes up until there is room, or stays away.
+priv fn Things.let_loose(mut t: Things, sky: Sky, b: Beast, mut out: Vec<bve.ecs.Entity>) {
+    let .Some(at) = sky.open_over(b.home, b.wide()) else { return }
+    t.put_beast(Beast.new(b.breed, at, b.seed, b.size), mut out)
+}
+priv fn Things.put_stash(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.stashes.set(t.put(mut out), Stash { at }) }
+priv fn Things.put_vent(mut t: Things, at: math.Vec3, high: f32, mut out: Vec<bve.ecs.Entity>) { t.vents.set(t.put(mut out), Vent { at, high, up: 15.0 }) }
+/// `at` is the ground that it stands on.
+priv fn Things.hang_lantern(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.lanterns.set(t.put(mut out), Lantern { at: at.add(v(0.0, 2.0, 0.0)), is_far: true }) }
+
+/// What stands on an island. Each has a light, as there are so few of them.
+priv fn Things.furnish(mut t: Things, e: Isle, mut out: Vec<bve.ecs.Entity>) {
+    if e.spot(0.3, bve.voxel.chance(e.hash, 96) * std.f32.TAU) is .Some(p) { t.hang_lantern(p, mut out) }
+    for i in 0..5u32 { if e.spot(0.55, bve.voxel.chance(e.hash, 70) * std.f32.TAU + i.to_f32() * 0.5) is .Some(p) { t.put_leaf(p.add(v(0.0, 0.9, 0.0)), mut out) } }
+    if bve.voxel.chance(e.hash, 64) < 0.7 { if e.spot(0.45, bve.voxel.chance(e.hash, 65) * std.f32.TAU) is .Some(p) { t.put_stash(p, mut out) } }
+    for i in 0..(bve.voxel.chance(e.hash, 71) * 3.4).to_u32() {
+        let .Some(p) = e.spot(0.2 + 0.4 * bve.voxel.chance(e.hash, 72 + i), bve.voxel.chance(e.hash, 76 + i) * std.f32.TAU) else { continue }
+        t.put_bun(if bve.voxel.chance(e.hash, 80 + i) < 0.2 { .Spring } else if bve.voxel.chance(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }, p, mut out)
+    }
+    // And something to leave it with.
+    if bve.voxel.chance(e.hash, 90) < 0.6 {
+        if e.spot(0.62, bve.voxel.chance(e.hash, 91) * std.f32.TAU) is .Some(p) { t.drums.set(t.put(mut out), Drum { at: p, up: 26.0, is_far: true }) }
+    } else if e.spot(0.5, bve.voxel.chance(e.hash, 91) * std.f32.TAU) is .Some(p) { t.put_vent(p, 28.0, mut out) }
+}
+
+/// What hangs on the way to the next one: leaves along the flight that a cloud gives, and whoever can be whirled around or bounced on.
+priv fn Things.fill_gap(mut t: Things, sky: Sky, i: u64, mut out: Vec<bve.ecs.Entity>) {
+    let .Some(k) = sky.sites[i].next else { return }
+    let (a, b) = (sky.sites[i].isle, sky.sites[k].isle)
+    let is_wind = sky.link_of(i) is .Wind
+    if sky.link_of(i) is .Pole { return }
+    let dice = bve.voxel.chance(a.hash, 66)
+    // The way north is always shown.
+    if is_wind || a.is_way || dice < 0.42 {
+        let path = if is_wind { sky.path(i) ?? return } else { between(a, b, 0.0, 9.0) }
+        for n in 0..6u64 { t.put_leaf(path.points[2 + n + n / 2], mut out) }
+        return
+    }
+    let line = between(a, b, (bve.voxel.chance(a.hash, 67) - 0.5) * 20.0, 5.0)
+    let gap = bve.motion.flat_length(b.middle().sub(a.middle())) - a.radius - b.radius
+    if gap < 16.0 { return }
+    let n = std.num.clamp((gap / 19.0).to_u64(), 1, 3)
+    // One of them at most, and off to a side: they are no road.
+    if bve.voxel.chance(a.hash, 68) < 0.06 + a.wrong * 0.3 {
+        let side = if bve.voxel.chance(a.hash, 62) < 0.5 { -1.0f32 } else { 1.0 }
+        let across = bve.motion.flat(b.middle().sub(a.middle())).normalize_or_zero().cross(math.Vec3.Y)
+        t.let_loose(sky, Beast.new(.Throne, line.points[6].add(across.scale(side * (9.0 + bve.voxel.chance(a.hash, 63) * 14.0))).sub(v(0.0, 4.0 + bve.voxel.chance(a.hash, 64) * 9.0, 0.0)), bve.voxel.chance(a.hash, 65) * 6.0, 1.2 + bve.voxel.chance(a.hash, 69) * 0.9 + a.wrong), mut out)
+        return
+    }
+    for j in 1..n + 1 {
+        let at = line.points[j * 12 / (n + 1)]
+        if !sky.is_open(at, 3.0) { continue }
+        t.put_bun(if j % 2 == 1 { .Kite } else { .Soup }, at, mut out)
+    }
+}
+
+/// Who waits around here, which is worse the farther out it is.
+priv fn Things.haunt(mut t: Things, sky: Sky, e: Isle, mut out: Vec<bve.ecs.Entity>) {
+    let w = e.wrong
+    let a = bve.voxel.chance(e.hash, 100) * std.f32.TAU
+    let beside = e.middle().add(v(a.cos(), 0.0, a.sin()).scale(e.radius + 13.0))
+    if w > 0.22 && bve.voxel.chance(e.hash, 101) < 0.10 + w * 0.42 { t.let_loose(sky, Beast.new(.Seraph, beside.add(v(0.0, 6.0 + bve.voxel.chance(e.hash, 102) * 12.0, 0.0)), a, 0.9 + w * 0.9), mut out) }
+    if w > 0.42 && bve.voxel.chance(e.hash, 103) < 0.06 + w * 0.22 { t.let_loose(sky, Beast.new(.Host, e.middle().add(v(0.0, e.radius * 0.9, 0.0)), a, 0.9 + bve.voxel.chance(e.hash, 104) * w * 1.5), mut out) }
+    if w > 0.32 && bve.voxel.chance(e.hash, 106) < 0.04 + w * 0.2 { t.let_loose(sky, Beast.new(.Ophan, e.middle().add(v(-a.sin() * 9.0, e.radius + 18.0, a.cos() * 9.0)), a, 1.0 + bve.voxel.chance(e.hash, 107) * w * 1.6), mut out) }
+    if w > 0.5 && bve.voxel.chance(e.hash, 105) < (w - 0.4) * 0.42 { t.let_loose(sky, Beast.new(.Stare, beside.add(v(0.0, 14.0, 0.0)), a, 1.0 + w * 0.5), mut out) }
+}
+
+// ---- The wind ----
+
+/// How near to its middle it takes somebody along, and how fast.
+priv const DRAFT: f32 = 3.6
+priv const BLOWS: f32 = 27.0
+
+/// A wind takes along whoever is in the air. It lets go of whoever pounds, dives, or is through.
+fn World.blow(w: World, mut p: Panda, t: Tuning) {
+    if !(p.mode is .Air) || p.is_tucked || p.pounce is .Some(_) { return }
+    for r in w.winds {
+        let (far, away) = r.nearest(p.middle())
+        if away > DRAFT || far >= r.length() - 1.0 { continue }
+        let (at, along) = r.at(far)
+        p.speed = bve.motion.ease3(p.speed, along.scale(BLOWS).add(at.sub(p.middle()).scale(1.6)), 6.0, DT)
+        p.fall_from = p.at.y
+        p.refresh(t)
+        p.gain(0.08 * DT)
+        return
+    }
+}
+fn World.draw_winds(w: World, mut s: bve.render.Scene) {
+    for r in w.winds {
+        let long = r.length()
+        for i in 0..(long / 2.6).to_u32() {
+            let far = (s.time * BLOWS * (0.8 + bve.voxel.chance(i, 41) * 0.4) + bve.voxel.chance(i, 42) * long) % long
+            let (at, along) = r.at(far)
+            if at.distance_sq(s.camera.eye) > 22500.0 { continue }
+            let (a, out) = (bve.voxel.chance(i, 43) * std.f32.TAU + s.time * 1.5, 0.5 + bve.voxel.chance(i, 44) * 2.6)
+            let side = v(-along.z, 0.0, along.x)
+            let turn = math.Quat.from_rotation_arc(math.Vec3.NEG_Z, along)
+            let fade = (far / 6.0).min((long - far) / 6.0).min(1.0)
+            s.block(at.add(side.scale(a.cos() * out)).add(v(0.0, a.sin() * out, 0.0)), v(0.035, 0.035, 0.9 + bve.voxel.chance(i, 45)).scale(fade), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }, glow: 0.25, casts: false }, turn)
+        }
+    }
+}
+
+// ---- What there is at the end ----
+
+/// The last crumb of something good. The sky knows whoever has it.
+@derive(Copy) pub struct Pearl { pub at: math.Vec3 }
+
+fn Adventure.find_pearl(mut g: Adventure, mut e: bve.app.Engine) {
+    if g.is_known { return }
+    for x in g.things.pearls.items {
+        if x.at.distance(g.panda.middle()) > 2.6 { continue }
+        g.is_known = true
+        g.panda.heal(HEARTS)
+        g.sounds.play(mut e.sound, "finish", 0.8)
+        g.bits.star(x.at, 40, 26.0, bve.render.hex(0xBFFFF0))
+        g.bits.spray(90, x.at, v(0.0, 5.0, 0.0), 9.0, bve.motion.Bit { color: bve.render.hex(0x9DFFE4), size: 0.15, left: 1.6, weight: 0.3, glow: 1.2 })
+        g.told = "You found the end, and it was home."
+        g.told_more = "The sky knows you now: every cloud does its best for you."
+        g.told_left = 8.0
+        g.hud.awe = AWED
+        g.flash = 0.6
+        e.save(g.save())
+    }
+}
+fn Things.draw_pearls(t: Things, mut s: bve.render.Scene, clock: f32, is_known: bool) {
+    if is_known { return }
+    for x in t.pearls.items {
+        let at = x.at.add(v(0.0, (clock * 1.3).sin() * 0.2, 0.0))
+        if at.distance_sq(s.camera.eye) > 40000.0 { continue }
+        let line = s.new_outline()
+        for k in 0..3u64 { s.block(at, math.Vec3.splat(0.30 - k.to_f32() * 0.03), bve.render.Paint { tint: math.Vec4 { x: 0.75, y: 1.0, z: 0.94, w: 1.0 }, glow: 0.7, outline: line, casts: false }, math.Quat.from_rotation_y(clock * 0.8 + k.to_f32() * 0.5).mul(math.Quat.from_rotation_x(0.785 * k.to_f32() + clock * 0.4))) }
+        s.light(bve.render.Light { at, color: v(0.7, 1.5, 1.3), reach: 16.0 })
+    }
+}

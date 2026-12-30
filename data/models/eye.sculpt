@@ -1,0 +1,16 @@
+// An eye for something that is too large. It looks along -z.
+color white EDE8DC
+color vein  C98F8F
+color iris  B7862B
+color inner E8C65A
+color ink   09070C
+color dot   FFFFFF
+
+ball 0 0 0  8 8 8 white
+paint line -8 2 0  -4 3 -7  0.7 vein
+paint line 8 -1 0  5 -3 -6  0.7 vein
+paint line 2 8 0  2 5 -6  0.7 vein
+paint ball 0 0 -8  4.6 4.6 4 iris
+paint ball 0 0 -8  3.4 3.4 4 inner
+paint ball 0 0 -8  2.4 3.4 4 ink
+box 1 2 -9  1 1 1 dot

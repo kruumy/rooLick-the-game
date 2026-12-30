@@ -45,7 +45,7 @@ priv const TO_CLOSE: f32 = 48.0
 const PARTS_OF_WAVE: u64 = 64
 pub fn Wave.is_broken(w: Wave, at: math.Vec3) -> bool {
     let d = at.sub(w.at)
-    w.broken >> ((std.f32.atan2(d.z, d.x) / 6.2831855 + 1.0) * PARTS_OF_WAVE.to_f32()).to_u64() % PARTS_OF_WAVE & 1 != 0
+    w.broken >> ((std.f32.atan2(d.z, d.x) / std.f32.TAU + 1.0) * PARTS_OF_WAVE.to_f32()).to_u64() % PARTS_OF_WAVE & 1 != 0
 }
 /// How fast it runs.
 const WAVE: f32 = 15.5
@@ -117,7 +117,7 @@ priv fn Emperor.reaches(e: Emperor, was: f32, x: f32) -> bool { was < x && e.tim
 /// Begins the fight in the middle of a field of this width.
 pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32 = 1) {
     let is_known = e.is_known
-    e = Emperor { middle, wide, stage, left: strikes(stage), is_known: true, place: Place { at: middle, before: middle, yaw: if is_known { 3.1415927 } else { 0.0 } }, face: features(), strays: strays() }
+    e = Emperor { middle, wide, stage, left: strikes(stage), is_known: true, place: Place { at: middle, before: middle, yaw: if is_known { std.f32.PI } else { 0.0 } }, face: features(), strays: strays() }
     for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * 2.0943952).scale(wide * 0.52)) } }
     if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake, if is_known { 2.4 } else { 0.0 }) }
 }
@@ -211,7 +211,7 @@ priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<
 /// Brings in small ones: each that is burst gives a heart back.
 priv fn Emperor.call(mut e: Emperor, mut t: Things, count: u64) {
     for i in 0..count {
-        let a = (i.to_f32() + 0.5) / count.to_f32() * 6.2831855
+        let a = (i.to_f32() + 0.5) / count.to_f32() * std.f32.TAU
         let at = e.middle.add(v(a.cos() * 19.0, 0.2, a.sin() * 19.0))
         let x = t.all.spawn()
         t.buns.set(x, Bun.new(.Bao, at, a))
@@ -643,7 +643,7 @@ pub fn Emperor.draw(e: Emperor, mut s: bve.render.Scene, m: Lord, ground: bve.te
     if e.jaw > 0.0 {
         // The way in.
         let glow = if e.tongue > 0.0 { 1.0 + 0.7 * (s.time * 9.0).sin() } else { 0.2 + 0.5 * beat }
-        m.core.draw(mut s, math.Transform.mul(body, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.9 + 0.3 * beat + e.tongue * 0.35), math.Quat.IDENTITY, v(0.0, 7.4, -4.5))), bve.render.Paint { glow })
+        m.core.draw(mut s, math.Transform.mul(body, bve.motion.turned(v(0.0, 7.4, -4.5), math.Quat.IDENTITY, 0.9 + 0.3 * beat + e.tongue * 0.35)), bve.render.Paint { glow })
     }
     let shape = Shape3 { turn, ..on }
     for f in e.face {

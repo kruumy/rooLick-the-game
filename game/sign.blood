@@ -412,7 +412,7 @@ fn Sign.flight(s: Sign, aspect: f32) -> math.Transform {
     let u = ((t - THROWN) / (LANDS - THROWN)).max(0.0)
     // It gets fast in the first part of the way, and stays so.
     let part = if u < 0.3 { u * u / 0.6 } else { u - 0.15 } / 0.85
-    let way = (-SWUNG * bve.motion.smooth(t / THROWN)).lerp(TURNS * 6.2831855, part)
+    let way = (-SWUNG * bve.motion.smooth(t / THROWN)).lerp(TURNS * std.f32.TAU, part)
     // Below it is faster than above.
     let turn = math.Quat.from_rotation_x(way + way.sin() * 0.35)
     let bar = v(0.0, s.bar(aspect) * SMALL, 0.0)
@@ -466,7 +466,7 @@ priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models) {
     // Up, forward, and out of the picture, whichever way up the sign is.
     let leap = v(1.2 * t, 5.0 * t - 15.0 * t * t, 2.6 * t)
     let own = math.Transform.mul(math.Transform.mul(hung, math.Transform.from_translation(leap)), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
-    let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), 3.1415927, s.pose.stick)]
+    let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), std.f32.PI, s.pose.stick)]
     let (fur, bamboo) = (bve.render.Paint { outline: scene.new_outline(), glow: 0.06 }, bve.render.Paint { outline: scene.new_outline(), glow: 0.08 })
     m.panda.draw(mut scene, places, fur)
     let k = s.pose.stick

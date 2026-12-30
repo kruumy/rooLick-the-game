@@ -28,6 +28,9 @@ priv fn Roll.of(r: bve.motion.Rig) -> Roll fails { bve.voxel.ModelError } {
     Roll { skin: r.part("skin")?, filling: r.part("filling")?, coil: r.part("coil")?, canopy: r.part("canopy")?, crust }
 }
 
+/// `data/models/angel.sculpt`, which all in the sky are put together from.
+pub struct Angel { pub blade: bve.motion.Part = .{}, pub left: bve.motion.Part = .{}, pub right: bve.motion.Part = .{}, pub core: bve.motion.Part = .{}, pub ring: bve.motion.Part = .{}, pub cluster: bve.motion.Part = .{}, pub disc: bve.motion.Part = .{}, pub pipe: bve.motion.Part = .{}, pub frame: bve.motion.Part = .{}, pub spine: bve.motion.Part = .{} }
+
 pub struct Models {
     pub panda: bve.motion.Rig = .{}
     /// The stick, and the stalks: a piece of one, and its end.
@@ -36,6 +39,9 @@ pub struct Models {
     pub tuft: bve.render.Figure = bve.render.Figure.empty(), pub flower: bve.render.Figure = bve.render.Figure.empty(), pub poppy: bve.render.Figure = bve.render.Figure.empty()
     pub bao: Dumpling = .{}, pub gyoza: Dumpling = .{}, pub soup: Dumpling = .{}
     pub lord: Lord = .{}
+    /// Who lives in the open sky, and an eye of what is too large.
+    pub angel: Angel = .{}
+    pub stare: bve.render.Figure = bve.render.Figure.empty(), pub eyeball: bve.render.Figure = bve.render.Figure.empty()
     pub roll: Roll = .{}
     pub lantern: bve.motion.Rig = .{}, pub flame: bve.motion.Part = .{}
     /// Its skin is what it gives way with.
@@ -67,6 +73,9 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
         "data/models/bao.sculpt" => m.bao = Dumpling { body: r.still.clone(), foot: .Some(r.part("foot")?) },
         "data/models/gyoza.sculpt" => m.gyoza = Dumpling { body: r.still.clone(), foot: .Some(r.part("foot")?) },
         "data/models/soup.sculpt" => m.soup = Dumpling { body: r.still.clone() },
+        "data/models/angel.sculpt" => m.angel = Angel { blade: r.part("blade")?, left: r.part("left")?, right: r.part("right")?, core: r.part("core")?, ring: r.part("ring")?, cluster: r.part("cluster")?, disc: r.part("disc")?, pipe: r.part("pipe")?, frame: r.part("frame")?, spine: r.part("spine")? },
+        "data/models/stare.sculpt" => m.stare = r.still.clone(),
+        "data/models/eye.sculpt" => m.eyeball = r.still.clone(),
         "data/models/emperor.sculpt" => m.lord = Lord.of(r)?,
         "data/models/roll.sculpt" => m.roll = Roll.of(r)?,
         "data/models/lantern.sculpt" => {

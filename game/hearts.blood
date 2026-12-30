@@ -94,6 +94,7 @@ fn Adventure.come_to(mut g: Adventure) {
     g.hearts_were = HEARTS
     g.eye.jump_to(if g.hill.is_there() && g.camp.distance(g.hill.floor) < g.hill.wide * 2.0 { bve.motion.yaw_of(g.hill.floor.sub(g.camp)) } else { g.panda.yaw })
     g.opening = 1.0
+    g.revert()
 }
 /// Goes on with the dark. Answers whether it is over.
 fn Adventure.faint(mut g: Adventure, was: f32) -> bool {

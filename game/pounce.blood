@@ -18,6 +18,7 @@ fn Things.prey(t: Things, near: math.Vec3, reach: f32) -> Vec<Prey> {
         let at = b.place.at.add(v(0.0, 0.5, 0.0))
         if at.distance_sq(near) < reach * reach { out.push(Prey { at, who: t.buns.entity_at(i) }) }
     }
+    t.add_beasts(near, reach, mut out)
     out
 }
 

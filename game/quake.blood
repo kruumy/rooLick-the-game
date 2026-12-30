@@ -66,7 +66,7 @@ fn Things.jolt(mut t: Things, q: bve.motion.Ripple, was: f32, mut out: Vec<Affai
         if !has_met(q, was, at) { continue }
         let count = t.stashes.items[i].count
         for k in 0..count {
-            let way = bve.motion.way_of(k.to_f32() / count.to_f32() * 6.2831855 + at.x)
+            let way = bve.motion.way_of(k.to_f32() / count.to_f32() * std.f32.TAU + at.x)
             t.leaves.set(t.all.spawn(), Leaf { speed: way.scale(2.6).add(v(0.0, 10.0, 0.0)), left: LOOSE, ..Leaf.new(at.add(v(0.0, 0.4, 0.0))) })
         }
         t.all.despawn(t.stashes.entity_at(i))
@@ -115,7 +115,7 @@ fn Emperor.part_waves(mut e: Emperor, q: bve.motion.Ripple) -> Vec<math.Vec3> {
     let out: Vec<math.Vec3> = []
     for w in mut e.waves {
         for i in 0..PARTS_OF_WAVE {
-            let a = (i.to_f32() + 0.5) / PARTS_OF_WAVE.to_f32() * 6.2831855
+            let a = (i.to_f32() + 0.5) / PARTS_OF_WAVE.to_f32() * std.f32.TAU
             let at = w.at.add(v(a.cos() * w.far, 0.0, a.sin() * w.far))
             if w.broken >> i & 1 != 0 || bve.motion.flat_length(at.sub(q.at)) > q.far + 1.0 { continue }
             w.broken |= 1u64 << i
