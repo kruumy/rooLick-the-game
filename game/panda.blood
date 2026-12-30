@@ -540,13 +540,9 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         return
     }
     // Steering: up to running speed it is free, and beyond that only the way changes.
-    let v = bve.motion.flat(p.speed)
     let pace = p.pace()
     if want > 0.05 {
-        let next = v.add(w.way.scale(t.air_push * DT))
-        let far = bve.motion.flat_length(next)
-        let most = pace.max(t.run)
-        p.set_flat(if far > most { next.scale(most / far) } else { next })
+        p.set_flat(bve.motion.pushed(p.speed, w.way.scale(t.air_push * DT), t.run))
         if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
     }
     if p.since_jump < DT * 0.5 && p.since_down > t.coyote && p.copter_left > 0.0 && !p.is_tucked {
@@ -577,7 +573,7 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         if p.wind > 0.0 { p.speed.y = bve.motion.toward(p.speed.y, p.wind * 0.6, 55.0 * DT) }
     }
     if w.tuck_now && !p.is_tucked {
-        // A dive: down and on.
+        // A dive: down, and a push along the way it wants. The faster it already goes, the less that turns it.
         p.is_tucked = true
         p.is_copter = false
         if p.mark is .Some(q) {
@@ -585,11 +581,11 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
             return
         }
         p.speed.y = p.speed.y.min(-t.dive)
-        let way = w.way.normalize_or_zero()
-        p.set_flat(way.scale(p.pace().max(t.roll_start)))
-        p.yaw = bve.motion.yaw_of(way)
+        p.set_flat(bve.motion.pushed(p.speed, w.way.normalize_or_zero().scale(t.roll_start), t.roll_start))
         p.events.push(.Dive)
     }
+    // The ball rolls over the way it goes, and not at once.
+    if p.is_tucked && p.pace() > 1.0 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 14.0 * DT) }
     if p.is_tucked && !w.tuck && p.time > 0.12 { p.is_tucked = false }
     if w.surf_now {
         p.board(w, t)

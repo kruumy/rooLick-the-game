@@ -734,6 +734,33 @@ test "a dive with nobody in the picture is only a dive, and nobody is seen throu
     }
 }
 
+test "a dive goes between where the panda went and where it wants to, nearer to the first the faster that was" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = field()?
+        let land = g.world.land(e.terrain)
+        // Heading along -z, it dives to the left.
+        let turned = [0.0f32; 3]
+        for (i, pace) in [(0u64, 0.0f32), (1, t.run), (2, 25.0)] {
+            let p = Panda.new(v(12.0, 8.0, -6.0), 0.0)
+            p.speed = v(0.0, 0.0, -pace)
+            p.step(Wish { way: math.Vec3.NEG_X, tuck: true, tuck_now: true }, land, t)
+            assert p.is_tucked && (p.pace() - pace.max(t.roll_start)).abs() < 0.01
+            turned[i] = bve.motion.yaw_of(p.speed)
+            // It comes around to that without a jump.
+            assert p.yaw > 0.0 && p.yaw < 0.2
+            for _ in 0..20u64 { p.step(Wish { tuck: true }, land, t) }
+            assert (p.yaw - turned[i]).abs() < 0.01 || p.is_down
+        }
+        assert (turned[0] - std.f32.HALF_PI).abs() < 0.01 && turned[1] > 0.7 && turned[1] < 1.0 && turned[2] > 0.3 && turned[2] < 0.6
+        // Against a fast way it only brakes.
+        let p = Panda.new(v(12.0, 8.0, -6.0), 0.0)
+        p.speed = v(0.0, 0.0, -25.0)
+        p.step(Wish { way: math.Vec3.Z, tuck: true, tuck_now: true }, land, t)
+        assert p.speed.z < -8.0 && p.speed.z > -14.0
+    }
+}
+
 test "all that is in the picture and in reach is marked, wherever the stick points, and nothing else" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
