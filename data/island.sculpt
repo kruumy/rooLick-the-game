@@ -1,10 +1,13 @@
 // The home islands. North is -z, and the ground of the meadow is at 0.
 //
-//        TEMPLE (-138 30 -118) . . clouds . . CROWN (6 66 -206) . . clouds . . ZIGGURAT (122 14 -128)
-//                      \                     CANYON (-4 0 -104)                 /
+//        TEMPLE (-138 30 -118) . . CLOUD GARDEN (-72 54 -212) . . CROWN (6 66 -206) . . clouds . . ZIGGURAT (122 14 -128)
+//                      \                    GATE TOWER (-4 0 -104)                /
 //   SLIDE (-162 10 30) ------------- MEADOW (0 0 0) ------------- GROVE (150 4 14)
-//                      \                       |                               |
-//             IDOL (-90 8 150) ------- LANDING (0 -2 126) -------- DRUMS (94 12 112)
+//                      \                       |             \                 |
+//             IDOL (-90 8 150) ------- LANDING (0 -2 126) --- DRUMS (84 12 122)  HILL (172 2 92)
+//
+// Pandas lived here once. They left their houses, a gate with a face, camps that are still warm, and rooms that nobody is told
+// of. The small stone pandas are: each looks straight at one.
 //
 // What the panda can do, for whoever builds here: a jump goes 8 blocks far and 3 high, a vault that glows 17 and 6.5, a
 // stride 20 and more, and a vault with the copter 35. A whirl leaves at 14 to 20 blocks a second, and catches the next stalk
@@ -28,7 +31,7 @@ color sand   D9C79A
 color wood   7A5233
 color bark   5F4029
 color plank  A9743F
-color rope   6B4528
+color rope   D2B57C
 color leaf   4F9139 leaf
 color crown  62A644 leaf
 color blossom F2A7BE leaf
@@ -45,6 +48,12 @@ color gold   F2BE4A
 color rune   6FF2D0 glow
 color null   F800F8 glow
 color nil    101014
+color vine   4C8A3A leaf
+color clay   B4573F
+color old    96493A
+color cloth  E4D5B4
+color straw  D8B565
+color ember  FF8A3A glow
 seed 11
 
 // ---- Things that stand around ----
@@ -87,6 +96,104 @@ ball 0.5 0.5 0.5  2.2 1.6 1.9 rock|slate|pale
 end
 define pebble
 box 0 0 0  1 1 1 rock|pale
+end
+// It is tall, and its leaves lie in plates.
+define pine
+box 0 -3 0  2 3 2 bark
+box 0 0 0  2 13 2 bark
+ball 1 8.4 1  4.2 1.2 4.2 leaf
+ball 1 11.4 1  5 1.4 5 leaf|crown
+ball 1 14 1  3.2 1.4 3.2 crown
+end
+// It hangs its hair into the water.
+define willow
+box 0 -3 0  2 3 2 bark
+box 0 0 0  2 7 2 bark
+ball 1 8.6 1  5.4 2.6 5.4 crown|leaf
+box -4 4 0  1 4 1 vine
+box -3 3 4  1 5 1 vine
+box 1 4 5  1 4 1 vine
+box 4 3 4  1 5 1 vine
+box 5 4 1  1 4 1 vine
+box 4 3 -3  1 5 1 vine
+box 0 4 -4  1 4 1 vine
+box -3 3 -3  1 5 1 vine
+end
+define sapling
+box 0 -1 0  1 4 1 bark
+ball 0.5 4 0.5  1.9 1.6 1.9 crown|leaf
+end
+// What hangs from the edges. It holds on with its first voxel.
+define vine
+box 0 -6 0  1 7 1 vine
+box 0 0 -1  1 1 1 vine
+box 1 -3 0  1 2 1 vine
+end
+define creeper
+box 0 -11 0  1 12 1 vine
+box 0 0 -1  1 1 1 vine
+box -1 -6 0  1 3 1 vine
+box 1 -2 0  1 2 1 vine
+end
+define root
+line 0.5 0.5 -1.5  0.5 -1.5 1.5  0.8 bark
+line 0.5 -1.5 1.5  1.5 -7 0.5  0.7 bark
+end
+// What broke off, and never fell.
+define crumb
+ball 0.5 0 0.5  1.9 2.4 1.7 rock|slate
+box 0 2 0  1 1 1 grass
+end
+define crumbs
+ball 0.5 0 0.5  1.4 1.6 1.4 rock|slate
+ball 4 -3 2  1 1.2 1 slate
+ball -2 -5 3  0.8 1 0.8 rock
+end
+// Clouds, from the least to the largest.
+define step
+ball 0 0 0  5.4 2 4.4 cloud|puff
+ball 3 0.8 -1  3 1.8 2.8 cloud
+end
+define puffs
+ball 0 0 0  8 2.8 5.4 cloud|puff
+ball 6 -0.4 2  5.4 2.4 4 cloud
+ball -5 0.6 -1  4.4 3 3.6 cloud
+ball 1 2.4 0  4 2.4 3 cloud
+end
+define heap
+ball 0 0 0  14 3.6 9 puff|cloud
+ball -5 3 1  7 4.6 6 cloud|puff
+ball 4 4.4 -1  6.4 5.6 5.4 cloud
+ball 10 1.4 3  5 3 4.6 cloud|puff
+ball 1 8 0  4 3.6 3.6 cloud
+end
+define tower
+ball 0 0 0  17 4 13 puff|cloud
+ball -5 5 -2  10 7 8 cloud|puff
+ball 6 5 3  9 6 7 puff|cloud
+ball 1 12 0  8 7 7 cloud
+ball -3 19 1  6 5.4 5.4 cloud|puff
+ball 2 24 -1  4.4 4 4 cloud
+end
+define wisp
+ball 0 0 0  15 0.9 2.6 puff|cloud
+ball 9 0.4 3  10 0.9 2 cloud
+ball -10 0 -3  8 0.8 1.8 cloud
+end
+// As high as an island is wide.
+define giant
+ball 0 0 0  22 5 17 puff|cloud
+ball -9 7 3  13 9 11 cloud|puff
+ball 9 6 -4  12 8 10 puff|cloud
+ball 0 16 -1  12 10 11 cloud|puff
+ball 6 24 3  8 7 7 cloud
+ball -5 27 -3  8 7.4 7 cloud|puff
+ball 0 35 0  6 5 5.4 cloud
+end
+define shelf
+ball 0 0 0  20 1.8 12 puff|cloud
+ball 13 1.2 6  11 1.6 7 cloud|puff
+ball -12 1 -5  9 2.4 6 cloud
 end
 define tufts
 mark tuft 0.5 0 0.5
@@ -154,6 +261,79 @@ box 8 12 0  2 1 2 ink
 box 0 9 0  1 2 2 gold
 end
 
+// ---- What the pandas left ----
+
+// A house for one panda, with ears. Its door looks to +z, and a corner of its roof is gone.
+define hut
+box -5 -2 -4  11 2 9 worn|dark
+box -4 0 -3  9 5 7 stone|worn|moss
+carve box -3 0 -2  7 5 5
+box -6 5 -5  13 1 11 clay|old
+box -5 6 -4  11 1 9 old|clay
+box -3 7 -3  7 1 7 clay|old
+box -1 8 -2  3 1 5 old
+ball -3 8.5 0.5  1.6 1.9 1.2 ink
+ball 4 8.5 0.5  1.6 1.9 1.2 ink
+carve box -1 0 3  3 4 1
+carve box -4 1 -1  1 3 3
+carve ball 5.5 6.5 -4.5  4 3.4 3.6
+box -3 0 -2  2 1 4 straw
+box 3 0 -2  1 2 1 plank
+end
+// One of which only the walls are left.
+define ruin
+box -5 -2 -4  11 2 9 worn|moss
+box -4 0 -3  9 2 1 stone|moss
+box -4 0 -3  1 4 7 worn|stone
+box -4 4 -3  1 1 3 stone
+box 4 0 -3  1 3 4 stone|worn
+box -4 0 3  3 3 1 worn|moss
+box 2 0 3  3 1 1 stone
+box 0 0 -1  2 1 1 clay|old
+box 2 0 1  1 1 2 old
+stamp sapling 1 0 0
+end
+// Open to +z.
+define tent
+box -3 0 -3  7 1 1 cloth
+box -2 1 -3  5 1 1 cloth
+box -1 2 -3  3 1 1 cloth
+box -3 0 -3  1 1 6 cloth
+box 3 0 -3  1 1 6 cloth
+box -2 1 -3  1 1 6 red
+box 2 1 -3  1 1 6 red
+box -1 2 -3  1 1 6 cloth
+box 1 2 -3  1 1 6 cloth
+box 0 3 -4  1 1 8 bark
+box -2 0 -2  2 1 4 straw
+end
+// Somebody was here not long ago.
+define camp
+cone 0.5 0 0.5  2 2 1 rock|slate
+box 0 0 0  1 2 1 ember
+box -4 0 -1  1 1 3 bark
+box 4 0 -1  1 1 3 bark
+stamp tent 0 0 -6
+box 5 0 -6  2 2 2 plank
+box 5 2 -5  1 1 1 wood
+end
+// It looks to -z, at something.
+define watcher
+box -2 0 -2  4 1 4 worn|moss
+ball 0 2.4 0  1.9 1.9 1.7 pale|stone
+ball 0 5 0  2.4 1.8 2 pale|stone
+box -3 6 0  2 2 1 ink
+box 1 6 0  2 2 1 ink
+box -2 5 -2  1 1 1 ink
+box 1 5 -2  1 1 1 ink
+box -1 4 -2  2 1 1 dark
+end
+define well
+box -2 0 -2  5 2 5 stone|worn
+carve box -1 -1 -1  3 3 3
+box -1 -1 -1  3 1 3 water
+end
+
 // A panda of stone, as large as a house. Whoever made it had met one.
 define idol
 box -13 -2 -14  26 3 26 stone|worn
@@ -192,9 +372,14 @@ end
 
 // ---- The meadow ----
 
-island 0 0 0  80 68 50  grass|grass|lush|bright  dirt|dirt|loam  rock|slate|pale
+island 0 0 0  80 68 62  grass|grass|lush|bright  dirt|dirt|loam  rock|slate|pale
+// The rock that the spring comes out of, and the way north to the gate.
+island -42 0 -52  21 19 34  grass|lush  dirt|loam  rock|slate|pale
+island -4 0 -74  15 15 26  grass|lush  dirt|loam  rock|slate|pale
+island -4 0 -104  31 26 48  lush|grass|bright  dirt|loam  rock|slate|pale
 hill 48 1 -32  30 23 7  grass|lush  dirt  rock
 hill -44 1 -38  32 22 9  grass|bright  dirt  rock|slate
+hill -42 1 -56  15 10 16  lush|grass  rock|dirt  rock|slate|pale
 hill -54 1 30  22 19 6  lush|grass  dirt  rock
 hill 58 1 34  16 13 3  bright|grass  dirt  rock
 // The bowl: in on one side, and out on any other.
@@ -204,6 +389,7 @@ trail 14 32  38 32  2.4 sand|tile|sand
 trail 26 21  26 43  2.4 sand|tile|sand
 
 // The spring, and the stream from it: it comes down the hill into a pond, winds through the meadow, and falls over the edge.
+stream -42 -55  -43 -43  2 1 water rock|slate
 stream -43 -41  -43 -41  4.5 2 water sand|rock
 stream -43 -38  -28 -20  2.6 1 water rock|slate|sand
 stream -24 -14  -24 -14  8 5 water sand|sand|rock
@@ -212,14 +398,13 @@ stream -10 -10  2 4  3.4 2 water sand|sand|rock
 stream 2 4  -6 24  3.6 2 water sand
 stream -6 24  -24 40  3.6 2 water sand|dirt|sand
 stream -24 40  -30 68  4 2 water sand|rock
-box -47 10 -46  2 2 3 rock|pale
-box -40 10 -45  2 1 3 rock
 
 // Paths of old tiles.
 trail 0 68  4 44  2.8 tile|tile|worn
 trail 4 44  10 10  2.4 tile|worn|grass
 trail 10 10  12 -26  2.4 tile|worn|grass
-trail 12 -26  -3 -68  2.6 tile|tile|worn
+trail 12 -26  -4 -66  2.8 tile|tile|worn
+trail -4 -66  -4 -126  3.4 tile|tile|worn
 trail 10 10  78 8  2.4 tile|worn|grass
 trail 4 44  -48 10  2 sand|grass|sand
 trail -48 10  -80 12  2 sand|sand|grass
@@ -232,38 +417,75 @@ box -7 3 11  11 1 5 stone|worn
 box -7 4 11  11 1 1 worn
 box -7 4 15  11 1 1 worn
 
+// The way in, and the old road that leads on to the gate.
 stamp torii 0 1 60
 stamp lantern -7 1 54
 stamp lantern 8 1 54
 stamp arch 12 1 -22
-stamp column 28 1 -8
-stamp broken 33 1 -3
-stamp column 28 1 3
-stamp broken -18 1 -48
-stamp column -10 1 -54
-stamp column 5 1 -54
-stamp oak -60 6 24
-stamp oak 56 7 -36
-stamp tree 46 1 54
-stamp tree 62 1 -8
-stamp tree -14 1 54
-stamp tree -68 1 -10
-stamp tree 22 1 -54
-stamp tree -36 1 50
-stamp cherry -14 1 34
-stamp cherry 44 1 14
-stamp cherry -36 1 8
-stamp cherry 66 1 16
-stamp cherry -22 1 -30
-strew boulder 14 0 0 68 56 3 grass|lush|bright
-strew bush 40 0 0 72 60 5 grass|lush|bright
-strew pebble 26 0 0 72 60 9 grass|lush|bright
+stamp broken 14 1 -36
+stamp column 4 1 -36
+stamp broken 9 1 -50 2
+stamp column -4 1 -50
+stamp column 3 1 -64
+stamp broken -12 1 -64
 
-// The playground: logs to vault over, each higher than the last, and drums at the edges.
+// The village, around its well.
+trail 36 9  36 9  8 tile|worn|tile|grass
+trail 26 2  32 8  1.4 tile|worn
+trail 45 1  40 7  1.4 tile|worn
+stamp well 36 1 9
+stamp hut 25 1 -3
+stamp hut 46 1 -4
+stamp ruin 57 1 13 1
+stamp lantern 31 1 3
+stamp lantern 42 1 15
+box 30 1 -2  1 2 3 stone|moss
+box 38 1 -4  3 1 1 stone|worn
+box 37 1 -4  1 3 1 worn
+stamp cherry 35 1 -5
+
+// Where they practiced: logs to vault over, each higher than the last.
+trail -20 -4  -60 -8  4.4 sand|tile|sand
+stamp torii -65 1 -9 1
 box -24 1 -6  2 2 8 plank
 box -34 1 -8  2 3 8 plank
 box -45 1 -10  2 5 8 plank
 box -57 1 -12  2 7 8 plank
+// A landing at the pond.
+box -22 1 -24  3 1 6 plank|wood
+box -22 -2 -19  1 5 1 bark
+box -20 -2 -19  1 5 1 bark
+
+// Trees keep together: oaks behind the village, cherries on the hill in the west, willows at the water, pines in the north.
+stamp oak 56 7 -36
+strew oak 3 60 -30 9 8 14 grass|lush
+strew pine 5 38 -38 9 8 15 grass|lush
+strew sapling 6 50 -32 18 12 16 grass|lush
+stamp oak -60 6 24
+strew cherry 5 -52 34 13 11 17 grass|lush|bright
+strew willow 2 -10 38 4 5 24 grass|lush|bright
+stamp willow -34 1 48
+stamp willow -34 1 -26
+strew pine 6 -62 -26 10 9 19 grass|lush|bright
+strew pine 3 -22 -58 6 5 20 grass|lush|bright
+strew tree 4 52 50 10 6 21 grass|lush|bright
+strew bush 10 -52 32 18 15 5 grass|lush|bright
+strew bush 10 50 -34 20 14 6 grass|lush|bright
+strew bush 7 50 50 14 8 7 grass|lush|bright
+strew boulder 5 -30 -48 14 10 3 grass|lush|bright
+strew boulder 4 56 -20 14 6 4 grass|lush|bright
+strew pebble 14 0 0 72 60 9 grass|lush|bright
+
+// A room under the rock of the spring, with its door in the east.
+carve line -19 3 -46  -34 3 -48  2.1
+carve ball -38 3.4 -49  5.6 2.7 4.4
+box -43 0 -53  10 1 8 tile|worn|sand
+stamp lantern -36 1 -51
+box -42 1 -50  2 1 3 straw
+box -39 1 -52  2 1 1 plank
+stamp watcher -8 1 -45 3
+stamp watcher 30 1 56 2
+
 stamp drum 64 4 -25 up=30
 stamp drum -81 1 2 up=30
 stamp drum 54 1 53 up=28
@@ -271,7 +493,7 @@ stamp short 58 3 30
 
 // ---- The landing ----
 
-island 0 -2 126 24 19 20 grass|lush|bright dirt rock|slate|pale
+island 0 -2 126 24 19 30 grass|lush|bright dirt rock|slate|pale
 box -9 -2 116 19 1 24 tile|tile|worn|stone
 box -10 -1 116 1 1 24 worn|stone
 box 10 -1 116 1 1 24 worn|stone
@@ -285,12 +507,13 @@ stamp lantern 9 -1 118
 stamp lantern -8 1 137
 stamp lantern 8 1 137
 stamp cherry -17 -1 124
-stamp tree 15 -1 130
-mark start 0.5 0 132
+stamp cherry -14 -1 134
+stamp camp 14 -1 136
+mark start 0.5 -1 132
 
 // ---- The grove ----
 
-island 150 4 14 37 33 30 lush|grass dirt|loam rock|slate|pale
+island 150 4 14 37 33 42 lush|grass dirt|loam rock|slate|pale
 hill 156 5 8 19 17 5 lush|grass dirt rock
 stream 150 0  150 0  3.4 2 water sand|rock
 stream 148 -1  141 -8  2.2 1 water sand|rock|dirt
@@ -312,6 +535,7 @@ stamp short 153 9 1
 stamp short 172 5 -8
 stamp short 134 5 35
 stamp short 163 5 37
+stamp camp 171 5 30
 strew bush 12 150 8 30 20 22 grass|lush
 strew boulder 5 150 8 28 18 23 grass|lush
 stamp lantern 128 5 15
@@ -319,7 +543,7 @@ stamp lantern 128 5 7
 
 // ---- The ziggurat ----
 
-island 122 14 -128 38 34 38 grass|bright|lush dirt|loam rock|slate|pale
+island 122 14 -128 38 34 54 grass|bright|lush dirt|loam rock|slate|pale
 stream 128.5 -107  128.5 -107  3.4 2 water sand|rock
 stream 129 -104  131 -98  2.4 1 water sand|rock
 stream 131 -98  131 -88  2.4 1 water sand|rock
@@ -377,45 +601,203 @@ stamp tree 144 15 -108
 stamp tree 104 15 -102
 stamp tree 152 15 -128
 strew bush 14 122 -128 36 36 32 grass|lush|bright
+// A room deep inside. Its door is at the back.
+carve box 121 15 -149  3 4 14
+carve box 116 15 -139  13 6 10
+box 116 14 -139  13 1 10 tile|worn
+box 120 15 -131  5 1 2 dark
+box 121 16 -131  3 1 2 gold
+box 117 19 -130  2 1 1 rune
+box 126 19 -130  2 1 1 rune
+box 119 19 -149  7 1 1 dark|ink
+stamp lantern 118 15 -137
+stamp watcher 122 15 -156 2
 
-// ---- The canyon: two walls, close enough to spring from one to the other ----
+// ---- The gate tower ----
+//
+// It had the face of a panda, and a road went in below. Then the ground broke, and one half sank. The walls of the crack are just
+// close enough to spring from one to the other.
 
-box -16 0 -116 8 34 26 rock|slate|pale
-box 0 0 -116 8 40 26 rock|slate|pale
-box -17 0 -112 1 30 18 slate|rock
-box 8 0 -112 1 34 18 slate|rock
-box -15 34 -115 6 1 24 grass|lush
-box 1 40 -115 6 1 24 grass|lush
-box -8 0 -116 8 1 26 rock|slate
-box -16 12 -117 8 14 1 rock|pale
-box 0 6 -117 8 24 1 slate|pale
-box -9 10 -94 1 1 1 rune
-box -9 16 -104 1 1 1 rune
-box 0 13 -99 1 1 1 rune
-box 0 20 -108 1 1 1 rune
-box -9 24 -96 1 1 1 rune
-box 0 28 -102 1 1 1 rune
-stamp bush -13 35 -110
-stamp tree 3 41 -106
-stamp boulder -12 35 -96
+box -23 1 -118  15 3 30 dark
+box 0 1 -118  15 3 30 dark
+box -21 1 -116  13 39 26 stone|worn|stone
+box 0 1 -116  13 44 26 stone|worn|stone
+// Courses of stone that run around it, and tell how far the one half sank.
+box -22 11 -117  14 1 28 worn|dark
+box -22 32 -117  14 1 28 worn|dark
+box 0 16 -117  14 1 28 worn|dark
+box 0 37 -117  14 1 28 worn|dark
+// Pillars at its corners.
+box -23 4 -119  3 36 3 worn|stone
+box -23 4 -91  3 36 3 worn|stone
+box 12 4 -119  3 41 3 worn|stone
+box 12 4 -91  3 41 3 worn|stone
+// The roof, in steps, with moss all over it, and an ear on each half.
+box -24 40 -120  16 1 32 clay|old
+box -22 41 -118  14 1 28 moss
+box -20 42 -115  12 1 22 old|clay
+box 0 45 -120  16 1 32 clay|old
+box 0 46 -118  14 1 28 moss
+box 0 47 -115  12 1 22 old|clay
+ball -16 45.5 -104  5 6 3.4 ink
+ball 8 50.5 -104  5 6 3.4 ink
+ball -16 45.5 -101.4  2.8 3.6 1.6 pale
+ball 8 50.5 -101.4  2.8 3.6 1.6 pale
+// The roof broke too.
+carve ball -23 42 -119  6 5 7
+carve ball 15 48 -88  6 5 6
+// The face.
+ball -14 24 -90  4.4 5.6 1.8 ink
+ball 6 29 -90  4.4 5.6 1.8 ink
+box -14 24 -89  2 3 2 rune
+box 4 29 -89  2 3 2 rune
+ball -8 17 -90  4 3 1.8 pale|stone
+ball 0 22 -90  4 3 1.8 pale|stone
+box -11 18 -89  3 2 2 ink
+box 0 23 -89  3 2 2 ink
+box -13 15 -89  5 1 1 dark
+box 0 20 -89  5 1 1 dark
+// Nothing is in the way in the crack, but for signs that glow where feet have been.
+carve box -8 1 -120  8 60 34
+box -9 8 -94  1 1 2 rune
+box -9 16 -104  1 1 2 rune
+box -9 26 -98  1 1 2 rune
+box -9 35 -108  1 1 2 rune
+box 0 12 -99  1 1 2 rune
+box 0 21 -108  1 1 2 rune
+box 0 38 -100  1 1 2 rune
+// Windows.
+carve box -24 20 -111  4 5 3
+carve box -24 20 -102  4 5 3
+carve box 13 24 -111  2 5 3
+carve box 13 24 -102  2 5 3
+// Who kept the gate had a room in the wall, with a window to the crack.
+carve box 2 29 -112  9 6 13
+carve box 0 30 -108  2 4 4
+box 8 29 -111  3 1 5 straw
+box 2 29 -101  2 2 1 plank
+stamp lantern 9 29 -101
+// And there is a cellar in the other half, whose door is in the west.
+carve box -20 1 -112  10 6 12
+carve box -24 1 -108  5 4 4
+box -11 3 -107  1 2 2 rune
+box -19 1 -111  3 2 2 plank
+box -19 1 -102  2 1 2 clay
+stamp lantern -12 1 -111
+stamp watcher -30 1 -106 1
+fringe vine 16 -4 -104 26 24 41 moss
+fringe creeper 9 -4 -104 26 24 42 moss
+// The slow way up is what is left of a scaffold, on its other side.
+box 16 2 -92  3 1 3 plank|wood
+box 14 2 -91  2 1 1 bark
+box 16 4 -96  3 1 3 plank|wood
+box 14 4 -95  2 1 1 bark
+box 16 6 -100  3 1 3 plank|wood
+box 14 6 -99  2 1 1 bark
+box 16 8 -104  3 1 3 plank|wood
+box 14 8 -103  2 1 1 bark
+box 16 10 -108  3 1 3 plank|wood
+box 14 10 -107  2 1 1 bark
+box 16 12 -112  3 1 3 plank|wood
+box 14 12 -111  2 1 1 bark
+box 16 14 -116  3 1 3 plank|wood
+box 14 14 -115  2 1 1 bark
+box 19 16 -116  3 1 3 plank|wood
+box 19 18 -112  3 1 3 plank|wood
+box 14 18 -111  5 1 1 bark
+box 19 20 -108  3 1 3 plank|wood
+box 14 20 -107  5 1 1 bark
+box 19 22 -104  3 1 3 plank|wood
+box 14 22 -103  5 1 1 bark
+box 19 24 -100  3 1 3 plank|wood
+box 14 24 -99  5 1 1 bark
+box 19 26 -96  3 1 3 plank|wood
+box 14 26 -95  5 1 1 bark
+box 19 28 -92  3 1 3 plank|wood
+box 16 30 -92  3 1 3 plank|wood
+box 14 30 -91  2 1 1 bark
+box 16 32 -96  3 1 3 plank|wood
+box 14 32 -95  2 1 1 bark
+box 16 34 -100  3 1 3 plank|wood
+box 14 34 -99  2 1 1 bark
+box 16 36 -104  3 1 3 plank|wood
+box 14 36 -103  2 1 1 bark
+box 16 38 -108  3 1 3 plank|wood
+box 14 38 -107  2 1 1 bark
+box 16 40 -112  3 1 3 plank|wood
+box 14 40 -111  2 1 1 bark
+box 16 42 -116  3 1 3 plank|wood
+box 14 42 -115  2 1 1 bark
+box 19 44 -116  3 1 3 plank|wood
+// The roofs lead on, for whoever got up here: from the one a bridge to a garden that no way on the ground goes to, and from the other
+// a pole, down to the ziggurat.
+island -64 45 -106  15 14 22  bright|grass|lush  dirt|loam  pale|rock|slate
+stream -66 -107  -66 -107  5 2 water sand|rock
+bridge -19 42 -95.5  -48.5 45 -102  2 5 plank|wood rope wood
+stamp torii -54 46 -103 1
+stamp camp -61 46 -113
+stamp hut -75 46 -106 3
+stamp lantern -56 46 -97
+stamp lantern -69 46 -99
+stamp cherry -64 46 -98
+stamp cherry -73 46 -114
+stamp watcher -59 46 -97 0
+strew boulder 6 -66 -107 8 7 51 grass|lush|bright
+strew bush 7 -64 -106 13 12 52 grass|lush|bright
+fringe creeper 12 -64 -106 20 19 53 grass|lush|bright
+stamp heap -66 25 -98
+stamp heap -52 27 -114 1
+stamp step -72 48 -138
+mark shard -65.5 50 -106.5 at=bath
+mark leaves -22 43.5 -96 dx=-25 dy=2.2 dz=-5.5 n=6
+mark bun -56.5 46 -109.5 kind=bao
+mark bun -70.5 53 -124.5 kind=soup
+mark vent -65.5 46 -106.5 high=24 up=14
+mark rail 9 49 -97 name=roof
+mark rail 34 47 -98 name=roof
+mark rail 66 38 -106 name=roof
+mark rail 92 35 -116 name=roof
+mark rail 104 31 -122 name=roof
+// What fell off it.
+ball -25 1 -88  3 2 2.4 stone|worn
+ball 21 1 -84  2.6 2.4 3 worn|stone
+box -14 1 -84  3 1 2 clay|old
+stamp lantern -10 1 -86
+stamp lantern 3 1 -86
+stamp pine -27 1 -96
+strew bush 9 -4 -104 28 23 43 grass|lush|bright
 
 // ---- The crown, high above everything ----
 
-island 6 66 -206 22 20 24 bright|grass dirt pale|rock
-stamp arch 5 67 -194
-stamp column -8 67 -206
-stamp column 18 67 -206
-stamp column -4 67 -218
-stamp column 14 67 -218
-cone 6 67 -208 7 6 2 stone|worn
-cone 6 69 -208 5 4 1 tile
-box 5 70 -209 2 1 2 gold
-stamp cherry -7 67 -196
-stamp cherry 19 67 -196
+island 6 66 -206 27 25 42 bright|grass dirt pale|rock|slate
+// A round hall. It has no roof left to speak of, and a seat for one.
+trail 5 -183  6 -198  2.4 tile|worn
+cone 6 67 -209 11 10.4 1 stone|worn
+cone 6 68 -209 9.6 9 1 worn|stone|moss
+cone 6 69 -209 8 7.6 1 tile
+stamp column 5 69 -218
+stamp column -3 69 -213
+stamp column 13 69 -213
+stamp broken -2 69 -205
+stamp broken 12 69 -205
+cone 6 79 -209 9.6 9.6 1 stone|worn
+cone 6 80 -209 8.4 7.4 1 clay|old
+carve cone 6 79 -209 5.6 5.6 2
+carve box -5 79 -207  24 3 10
+box 4 70 -214  4 2 2 gold
+box 4 72 -215  4 3 1 gold
+box 3 75 -215  2 2 1 ink
+box 7 75 -215  2 2 1 ink
+stamp torii 5 67 -190
+stamp cherry -9 67 -194
+stamp cherry 21 67 -196
+stamp cherry 22 67 -214
+stamp watcher -14 67 -207 3
+strew bush 8 6 -206 24 22 44 bright|grass
 
 // ---- The temple of columns ----
 
-island -138 30 -118 34 28 36 grass|lush|bright dirt|loam rock|slate|pale
+island -138 30 -118 34 28 50 grass|lush|bright dirt|loam rock|slate|pale
 stream -113 -130  -113 -130  3.4 2 water sand|rock
 stream -113 -130  -108 -118  2.4 1 water sand|rock
 stream -108 -118  -98 -110  2.4 1 water sand|rock
@@ -436,6 +818,19 @@ box -153 44 -131 30 1 22 stone|worn
 box -151 45 -129 26 1 18 worn|stone
 box -149 46 -127 22 1 14 stone|moss
 carve box -144 44 -124 12 3 8
+// The floor broke through, into a room that nobody had a door to. It has one to the outside, in the cliff.
+carve box -147 25 -128  17 5 13
+box -147 24 -128  17 1 13 tile|worn|dark
+carve box -141 29 -127  4 6 3
+carve box -178 25 -121  32 4 4
+box -174 24 -121  28 1 4 worn|dark
+box -141 25 -125  4 1 2 worn|stone
+box -134 25 -125  3 1 5 dark
+box -134 26 -125  3 1 5 pale
+box -130 26 -124  1 2 3 rune
+stamp lantern -145 25 -117
+stamp lantern -132 25 -117
+stamp watcher -166 31 -119 3
 stamp torii -138 31 -96
 stamp lantern -144 31 -98
 stamp lantern -132 31 -98
@@ -446,13 +841,19 @@ stamp cherry -158 31 -98
 
 // ---- The slide: a high hill, and a groove that winds down from its top ----
 
-island -162 10 30 30 34 34 grass|lush dirt|loam rock|slate|pale
+island -162 10 30 30 34 44 grass|lush dirt|loam rock|slate|pale
 hill -168 11 22 24 24 26 bright|grass|lush dirt rock|slate
-box -170 34 18 5 2 5 stone|worn
-stamp lantern -171 36 17
+box -170 34 18  5 2 5 stone|worn
+box -174 34 12  1 4 1 bark
+box -168 34 12  1 4 1 bark
+box -174 34 17  1 4 1 bark
+box -175 38 11  9 1 8 clay|old
+box -173 39 13  5 1 4 old
+stamp lantern -167 36 19
 stamp tree -182 11 42
-stamp tree -176 11 54
-stamp cherry -176 11 52
+stamp camp -178 11 48
+strew cherry 3 -140 18 6 8 65 grass|lush
+strew bush 9 -162 30 30 30 66 grass|lush
 strew boulder 6 -162 30 34 18 63 grass|lush
 ramp -166 34 24 -152 27 32 7 sand|tile|sand
 ramp -152 27 32 -146 20 44 7 sand|tile|sand
@@ -462,73 +863,102 @@ ramp -156 11 66 -150 15 72 8 plank|plank|sand
 
 // ---- Ways from one island to the next ----
 
-// Over the ropes for feet, and beside them for whoever flies.
-bridge 0 -2 109  0 0 65  2 5 plank|plank|wood rope
-stamp rest 15 -1 98
-stamp rest 18 0 82
+// There are two ways to nearly everywhere: one over planks, for feet, and one beside it, which is faster for whoever can fly. Leaves
+// lead along that one.
 stamp islet -14 -1 96
 stamp islet -17 0 80
-bridge 72 0 24  118 4 24  2 4 plank|wood rope
+mark leaves -12 6 96 dx=-3 dy=1 dz=-16 n=5
+// To the drums: from stalk to stalk.
+stamp islet 34 0 133
+stamp islet 48 4 135
+mark leaves 23 1 131 dx=36 dy=14 dz=4 n=8 arc=1
+// To the idol: from one bowl of soup to the next.
+mark bun -31.5 5 123.5 kind=soup
+mark bun -45.5 8 122.5 kind=soup
+mark bun -59.5 11 126.5 kind=soup
+mark leaves -32 8 123.5 dx=-28 dy=6 dz=3 n=7
+// To the hill: around spring rolls.
+mark bun 85.5 7 35.5 kind=kite
+mark bun 101.5 8 45.5 kind=kite
+mark bun 117.5 9 55.5 kind=kite
+mark leaves 80 6 32.5 dx=48 dy=5 dz=30 n=10
+// To the ziggurat: stalks again, and a leap at the end.
+stamp islet 72 5 -42
+stamp islet 84 8 -51
+stamp islet 90 11 -66
+stamp rest 99 14 -81
+mark leaves 62 9 -36 dx=26 dy=9 dz=-30 n=8
+bridge 0 -2 110  0 0 65  2 7 plank|plank|wood rope wood
+stamp rest 15 -1 98
+stamp rest 18 0 82
+bridge 70 0 24  119 4 24  2 7 plank|wood rope wood
 stamp islet 90 1 2
 stamp islet 103 3 10
-bridge -76 0 13  -134 10 28  2 4 plank|wood rope
+bridge -74 0 13  -130.5 10 26.7  2 7 plank|wood rope wood
 stamp islet -90 3 0
 stamp islet -104 6 8
 stamp islet -118 9 14
-// To the canyon.
-box -8 -2 -91  8 3 27 rock|slate|pale
 // To the ziggurat.
-island 68 5 -62  8 8 12  bright|grass  dirt  rock|pale
-island 84 10 -84  9 8 12  grass|lush  dirt  rock|pale
-bridge 55 1 -48  63 5 -57  0 3 plank|wood rope
-bridge 72 5 -68  79 10 -78  0 3 plank|wood rope
-bridge 90 10 -90  98 14 -104  0 3 plank|wood rope
-stamp tree 62 6 -66
+island 68 5 -62  8 8 18  bright|grass  dirt  rock|pale
+island 84 10 -84  9 8 18  grass|lush  dirt  rock|pale
+bridge 55 1 -48  63 5 -57  0 5 plank|wood rope wood
+bridge 72 5 -68  79 10 -78  0 5 plank|wood rope wood
+bridge 90 10 -90  100.5 14 -108  0 5 plank|wood rope wood
+stamp pine 64 6 -67
 stamp cherry 78 11 -87
 // To the temple, up; and from it, down.
-island -76 9 -62  8 8 12  bright|grass  dirt  rock|pale
-island -92 18 -80  9 8 12  grass|bright  dirt  rock|pale
-bridge -62 3 -44  -71 9 -56  0 3 plank|wood rope
-bridge -80 9 -68  -87 18 -75  0 3 plank|wood rope
-bridge -98 18 -86  -112 30 -100  1 3 plank|wood rope
-stamp broken -76 10 -64
+island -76 14 -62  8 8 18  bright|grass  dirt  rock|pale
+island -92 18 -80  9 8 18  grass|bright  dirt  rock|pale
+bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
+bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
+bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
+stamp tent -78 15 -65 3
 ramp -128 31 -92  -108 27 -66  6 tile|worn|tile
 ramp -108 27 -66  -92 21 -44  6 tile|worn|tile
 ramp -92 21 -44  -72 13 -30  6 tile|worn|tile
 ramp -72 13 -30  -50 9 -30  6 tile|worn|tile
 // Steps between the slide and the temple.
-island -134 20 -32  9 9 12  bright|grass  dirt  rock|pale
-stamp broken -136 21 -34
+island -134 20 -32  9 9 18  bright|grass  dirt  rock|pale
+stamp ruin -136 21 -33
 stamp rest -146 20 -62
 // East, high up.
-island 178 22 -58  10 10 14  grass|lush  dirt  rock|pale
-stamp tree 180 23 -62
+island 178 22 -58  10 10 18  grass|lush  dirt  rock|pale
+stamp oak 180 23 -63
 stamp rest 164 14 -30
 // To the crown.
-island 36 40 -146  10 9 12  grass|lush  dirt  rock|pale
-stamp tree 34 41 -149
-island -30 52 -166  10 9 12  grass|bright  dirt  rock|pale
+island 36 40 -146  10 9 18  grass|lush  dirt  rock|pale
+stamp pine 32 41 -150
+island -30 52 -166  10 9 18  grass|bright  dirt  rock|pale
 stamp broken -33 53 -168
 stamp bush -26 53 -163
-// South.
-island -46 4 142  9 8 11  bright|grass  dirt  rock|pale
-stamp cherry -48 5 140
-stamp islet -32 1 128
-stamp islet -58 7 128
-island 62 6 78  8 8 11  bright|grass  dirt  rock|pale
-stamp cherry 60 7 76
-stamp islet 40 1 116
-stamp islet 54 5 106
-stamp islet 68 9 112
+// South, over planks to both sides.
+island -46 4 142  9 8 15  bright|grass  dirt  rock|pale
+stamp cherry -48 5 137
+bridge -20 -2 130  -39 4 140  1 5 plank|wood rope wood
+bridge -53 4 143  -67 8 148  0 5 plank|wood rope wood
+bridge 18 -2 119  59.5 12 120.8  2 5 plank|wood rope wood
+// Below the edge of the meadow, for whoever looks down. The steam leads up again.
+island 32 -17 74  12 9 17  lush|grass|moss  dirt  rock|slate
+stamp camp 30 -16 75
+stamp lantern 25 -16 71
+mark vent 39.5 -16 76.5 high=34 up=16
 
 // ---- The idol, which looks at everyone ----
 
-island -90 8 150  30 27 30  lush|grass|moss  dirt|loam  rock|slate|pale
+island -90 8 150  30 27 42  lush|grass|moss  dirt|loam  rock|slate|pale
 stamp idol -90 10 154
 trail -90 142  -90 124  3 tile|worn|moss
 stamp torii -90 9 129
 stamp lantern -98 9 134
 stamp lantern -81 9 134
+// Whoever goes around it finds that it is hollow.
+carve ball -90 17.5 155  6.4 4.6 5.4
+carve box -92 13 158  4 4 8
+box -94 12 151  8 1 11 tile|worn
+box -92 12 162  4 1 2 stone
+box -92 11 164  4 1 2 stone
+box -91 18 149  2 2 1 rune
+stamp watcher -90 9 172
 stamp column -108 9 140
 stamp broken -72 9 141
 stamp column -112 9 158
@@ -540,17 +970,26 @@ stamp drum -90 9 139 up=45
 
 // ---- The drums ----
 
-island 94 12 112  22 20 22  grass|bright|lush  dirt|loam  rock|slate|pale
-box 90 13 108  9 1 9 tile|worn
-stamp torii 94 13 97
-stamp column 80 13 104
-stamp column 108 13 104
-stamp column 80 13 120
-stamp column 108 13 120
-stamp cherry 104 13 126
-stamp drum 94 14 112 up=36
-stamp drum 82 13 112 up=26
-stamp drum 106 13 112 up=26
+island 84 12 122  23 21 32  grass|bright|lush  dirt|loam  rock|slate|pale
+// Seats for all that came to listen, around the back.
+cone 84.5 13 122.5  18 18 3 stone|worn|moss
+carve cone 84.5 15 122.5  16.4 16.4 1
+carve cone 84.5 14 122.5  14.8 14.8 1
+carve cone 84.5 13 122.5  13.2 13.2 1
+carve box 62 13 100  46 3 19
+carve box 82 13 132  5 3 12
+carve ball 98 15 134  4 3 4
+box 80 13 118  9 1 9 tile|worn
+trail 84 102  84 118  2.6 tile|worn
+stamp torii 84 13 105
+stamp broken 74 13 106
+stamp broken 93 13 106
+stamp cherry 99 13 113
+stamp lantern 78 13 116
+stamp lantern 90 13 116
+stamp drum 84 14 122 up=36
+stamp drum 75 13 125 up=26
+stamp drum 93 13 125 up=26
 
 mark vent 36.5 42 -143.5 high=34 up=16
 mark vent -29.5 54 -162.5 high=28 up=16
@@ -558,6 +997,52 @@ mark vent 178.5 24 -53.5 high=24 up=15
 mark vent -92.5 20 -77.5 high=26 up=15
 mark vent -133.5 22 -29.5 high=26 up=15
 mark vent 84.5 12 -81.5 high=22 up=14
+
+// ---- What hangs from the edges, and what broke off them ----
+
+fringe vine 46 0 0 96 82 201 grass|lush|bright
+fringe creeper 22 0 0 96 82 202 grass|lush|bright
+fringe root 12 0 0 96 82 203 grass|lush|bright
+fringe vine 16 -4 -106 38 34 204 grass|lush|bright
+fringe creeper 14 122 -128 48 44 205 grass|lush|bright
+fringe vine 20 122 -128 48 44 206 grass|lush|bright
+fringe creeper 14 -138 -118 44 38 207 grass|lush|bright
+fringe vine 20 -138 -118 44 38 208 grass|lush|bright
+fringe vine 20 150 14 46 40 209 grass|lush
+fringe root 6 150 14 46 40 210 grass|lush
+fringe vine 20 -162 30 40 40 211 grass|lush
+fringe creeper 12 6 -206 36 34 212 bright|grass
+fringe creeper 16 -90 150 40 36 213 grass|lush|moss
+fringe vine 14 84 122 30 28 214 grass|bright|lush
+fringe vine 20 172 92 46 46 215 grass|lush|bright
+fringe vine 10 0 126 32 26 216 grass|lush|bright
+fringe vine 5 68 -62 12 12 217 grass|bright
+fringe vine 5 84 -84 13 12 218 grass|lush
+fringe vine 5 -76 -62 12 12 219 grass|bright
+fringe vine 5 -92 -80 13 12 220 grass|bright
+fringe creeper 5 178 -58 14 14 221 grass|lush
+fringe creeper 5 36 -146 14 13 222 grass|lush
+fringe creeper 5 -30 -166 14 13 223 grass|bright
+fringe vine 5 -134 -32 13 13 224 grass|bright
+fringe vine 5 -46 142 13 12 225 grass|bright
+fringe vine 6 32 74 16 13 226 lush|grass|moss
+stamp crumb 88 -8 -20
+stamp crumbs 82 -14 -34
+stamp crumb -92 -9 -14 1
+stamp crumbs -84 -16 36
+stamp crumb 34 -9 -84
+stamp crumbs 32 -15 -112 1
+stamp crumbs -40 -12 -96
+stamp crumb 164 6 -118
+stamp crumbs 156 -4 -146 2
+stamp crumb -178 20 -126
+stamp crumbs -174 12 -98 1
+stamp crumb 34 56 -218
+stamp crumbs -26 50 -212
+stamp crumb -202 2 24
+stamp crumbs -196 -4 52 3
+stamp crumb -124 0 156
+stamp crumbs 112 2 136
 
 // ---- Poles to ride ----
 
@@ -573,148 +1058,249 @@ mark rail -84 33 -56 name=creek
 mark rail -60 23 -30 name=creek
 mark rail -30 12 -12 name=creek
 mark rail 0 7 0 name=creek
-mark rail 4 69 -190 name=crown
+mark rail -6 70 -186 name=crown
+mark rail -10 66 -179 name=crown
 mark rail -14 60 -172 name=crown
 mark rail -8 51 -146 name=crown
-mark rail 20 45 -112 name=crown
-mark rail 40 28 -74 name=crown
-mark rail 36 11 -34 name=crown
+mark rail 26 45 -114 name=crown
+mark rail 34 30 -74 name=crown
+mark rail 24 14 -34 name=crown
 mark rail -148 16.5 75 name=home
 mark rail -132 16 88 name=home
 mark rail -108 13 100 name=home
 mark rail -66 13 112 name=home
-mark rail -30 7 118 name=home
-mark rail -10 4 126 name=home
+mark rail -30 9 113 name=home
+mark rail -10 5 118 name=home
 mark rail 142 20 36 name=drums
 mark rail 136 17 66 name=drums
-mark rail 122 17 88 name=drums
-mark rail 108 18 100 name=drums
+mark rail 118 17 92 name=drums
+mark rail 97 18 112 name=drums
 
 // ---- Clouds, which are soft ----
+//
+// They are in layers: a deep where nobody comes back from, banks below the islands, those that are steps on the way
+// somewhere, and thin ones far above. No two on a way are as high or as large.
 
-define cloud1
-ball 0 0 0  8 2.6 5 cloud|puff
-ball 6 -0.6 2  6 2 4 cloud
-ball -6 -0.4 -1  5.4 2 4 cloud|puff
-ball 1 2 0  4 2 3 cloud
-end
-define cloud2
-ball 0 0 0  5 2 4 cloud|puff
-ball 4 -0.4 1  4 1.6 3 cloud
-end
-stamp cloud1 -116 6 106
-stamp cloud2 -62 12 166
-stamp cloud1 112 20 80 1
-stamp cloud2 122 24 56
-stamp cloud1 94 30 112
-stamp cloud2 18 42 -128
-stamp cloud1 -108 40 -150 1
-stamp cloud1 -84 45 -164
-stamp cloud1 -60 50 -176
-stamp cloud2 -43 54 -185
-stamp cloud1 -26 58 -194
-stamp cloud1 98 45 -158
-stamp cloud1 74 50 -172
-stamp cloud1 50 56 -186
-stamp cloud2 35 61 -197
-stamp cloud1 0 -6 172
-stamp cloud1 -6 -3 204 1
-stamp cloud1 4 0 236 1
-stamp cloud1 200 8 16 1
-stamp cloud1 230 10 24
-stamp cloud1 -206 12 36
-stamp cloud1 -234 12 30 1
-stamp cloud1 8 60 -242 1
-stamp cloud1 160 18 -162
-stamp cloud1 186 20 -184
-stamp cloud1 -178 30 -150
-stamp cloud1 -202 30 -170 1
-stamp cloud2 30 -16 70
-stamp cloud1 -44 -16 90
-stamp cloud1 -110 -14 -20
-stamp cloud1 60 -14 -104
-stamp cloud1 120 -10 60 1
-stamp cloud2 -60 20 -110
+// The deep: giants that reach up between the islands, shelves, and scraps, with holes to see how far down it goes.
+stamp giant -46 -84 -34
+stamp shelf -18 -66 -58 1
+stamp puffs -78 -52 -52
+stamp step -26 -45 12
+stamp heap 52 -58 26 1
+stamp shelf 84 -87 8
+stamp step 72 -40 -14
+stamp giant 118 -88 -66 1
+stamp heap 150 -62 -86
+stamp puffs 92 -46 -92 1
+stamp tower 24 -76 112 1
+stamp puffs 52 -50 126
+stamp shelf -34 -60 134
+stamp step -8 -38 96 1
+stamp giant -142 -90 92
+stamp heap -112 -56 116 1
+stamp puffs -168 -42 74
+stamp tower -146 -70 -52
+stamp shelf -178 -88 -22 1
+stamp step -118 -44 -84
+stamp heap 176 -76 40
+stamp puffs 192 -48 62 1
+stamp tower 104 -64 176
+stamp shelf 140 -88 134
+stamp step 82 -36 152
+stamp giant 14 -86 -178 1
+stamp heap 44 -54 -196
+stamp puffs -22 -42 -160
+stamp heap -92 -68 -184 1
+stamp step -120 -48 -166
+stamp tower -72 -78 192
+stamp puffs -104 -46 204 1
+stamp heap 212 -58 -18
+stamp shelf 196 -80 -128
+stamp heap -214 -52 14 1
+// Below the islands, and out of the way.
+stamp puffs -112 -22 -14
+stamp heap 104 -30 -46
+stamp heap -40 -34 96 1
+stamp step 122 -14 60
+stamp puffs -190 -26 -70 1
+stamp heap 206 -24 -96
+stamp heap 128 -36 160
+stamp tower -140 -44 190
+stamp puffs 44 -32 -96
+// Among them.
+stamp tower 214 6 -56
+stamp heap -212 14 -24 1
+stamp step 58 27 -104
+stamp heap 134 26 178
+stamp step -128 22 120 1
+stamp tower -226 34 86 1
+stamp step -30 24 60
+// High above.
+stamp wisp 0 104 -60
+stamp wisp -96 118 30 1
+stamp wisp 110 96 60
+stamp wisp 60 128 -150 1
+stamp wisp -150 104 -160
+stamp wisp 30 112 150
+stamp heap 150 92 -190
+stamp heap -200 86 -90
+stamp puffs -70 90 100 1
+stamp puffs 84 82 -30
+
+// From the temple to the crown, up and down.
+stamp puffs -108 39 -150 1
+stamp heap -86 41 -168
+stamp step -64 50 -180
+stamp puffs -46 53 -188
+stamp step -28 61 -197 1
+// From the ziggurat to the crown.
+stamp step 98 44 -158
+stamp heap 74 44 -174 1
+stamp step 54 57 -186
+stamp puffs 39 60 -198 1
+// Out of the world, to all sides.
+stamp puffs 0 -6 170
+stamp step -8 -1 196 1
+stamp heap 5 -8 228
+stamp puffs 204 7 16 1
+stamp heap 232 1 26 1
+stamp step -206 12 36
+stamp heap -234 4 28 1
+stamp puffs 9 60 -243
+stamp step 162 17 -164
+stamp heap 188 12 -186
+stamp puffs -180 29 -150
+stamp heap -206 23 -172 1
+
+// ---- The cloud garden: they had built up here too, and the clouds grew over it ----
+
+stamp step -76 53 -189 1
+ball -72 54 -212  25 3.6 16 cloud|puff
+ball -88 55 -206  11 4 9 cloud
+ball -56 55 -216  11 3.4 9 puff|cloud
+// The tower of it, with a way through below, and steps that wind up around it.
+ball -80 60 -217  10 9 8.4 puff|cloud
+ball -79 69 -217  8 7 7 cloud|puff
+ball -80 76 -217  9.4 3 8 cloud
+ball -93 60 -211  3.6 2 3.6 cloud
+ball -92 63 -222  3.6 1.8 3.6 cloud
+ball -83 66 -228  3.8 1.8 3.4 puff|cloud
+ball -71 69 -226  3.6 1.8 3.6 cloud
+ball -68 72 -217  3.6 1.8 3.6 puff|cloud
+ball -72 75 -209  3.8 1.8 3.4 cloud
+carve line -92 60.5 -214  -66 60.5 -220  2.8
+// An arch to fly through.
+ball -49 60 -210  3 6 3 cloud
+ball -49 60 -222  3 6 3 cloud
+line -49 65 -210  -49 65 -222  2.6 cloud|puff
+// From the top all the way down, toward the crown.
+ramp -73 78 -214  -58 71 -204  7 puff|cloud|puff
+ramp -58 71 -204  -44 63 -202  7 puff|cloud|puff
+ramp -44 63 -202  -34 62 -199  8 puff|cloud|puff
+// What still looks out.
+stamp torii -81 79 -221
+stamp broken -86 78 -217
+stamp arch -62 56 -219 1
+stamp column -70 57 -204
+stamp broken -86 58 -201
+stamp hut -98 56 -205 3
+stamp lantern -76 79 -219
+stamp lantern -74 57 -202
+stamp drum -60 57 -210 up=34
 
 // ---- What there is to find ----
 
 mark shard 13.5 14 -20.5 at=arch
-mark shard -43 11.5 -39 at=spring
+mark shard -43 13 -40 at=spring
 mark shard 157.5 20 12.5 at=stalk
 mark shard 122 42.5 -129 at=ziggurat
 mark shard -4 31 -104 at=canyon
-mark shard 6 73 -208 at=crown
+mark shard 6 73 -209 at=crown
 mark shard -138 38 -121 at=temple
-mark shard -154 25 36 at=slide
-mark shard 94.5 36 112.5 at=drums
+mark shard -154 29.5 36 at=slide
+mark shard 84.5 36 122.5 at=drums
 mark shard 178.5 36 -53.5 at=lonely
 mark shard -89.5 44 153.5 at=idol
 mark shard 36.5 60 -143.5 at=high
+mark shard -38 2.5 -49 at=cave
+mark shard 6 31 -106 at=keeper
+mark shard 122.5 18 -130 at=tomb
+mark shard -132.5 28.5 -122.5 at=crypt
+mark shard -89.5 15 153 at=belly
+mark shard 30.5 -13 78.5 at=below
+mark shard -80 83 -220 at=clouds
 
 mark leaves 0.5 0 118 dz=-14 n=4
 mark leaves 0.5 2 64 dz=-16 n=5
 mark leaves 15.5 2 98 dx=3 dy=1 dz=-16 n=5 arc=1
-mark leaves -14 5 96 dx=-3 dy=1 dz=-16 n=5
 mark leaves 12 2 4 dz=-20 n=6
 mark leaves 16 3 32 dx=20 n=7
 mark leaves 26 3 23 dz=18 n=6
-mark leaves 20 3 9 dx=54 n=10 arc=1
+mark leaves 20 3 7 dx=54 n=10 arc=1
 mark leaves 80 4 4 dx=36 dy=5 dz=8 n=8 arc=1
 mark leaves 128 11 13 dx=10 dz=-14 n=5
 mark leaves 142 13 0 dx=8 dz=20 n=6
-mark leaves 160 14 8 dx=10 dz=14 n=6
+mark leaves 160 14 8 dx=10 dz=9 n=6
 mark leaves -22 5 -2 dx=-34 dy=5 dz=-6 n=9
 mark leaves -84 5 6 dx=-40 dy=9 dz=12 n=8
 mark leaves 122 18 -106 dy=12 dz=-12 n=7
 mark leaves 60 6 -52 dx=36 dy=11 dz=-50 n=9 arc=2
 mark leaves -4 2 -72 dz=-16 n=5
-mark leaves -4 10 -102 dy=22 n=8
+mark leaves -4 8 -102 dy=34 n=11
 mark leaves -126 34 -92 dx=18 dy=-4 dz=26 n=6
 mark leaves -106 29 -64 dx=16 dy=-6 dz=22 n=6
 mark leaves -88 23 -42 dx=18 dy=-7 dz=11 n=5
 mark leaves -140 33 -100 dz=-10 n=5
 mark leaves -164 36 26 dx=12 dy=-7 dz=8 n=6
 mark leaves -151 28 35 dx=5 dy=-7 dz=11 n=6
-mark leaves -147 20 46 dx=-7 dy=-7 dz=12 n=6
+mark leaves -147 21 46 dx=-7 dy=-6 dz=12 n=6
 mark leaves -148 19 74 dx=30 dy=1 dz=26 n=7 arc=2
 mark leaves -89.5 16 139.5 dy=26 n=9
-mark leaves 94.5 18 112.5 dy=16 n=7
+mark leaves 84.5 18 122.5 dy=16 n=7
 mark leaves -102 48 -154 dx=80 dy=18 dz=-42 n=12 arc=1
 mark leaves 92 53 -162 dx=-66 dy=17 dz=-40 n=11 arc=1
-mark leaves 6 69 -196 dz=-8 n=4
+mark leaves 6 68 -196 dy=2 dz=-7 n=4
+mark leaves -26 2.5 -46.5 dx=-9 dz=-1 n=4
+mark leaves 122 15.5 -146 dz=10 n=4
+mark leaves -152 25.5 -119 dx=-20 n=6
+mark leaves 25 1.2 119.7 dx=35 dy=11.5 dz=1.5 n=8
+mark leaves -66 60.5 -220 dx=-26 dz=6 n=7
+mark leaves -92 62 -211 dx=9 dy=8 dz=-17 n=5
+mark leaves -72 79 -213 dx=14 dy=-6 dz=9 n=5
+mark leaves -56 71 -204 dx=20 dy=-7 dz=4 n=6
 mark leaves 0 1 176 dz=56 n=8 arc=1
 
-mark bun 16.5 1 24.5 kind=bao
-mark bun 34.5 1 38.5 kind=bao
+mark bun 16.5 4 24.5 kind=bao
+mark bun 34.5 3 38.5 kind=bao
 mark bun 24.5 1 -10.5 kind=bao
 mark bun -18.5 1 18.5 kind=bao
 mark bun -26.5 1 12.5 kind=bao
 mark bun 44.5 7 -30.5 kind=gyoza
-mark bun 38.5 1 -14.5 kind=bao
-mark bun -12.5 1 -40.5 kind=bao
+mark bun 38.5 2 -14.5 kind=bao
+mark bun -12.5 2 -40.5 kind=bao
 mark bun 6.5 1 -44.5 kind=bao
 mark bun -50.5 6 30.5 kind=gyoza
 mark bun 60.5 1 6.5 kind=bao
-mark bun 140.5 5 14.5 kind=bao
-mark bun 156.5 9 20.5 kind=gyoza
-mark bun 136.5 5 4.5 kind=bao
+mark bun 140.5 6 14.5 kind=bao
+mark bun 156.5 7 20.5 kind=gyoza
+mark bun 136.5 6 4.5 kind=bao
 mark bun 164.5 5 26.5 kind=bao
-mark bun 108.5 15 -112.5 kind=bao
-mark bun 136.5 15 -114.5 kind=gyoza
+mark bun 108.5 18 -112.5 kind=bao
+mark bun 136.5 21 -114.5 kind=gyoza
 mark bun 144.5 15 -126.5 kind=bao
-mark bun 102.5 15 -110.5 kind=bao
+mark bun 102.5 18 -110.5 kind=bao
 mark bun -140.5 34 -121.5 kind=bao
 mark bun -134.5 34 -121.5 kind=bao
-mark bun -124.5 31 -106.5 kind=gyoza
+mark bun -124.5 32 -106.5 kind=gyoza
 mark bun -164.5 11 48.5 kind=bao
 mark bun -170.5 11 50.5 kind=bao
-mark bun -148.5 11 20.5 kind=gyoza
+mark bun -139.5 11 16.5 kind=gyoza
 mark bun -78.5 9 132.5 kind=bao
 mark bun -102.5 9 132.5 kind=bao
 mark bun -106.5 9 148.5 kind=gyoza
-mark bun 88.5 13 122.5 kind=bao
-mark bun 100.5 13 122.5 kind=bao
-mark bun 88.5 13 100.5 kind=gyoza
+mark bun 80.5 13 129.5 kind=bao
+mark bun 88.5 13 129.5 kind=bao
+mark bun 70.5 13 113.5 kind=gyoza
 // Spring rolls need level ground around them, for whoever is to whirl there.
 mark bun -5.5 1 -28.5 kind=spring
 mark bun 151.5 5 38.5 kind=spring
@@ -725,17 +1311,19 @@ mark bun -131.5 31 -101.5 kind=spring
 mark bun -111.5 31 -113.5 kind=spring
 mark bun -137.5 11 38.5 kind=spring
 mark bun -89.5 9 133.5 kind=spring
-mark bun 96.5 13 126.5 kind=spring
+mark bun 84.5 13 111.5 kind=spring
+mark bun -68.5 57 -205.5 kind=bao
+mark bun -52.5 58.5 -214.5 kind=gyoza
 // Those that hang in the air are steps: soup to bounce off, and spring rolls to whirl around.
-mark bun 40.5 6 66.5 kind=kite
-mark bun 75.5 15 92.5 kind=soup
+mark bun 48.5 6 72.5 kind=kite
+mark bun 66.5 13 94.5 kind=soup
 mark bun 100.5 9 -6.5 kind=kite
 mark bun 158.5 16 -14.5 kind=kite
 mark bun 170.5 22 -42.5 kind=soup
 mark bun 162.5 26 -76.5 kind=kite
 mark bun 148.5 24 -92.5 kind=kite
-mark bun 12.5 46 -124.5 kind=kite
-mark bun 24.5 47 -134.5 kind=soup
+mark bun 14.5 49 -128.5 kind=kite
+mark bun 25.5 49 -136.5 kind=soup
 mark bun 20.5 53 -154.5 kind=kite
 mark bun 4.5 57 -160.5 kind=soup
 mark bun -12.5 58 -164.5 kind=kite
@@ -746,20 +1334,21 @@ mark bun -140.5 16 -6.5 kind=kite
 mark bun -128.5 16 90.5 kind=kite
 mark bun -104.5 14 116.5 kind=soup
 
-mark hint 0.5 0 124 name=move
-mark hint 0.5 0 112 name=vault
+mark hint 0.5 -1 124 name=move
+mark hint 0.5 -1 112 name=vault
 mark hint 4.5 1 48.5 name=stride
 mark hint 18.5 1 14.5 name=dumpling
-mark hint 82.5 1 4.5 name=sling
+mark hint 77.5 1 3.5 name=sling
 mark hint 76.5 1 6.5 name=sling
 mark hint 0.5 1 -24.5 name=roll
-mark hint 36.5 1 54.5 name=kite
+mark hint 26.5 1 53.5 name=watcher
+mark hint 40.5 1 55.5 name=kite
 mark hint -4.5 1 -88.5 name=spear
 mark hint -166.5 35 22.5 name=slide
 mark hint -118.5 31 -98.5 name=slide
-mark hint 36.5 42 -148.5 name=copter
-mark hint 84.5 12 -87.5 name=copter
-mark hint -146.5 11 70.5 name=rail
+mark hint 36.5 41 -148.5 name=copter
+mark hint 84.5 11 -87.5 name=copter
+mark hint -146.5 17 70.5 name=rail
 
 // Races: a flag to touch, and rings to go through.
 stamp flag 12 1 48 name=meadow gold=20 silver=26 bronze=38
@@ -780,15 +1369,15 @@ mark gate -154 16 58 name=slide
 mark gate -139 18 82.5 name=slide
 mark gate -108 15 100 name=slide
 mark gate -66 15 112 name=slide
-mark gate -8 7 126 name=slide
+mark gate -8 8 126 name=slide
 
 stamp flag 122 5 14 name=grove gold=28 silver=36 bronze=60
 mark gate 140 10 11 name=grove
-mark gate 158 14 10 name=grove
+mark gate 161 14 8 name=grove
 mark gate 168 12 -4 name=grove
 mark gate 146 11 -10 name=grove
 mark gate 124 10 6 name=grove
-mark gate 103 10 10 name=grove
+mark gate 103 11 6.5 name=grove
 mark gate 78 6 6 name=grove
 mark gate 48 12 -32 name=grove
 mark gate 68 10 -62 name=grove
@@ -796,18 +1385,38 @@ mark gate 84 16 -84 name=grove
 mark gate 122 22 -112 name=grove
 mark gate 122 33 -128 name=grove
 
-stamp flag -115 30 -129 name=skyline gold=10.5 silver=14 bronze=22
-mark gate -108 47 -150 name=skyline
-mark gate -84 51 -164 name=skyline
-mark gate -60 56 -176 name=skyline
-mark gate -26 64 -194 name=skyline
-mark gate 6 69 -198 name=skyline
+stamp flag -119 31 -124 name=skyline gold=10.5 silver=14 bronze=22
+mark gate -108 46 -150 name=skyline
+mark gate -86 55 -168 name=skyline
+mark gate -64 56 -180 name=skyline
+mark gate -28 67 -197 name=skyline
+mark gate 6 71 -196 name=skyline
+
+stamp flag -2 1 -80 name=tower gold=34 silver=46 bronze=80
+mark gate -4 10 -96 name=tower
+mark gate -4 24 -106 name=tower
+mark gate -4 38 -100 name=tower
+mark gate -4 51 -106 name=tower
+mark gate 15 53 -128 name=tower
+mark gate 37.5 55 -141 name=tower
+mark gate 4 62 -160 name=tower
+mark gate -30 66 -163 name=tower
+mark gate 6 72 -196 name=tower
+
+stamp flag -66 57 -203 name=clouds gold=26 silver=36 bronze=64
+mark gate -79 60.5 -217 name=clouds
+mark gate -92 67 -222 name=clouds
+mark gate -71 73 -226 name=clouds
+mark gate -73 81 -214 name=clouds
+mark gate -58 74 -204 name=clouds
+mark gate -36 65 -200 name=clouds
+mark gate 6 71 -196 name=clouds
 
 // ---- The hill, which is a little too round ----
 
-island 172 2 92  37 37 34  grass|lush|bright  dirt|loam  rock|slate|pale
-bridge 66 1 38  138 2 78  5 5 plank|plank|wood rope
-bridge 153 4 44  160 2 58  1 3 plank|wood rope
+island 172 2 92  37 37 46  grass|lush|bright  dirt|loam  rock|slate|pale
+bridge 67 1 38.5  138 2 78  1 7 plank|plank|wood rope wood
+bridge 152 4 42  162 2 62  1 5 plank|wood rope wood
 trail 44 8  66 38  2 sand|grass|sand
 trail 138 78  158 86  2 sand|grass|sand
 stamp torii 141 3 80 1
@@ -830,17 +1439,20 @@ ball 172.5 11.6 92.5  2.4 1.6 2.4 lush
 stamp cherry 172 12 92
 mark hill 172.5 3 92.5 wide=30 sod=12
 mark hint 141.5 3 80.5 name=goal
-mark hint -7.5 0 119.5 name=pound
+mark hint -7.5 -1 119.5 name=pound
 
 // ---- What grows, last of all, so that none of it is under a bridge or a stone ----
 
 strew tufts 760 0 0 76 64 6 grass|lush|bright
 strew flowers 210 0 0 74 62 8 grass|lush|bright
+strew tufts 170 -4 -104 28 23 45 grass|lush|bright
+strew flowers 40 -4 -104 28 23 46 grass|lush|bright
+strew tufts 60 -64 -106 14 13 54 grass|lush|bright
 strew tufts 240 150 8 32 22 21 grass|lush
 strew tufts 210 122 -128 37 37 31 grass|lush|bright
 strew flowers 55 122 -128 36 36 33 grass|lush|bright
-strew tufts 70 6 -206 21 19 41 bright|grass
-strew flowers 40 6 -206 21 19 42 bright|grass
+strew tufts 90 6 -206 25 23 41 bright|grass
+strew flowers 50 6 -206 25 23 42 bright|grass
 strew tufts 190 -138 -118 33 35 51 grass|lush|bright
 strew flowers 50 -138 -118 33 35 52 grass|lush|bright
 strew tufts 170 -162 18 39 31 61 grass|lush|bright
@@ -849,23 +1461,25 @@ strew tufts 90 0 126 23 18 12 grass|lush|bright
 strew flowers 30 0 126 23 18 13 grass|lush|bright
 strew tufts 170 -90 150 27 24 72 grass|lush|moss
 strew flowers 40 -90 150 27 24 73 grass|lush|moss
-strew tufts 110 94 112 19 17 81 grass|lush|bright
-strew flowers 40 94 112 19 17 82 grass|lush|bright
+strew tufts 110 84 122 19 17 81 grass|lush|bright
+strew flowers 40 84 122 19 17 82 grass|lush|bright
 
 // Leaves are in the ground here, under grass that trembles. A pound gets them out.
-mark stash -7.5 0 114.5
-mark stash 10.5 0 100.5
-mark stash -3.5 2 52.5
-mark stash 60.5 1 26.5
-mark stash 24.5 1 5.5
+mark stash -7.5 -1 114.5
+mark stash 10.5 -1 100.5
+mark stash -3.5 1 52.5
+mark stash 60.5 2 26.5
+mark stash 50.5 1 6.5
 mark stash -76.5 1 2.5
 mark stash 126.5 5 8.5
-mark stash 94.5 12 96.5
+mark stash 84.5 13 139.5
 mark stash -154.5 11 40.5
 mark stash -119.5 31 -92.5
 mark stash 124.5 15 -104.5
 mark stash -83.5 9 136.5
-mark hint 60.5 1 30.5 name=goal
+mark stash -3.5 1 -122.5
+mark stash 34.5 -16 71.5
+mark hint 60.5 3 30.5 name=goal
 
 // What it is made of.
 color dough F1E4CC
@@ -874,7 +1488,5 @@ color fold  D3BA92
 
 // Lights where there were none.
 stamp lantern 15 1 6
-stamp lantern 88 13 100
-stamp lantern 2 1 -86
-stamp lantern 0 67 -198
+stamp lantern 0 70 -205
 stamp lantern -156 11 60

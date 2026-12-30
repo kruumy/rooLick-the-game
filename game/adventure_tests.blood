@@ -1010,7 +1010,7 @@ test "each drum, flag and lantern of the home islands does what it is there for,
         assert !lamps.is_empty() && lamps.len() == g.things.lanterns.len()
         for l in g.things.lanterns.items { assert lamps.any({ at => at.add(v(0.0, 2.03, 0.0)).distance(l.at) < 0.01 }) }
         assert g.things.drums.items.all({ d => d.up > 22.0 }) && g.races.all.all({ r => !r.name.is_empty() && !r.gates.is_empty() })
-        assert marks.len() == 11 && e.terrain.props.filter({ p => p.model == "data/models/drum.sculpt" || p.model == "data/models/flag.sculpt" }).len() == 11
+        assert marks.len() == 14 && e.terrain.props.filter({ p => p.model == "data/models/drum.sculpt" || p.model == "data/models/flag.sculpt" }).len() == 14
     }
 }
 

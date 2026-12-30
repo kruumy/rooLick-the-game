@@ -34,7 +34,7 @@ priv fn part(h: u32, n: u32) -> f32 { (FAR.hash(h.to_i32(), n.to_i32(), 5, 0) & 
 
 /// Places at home that the far islands are made of: a middle and a radius.
 priv const MEMORIES: [[i32; 4]; 10] = [
-    [-90, 22, 150, 26], [0, 8, 122, 20], [150, 20, 14, 24], [122, 30, -128, 26], [-90, 22, 150, 22], [-138, 42, -118, 28], [-162, 28, 30, 26], [6, 74, -206, 20], [-4, 20, -104, 16], [0, 6, 58, 16],
+    [-90, 22, 150, 26], [0, 8, 122, 20], [150, 20, 14, 24], [122, 30, -128, 26], [-90, 22, 150, 22], [-138, 42, -118, 28], [-162, 28, 30, 26], [6, 74, -206, 20], [-4, 26, -104, 24], [0, 6, 58, 16],
 ]
 
 /// The island of a cell, if it has one.
@@ -48,10 +48,12 @@ pub fn isle(cx: i32, cz: i32, shape: Shape) -> Option<Isle> {
     let wrong = wrongness(fx, fz)
     let level = 12.0 + FAR.perlin2(cx.to_f32() * 0.31 + 0.5, cz.to_f32() * 0.31 + 0.5).value * 34.0 + (part(h, 3) - 0.5) * 9.0
     let is_copy = !(shape is .Cloud) && part(h, 4) < 0.12 + wrong * 0.7
-    let radius: f32 = if shape is .Cloud { 6.0 + part(h, 5) * 4.0 } else { 13.0 + part(h, 5) * 13.0 }
+    // Clouds lie at all heights, most of them near the islands. Few are large.
+    let drift = if shape is .Cloud { (part(h, 9) - 0.5) * (part(h, 10) + 0.4) * 110.0 - 7.0 } else { 0.0 }
+    let radius: f32 = if shape is .Cloud { 5.0 + part(h, 5) * part(h, 5) * 13.0 } else { 13.0 + part(h, 5) * 13.0 }
     if (fx * fx + fz * fz).sqrt() < HOME + 42.0 { return .None }
     if shape is .Cloud && part(h, 6) < 0.35 { return .None }
-    let out = Isle { shape: if is_copy { .Copied } else { shape }, x, y: level.to_i32() - layer * 7, z, radius, hill: part(h, 7) * part(h, 7) * 13.0, wrong, hash: h }
+    let out = Isle { shape: if is_copy { .Copied } else { shape }, x, y: (level + drift).to_i32(), z, radius, hill: part(h, 7) * part(h, 7) * 13.0, wrong, hash: h }
     if is_copy {
         let m = MEMORIES[(part(h, 8) * 9.99).to_u64()]
         out.from = [m[0], m[1], m[2]]
@@ -76,7 +78,9 @@ pub fn Isle.column(e: Isle, x: i32, z: i32) -> Option<(i32, i32)> {
     if u >= 1.0 { return .None }
     if e.shape is .Cloud {
         let k = (1.0 - u * u).sqrt()
-        return .Some((e.y + (k * 2.4).round().to_i32(), e.y - (k * 1.8).round().to_i32()))
+        // It billows up as high as its part of the noise has it, and is flat below.
+        let billow = 0.5 + FAR.perlin2(x.to_f32() * 0.12 + 80.0, z.to_f32() * 0.12).value * 0.9
+        return .Some((e.y + (k * e.radius * 0.6 * billow.max(0.15)).round().to_i32() + 1, e.y - (k * 1.8).round().to_i32()))
     }
     let bump = FAR.perlin2(x.to_f32() * 0.09, z.to_f32() * 0.09).value
     let top = e.y + (e.hill * (1.0 - u * u) * (1.0 - u * u) + bump * 1.6 * (1.0 - u)).round().to_i32()
