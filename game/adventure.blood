@@ -445,9 +445,16 @@ impl bve.app.Game for Adventure {
                 }
                 .Kick => g.eye.jolt(0.15),
                 .Catch { power } => g.shake = g.shake.max(0.15 + power * 0.25),
+                .Trick { trick, is_linked } => {
+                    if is_linked { g.eye.punch(-5.0) }
+                    // It leans along with what goes round.
+                    if g.panda.stunt is .Some(s) && trick is .Swing | .Noodle { g.eye.tip(-0.9 * s.side) }
+                }
                 .Landed { power } => {
-                    g.eye.punch(-2.0 - power * 3.0)
-                    g.shake = g.shake.max(0.15 + power * 0.25)
+                    g.tempo.stop = g.tempo.stop.max(landing_stop(power))
+                    g.eye.knock(v(0.0, -2.5 - power * 3.5, -3.0 - power * 6.0))
+                    g.eye.jolt(0.12 + power * 0.2)
+                    g.shake = g.shake.max(0.3 + power * 0.4)
                 }
                 .Flourish { power, .. } => {
                     g.eye.punch(-power * 7.0)
@@ -474,6 +481,10 @@ impl bve.app.Game for Adventure {
         g.make_waves(mut e.terrain)
         g.rustle(e.terrain)
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
+        if g.panda.is_over_pole() {
+            let color = if g.panda.stunt is .Some(s) && s.worth > 1.0 { LINK_LIGHT } else { bve.render.hex(0xA8F06A) }
+            for (line, at) in g.pose.ends(g.panda) { g.bits.trace(at, 0.05, 0.22, color, 0.9, line) }
+        }
         g.sounds.follow(mut e.sound, g.panda, e.terrain, g.emperor.winding(g.panda))
         g.sing(mut e)
         g.sounds.waters(mut e.sound, e.terrain, g.panda.middle())
@@ -508,7 +519,8 @@ impl bve.app.Game for Adventure {
             e.save(g.save())
         }
         g.beacon = bve.motion.ease(g.beacon, if g.is_called() { 1.0 } else { 0.0 }, 4.0, DT)
-        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail)
+        // What runs along a pole knows it by its number, too.
+        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail || !g.bits.shivers.is_empty())
     }
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
@@ -526,7 +538,7 @@ impl bve.app.Game for Adventure {
         g.dim(mut s.look)
         g.veil_look(mut s.look)
         s.sunlight = .SunOrMoon { full: 0.14 }
-        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
+        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25) + g.panda.surge * 0.35
         s.look.flash = g.flash
         s.look.own.y = g.tear * g.settings.shaking
         passage.look(mut s.look)
@@ -550,12 +562,7 @@ impl bve.app.Game for Adventure {
         if !g.is_title { draw_stick(g.models.shaft(outfit), mut s, stick, bar, SMALL, g.sways.hung(.Stick, part)) }
         s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
-        for r in g.world.rails {
-            for i in 1..r.points.len() {
-                if r.points[i].distance_sq(s.camera.eye) > 62500.0 { continue }
-                draw_stick(g.models.bamboo, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
-            }
-        }
+        g.world.draw_poles(mut s, g.models, g.panda, g.pose.give.at, g.bits)
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)
