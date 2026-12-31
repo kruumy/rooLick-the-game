@@ -1,0 +1,67 @@
+// Clair-de-Bawk: at the stall of the hen that tells fortunes. A waltz.
+use data/songs/band.pulse
+input fate 0 1.5     // 1 while she looks into the egg: only what is glass and what rings is left, and it slows down
+tempo 108 * (1 - fate * 0.22)
+meter 3
+enter beat 0.6
+leave 1.5
+
+chord Dm9 D2 / D3 F3 A3 C4 E4
+chord Gm9 G1 / G2 Bb2 D3 F3 A3
+chord A7s A1 / A2 E3 G3 A3 D4
+chord BbM7 Bb1 / Bb2 D3 F3 A3
+chord Adom7 A1 / A2 C#3 E3 G3
+chord FM9 F1 / F2 C3 E3 G3 A3
+chord Em7b5 E1 / E2 G2 Bb2 D3
+
+mix
+  harp = harp * -2.5db
+  celesta = celesta * -2db
+  pizz = pizz * 5db
+  piano = piano * -9.5db
+  guitar = guitar * 5.5db
+  drums = drums * (1 - fate) * -7db
+  struck = low(struck, 9000 - fate * 8000)
+  echoes = echo((sparks + vibes + harp) * (0.35 + fate * 0.5), 60 / tempo, 0.3 + fate * 0.3, 0.45)
+  out = out * -1db
+
+section stall 16
+  chords Dm9 Dm9 Gm9 A7s Dm9 BbM7 Gm9 Adom7 FM9 FM9 Gm9 Dm9 BbM7 Em7b5 Adom7 Dm9
+  play piano bars=1..14 step=1/2 vel=0.4 pedal=3: $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 . | $1!0.48 . $3 $4 $5 . | $1..4^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+    | $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 . | $1!0.48 . $3 $4 $2 . | $1..4^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+  play piano bars=15..16 step=1/2 vel=0.4 pedal=3: $^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+  play pizz vel=0.5 strum=0.006: . $2..3 $3..4!0.44
+  play bass vel=0.72 hold=0.3: $0:3
+  play kick vel=0.5: x . .
+  play shaker vel=0.34: . x x!0.3
+  play block_high vel=0.34: . x . | . x!0.26 .
+  play block_low vel=0.3: . . x | . . x!0.36
+
+section market 12
+  chords FM9 BbM7 Gm9 A7s Dm9 BbM7 Gm9 Adom7 FM9 Gm9 Em7b5 Adom7
+  play piano bars=1..9 step=1/2 vel=0.4 pedal=3: $1!0.48 . $3 $4 $5 . | $^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 . | $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 .
+  play piano bars=10..12 step=1/2 vel=0.4 pedal=3: $1..4^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 . | $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 .
+  play guitar vel=0.5 hold=0.7: $3+12:2 $4+12=1!0.46
+  play harp vel=0.4 strum=0.05: $2..4+12 . .
+  play pizz vel=0.5 strum=0.006: . $2..3 $3..4!0.44
+  play vibes bars=1..9 vel=0.44: . $5+12 . | .*3
+  play vibes bars=11 vel=0.44: . $4+12 .
+  play celesta vel=0.34: . . $3+24 | .*3
+  play bass vel=0.72 hold=0.3: $0:3
+  play kick vel=0.5: x . .
+  play shaker vel=0.34: . x x!0.3
+  play block_high vel=0.26: . x . | . x!0.34 .
+  play block_low vel=0.36: . . x | . . x!0.3
+
+section turn 12
+  chords Dm9 Dm9 Gm9 A7s Dm9 BbM7 Gm9 Adom7 BbM7 Em7b5 Adom7 Adom7
+  play piano step=1/2 vel=0.4 pedal=3: $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 . | $1!0.48 . $3 $4 $5 . | $1..4^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+    | $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 . | $1!0.48 . $3 $4 $2 . | $1..4^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+    | $1!0.48 . $2..4^0.015!0.44 . $2..4^0.015 . | $1!0.48 . $3 $4 $2 . | $^-0.025!0.48 .*3 $3+12 . | $1!0.48 $2 $3 $4 $3 .
+  play pizz vel=0.5 strum=0.006: . $2..3 $3..4!0.44
+  play vibes bars=10..12 vel=0.4: G5 . . | E5 . . | D5 C#5 .
+  play bass vel=0.72 hold=0.3: $0:3
+  play kick vel=0.5: x . .
+  play shaker vel=0.34: . x x!0.3
+  play block_high vel=0.34: . x . | . x!0.26 .
+  play block_low vel=0.3: . . x | . . x!0.36

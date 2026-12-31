@@ -1,0 +1,102 @@
+// The Copy Is Getting Worse: far from home, where the sky is a copy of a copy. It is Bamboo Breeze Meadow, as whoever forgets it would hum it.
+use data/songs/band.pulse
+input wrong 0.5 4    // how bad the copy is
+input flow 0 2.5
+tempo 78 * (1 - wrong * 0.12 + flow * 0.05)
+tune sine(0.27) * 0.12 + (sine(0.19) * 0.35 + sine(5.2) * 0.04) * wrong
+enter bar 4
+leave 4
+live
+
+chord F_lyd F1 / F2 C3 E3 G3 B3
+chord Dm9 D2 / D2 A2 C3 E3 F3
+chord Ebmaj7s Eb2 / Eb2 Bb2 D3 G3 A3
+chord Abm_m7 Ab1 / Ab2 Eb3 F#3 B3 D4
+chord Db_lyd C#2 / C#2 Ab2 C3 F3 G3
+chord Fm9 F1 / F2 C3 Eb3 G3 Ab3
+chord C_off C2 / C2 G2 B2 C#3 F#3
+
+mix
+  crystal = crystal * -5.5db
+  strings = strings * -8.5db
+  whale = whale * -12db
+  harp = harp * -1.5db
+  box = box * -6.5db
+  halo = halo * -10db
+  cello = cello * -9db
+  glass = glass * -17db
+  bell = bell * 2.5db
+  epiano = epiano * -7.5db
+  ghost = ghost * 3.5db
+  // A tape that gets worn.
+  tape = high(noise, 1200) * 0.0035 * wrong + band(noise(1), 90, 0.8) * 0.03 * (0.6 + 0.4 * sine(0.027))
+  dropout = 1 - ramp(sine(0.31) * sine(0.83) * sine(0.17), 0.45, 0.6) * wrong * 0.7
+  loud = dropout
+  room = reverb(high(struck * 0.6 + sparks * 0.8 + tunes * 0.75 + air * 0.7 + ground * 0.4, 110), 5, 1.6, 0.5) * 0.8 + tape
+
+section memory 8
+  chords F_lyd:8 Dm9:8 Ebmaj7s:8 F_lyd:8
+  play ghost bars=3..7 step=2 vel=0.36: . C5=4.5 | . . | . . | . . | G4:4=5
+  play epiano step=1/4 vel=0.4 pedal=8: . $^0.14:3.75 | .:4 | . $^-0.13:3.75 | . . $3+12:3.5!0.3 | $1:1.5 $3:1.5!0.34 $4!0.34 .*3 | .*4 $5:3!0.32
+    | $1..4^0.05:3.5 $4+12!0.3 . | .:4
+  play harp bars=3 step=1/2 vel=0.34 strum=-0.16: .:2.5 $2..5+12 . .
+  play crystal bars=3..4 step=1/2 vel=0.34: . . $3+24:1.65 $5+24:1.35!0.4 | .:0.3 $3+24:1.65 $5+24:2.05!0.4
+  play strings bars=5..8 step=4 vel=0.26 hold=2: $2..5 | .
+  play juno step=4 vel=0.62 hold=2: $2..5 | .
+  play halo step=4 vel=0.18 hold=2: $3..5+12 | .
+  play glass step=4 vel=0.26 hold=2: $2..5 | .
+  play whale vel=0.56 hold=2.2: . $0:3 | .*4 | .*4 | .*4 | .*4 | .*4
+  then memory if wrong < 0.45
+  then worse if wrong > 0.75
+
+section slip 8
+  chords Abm_m7:8 Db_lyd:8 Fm9:8 C_off:8
+  play ghost bars=7 step=2 vel=0.38: . D5=5
+  play cello step=4 vel=0.54 hold=1.9: Ab2 | . | C#2 | . | F2 | . | C2 | .
+  play epiano step=1/4 vel=0.4 pedal=8: . $^0.14:3.75 | .:4 | . $^-0.13:3.75 | . . $3+12:3.5!0.3 | $1:1.5 $3:1.5!0.34 $4!0.34 .*3 | .*4 $5:3!0.32
+    | $1..4^0.05:3.5 $4+12!0.3 . | .:4
+  play harp step=1/2 vel=0.34 strum=-0.16: .:2.5 $2..5+12 . . | .:4 | .:4 | .:4 | .:4 | .:4
+  play box bars=1..6 step=2 vel=0.46: . E5 | G5 A5 | C6 . | . . | . E5 | G5 Ab5
+  play crystal bars=3..4 step=1/2 vel=0.34: . . $3+24:1.65 $5+24:1.35!0.4 | .:0.3 $3+24:1.65 $5+24:2.05!0.4
+  play bell step=4 vel=0.42: $3+12 | . | . | . | . | .
+  play strings step=4 vel=0.26 hold=2: $2..5 | .
+  play juno step=4 vel=0.62 hold=2: $2..5 | .
+  play halo step=4 vel=0.18 hold=2: $3..5+12 | .
+  play glass step=4 vel=0.26 hold=2: $2..5 | .
+  play whale bars=5 vel=0.56: . $0:3=6.75
+  then memory if wrong < 0.45
+
+section worse 8
+  chords Db_lyd:8 Ebmaj7s:8 Fm9:8 Abm_m7:8
+  play ghost bars=7 step=4 vel=0.38: C5=5.5
+  play cello step=4 vel=0.54 hold=1.9: C#2 | . | Eb2 | . | F2 | . | Ab2 | .
+  play epiano step=1/4 vel=0.4 pedal=8: . $^0.14:3.75 | .:4 | . $^-0.13:3.75 | . . $3+12:3.5!0.3 | $1:1.5 $3:1.5!0.34 $4!0.34 .*3 | .*4 $5:3!0.32
+    | $1..4^0.05:3.5 $4+12!0.3 . | .:4
+  play harp bars=5 step=1/2 vel=0.34 strum=-0.16: .:2.5 $2..5+12 . .
+  play box bars=3..4 step=2 vel=0.46: . C6 | Ab5 Eb5
+  play crystal step=1/2 vel=0.34: . . $2+24:1.65 $4+24:1.35!0.4 | .:0.3 $2+24:1.65 $4+24:2.05!0.4 | . . $3+24:1.65 $5+24:1.35!0.4 | .:0.3 $3+24:1.65 $5+24:2.05!0.4
+    | .:4 | .:4 | . . $5+24:1.65 $3+24:1.35!0.4 | .:0.3 $5+24:1.65 $3+24:2.05!0.4
+  play bell bars=7 step=4 vel=0.42: $3+12
+  play strings step=4 vel=0.32 hold=2: $2..5 | .
+  play juno step=4 vel=0.62 hold=2: $2..5 | .
+  play halo step=4 vel=0.18 hold=2: $3..5+12 | .
+  play glass step=4 vel=0.26 hold=2: $2..5 | .
+  play whale bars=5 vel=0.56: . $0:3=6.75
+
+section gone 8
+  chords Fm9:8 C_off:8 Abm_m7:8 C_off:8
+  play ghost bars=3 step=4 vel=0.36: Ab4=6
+  play cello step=4 vel=0.54 hold=1.9: F2 | . | C2 | . | Ab2 | . | C2 | .
+  play epiano step=1/4 vel=0.4 pedal=8: . $^0.14:3.75 | .:4 | . $^-0.13:3.75 | . . $3+12:3.5!0.3 | $1:1.5 $3:1.5!0.34 $4!0.34 .*3 | .*4 $5:3!0.32
+    | $1..4^0.05:3.5 $4+12!0.3 . | .:4
+  play harp bars=3 step=1/2 vel=0.34 strum=-0.16: .:2.5 $2..5+12 . .
+  play box bars=5..6 step=2 vel=0.46: . E5 | G5 A5
+  play crystal step=1/2 vel=0.34: . . $2+24:1.65 $4+24:1.35!0.4 | .:0.3 $2+24:1.65 $4+24:2.05!0.4 | .:4 | .:4 | .:4 | .:4 | . . $5+24:1.65 $3+24:1.35!0.4
+    | .:0.3 $5+24:1.65 $3+24:2.05!0.4
+  play bell bars=5 step=4 vel=0.42: $3+12
+  play strings step=4 vel=0.32 hold=2: $2..5 | .
+  play juno step=4 vel=0.62 hold=2: $2..5 | .
+  play halo step=4 vel=0.18 hold=2: $3..5+12 | .
+  play glass step=4 vel=0.26 hold=2: $2..5 | .
+  play whale bars=3 vel=0.56: . $0:3=6.75
+  then worse if wrong > 0.75

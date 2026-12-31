@@ -1,0 +1,101 @@
+// Do Not Be Afraid: down where the angels are. Glass, voices and a deep room.
+use data/songs/band.pulse
+input awe 0.5 3      // how near they are: more voices, and more light
+tempo 80
+enter bar 3
+leave 4
+live
+
+chord Cs_open C#2 / C#2 Ab2 C#3 Ab3
+chord D_maj7s D2 / D2 A2 C#3 F#3
+chord Cs_min9 C#2 / C#2 Ab2 B2 E3
+chord A_maj9 A1 / A1 E2 Ab2 C#3
+chord Gs_sus Ab1 / Ab1 Eb2 F#2 C#3
+chord E_maj9 E2 / E2 B2 Eb3 Ab3
+chord B_add9 B1 / B1 F#2 C#3 Eb3
+
+mix
+  organ = organ * -15db
+  crystal = crystal * -2.5db
+  bass = bass * 2.5db
+  strings = strings * -10db
+  harp = harp * -1.5db
+  juno = juno * 2db
+  celesta = celesta * -6.5db
+  cello = cello * -14db
+  timpani = timpani * -2db
+  taiko = taiko * -1.5db
+  piano = piano * -6db
+  choir = choir * (0.35 + awe * 0.75) * -0.5db
+  oohs = oohs * (0.6 + awe * 0.4) * -14db
+  room = reverb(high(struck * 0.6 + sparks * 0.75 + tunes * 0.7 + air * 0.75 + ground * 0.2 + skins * 0.6, 110), 5.2, 1.7, 0.3) * 0.85
+
+section door 8
+  chords Cs_open:8 D_maj7s:8 Cs_open:8 Cs_min9:8
+  play piano vel=0.38 pedal=8: C#5!0.44 Ab5 Eb5 E5 | Ab5!0.44 C#6 C#5 Ab5 | D5!0.44 F#5 A5 C#6 | A5!0.44 F#5 D5 F#5 | E5!0.44 Ab5 B5 Eb6 | B5!0.44 Ab5 E5 Ab5
+    | A4!0.44 E5 Ab5 C#6 | B5!0.44 Ab5 A4 E5
+  play harp vel=0.36 strum=0.14: . ($4+12 $3+24 $4+24) . . | .*4 | .*4 | .*4 | . ($4+12 $3+24 $4+24) . . | .*4 | . $2..4+24 . . | .*4
+  play celesta step=1/2 vel=0.34: .*3 Ab6 .*3 E6 | .*3 C#6 .*3 Ab6 | .*3 F#6 .*3 C#6 | .*3 F#6 .*3 F#6 | .*3 Ab6 .*3 Eb6 | .*3 Ab6 .*3 Ab6 | .*3 E6 .*3 C#6
+  play juno step=4 vel=0.36 hold=2: ($4 $3+12 $4+12) | . | $2..4+12 | .
+  play organ step=4 vel=0.4 hold=1.9: $1 | .
+  play organ step=4 vel=0.34 hold=1.9: $2 | .
+  play choir bars=5..7 step=4 vel=0.28 hold=2: ($4 $3+12 $4+12) | . | $2..4+12
+  play oohs bars=3..8 step=4 vel=0.24 hold=2: $2..4+24 | . | ($4+12 $3+24 $4+24) | .
+  play bass step=4 vel=0.5 hold=1.9: $0 | .
+  then light if awe > 0.8
+
+section descent 8
+  chords A_maj9:8 D_maj7s:8 Cs_min9:8 Gs_sus:8
+  play cello bars=2..7 step=4 vel=0.5 hold=1.4: Ab3 | . | A3 | . | . | D3
+  play piano bars=1..4 step=1/2 vel=0.3 pedal=8: C#5!0.44 Ab5 Eb5!0.34 E5 Ab5!0.44 C#6 C#5!0.34 Ab5 | Eb5!0.44 E5 Ab5!0.34 C#6 C#5!0.44 Ab5 Eb5!0.34 E5
+    | D5!0.44 F#5 A5!0.34 C#6 A5!0.44 F#5 D5!0.34 F#5 | A5!0.44 C#6 A5!0.34 F#5 D5!0.44 F#5 A5!0.34 C#6
+  play piano bars=5..8 step=1/2 vel=0.36 pedal=8: E5!0.5 Ab5 B5!0.4 Eb6 B5!0.5 Ab5 E5!0.4 Ab5 | B5!0.5 Eb6 B5!0.4 Ab5 E5!0.5 Ab5 B5!0.4 Eb6
+    | A4!0.5 E5 Ab5!0.4 C#6 B5!0.5 Ab5 A4!0.4 E5 | Ab5!0.5 C#6 B5!0.4 Ab5 A4!0.5 E5 Ab5!0.4 C#6
+  play harp step=1/4 vel=0.38: $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 . . $4+24 | . . $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 .
+  play crystal bars=5..8 step=4 vel=0.36: E6 | B5 | A5 | Ab5
+  play strings step=4 vel=0.32 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12!0.46 | . | $2..4+12!0.46 | .
+  play juno step=4 vel=0.36 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12!0.56 | . | $2..4+12!0.56 | .
+  play organ step=4 vel=0.4 hold=1.9: $1 | . | $1 | . | $1!0.52 | . | $1!0.52 | .
+  play organ step=4 vel=0.34 hold=1.9: $2 | . | $2 | . | $2!0.44 | . | $2!0.44 | .
+  play choir step=4 vel=0.28 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12!0.54 | . | $2..4+12!0.54 | .
+  play oohs step=4 vel=0.24 hold=2: $2..4+24 | . | $2..4+24 | . | $2..4+24!0.46 | . | $2..4+24!0.46 | .
+  play bass step=4 vel=0.5 hold=1.9: $0 | . | $0 | . | $0!0.62 | . | $0!0.62 | .
+  play taiko step=4 vel=0.56: $0+12 | . | . | .
+  play timpani step=1/2 vel=0.54: .:0.05 $0+12:3.95 | .:4 | .:4 | .:4
+
+section light 8
+  chords E_maj9:8 D_maj7s:8 A_maj9:8 Cs_min9:8
+  play cello bars=1..5 step=4 vel=0.5: C#3=6.25 | . | B2=6.75 | . | A3=6
+  play piano step=1/2 vel=0.36 pedal=8: C#5!0.5 Ab5 Eb5!0.4 E5 Ab5!0.5 C#6 C#5!0.4 Ab5 | Eb5!0.5 E5 Ab5!0.4 C#6 C#5!0.5 Ab5 Eb5!0.4 E5
+    | D5!0.5 F#5 A5!0.4 C#6 A5!0.5 F#5 D5!0.4 F#5 | A5!0.5 C#6 A5!0.4 F#5 D5!0.5 F#5 A5!0.4 C#6
+    | E5!0.5 Ab5 B5!0.4 Eb6 B5!0.5 Ab5 E5!0.4 Ab5 | B5!0.5 Eb6 B5!0.4 Ab5 E5!0.5 Ab5 B5!0.4 Eb6 | A4!0.4 . . E5!0.46 . . Ab5!0.4 .
+    | . C#6!0.46 . . B5!0.4 .*3
+  play harp bars=1..6 step=1/4 vel=0.38: $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 . . $4+24 | . . $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 .
+  play celesta bars=7 step=1/4 vel=0.38 strum=0.16: . (C#6 E6 Ab6 B6):3.75
+  play crystal step=4 vel=0.34: C#6 | Eb6 | D6 | A5 | E6 | B5 | . | Ab5
+  play strings step=4 vel=0.46 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12 | . | $2..4+12!0.32 | .
+  play juno step=4 vel=0.56 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12 | . | $2..4+12!0.44 | .
+  play organ step=4 vel=0.52 hold=1.9: $1 | . | $1 | . | $1 | . | $1!0.4 | .
+  play organ step=4 vel=0.44 hold=1.9: $2 | . | $2 | . | $2 | . | $2!0.34 | .
+  play choir step=4 vel=0.54 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12 | . | $2..4+12!0.28 | .
+  play oohs step=4 vel=0.46 hold=2: $2..4+24 | . | $2..4+24 | . | $2..4+24 | . | $2..4+24!0.24 | .
+  play bass step=4 vel=0.62 hold=1.9: $0 | . | $0 | . | $0 | . | $0!0.5 | .
+  play taiko step=4 vel=0.66: $0+12 | . | . | .
+  play timpani step=1/2 vel=0.62: .:0.05 $0+12:3.95 | .:4 | .:4 | .:4
+
+section still 8
+  chords B_add9:8 D_maj7s:8 Gs_sus:8 Cs_open:8
+  play cello bars=1 step=2 vel=0.42: . Ab3=9.25
+  play piano step=1/2 vel=0.38 pedal=8: C#5!0.44 Ab5!0.3 Eb5!0.34 E5!0.3 Ab5!0.44 C#6!0.3 C#5!0.34 Ab5!0.3
+    | Eb5!0.44 E5!0.3 Ab5!0.34 C#6!0.3 C#5!0.44 Ab5!0.3 Eb5!0.34 E5!0.3 | D5!0.44 . F#5 . A5 . C#6 . | A5!0.44 . F#5 . D5 . F#5 .
+    | E5!0.44 . Ab5 . B5 . Eb6 . | B5!0.44 . Ab5 . E5 . Ab5 . | A4!0.44 . E5 . Ab5 . C#6 . | B5!0.44 . Ab5 . A4 . E5 .
+  play harp step=1/4 vel=0.38: $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 . . $4+24 | . . $2+24!0.44 . . $3+24 . . $4+24 . . $2+24!0.44 . . $3+24 .
+    | .*4 $2..4+24^0.14:3 | .:4 | .*4 $2..4+24^0.14:3 | .:4 | .*4 ($4+12 $3+24 $4+24)^0.14:3 | .:4
+  play celesta bars=3..8 step=1/2 vel=0.34: .*3 F#6 .*3 C#6 | .*3 F#6 .*3 F#6 | .*3 Ab6 .*3 Eb6 | .*3 Ab6 .*3 Ab6 | .*3 E6 .*3 C#6 | .*3 Ab6 .*3 E6
+  play strings bars=3..7 step=4 vel=0.32 hold=2: $2..4+12 | . | $2..4+12 | . | ($4 $3+12 $4+12)
+  play juno step=4 vel=0.36 hold=2: $2..4+12 | . | $2..4+12 | . | $2..4+12 | . | ($4 $3+12 $4+12) | .
+  play organ step=4 vel=0.4 hold=1.9: $1 | .
+  play organ step=4 vel=0.34 hold=1.9: $2 | .
+  play choir bars=3..7 step=4 vel=0.28 hold=2: $2..4+12 | . | $2..4+12 | . | ($4 $3+12 $4+12)
+  play oohs step=4 vel=0.24 hold=2: $2..4+24 | . | $2..4+24 | . | $2..4+24 | . | ($4+12 $3+24 $4+24) | .
+  play bass step=4 vel=0.5 hold=1.9: $0 | .

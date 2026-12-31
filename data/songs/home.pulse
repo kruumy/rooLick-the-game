@@ -1,0 +1,81 @@
+// The End Was Home: beyond the wall, at the pearl.
+use data/songs/band.pulse
+input warmth 1 4     // from 0 while it is only seen to 1 once the panda is there
+tempo 80
+enter bar 4
+leave 5
+
+chord CM9 C2 / C3 G3 B3 D4 E4
+chord FM9 F2 / F2 C3 E3 G3 B3
+chord Am9 A2 / A2 E3 G3 B3 C4
+chord G69 G2 / G2 D3 E3 A3 B3
+chord Em7 E2 / E2 B2 D3 G3 B3
+chord AbM7 Ab2 / Ab2 Eb3 G3 C4 Eb4
+chord BbM9 Bb2 / Bb2 F3 A3 C4 D4
+chord Dm9 D2 / D2 A2 C3 E3 F3
+
+mix
+  bass = bass * 3.5db
+  strings = strings * -8db
+  juno = juno * 3db
+  celesta = celesta * -3db
+  bells = bells * 1.5db
+  choir = choir * -5db
+  piano = piano * -5.5db
+  cello = cello * -5db
+  tunes = tunes * (0.3 + 0.7 * warmth)
+  air = low(air, 700 + 9000 * warmth)
+  ground = ground * warmth
+  room = reverb(high(struck * 0.5 + sparks * 0.7 + tunes * 0.65 + air * 0.7, 130), 4.5, 1.4, 0.35) * 0.8
+
+section pearl 8
+  chords CM9:8 FM9:8 Am9:8 G69:8
+  play cello bars=5..6 step=2 vel=0.56: E4 G4:1.5 A4:0.5=2.5 | . C5=3.75
+  play piano step=1/4 vel=0.34 pedal=8: $^0.13:3.5!0.4 $5+12 . | .:1.75 $3+12:2.25 | $^-0.12:3!0.4 $4+12 .*3 | .:1.25 $2+12:2.75 | $1!0.42 .*3 $3 .*3 $4:1.5!0.38 $5!0.4 .
+    | .:1.5 $3+12:2.5 | $1..4^0.05:2!0.4 $5+12:2 | $4+12:2 $2+12:2
+  play harp bars=3..8 vel=0.4 strum=0.14: . $2..5+12 . . | .*4 | .*4 | .*4
+  play celesta step=1/2 vel=0.36 strum=-0.14: .:2.5 $2..4+24 . . | .:4 | .:4 | .:4 | .:4 | .:4
+  play bells bars=2..8 vel=0.28: . $5+24 . . | .*4 | .*4 | .*4 | .*4 | .*4
+  play strings bars=5..8 step=4 vel=0.2 hold=2: $2..5 | .
+  play juno step=4 vel=0.36 hold=2: $2..5 | .
+  play bass bars=5..8 step=4 vel=0.48 hold=1.8: $0 | .
+
+section return 8
+  chords CM9:8 Em7:8 FM9:8 G69:8
+  play cello bars=1..6 step=3 vel=0.56 hold=1.5: E4=3 G4:1 | .:0.5 A4:3.5=3.75 | .:4 | .:4 | G4:3.5=3.25!0.46 F4:0.5=1.5!0.46 | .:1 E4!0.46
+  play piano step=1/4 vel=0.34 pedal=8: $^0.13:3.5!0.4 $5+12 . | .:1.75 $3+12:2.25 | $^-0.12:3!0.4 $4+12 .*3 | .:1.25 $5:2.75 | $1!0.52 .*3 $3!0.46 .*3 $4:1.5!0.48 $5!0.48 .
+    | .:1.5 $3+12:2.5!0.38 | $1..4^0.05:2!0.5 $5+12:2!0.42 | $4+12:2!0.38 $2+12:2
+  play harp bars=3..7 vel=0.4 strum=0.14: . ($5 $3+12 $4+12 $5+12) . . | .*4 | .*4 | .*4 | . $2..5+12!0.48 . .
+  play celesta bars=5 step=1/2 vel=0.36 strum=-0.14: .:2.5 $2..4+24 . .
+  play bells bars=6 vel=0.28: . $5+24 . .
+  play strings step=4 vel=0.2 hold=2: $2..5 | . | $2..5 | . | $2..5!0.28 | . | $2..5!0.28 | .
+  play juno step=4 vel=0.36 hold=2: $2..5 | . | $2..5 | . | $2..5!0.48 | . | $2..5!0.48 | .
+  play choir step=4 vel=0.18 hold=2: $2..4+12 | . | ($5 $3+12 $4+12) | . | $2..4+12!0.28 | . | $2..4+12!0.28 | .
+  play bass step=4 vel=0.48 hold=1.8: $0 | . | $0 | . | $0!0.56 | . | $0!0.56 | .
+
+section embrace 8
+  chords FM9:8 G69:8 AbM7:8 BbM9:8
+  play cello step=4 vel=0.56 hold=0.8: A4=4 | B4 | C5=5.5 | . | Eb4=4.5 | .:0.5 G4:3.5 | F4=5.5 | .
+  play cello bars=2..7 vel=0.48: G4:3 B4=2 | . C5:3=4.5 | .*4 | .*4 | Bb4:3 G4=2 | . Ab4:3=4.5
+  play piano step=1/4 vel=0.48 pedal=8: $^0.13:3.5 $5+12!0.4 . | .:1.75 $3+12:2.25!0.36 | $^-0.12:3 $4+12!0.4 .*3 | .:1.25 $2+12:2.75!0.38 | $1!0.52 .*3 $3 .*3 $4:1.5 $5 .
+    | .:1.5 $3+12:2.5!0.38 | $1..4^0.05:2 $5+12:2!0.42 | $4+12:2!0.38 $2+12:2!0.32
+  play harp bars=3..8 vel=0.48 strum=0.14: . $2..5+12 . . | .*4 | .*4 | .*4
+  play celesta bars=3 step=1/2 vel=0.36 strum=-0.14: .:2.5 $2..4+24 . .
+  play bells bars=4 vel=0.28: . $5+24 . .
+  play strings step=4 vel=0.28 hold=2: $2..5 | .
+  play juno step=4 vel=0.48 hold=2: $2..5 | .
+  play choir step=4 vel=0.28 hold=2: $2..4+12 | . | $2..4+12 | . | ($5 $3+12 $4+12) | .
+  play bass step=4 vel=0.56 hold=1.8: $0 | .
+
+section rest 8
+  chords CM9:8 FM9:8 Dm9:8 G69:8
+  play cello bars=2..7 step=1.5 vel=0.56: E4:2 G4:1.8 A4:0.2=2.5 | .:2.5 G4=4 | .:4 | .:4 | E4:4=6 | .:2.5 D4=4.75
+  play piano step=1/4 vel=0.34 pedal=8: $^0.13:3.5!0.4 $5+12 . | .:1.75 $3+12:2.25 | $^-0.12:3!0.4 $4+12 .*3 | .:1.25 $2+12:2.75 | $1!0.42 .*3 $3 .*3 $4:1.5!0.38 $5!0.4 .
+    | .:1.5 $3+12:2.5 | $1..4^0.05:2!0.4 $5+12:2 | $4+12:2 $2+12:2
+  play harp bars=3..8 vel=0.4 strum=0.14: . $2..5+12 . . | .*4 | .*4 | .*4
+  play celesta step=1/2 vel=0.36 strum=-0.14: .:2.5 $2..4+24 . . | .:4 | .:4 | .:4
+  play bells bars=2..8 vel=0.28: . $5+24 . . | .*4 | .*4 | .*4
+  play strings step=4 vel=0.2 hold=2: $2..5 | .
+  play juno step=4 vel=0.36 hold=2: $2..5 | .
+  play choir bars=1..5 step=4 vel=0.18 hold=2: $2..4+12 | .
+  play bass step=4 vel=0.48 hold=1.8: $0 | .
