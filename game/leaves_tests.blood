@@ -80,6 +80,15 @@ test "a jump gets it out of leaves from any depth at once, always as high as any
         p.at = v(2.4, 7.5, 0.6)
         p.goes(1, Wish {}, land, t)
         assert p.mode is .Leaves && p.jumps(Wish {}, land, t).0 > TOP + usual * 0.9
+        // Let go of at once it gets out as well, only not as high.
+        let tap = fallen(v(-2.5, TOP, -2.5), 3.0, land, t)
+        tap.step(Wish { jump: true, jump_now: true }, land, t)
+        let most = tap.at.y
+        for _ in 0..200u64 {
+            tap.step(Wish {}, land, t)
+            most = most.max(tap.at.y)
+        }
+        assert most > TOP + 0.8 && most < TOP + usual * 0.7
         // Pressed a moment too early it counts too.
         let early = Panda.new(v(-2.5, TOP + 0.9, -2.5), 0.0)
         early.speed.y = -9.0
@@ -138,15 +147,86 @@ test "a pound goes through leaves to the ground, whoever flies up through them i
     }
 }
 
+test "the board and a ball come down on leaves as softly as feet do" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(TREE)?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(-2.5, TOP + 60.0, 3.5), 0.0)
+        p.enter(.Surf)
+        for _ in 0..500u64 { if p.at.y > TOP {
+            p.speed = v(0.0, p.speed.y, -t.surf_start)
+            p.at = v(-2.5, p.at.y, 3.5)
+            p.step(Wish {}, land, t)
+        } }
+        p.goes(90, Wish {}, land, t)
+        assert !(p.mode is .Splat) && p.hearts == HEARTS
+        // Whoever comes down on the trunk is no ball any more once the button is let go.
+        let ball = Panda.new(v(0.5, 9.5, 0.5), 0.0)
+        for _ in 0..200u64 { if !(ball.mode is .Run) { ball.step(Wish { tuck: true }, land, t) } }
+        assert ball.mode is .Run
+        ball.goes(2, Wish {}, land, t)
+        assert !ball.is_tucked
+    }
+}
+
+test "the board gets out of leaves over their top, but not through a branch" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 1 13 -1 3 1 3 bark")?
+        let land = g.world.land(e.terrain)
+        for (x, is_free) in [(-2.5f32, true), (2.4, false)] {
+            let p = Panda.new(v(x, 11.43, 0.5), 0.0)
+            p.goes(1, Wish {}, land, t)
+            assert p.mode is .Leaves
+            p.goes(1, Wish { surf_now: true }, land, t)
+            assert (p.mode is .Surf) == is_free && (p.at.y >= TOP) == is_free
+        }
+    }
+}
+
+test "a jump right before it lands waits for the ground also in thin leaves, and for thick ones also beside a wall" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 10 1 0 1 12 1 leaf\nbox -4 14 -4 1 8 9 bark")?
+        let land = g.world.land(e.terrain)
+        assert land.has_hold(v(10.5, 1.6, 0.5), 0.8) && !land.has_hold(v(10.5, 13.5, 0.5), 0.8) && land.has_hold(v(-1.5, TOP + 0.5, 0.5), 0.8)
+        let p = Panda.new(v(-2.5, TOP + 0.5, 0.5), 0.0)
+        p.speed.y = -9.0
+        p.meet(math.Vec3.X, 9.0)
+        p.since_jump = 0.0
+        assert !p.try_kick(Wish {}, land, t)
+        p.at.y += 4.0
+        assert p.try_kick(Wish {}, land, t)
+    }
+}
+
+test "what is under it is red where the fall would hurt, also on a vine, which does not hold it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 10 1 0 1 12 1 leaf")?
+        for (x, is_red) in [(10.5f32, true), (-2.5, false)] {
+            let p = Panda.new(v(x, 70.0, 0.5), 0.0)
+            p.fall_from = p.at.y
+            p.at.y = 30.0
+            assert p.shadow(p.at, e.terrain, t) is .Some(s) && (s.rim.y < 0.5) == is_red
+        }
+    }
+}
+
+/// Whether a panda there would mark somebody there, as seen from the eye.
+priv fn is_marked(land: Land, t: Tuning, feet: math.Vec3, eye: math.Vec3, at: math.Vec3) -> bool {
+    let p = Panda.new(feet, 0.0)
+    p.feel_leaves(land, t)
+    let w = Wish { camera: .Some(bve.render.Camera { eye, way: at.sub(eye).normalize_or_zero() }) }
+    w.lock(land, t, p, Prey { at }, 0.5, false) is .Some(_)
+}
 test "nobody is marked that leaves hide, but whoever is seen through the room that they make for the panda" {
     provide { std.sys.Host } {
         let (g, e, t) = place(TREE)?
         let land = g.world.land(e.terrain)
-        let q = Prey { at: v(-2.5, 7.0, -7.0) }
         // From behind the tree, and from below it.
-        assert land.is_covered(v(-2.5, 9.0, 12.0), q.at, v(-2.5, 1.8, 9.0)) && !land.is_covered(v(-2.5, 3.0, 12.0), v(-2.5, 3.0, -7.0), v(-2.5, 1.8, 9.0))
+        assert !is_marked(land, t, v(-2.5, 1.0, 9.0), v(-2.5, 9.0, 12.0), v(-2.5, 7.0, -7.0)) && is_marked(land, t, v(-2.5, 1.0, 9.0), v(-2.5, 3.0, 12.0), v(-2.5, 3.0, -7.0))
+        // Over the tree it opens no more than what is seen to be open.
+        assert !is_marked(land, t, v(-2.5, TOP + 0.5, 0.5), v(-2.5, TOP + 5.0, 7.0), v(-2.5, 7.0, -7.0))
         // The eye behind a panda that is about to come out on the other side.
-        assert !land.is_covered(v(-2.5, 10.0, 5.0), v(-2.5, 9.6, -7.0), v(-2.5, 9.0, -3.6))
+        assert is_marked(land, t, v(-2.5, 8.2, -3.6), v(-2.5, 10.0, 5.0), v(-2.5, 9.6, -7.0))
     }
 }
 

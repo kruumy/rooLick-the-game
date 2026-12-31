@@ -53,6 +53,8 @@ fn Panda.feel_leaves(mut p: Panda, land: Land, t: Tuning) {
 fn Panda.wade(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.refresh(t)
     p.fall_from = p.at.y
+    // What it kicks up is of them.
+    if p.leaf != bve.voxel.AIR { p.ground = p.leaf }
     p.is_tucked = w.tuck && !p.is_rising
     if p.is_rising {
         p.rise(w, land, t)
@@ -77,7 +79,8 @@ fn Panda.wade(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let (pace, want) = (p.pace(), w.way.length())
     let top = land.terrain.surface(p.at, TOO_DEEP, SKIMS)
     let deep = if top is .Some(g) { (g.y - p.at.y).max(0.0) } else { TOO_DEEP }
-    if w.surf_now && deep < TOO_DEEP {
+    // Nothing gets it out through a branch.
+    if w.surf_now && top is .Some(g) && land.terrain.palette.is_soft(g.voxel) {
         p.at.y += deep
         p.speed.y = 0.0
         p.board(w, t)
@@ -99,7 +102,10 @@ fn Panda.wade(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.set_flat(bve.motion.ease3(ahead, w.way.scale(t.leaf_wade * stride), if pace > t.leaf_wade { t.leaf_slow.lerp(t.leaf_slow * 0.16, borne) } else { t.leaf_push }, DT))
     if want > 0.1 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 7.0 * DT) }
     let _ = p.go(land)
-    if p.speed.y <= 0.0 && p.feel(land, t) { p.enter(.Run) }
+    if p.speed.y <= 0.0 && p.feel(land, t) {
+        p.is_tucked = false
+        p.enter(.Run)
+    }
 }
 
 /// A jump out of leaves, whether it stands in there or not.
@@ -123,6 +129,7 @@ priv fn Panda.rise(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let _ = p.go(land)
     if land.has_leaves_over(p.at) && p.time < AT_MOST { return }
     p.enter(.Air)
+    p.is_short = true
 }
 
 /// Goes over them on the board, as over water. Answers whether there are any to go over.
@@ -132,6 +139,8 @@ fn Panda.ride(mut p: Panda, land: Land) -> bool {
     if !land.terrain.palette.is_soft(g.voxel) { return false }
     if !p.is_down { p.events.push(.Rustle { power: (-p.speed.y / 34.0).clamp(0.2, 1.0) }) }
     p.at.y = bve.motion.ease(p.at.y, g.y - SKIMS * 0.5, 16.0, DT)
+    // They take all of a fall.
+    p.fall_from = p.at.y
     p.set_flat(bve.motion.flat(p.speed).scale(1.0 - SCRAPES * DT / p.pace()))
     p.normal = g.normal
     p.slope = math.Vec2.ZERO
@@ -147,9 +156,11 @@ fn Panda.ride(mut p: Panda, land: Land) -> bool {
 
 /// Whether there is ground, or leaves that hold it, no farther than `down` under somebody.
 fn Land.has_hold(l: Land, at: math.Vec3, down: f32) -> bool {
-    let .Some(g) = l.terrain.surface(at, 0.3, down) else { return false }
-    !l.terrain.palette.is_soft(g.voxel) || l.terrain.buried(ROOMY, v(at.x, g.y - 1.0, at.z)) >= IN_LEAVES || l.terrain.ground(at, 0.3, down) is .Some(_)
+    if l.terrain.ground(at, 0.3, down) is .Some(_) { return true }
+    l.terrain.surface(at, 0.3, down) is .Some(g) && are_thick(l.terrain, v(at.x, g.y, at.z))
 }
+/// Whether leaves whose top is there hold whoever comes down on them.
+fn are_thick(t: bve.terrain.Terrain, top: math.Vec3) -> bool { t.buried(ROOMY, top.sub(v(0.0, 1.0, 0.0))) >= IN_LEAVES }
 /// Whether there are leaves around somebody, or not far over that.
 fn Land.has_leaves_over(l: Land, at: math.Vec3) -> bool { l.terrain.buried(bve.voxel.Body { height: BODY.height + LEAP_ON, ..BODY }, at) > 0.0 }
 /// Whether nothing solid is over somebody up to the end of the leaves there.
@@ -182,17 +193,6 @@ priv fn Land.outlet(l: Land, at: math.Vec3, way: math.Vec3) -> math.Vec3 {
 
 /// The room that leaves make for the panda, for the camera to see it in there. Its lower half stays in them.
 fn hollow_of(middle: math.Vec3, leafy: f32) -> bve.render.Hollow { bve.render.Hollow { at: middle.add(v(0.0, 0.2 + leafy * 0.65, 0.0)), wide: 1.2 - leafy * 0.35, flare: leafy * 0.42 } }
-/// Whether something at this place cannot be seen from the eye, be it for the ground or for leaves that do not open to the panda, whose middle is at `from`.
-fn Land.is_covered(l: Land, eye: math.Vec3, to: math.Vec3, from: math.Vec3) -> bool {
-    let (way, far, h) = (to.sub(eye).normalize_or_zero(), eye.distance(to), hollow_of(from, 1.0))
-    let gone: f32 = 0.0
-    while l.terrain.look(eye.add(way.scale(gone)), way, far - gone) is .Some(hit) {
-        if l.terrain.palette.is_solid(hit.voxel) || h.part(eye, v(hit.cell[0].to_f32() + 0.5, hit.cell[1].to_f32() + 0.5, hit.cell[2].to_f32() + 0.5)) < 0.5 { return true }
-        gone += hit.far + 0.5
-        if gone >= far { return false }
-    }
-    false
-}
 
 /// How much slower something small gets in leaves that it goes through.
 fn slowed_by_leaves(speed: math.Vec3, body: bve.voxel.Body, at: math.Vec3, t: bve.terrain.Terrain) -> math.Vec3 { speed.scale(1.0 - THICK_FOR_SMALL * t.buried(body, at) * DT) }
