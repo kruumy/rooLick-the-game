@@ -35,6 +35,8 @@ pub const SMALL: f32 = 0.07
 /// The stick: from one end to the other, and how far its middle is bent away.
 @derive(Copy) pub struct Stick { pub a: math.Vec3 = math.Vec3.ZERO, pub b: math.Vec3 = math.Vec3.Y, pub bend: math.Vec3 = math.Vec3.ZERO }
 pub fn Stick.point(s: Stick, u: f32) -> math.Vec3 { s.a.lerp(s.b, u).add(s.bend.scale(4.0 * u * (1.0 - u))) }
+/// Where one is that is seen from a place, in the world.
+fn Stick.within(s: Stick, on: math.Transform) -> Stick { Stick { a: on.transform_point3(s.a), b: on.transform_point3(s.b), bend: on.transform_vector3(s.bend) } }
 pub fn Stick.between(a: Stick, b: Stick, u: f32) -> Stick { Stick { a: a.a.lerp(b.a, u), b: a.b.lerp(b.b, u), bend: a.bend.lerp(b.bend, u) } }
 
 pub struct Pose {
@@ -794,12 +796,10 @@ priv fn Pose.react(mut a: Pose, e: Event) {
                 a.spin_way = 1.0
             }
         }
-        .Release { power } => {
+        .Fling => {
             a.squash.speed += 5.0
-            if power > 0.9 {
-                a.spin = -0.01
-                a.spin_left = 0.0
-            }
+            a.spin = -0.01
+            a.spin_left = 0.0
         }
         .Catch { power } => a.squash.speed += 3.0 + power * 5.0,
         .Heave => a.squash.speed += 5.0,
@@ -838,7 +838,7 @@ priv fn Pose.react(mut a: Pose, e: Event) {
             a.spin_left = std.f32.TAU
             a.spin_way = 1.0
         }
-        .Hook | .Spear => a.squash.speed += 5.0,
+        .Hook | .Spear | .Release => a.squash.speed += 5.0,
         .Tuck | .Dive => a.squash.speed -= 5.0,
         .Pounce => a.squash.speed += 8.0,
         .Ollie => {
@@ -913,23 +913,30 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
     if is_reaching { rig.pose(root, bends) } else { places }
 }
 
-/// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
-    let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
-    draw_pieces(x, mut s, n, wide) { u => (stick.point(u), paint) }
-}
-/// Draws bamboo in so many pieces: `at` tells where each part of it is, from 0 to 1, and how the piece that ends there looks.
-fn draw_pieces(x: Shaft, mut s: bve.render.Scene, n: u64, wide: f32, at: (f32) -> (math.Vec3, bve.render.Paint)) {
-    let from = at(0.0).0
-    for i in 0..n {
-        let (to, paint) = at((i + 1).to_f32() / n.to_f32())
-        let way = to.sub(from)
-        let far = way.length()
-        if far > 0.001 {
-            let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
-            let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            (if i == n - 1 { x.tip } else { x.piece }).draw(mut s, place, paint)
-        }
-        from = to
+/// Where pieces of bamboo are that go through all of these points, each a little turned from the last.
+fn strung(points: [math.Vec3], wide: f32) -> Vec<math.Transform> {
+    let out: Vec<math.Transform> = []
+    for i in 1..points.len() {
+        let (from, to) = (points[i - 1], points[i])
+        let far = to.distance(from).max(0.001)
+        out.push(math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), math.Quat.from_rotation_arc(math.Vec3.Y, to.sub(from).scale(1.0 / far)), from))
     }
+    out
+}
+/// Where its pieces are, from its lower end on.
+fn Stick.places(k: Stick, wide: f32 = SMALL) -> Vec<math.Transform> {
+    let n: u64 = if k.bend == math.Vec3.ZERO { 3 } else { 9 }
+    strung([k.point(i.to_f32() / n.to_f32()) for i in 0..n + 1], wide)
+}
+/// The last of them.
+fn Stick.tip(k: Stick) -> math.Transform {
+    let all = k.places()
+    all[all.len() - 1]
+}
+/// Draws the stick in pieces. What hangs from its tip does so as `hung` says.
+pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL, hung: [bve.render.Hung] = []) {
+    let places = stick.places(wide)
+    let last = places.len() - 1
+    for i in 0..last { x.piece.draw(mut s, places[i], paint) }
+    x.tip.draw(mut s, places[last], paint, .None, hung)
 }

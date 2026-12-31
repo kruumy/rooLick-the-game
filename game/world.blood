@@ -57,7 +57,7 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     let rails: Map<str, u64> = Map.new()
     for m in s.marks {
         match m.name {
-            "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0) }),
+            "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0), wide: m.number("wide", 1.0) }),
             "rail" => {
                 let name = m.word("name", "-")
                 if rails.lookup(name) is .Some(i) { w.rails[i].points.push(m.at) } else {
@@ -128,12 +128,17 @@ fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give
                 draw_stick(m.bamboo, mut s, Stick { a: from, b: to }, bve.render.Paint {}, POLE)
                 continue
             }
-            draw_pieces(m.bamboo, mut s, 3, POLE) { u =>
+            let (points, paints): (Vec<math.Vec3>, Vec<bve.render.Paint>) = ([], [])
+            for j in 0..4u64 {
+                let u = j.to_f32() / 3.0
                 let far = start.lerp(along, u)
                 let (up, paint) = b.shiver_at(k, far)
                 let down = if gives { give * bve.motion.smooth(1.0 - (far - p.slide.far).abs() / GIVES) } else { 0.0 }
-                (from.lerp(to, u).add(v(0.0, up - down, 0.0)), paint)
+                points.push(from.lerp(to, u).add(v(0.0, up - down, 0.0)))
+                paints.push(paint)
             }
+            let places = strung(points, POLE)
+            for j in 0..3u64 { (if j == 2 { m.bamboo.tip } else { m.bamboo.piece }).draw(mut s, places[j], paints[j + 1]) }
         }
     }
 }

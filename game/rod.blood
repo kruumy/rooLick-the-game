@@ -54,6 +54,10 @@ fn Adventure.hold_rod(mut g: Adventure) {
     if f.doing is .Shows { want = own }
     g.panda.yaw = bve.motion.ease_angle(g.panda.yaw, want, 9.0, DT)
 }
+/// How much of the line is out while nobody fishes with it, how many pieces it has, and how far above the middle of the float it is tied.
+const LOOSE_LINE: f32 = 1.3
+priv const LINE_LINKS: u64 = 14
+const TIED: f32 = 0.2
 /// Where the float is, and how the line hangs.
 fn Adventure.tend_line(mut g: Adventure, t: bve.terrain.Terrain) {
     let tip = g.pose.stick.b
@@ -70,22 +74,27 @@ fn Adventure.tend_line(mut g: Adventure, t: bve.terrain.Terrain) {
         },
         .Casts => long = far,
         _ => {
-            // It dangles from the tip.
-            let down = tip.sub(v(0.0, 1.3, 0.0)).add(v((g.clock * 2.1).sin() * 0.08, 0.0, (g.clock * 1.7).cos() * 0.08))
-            g.fishing.float = bve.motion.ease3(g.fishing.float, down, 12.0, DT)
-            long = 1.35
+            // It dangles from the tip, once it is reeled in.
+            g.fishing.out = bve.motion.ease(g.fishing.out, LOOSE_LINE, 12.0, DT)
+            g.fishing.line.dangle(tip, Vec.filled(LINE_LINKS, g.fishing.out / LINE_LINKS.to_f32()), DT) { p, _ => p }
+            let way = g.fishing.line.way()
+            g.fishing.float = g.fishing.line.points[LINE_LINKS].add(way.scale(TIED))
+            g.fishing.tilt = math.Quat.from_rotation_arc(math.Vec3.NEG_Y, way)
+            return
         }
     }
-    g.fishing.line.step(tip, g.fishing.float.add(v(0.0, 0.2, 0.0)), long, DT, if g.fishing.doing is .Waits | .Bites | .Fights { g.pond.at.y + 0.02 } else { std.f32.NEG_INFINITY })
+    g.fishing.out = far
+    g.fishing.tilt = g.fishing.tilt.slerp(math.Quat.IDENTITY, 1.0 - (-14.0 * DT).exp())
+    g.fishing.line.step(tip, g.fishing.float.add(v(0.0, TIED, 0.0)), long, DT, if g.fishing.doing is .Waits | .Bites | .Fights { g.pond.at.y + 0.02 } else { std.f32.NEG_INFINITY })
 }
 
 /// The bamboo creaks the more it is bent, and the line runs out when a fish does. Without a fish on it neither is heard.
-fn Adventure.sing(g: Adventure, mut e: bve.app.Engine) {
+fn Adventure.sing(mut g: Adventure, mut e: bve.app.Engine) {
     let f = g.fishing
     let is_fight = f.doing is .Fights
-    e.sound.change(g.sounds.tackle[0], bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6, is_loop: true })
+    g.sounds.loops.play(mut e.sound, "taut", bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6 }, DT)
     let runs = is_fight && f.bow is .None && !f.is_bent
-    e.sound.change(g.sounds.tackle[1], bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 }, is_loop: true })
+    g.sounds.loops.play(mut e.sound, "reel", bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 } }, DT)
 }
 
 /// Where the camera is to be, and what it looks at.
