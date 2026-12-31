@@ -116,7 +116,7 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     /// How long ago the button went down.
     since: f32 = 9.0
     /// What floats on the line and how it is turned, the line, and how much of that is out.
-    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, tilt: math.Quat = math.Quat.IDENTITY, dip: bve.motion.Spring = bve.motion.Spring {}
+    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, tilt: math.Quat = math.Quat.IDENTITY, tilt_before: math.Quat = math.Quat.IDENTITY, dip: bve.motion.Spring = bve.motion.Spring {}
     @bve.inspect.Inspect(skip) line: bve.motion.Cord = bve.motion.Cord {}
     out: f32 = 0.0
     @bve.inspect.Inspect(skip) bow: Option<bve.motion.Bow> = .None
@@ -193,6 +193,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     g.fishing.says_left = (g.fishing.says_left - DT).max(0.0)
     g.fishing.since = if g.tempo.is_pressed(STICK) { 0.0 } else { g.fishing.since + DT }
     g.fishing.float_before = g.fishing.float
+    g.fishing.tilt_before = g.fishing.tilt
     g.fishing.dip.step(0.0, 2.2, 0.25, DT)
     g.steer_rod(e)
     if g.fishing.doing is .Aims | .Bends | .Casts | .Waits | .Bites | .Fights { g.burn(mut e) }
@@ -225,7 +226,8 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, out: was.out, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    // The line begins at the tip of its bamboo.
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, left: INCENSE, aim: g.pond.at, float: g.pose.stick.b, float_before: g.pose.stick.b }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()

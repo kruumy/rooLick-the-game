@@ -359,6 +359,7 @@ impl bve.app.Game for Adventure {
         g.count += 1
         if g.unreel(mut e) {
             g.panda.wind = 0.0
+            g.sway(e.terrain)
             g.things.halt()
             g.pond.halt()
             g.eye.rest()
@@ -542,7 +543,7 @@ impl bve.app.Game for Adventure {
         let is_hidden = g.is_title || !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
         s.has_outlines = true
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
-        if !is_hidden { g.models.draw_panda(mut s, outfit, g.pose.places(g.models.panda, at, yaw, stick), panda, g.sways, part) }
+        if !is_hidden { g.models.draw_panda(mut s, outfit, g.pose.places(g.models.panda, at, yaw, stick), panda) { slot => g.sways.hung(slot, part) } }
         if !g.is_title { draw_stick(g.models.shaft(outfit), mut s, stick, bar, SMALL, g.sways.hung(.Stick, part)) }
         s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }

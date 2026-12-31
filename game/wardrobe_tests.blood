@@ -348,6 +348,11 @@ test "what hangs on what the panda wears swings as it runs, and hangs still agai
             for _ in 0..360 { step_with(mut g, mut e, []) }
             assert g.slant(slot) < 0.15
         }
+        // It goes on while the panda can only watch.
+        for _ in 0..60 { step_with(mut g, mut e, ["move.y"]) }
+        g.begin_reel(.Woken)
+        for _ in 0..360 { step_with(mut g, mut e, []) }
+        assert g.reel is .Woken && g.slant(.Stick) < 0.15
     }
 }
 /// How far to the side the end of a cord is, in parts of how long that is.

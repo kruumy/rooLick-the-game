@@ -79,7 +79,6 @@ fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
             g.panda.before = g.panda.at
             g.panda.at = floor.add(v(0.0, 26.0 * ((t - LIFT) / 1.5).max(0.0) * ((t - LIFT) / 1.5).max(0.0), 0.0))
             if g.tuning is .Some(tune) { g.pose.step(g.panda, tune) }
-            g.sway(e.terrain)
             let is_bored = t > NAMES + 1.5 && [JUMP, STICK, bve.ui.CHOOSE, bve.ui.BACK].any({ x => e.actions.is_pressed(x) })
             if t > LAST || is_bored {
                 // As if it had been a dream: all is as before, but it is known how it ends.

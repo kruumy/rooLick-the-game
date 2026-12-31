@@ -1,4 +1,4 @@
-// A rope as on the red gates, with paper that the wind has.
+// A rope as on the red gates, with paper that swings from it.
 mark wear 0 13 0 slot=neck name="Gate rope" price=240 says="The gate has two. Now it has one."
 color rope  D9C07E
 color rope2 B08F4E
