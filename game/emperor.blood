@@ -513,9 +513,9 @@ priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, ground: bve.terr
 
 /// Its body, as long as it is a dumpling: nobody goes through that, or sees through it.
 pub fn Emperor.body(e: Emperor) -> Option<bve.motion.Egg> {
-    if e.flat > 0.3 || e.act is .Asleep | .Gone { return .None }
+    if e.flat > 0.3 || !e.is_fighting() { return .None }
     let q = e.squash.at.clamp(0.5, 1.4)
-    .Some(bve.motion.Egg { at: e.place.at.add(v(0.0, e.up + MIDDLE * q, 0.0)), wide: (ROUND + 0.4) / q.sqrt(), high: MIDDLE * q + 0.8 })
+    .Some(bve.motion.Egg { at: e.place.at.add(v(0.0, e.up + MIDDLE * q, 0.0)), wide: (ROUND + 0.4) * e.swollen() / q.sqrt(), high: MIDDLE * q + 0.8 })
 }
 
 priv fn Emperor.touch(mut e: Emperor, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, mut out: Vec<Dread>) {
@@ -580,10 +580,12 @@ pub fn Emperor.shape(e: Emperor, between: f32) -> Shape3 {
     let (q, wide) = e.sizes()
     Shape3 { at: e.place.before.lerp(e.place.at, between).add(v(0.0, e.up + 8.0 * BULK * q, 0.0)), turn: math.Quat.from_rotation_y(e.place.yaw), wide: 14.9 * BULK * wide, high: 10.7 * BULK * q, grow: BULK }
 }
+/// How much wider it gets before it bursts.
+priv fn Emperor.swollen(e: Emperor) -> f32 { if e.act is .Swell { 1.0 + e.time * 0.16 } else { 1.0 } }
 /// How high and how wide it is.
 priv fn Emperor.sizes(e: Emperor) -> (f32, f32) {
     let q = e.squash.at.clamp(0.4, 1.6)
-    (q.lerp(0.06, e.flat), (1.0 / q.sqrt() * if e.act is .Swell { 1.0 + e.time * 0.16 } else { 1.0 }).lerp(4.8, e.flat))
+    (q.lerp(0.06, e.flat), (e.swollen() / q.sqrt()).lerp(4.8, e.flat))
 }
 
 /// Lets its face wander, where nobody looks.
