@@ -1124,6 +1124,40 @@ test "what the hoop is around is what the stick takes, and what is out of the pi
     }
 }
 
+test "a pillar can be whirled around, though more of it is in the way to its middle" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (g, e) = field()?
+        for x in -13i32..-11 { for z in 11i32..13 { for y in 1i32..9 { e.terrain.set(x, y, z, e.terrain.at(9, 0, 0)) } } }
+        for (wide, is_there) in [(2.0f32, true), (1.0, false)] {
+            let posts = [Post { at: v(-12.0, 1.0, 12.0), low: 1.0, high: 9.0, wide }]
+            let p = Panda.new(v(-11.5, 4.0, 17.0), 0.0)
+            p.speed = v(0.0, 0.0, -10.0)
+            p.step(seen(p, Wish { stick: true, stick_now: true }), Land { terrain: e.terrain, posts, prey: [], rails: [] }, t)
+            assert p.mode is .Sling == is_there
+        }
+    }
+}
+
+test "whoever lets go when the whirl is loudest goes where they want to, and a whirl gets faster until then" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let land = Land { terrain: bve.terrain.Terrain.new(), posts: [Post { at: v(3.0, 0.0, -5.0), low: 0.0, high: 15.0 }], prey: [], rails: [] }
+        for way in [v(0.0, 0.0, -1.0), v(1.0, 0.0, 0.0), math.Vec3.ZERO] {
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.speed = v(0.0, 0.0, -10.0)
+            p.step(seen(p, Wish { stick: true, stick_now: true }), land, t)
+            assert p.mode is .Sling && p.hold.fast < 0.05
+            for i in 0..200u64 { if i < 60 || p.hold.aim < 0.99 { p.step(seen(p, Wish { way, stick: true }), land, t) } }
+            assert p.hold.fast > 0.2 && p.hold.fast < 1.0
+            p.events.clear()
+            p.step(Wish { way }, land, t)
+            let to = if way.length() > 0.0 { way } else { v(0.0, 0.0, -1.0) }
+            assert p.mode is .Air && p.events.any({ x => x is .Fling }) && bve.motion.flat(p.speed).normalize_or_zero().dot(to) > 0.95
+        }
+    }
+}
+
 test "the button for the board leaps onto the pole that is marked, rides on, and is only for the board elsewhere" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
@@ -2387,8 +2421,6 @@ test "leaves go up the chord of the song" {
     provide { std.sys.Host } {
         let m = mixer([EFFECTS, BAND, MEADOW])
         let s = Sounds {}
-        s.prepare(mut m)
-        assert (s.loops.len() + s.crickets.len() + s.waters.len() + s.tackle.len()) == m.voices()
         s.music(mut m, Air {})
         m.mix(4800)
         // C major, with a seventh and a ninth.
@@ -2469,6 +2501,44 @@ test "whatever the panda stands on has a step that sounds like it" {
     }
 }
 
+test "whatever the stick takes hold of has a catch that sounds like it" {
+    provide { std.sys.Host } {
+        let (g, e, m) = (Adventure.new(), bve.app.Engine.new(setup())?, mixer([EFFECTS]))
+        for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
+        assert g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?) == ""
+        let made: Set<str> = Set.new()
+        // From its foot to its top.
+        for q in g.world.posts { for y in [q.low - 1.0, (q.low + q.high) * 0.5, q.high + 1.0] { made.insert(e.terrain.palette.made_of(e.terrain.voxel_at(q.grip(y)))) } }
+        assert made.contains("bamboo") && made.contains("stone") && made.len() == 2
+        // A chopstick, and somebody.
+        for x in ["wood", "dough"] { made.insert(x.clone()) }
+        for x in made.items_view() { assert m.sound("hook_$x") is .Some(_) }
+        // What is no post is only gripped.
+        assert m.sound("hook") is .Some(_)
+    }
+}
+
+test "a whirl is heard for as long as it lasts, and so are a ball and a board" {
+    provide { std.sys.Host } {
+        let (m, s, t, p) = (mixer([EFFECTS]), Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
+        for (mode, name) in [(Mode.Roll, "rolling"), (Mode.Surf, "riding"), (Mode.Sling, "whirl")] {
+            p.mode = mode
+            p.is_down = !(mode is .Sling)
+            p.speed = v(0.0, 0.0, -12.0)
+            p.hold.fast = 0.7
+            for _ in 0..60u64 { s.follow(mut m, p, t, -1.0) }
+            assert s.loops.gain(name) > 0.9 && m.told("swing") == .Some(0.7) && m.told("pace") == .Some(0.5)
+            // It is no longer there at all soon after.
+            p.mode = .Air
+            p.is_down = false
+            p.speed = math.Vec3.ZERO
+            for _ in 0..200u64 { s.follow(mut m, p, t, -1.0) }
+            m.mix(9600)
+            assert s.loops.gain(name) == 0.0 && m.voices() == 0
+        }
+    }
+}
+
 test "the panda hums once it has had nothing to do for a while, and not while there is something to fear" {
     provide { std.sys.Host } {
         let m = mixer([EFFECTS])
@@ -2476,7 +2546,6 @@ test "the panda hums once it has had nothing to do for a while, and not while th
             let (s, t, p) = (Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
             p.is_down = true
             p.mode = .Run
-            s.prepare(mut m)
             let is_heard = false
             for _ in 0..1800u64 {
                 s.music(mut m, Air { dread })

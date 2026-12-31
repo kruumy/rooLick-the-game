@@ -39,25 +39,16 @@ fn Air.song(a: Air, now: str) -> str {
 }
 
 pub struct Sounds {
-    is_ready: bool = false
-    /// Those that go on all the time, and are only made louder: the wind at each ear, copter, rail, slide, and a stick that is wound out.
-    loops: Vec<bve.sound.Voice> = []
+    /// What goes on and on: what the panda does, and the wind, water and crickets around it.
+    loops: bve.sound.Loops = bve.sound.Loops {}
     /// A great cloud that is about to let go.
     swell: Option<bve.sound.Voice> = .None
-    levels: [f32; 6] = [0.0; 6]
-    /// They sit all around, so that there are always some on either side.
-    crickets: Vec<bve.sound.Voice> = []
-    /// A pounce that gathers, and how far that is.
-    gather: Option<bve.sound.Voice> = .None
+    /// How far a pounce has gathered.
     gathered: f32 = 0.0
     /// The next leaf sounds higher, if it comes soon, and so does the next pounce, within one octave.
     leaves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 1.1 }
     pounces: bve.sound.Climb = bve.sound.Climb { most: 83.0, soon: 2.0 }
     count: u64 = 0
-    /// A fall and a stream, wherever they are nearest.
-    waters: Vec<bve.sound.Voice> = []
-    /// Bamboo that is bent while it is a rod, and the line that runs out.
-    tackle: Vec<bve.sound.Voice> = []
     /// How long until somebody sings.
     song_left: f32 = 2.0
     /// How long the panda has had nothing to do, and how far from home that is, and how much there is to fear.
@@ -66,27 +57,11 @@ pub struct Sounds {
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
 }
 
-/// Has all begin that goes on and on, too quiet to be heard.
-pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
-    s.is_ready = true
-    let still = bve.sound.How { gain: 0.0, is_loop: true }
-    s.loops = [m.play_named(x, still) for x in ["wind", "wind", "copter", "rail", "sliding", "winding"]]
-    s.crickets = [m.play_named("cricket", still) for _ in 0..3u64]
-    s.waters = [m.play_named(x, still) for x in ["fall", "stream"]]
-    s.tackle = [m.play_named(x, still) for x in ["taut", "reel"]]
-}
-
 pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate }) }
 /// The same, from somewhere in the world: the mixer says on which side that is.
 pub fn Sounds.play_at(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate, at: .Some(at) }) }
 /// The same, from something so big that it is hardly quieter from afar.
 pub fn Sounds.play_big(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate, at: .Some(at), reach: 150.0 }) }
-
-/// Quiets what goes on all the time, until the panda is followed again.
-fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
-    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
-    if s.gather is .Some(x) { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
-}
 
 /// The note that strides begin above, and the highest that they and the leaves get to: 72 is the C that they are made for.
 priv const FIRST_NOTE: f32 = 71.0
@@ -101,21 +76,25 @@ fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32) {
     s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
 }
 
-/// The water around a place.
-pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
-    if s.count % 12 != 0 { return }
+/// A fall and a stream, wherever they are nearest.
+pub fn Sounds.waters(mut s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
+    if s.count % SELDOM != 0 { return }
     let h = listen_for_water(t, at)
-    m.change(s.waters[0], bve.sound.How { gain: h.fall * 0.75, is_loop: true, at: .Some(h.fall_at), reach: FALL_REACH })
-    m.change(s.waters[1], bve.sound.How { gain: h.stream * 0.5, is_loop: true, at: .Some(h.stream_at), reach: FALL_REACH * 0.7 })
+    s.loops.play(mut m, "fall", bve.sound.How { gain: h.fall * 0.75, at: .Some(h.fall_at), reach: FALL_REACH }, DT * SELDOM.to_f32())
+    s.loops.play(mut m, "stream", bve.sound.How { gain: h.stream * 0.5, at: .Some(h.stream_at), reach: FALL_REACH * 0.7 }, DT * SELDOM.to_f32())
 }
+
+priv const CRICKETS: u64 = 3
+/// What is far away is asked for only once in so many steps.
+priv const SELDOM: u64 = 12
 
 /// Birds by day, most of all at dawn, and crickets and an owl by night. `calm` is less than 1 where nobody would sing.
 pub fn Sounds.wild(mut s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, night: f32, calm: f32) {
-    if s.count % 12 == 0 {
-        for i in 0..s.crickets.len() {
-            // None is as fast as another, so they never agree on when.
-            let (k, way) = (i.to_f32(), bve.motion.way_of(i.to_f32() * std.f32.TAU / s.crickets.len().to_f32()))
-            m.change(s.crickets[i], bve.sound.How { gain: night * calm * 0.11, rate: 1.0 - k * 0.09, is_loop: true, at: .Some(at.add(way.scale(8.0))) })
+    if s.count % SELDOM == 0 {
+        for i in 0..CRICKETS {
+            // They sit all around, so that there are always some on either side, and none is as fast as another, so they never agree on when.
+            let (k, way) = (i.to_f32(), bve.motion.way_of(i.to_f32() * std.f32.TAU / CRICKETS.to_f32()))
+            s.loops.play(mut m, "cricket", bve.sound.How { gain: night * calm * 0.11, rate: 1.0 - k * 0.09, at: .Some(at.add(way.scale(8.0))) }, DT * SELDOM.to_f32(), i)
         }
     }
     s.song_left -= DT
@@ -154,15 +133,7 @@ priv fn Sounds.gather(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
         s.pounces.forget()
     }
     m.tell("pounce", s.gathered)
-    let how = bve.sound.How { rate: s.pounces.rate(), is_loop: true }
-    if s.gathered > 0.0 {
-        let x = s.gather ?? m.play_named("gather", how)
-        m.change(x, how)
-        s.gather = .Some(x)
-    } else if s.gather is .Some(x) {
-        m.stop(x)
-        s.gather = .None
-    }
+    s.loops.play(mut m, "gather", bve.sound.How { gain: if s.gathered > 0.0 { 1.0 } else { 0.0 }, rate: s.pounces.rate() }, DT)
 }
 
 /// What the panda does, as it sounds. How loud each is, and at which notes, is in the file: here it is only as much as there was of it.
@@ -202,11 +173,19 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.ground(mut m, t, p.ground, 1.0 + power, 0.8)
                 if power > 0.6 { s.play(mut m, "oof") }
             }
-            .Hook => s.play(mut m, "hook"),
-            .Release { power } => {
-                s.play(mut m, "whoosh", 1.0, 0.9 + power * 0.4)
-                if power > 0.9 { s.play(mut m, "whee") }
+            // The stick is heard, and what it takes hold of: somebody, what the ground is made of there, or a chopstick.
+            .Hook => {
+                let made = if p.hold.who != bve.ecs.Entity.NONE { "dough" } else { t.palette.made_of(t.voxel_at(p.hold.at)) }
+                s.play(mut m, "hook_${if made.is_empty() { "wood" } else { made }}", 0.75 + p.hold.fast * 0.25)
             }
+            // The faster, the higher, and the more there is of it.
+            .Fling => {
+                let fast = p.hold.fast
+                s.play(mut m, "fling", 0.6 + fast * 0.4, bve.sound.half_tones(fast * 7.0))
+                if fast > 0.4 { s.play(mut m, "soar", fast) }
+                s.play(mut m, if fast > 0.6 { "whee" } else { "hup" })
+            }
+            .Release => s.play(mut m, "whoosh", 1.0, 1.15),
             .Spear => s.play(mut m, "spear"),
             .Catch { power } => s.play(mut m, "catch", 0.7 + power * 0.3),
             .Shuffle => s.play(mut m, "shuffle"),
@@ -295,18 +274,24 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
     let pace = p.speed.length()
     // Both ears hear the same wind, but never the same part of it, as one is a little faster.
     let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0), 0.8 + pace * 0.02)
-    let to: [f32; 6] = [
-        wind * wind, wind * wind, if p.is_copter { 1.0 } else { 0.0 }, if p.mode is .Rail { 1.0 } else { 0.0 },
-        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) } else if p.is_on_wall { 0.45 } else { 0.0 },
-        if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 },
-    ]
-    let rates: [f32; 6] = [gust * 0.95, gust * 1.05, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]
-    let pans: [f32; 6] = [-0.8, 0.8, 0.0, 0.0, 0.0, 0.0]
-    for i in 0..6 {
-        s.levels[i] = bve.motion.ease(s.levels[i], to[i], 12.0, DT)
-        if s.count % 4 == 0 { m.change(s.loops[i], bve.sound.How { gain: s.levels[i], pan: pans[i], rate: rates[i], is_loop: true }) }
-    }
+    for (ear, side) in [(0u64, -1.0f32), (1, 1.0)] { s.loops.play(mut m, "wind", bve.sound.How { gain: wind * wind, pan: side * 0.8, rate: gust * (1.0 + side * 0.05) }, DT, ear) }
+    // On a wall it is that which it slides over, and not what it stood on last.
+    let over = if p.is_on_wall { t.voxel_at(p.middle().sub(p.wall.scale(BODY.radius * 2.0))) } else { p.ground }
+    for (name, x) in [("pace", (pace / 24.0).min(1.0)), ("hard", hardness(t.palette.made_of(over))), ("swing", p.hold.fast), ("aim", p.hold.aim)] { m.tell(name, x) }
+    for (name, how) in [
+        ("copter", bve.sound.How { gain: if p.is_copter { 1.0 } else { 0.0 }, rate: 1.0 + p.speed.y.max(0.0) * 0.02 }),
+        ("rail", bve.sound.How { gain: if p.mode is .Rail { 1.0 } else { 0.0 }, rate: 0.7 + pace * 0.02 }),
+        ("rolling", bve.sound.How { gain: if p.is_down && p.mode is .Roll { 1.0 } else { 0.0 } }),
+        ("riding", bve.sound.How { gain: if p.is_down && p.mode is .Surf || p.is_on_wall { 1.0 } else { 0.0 } }),
+        ("winding", bve.sound.How { gain: if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 }, rate: 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7 }),
+        // It goes from side to side, as it is seen.
+        ("whirl", bve.sound.How { gain: if p.mode is .Sling { 1.0 } else { 0.0 }, rate: whirled(p.hold.fast), at: .Some(p.at.add(bve.motion.flat(p.at.sub(p.hold.at)))) }),
+    ] { s.loops.play(mut m, name, how, DT) }
 }
+/// How much higher a whirl sounds the faster it is: up to an octave, by the notes of the song.
+priv fn whirled(fast: f32) -> f32 { bve.sound.half_tones(fast * 12.0) }
+/// How hard the ground is that is made of this: whoever slides over it is brighter the harder that is.
+priv fn hardness(made: str) -> f32 { match made { "stone" | "clay" => 1.0, "wood" | "bamboo" => 0.6, "grass" | "leaf" | "cloth" | "dough" => 0.0, _ => 0.3 } }
 
 /// One leaf after the other goes up the chord of the music.
 pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
