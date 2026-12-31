@@ -500,7 +500,7 @@ priv fn wrapped() -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fa
     let heard: Vec<Dread> = []
     while g.emperor.act is .Unfold {
         // Each has its light once it is in the ground, and not before.
-        for i in 0..3u64 { if g.emperor.time < lands_at(i) || g.emperor.time > lands_at(i) + DT { assert (g.emperor.limelight(i, 0.0) > 0.0) == (g.emperor.time > lands_at(i)) } }
+        for i in 0..3u64 { if g.emperor.time < lands_at(i) || g.emperor.time > lands_at(i) + DT { assert (g.emperor.limelight(i) > 0.0) == (g.emperor.time > lands_at(i)) } }
         g.emperor.step(mut g.panda, mut g.things, e.terrain, t, mut heard)
     }
     (move g, move e, t)
@@ -512,49 +512,55 @@ test "the light of each stick falls on its foot from above, however far the wrap
         for close in [0.0f32, 0.5, 0.97] {
             g.emperor.close = close
             for i in 0..3u64 {
-                let (l, foot) = (g.emperor.spot(i, math.Vec3.ONE, 0.0), g.emperor.pins[i].at)
+                let (l, foot) = (g.emperor.spot(i, math.Vec3.ONE), g.emperor.pins[i].at)
                 assert l.way.dot(foot.sub(l.at).normalize_or_zero()) > 0.999 && l.way.y < -0.5 && l.reach > l.at.distance(foot) && l.color.x > 1.0
             }
         }
         // The one that is wound gets a wider light, and those of the others give way.
-        let (own, other) = (g.emperor.spot(0, math.Vec3.ONE, 0.0), g.emperor.limelight(1, 0.0))
+        let (own, other) = (g.emperor.spot(0, math.Vec3.ONE), g.emperor.limelight(1))
         g.emperor.pins[0].pull = 0.9
-        assert g.emperor.spot(0, math.Vec3.ONE, 0.0).cone > own.cone && g.emperor.limelight(1, 0.0) < other * 0.6
+        assert g.emperor.spot(0, math.Vec3.ONE).cone > own.cone && g.emperor.limelight(1) < other * 0.6
     }
 }
 
 test "the light of a stick shimmers while that flashes, and never by much at once" {
     provide { std.sys.Host } {
         let (g, _, _) = wrapped()?
-        let calm = g.emperor.limelight(0, 0.0)
-        assert g.emperor.limelight(0, 0.1) == calm
+        let calm = g.emperor.limelight(0)
+        g.emperor.time = 0.1
+        assert g.emperor.limelight(0) == calm
         g.emperor.act = .Strain
-        let (least, most, was): (f32, f32, f32) = (9.0, 0.0, g.emperor.limelight(0, 0.0))
-        for n in 1..600u32 {
-            let now = g.emperor.limelight(0, n.to_f32() * DT)
+        // It begins with the light as it was, and ends so.
+        let (least, most, was): (f32, f32, f32) = (9.0, 0.0, calm)
+        for n in 0..(OUT_OF_BREATH / DT).to_u32() + 1 {
+            g.emperor.time = n.to_f32() * DT
+            let now = g.emperor.limelight(0)
             assert (now - was).abs() < calm * 0.04
             least = least.min(now)
             most = most.max(now)
             was = now
         }
-        assert least >= calm * 0.99 && most > calm * 1.1 && most < calm * 1.25
+        assert (was - calm).abs() < calm * 0.01 && least >= calm * 0.99 && most > calm * 1.1 && most < calm * 1.25
     }
 }
 
 /// How bright the light of the panda is.
 priv fn faint(g: Adventure) -> f32 { g.emperor.halo(math.Vec3.ONE, g.emperor.middle).color.x }
+
 test "a wide light goes with the panda, fainter than those of the sticks, and gives way to one that is wound, to a bite and to the day" {
     provide { std.sys.Host } {
         let (g, _, _) = wrapped()?
-        let stick = g.emperor.spot(0, math.Vec3.ONE, 0.0)
+        let stick = g.emperor.spot(0, math.Vec3.ONE)
         for off in [v(0.0, 0.0, 0.0), v(12.0, 0.0, 5.0), v(-9.0, 4.0, 0.0)] {
             let at = g.emperor.middle.add(off)
             let l = g.emperor.halo(math.Vec3.ONE, at)
             assert l.way.dot(at.sub(l.at).normalize_or_zero()) > 0.999 && l.way.y < -0.5 && l.reach > l.at.distance(at)
             assert l.cone > stick.cone && l.color.x > 0.0 && l.color.x < stick.color.x * 0.5
         }
-        let (calm, other) = (faint(g), g.emperor.limelight(1, 0.0))
+        let (calm, other) = (faint(g), g.emperor.limelight(1))
         g.emperor.act = .Aim
+        g.emperor.time = 0.0
+        assert faint(g) == calm
         g.emperor.time = g.emperor.aim_time()
         assert faint(g) < calm * 0.5
         g.emperor.act = .Wait
@@ -564,7 +570,7 @@ test "a wide light goes with the panda, fainter than those of the sticks, and gi
         g.emperor.pins[0].pull = 1.01
         g.emperor.pins[0].is_out = true
         g.emperor.pins[0].time = 0.0
-        assert faint(g) == 0.0 && g.emperor.limelight(1, 0.0) < other * 0.5
+        assert faint(g) == 0.0 && g.emperor.limelight(1) < other * 0.5
         g.emperor.pins[0].time = 0.3
         assert faint(g) > calm * 0.2 && faint(g) < calm * 0.8
         g.emperor.pins[0].time = 1.0
@@ -608,7 +614,7 @@ test "the day bursts in where a stick is out, and stays only once none is left" 
                 g.emperor.step(mut g.panda, mut g.things, e.terrain, t, mut heard)
                 least = least.min(g.emperor.sealed())
             }
-            assert least < 0.1 && g.emperor.limelight(i, 0.0) == 0.0 && (g.emperor.sealed() > 0.8) == (i < 2)
+            assert least < 0.1 && g.emperor.limelight(i) == 0.0 && (g.emperor.sealed() > 0.8) == (i < 2)
         }
     }
 }

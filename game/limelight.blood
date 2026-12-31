@@ -14,8 +14,10 @@ priv const FAINT: f32 = 0.3
 /// How dark it is in there, from 0 to 1: a side that lies open lets in all of the sun there is.
 pub fn Emperor.sealed(e: Emperor) -> f32 { e.rise * (1.0 - e.pins[0].loose.max(e.pins[1].loose).max(e.pins[2].loose)) }
 
-/// How much the sticks call to be whirled around, from 0 to 1 and back: while it is out of breath.
-pub fn Emperor.calls(e: Emperor, clock: f32) -> f32 { if e.act is .Strain { 0.5 + 0.5 * (clock * 8.0).sin() } else { 0.0 } }
+/// How often the sticks flash while it is out of breath.
+priv const FLASHES: f32 = 5.0
+/// How much the sticks call to be whirled around, from 0 to 1 and back: while it is out of breath. That begins and ends without a jump.
+pub fn Emperor.calls(e: Emperor) -> f32 { if e.act is .Strain { 0.5 - 0.5 * (e.time / OUT_OF_BREATH * FLASHES * std.f32.TAU).cos() } else { 0.0 } }
 /// How much of its light a stick still has: once it is out, that goes too.
 priv fn Pin.lasts(q: Pin) -> f32 { if q.is_out { (1.0 - q.time * 1.5).max(0.0) } else { 1.0 } }
 /// How much the stick has the stage that is wound farthest, but for this one, from 0 to 1. It keeps that for as long as its light lasts.
@@ -25,15 +27,15 @@ priv fn Emperor.wound(e: Emperor, but: Option<u64> = .None) -> f32 {
     most
 }
 
-/// How red its throat shines: the more so, the sooner it bites.
-priv fn Emperor.hunger(e: Emperor) -> f32 { e.rise * if e.act is .Aim { 0.35 + 0.65 * (e.time / e.aim_time()).min(1.0) } else { (1.0 - e.since_bite * 2.0).max(0.0) } }
+/// How red its throat shines: the more so, the sooner it bites. That is seen early, but does not begin with a jump.
+priv fn Emperor.hunger(e: Emperor) -> f32 { e.rise * if e.act is .Aim { (e.time / e.aim_time()).min(1.0).sqrt() } else { (1.0 - e.since_bite * 2.0).max(0.0) } }
 
 /// How bright it is at a stick. Each has its own light, that is there with a bang when the stick is.
-pub fn Emperor.limelight(e: Emperor, i: u64, clock: f32) -> f32 {
+pub fn Emperor.limelight(e: Emperor, i: u64) -> f32 {
     let q = e.pins[i]
     if e.act is .Unfold && !q.is_out && e.time < lands_at(i) { return 0.0 }
     // It flickers a little as the stick flashes, and never by much: strong flashes are bad for some eyes.
-    let calls = e.calls(clock) * (0.1 + 0.1 * bve.render.flicker(clock * 3.0, i.to_f32() * 1.7))
+    let calls = e.calls() * (0.1 + 0.1 * bve.render.flicker(e.time * 3.0, i.to_f32() * 1.7))
     // While the panda is at one, that has the stage.
     e.rise * q.lasts() * (1.0 + 0.1 * q.pull + calls + 1.3 * (-q.time * 5.0).exp()) * (1.0 - 0.6 * e.wound(.Some(i)))
 }
@@ -44,14 +46,15 @@ priv fn fallen(day: math.Vec3, much: f32, from: math.Vec3, to: math.Vec3, wide: 
 }
 
 /// The light of a stick. It comes in over the lip of its side: the farther that closes, the lower and the more aslant.
-pub fn Emperor.spot(e: Emperor, i: u64, day: math.Vec3, clock: f32) -> bve.render.Light {
+pub fn Emperor.spot(e: Emperor, i: u64, day: math.Vec3) -> bve.render.Light {
     let q = e.pins[i]
     let around = bve.motion.yaw_of(q.at.sub(e.middle))
     let at = e.lining(around, 1.0).0.sub(bve.motion.way_of(around))
-    bve.render.Light { soft: 0.35, beam: 0.03 - 0.014 * q.pull, ..fallen(day, e.limelight(i, clock), at, q.at, POOL + WIDER * q.pull) }
+    bve.render.Light { soft: 0.35, beam: 0.03 - 0.014 * q.pull, ..fallen(day, e.limelight(i), at, q.at, POOL + WIDER * q.pull) }
 }
 
-/// A wide, gentle light that goes with the panda, from the hole in the middle of the top. It gives way to that of a stick, to the red of a bite, and to the day.
+/// A wide, gentle light that goes with the panda, from the hole in the middle of the top. It gives way to that of a stick, to the red of a
+/// bite, and to the day.
 pub fn Emperor.halo(e: Emperor, day: math.Vec3, panda: math.Vec3) -> bve.render.Light {
     // As high as the side that is shut farthest: the lip of one that is ajar is higher, and from there the others would be in the way.
     let shut: u64 = 0
@@ -64,14 +67,13 @@ pub fn Emperor.halo(e: Emperor, day: math.Vec3, panda: math.Vec3) -> bve.render.
 fn Emperor.shine(e: Emperor, mut s: bve.render.Scene, day: math.Vec3, panda: math.Vec3) {
     if !e.is_fighting() { return }
     for i in 0..3u64 {
-        let l = e.spot(i, day, s.time)
+        let l = e.spot(i, day)
         if l.color == math.Vec3.ZERO { continue }
         s.light(l)
         // Flour hangs in it, and goes round with the stick.
         s.motes(l, l.at.distance(e.pins[i].at), math.Vec4 { x: 1.0, y: 0.97, z: 0.9, w: 1.0 }, i.to_f32() * 7.0 + e.pins[i].twist * 3.0)
     }
-    let halo = e.halo(day, panda)
-    if halo.color != math.Vec3.ZERO { s.light(halo) }
+    s.light(e.halo(day, panda))
     // Where it bites, its throat shines up red.
     let much = e.hunger()
     if much <= 0.0 { return }
