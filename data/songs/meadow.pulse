@@ -5,7 +5,8 @@ input flow 0.5 2.5   // from 0 for standing around to 1 for never touching the b
 input wrong 0 4      // how far from home it is, where the world is a worse and worse copy
 tempo 96 * (1 + flow * 0.04 - wrong * 0.2)
 tune (sine(0.27) * 0.22 + sine(0.061) * 0.3) * wrong
-enter bar 2
+enter bar 1
+leave 1.5
 live
 
 chord CM9 C2 / C3 G3 B3 D4 E4

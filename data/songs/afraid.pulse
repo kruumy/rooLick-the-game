@@ -2,8 +2,8 @@
 use data/songs/band.pulse
 input awe 0.5 3      // how near they are: more voices, and more light
 tempo 80
-enter bar 3
-leave 4
+enter beat 2
+leave beat 2
 live
 
 chord Cs_open C#2 / C#2 Ab2 C#3 Ab3
