@@ -70,7 +70,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.star(p.middle(), 12, 16.0, bve.render.hex(0xFFE27A))
                 b.spray(10, p.middle(), back, 4.0, sprig)
             }
-            .Splash | .Sink | .Shot => (),
+            .Splash | .Sink | .Shot | .Blow => (),
             .Stumble { power } => b.spray(6 + (power * 30.0).to_u64(), p.middle(), p.speed.scale(0.3).add(v(0.0, 2.5, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xC9A24A), ..sprig }),
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
         }

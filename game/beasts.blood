@@ -75,7 +75,7 @@ fn Things.add_beasts(t: Things, near: math.Vec3, reach: f32, mut out: Vec<Prey>)
     for i in 0..t.beasts.len() {
         let b = t.beasts.items[i]
         if b.mood is .Gone || b.spared > 0.0 || b.breed is .Throne | .Eye || (b.breed is .Seraph && b.mood is .Charge) { continue }
-        if b.place.at.distance_sq(near) < reach * reach { out.push(Prey { at: b.place.at, size: 1.0 * b.size, who: t.beasts.entity_at(i) }) }
+        if b.place.at.distance_sq(near) < reach * reach { out.push(Prey { at: b.place.at, size: b.size, touch: 0.75 + b.size * 0.9, who: t.beasts.entity_at(i) }) }
     }
 }
 
@@ -140,6 +140,7 @@ priv fn Beast.meets(mut b: Beast, mut p: Panda, tune: Tuning, reach: f32, mut ou
     if b.spared > 0.0 || p.middle().distance(b.place.at) > reach + b.size * 0.9 { return false }
     let is_under = p.speed.y < -2.0 && p.middle().y > b.place.at.y + 0.7 * b.size
     if p.pounce is .Some(_) || p.is_fierce() || is_under {
+        p.land_blow()
         p.earn(p.mode, 0.24)
         p.bounce(19.0, tune)
         b.speed = b.place.at.sub(p.at).normalize_or_zero().scale(9.0)

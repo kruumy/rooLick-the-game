@@ -47,8 +47,12 @@ pub struct Sounds {
     levels: [f32; 6] = [0.0; 6]
     /// They sit all around, so that there are always some on either side.
     crickets: Vec<bve.sound.Voice> = []
-    /// The next leaf sounds higher, if it comes soon: which note the last one was, and how long it is remembered.
-    note: f32 = FIRST_NOTE, note_left: f32 = 0.0, count: u64 = 0
+    /// A pounce that gathers, and how far that is.
+    gather: Option<bve.sound.Voice> = .None
+    gathered: f32 = 0.0
+    /// The next leaf sounds higher, if it comes soon, and so does the next pounce.
+    leaves: Climb = Climb {}, pounces: Climb = Climb {}
+    count: u64 = 0
     /// A fall and a stream, wherever they are nearest.
     waters: Vec<bve.sound.Voice> = []
     /// Bamboo that is bent while it is a rod, and the line that runs out.
@@ -59,6 +63,16 @@ pub struct Sounds {
     idle: f32 = 0.0, wrong: f32 = 0.0, dread: f32 = 0.0
     /// That of the music.
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
+}
+
+/// What sounds a note higher each time, as long as the next comes soon: which note the last one was, and how long it is remembered.
+@derive(Copy) struct Climb { note: f32 = FIRST_NOTE, left: f32 = 0.0 }
+/// The next one up the chord of the music, but none above `most`.
+fn Climb.next(mut c: Climb, m: bve.sound.Mixer, soon: f32, most: f32 = TOP_NOTE) -> f32 {
+    let last = if c.left > 0.0 { c.note } else { FIRST_NOTE }
+    c.note = if last < most { above(m, last) } else { last }
+    c.left = soon
+    c.note
 }
 
 /// Has all begin that goes on and on, too quiet to be heard.
@@ -80,6 +94,7 @@ pub fn Sounds.play_big(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: s
 /// Quiets what goes on all the time, until the panda is followed again.
 fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
     for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
+    if s.gather is .Some(x) { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
 }
 
 /// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
@@ -137,6 +152,27 @@ priv fn Sounds.muse(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
     if s.beat.hit() is .Some(n) { if [0u64, 1, 2, 4].to_vec().contains(n % 16) { s.play(mut m, "hum") } }
 }
 priv const MUSES: f32 = 7.0
+
+/// A pounce gathers all the way to its blow, however far that is. One that gets nobody lets it sink again, and the next begins anew.
+priv fn Sounds.gather(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
+    if p.pounce is .Some(h) {
+        s.gathered = h.come
+        m.tell("prey", h.prey.might())
+    } else if s.gathered > 0.0 {
+        s.gathered = bve.motion.toward(s.gathered, 0.0, DT * 5.0)
+        s.pounces.left = 0.0
+    }
+    m.tell("pounce", s.gathered)
+    let how = bve.sound.How { rate: bve.sound.half_tones(s.pounces.note - 72.0), is_loop: true }
+    if s.gathered > 0.0 {
+        let x = s.gather ?? m.play_named("gather", how)
+        m.change(x, how)
+        s.gather = .Some(x)
+    } else if s.gather is .Some(x) {
+        m.stop(x)
+        s.gather = .None
+    }
+}
 
 /// What the panda does, as it sounds. How loud each is, and at which notes, is in the file: here it is only as much as there was of it.
 /// `wound` is how far it has wound a chopstick out, or less than 0.
@@ -212,8 +248,18 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             .Tuck => s.play(mut m, "tuck"),
             .Dive => s.play(mut m, "tuck", 1.1, 0.75),
             .Pounce => {
-                s.play(mut m, "whoosh", 1.0, 1.35)
+                s.play(mut m, "whoosh", 0.5, 1.35)
                 s.play(mut m, "hup")
+                let _ = s.pounces.next(m, 2.0, FIRST_NOTE + 12.0)
+                s.gathered = 0.0
+            }
+            // The blow lets go what it has gathered, on the note where that ended.
+            .Blow { power } => {
+                let note = bve.sound.half_tones(s.pounces.note - 72.0)
+                s.play(mut m, "loose", 1.0, note)
+                if power > 0.0 { s.play(mut m, "unleashed", power, note) }
+                s.pounces.left = 2.0
+                s.gathered = 0.0
             }
             .Leap => {
                 s.play(mut m, "jump", 1.0, 1.15)
@@ -254,6 +300,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             }
         }
     }
+    s.gather(mut m, p)
     s.muse(mut m, p)
     let pace = p.speed.length()
     // Both ears hear the same wind, but never the same part of it, as one is a little faster.
@@ -273,14 +320,13 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
 
 /// One leaf after the other goes up the chord of the music.
 pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
-    s.note = above(m, if s.note_left > 0.0 { s.note } else { FIRST_NOTE })
-    s.note_left = 1.1
-    s.play(mut m, "leaf", 1.0, bve.sound.half_tones(s.note - 72.0))
+    s.play(mut m, "leaf", 1.0, bve.sound.half_tones(s.leaves.next(m, 1.1) - 72.0))
 }
 
 /// Has the music know how things are, and the beat know the music.
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
-    s.note_left -= DT
+    s.leaves.left -= DT
+    s.pounces.left -= DT
     s.wrong = a.wrong
     s.dread = a.dread
     for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 }), ("pull", a.pull), ("late", a.late)] { m.tell(name, x) }

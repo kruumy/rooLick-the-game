@@ -20,7 +20,7 @@ namespace rooLickthegame
 /// Blocks to a voxel of it.
 const BULK: f32 = 0.42
 /// From its middle to its skin, and how high its middle is.
-priv const ROUND: f32 = 6.2
+const ROUND: f32 = 6.2
 priv const MIDDLE: f32 = 4.3
 /// From the first look at the panda to the bite, and until when it still follows.
 const AIM: f32 = 0.75
@@ -162,7 +162,9 @@ pub fn Emperor.prey(e: Emperor, from: math.Vec3) -> Option<Prey> {
         .Gape | .Inhale => bve.motion.flat(from.sub(e.place.at)).normalize_or_zero().dot(bve.motion.way_of(e.place.yaw)) > 0.45,
         _ => false,
     }
-    if is_open && e.flat <= 0.3 { .Some(Prey { at: e.place.at.add(v(0.0, e.up + MIDDLE, 0.0)), size: ROUND }) } else { .None }
+    let body = e.body() ?? return .None
+    let at = e.place.at.add(v(0.0, e.up + MIDDLE, 0.0))
+    if is_open { .Some(Prey { at, size: ROUND, touch: from.distance(at) - body.far(from, at) }) } else { .None }
 }
 /// How long it takes from the first look to the bite: whoever holds on to a stick has a little longer.
 pub fn Emperor.aim_time(e: Emperor) -> f32 { AIM + if e.gape > 2.0 { 0.25 } else { 0.0 } }
@@ -207,6 +209,7 @@ priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<
     p.spared = p.spared.max(1.2)
     e.squash.speed -= 9.0
     out.push(.Struck(p.middle()))
+    p.land_blow()
     p.earn(p.mode, 0.3)
     p.bounce(16.0, tune)
     p.speed.x = away.x * 11.0

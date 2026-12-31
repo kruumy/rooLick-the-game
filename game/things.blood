@@ -347,6 +347,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
 /// What is left of it is lunch, and for whoever did it that is as good as the ground.
 fn Bun.burst(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
     out.push(.Burst { at, kind: b.kind })
+    p.land_blow()
     p.earn(p.mode, 0.18)
     p.refresh(tune)
     b.turn_to(.Gone)
