@@ -26,6 +26,9 @@ const HAT: str = "paper"
 /// From how near the dock can be used, and how long the panda takes to its place.
 priv const NEAR_DOCK: f32 = 3.0
 priv const STEPS_UP: f32 = 0.45
+/// How long the dock calls whoever comes near, and how far away they have to go to be called again.
+priv const CALLS_FOR: f32 = 5.0
+priv const GONE_FROM: f32 = 18.0
 /// How long the bamboo takes to bend all the way for a throw, how long the line flies, and how far it misses if it was let go badly.
 const DRAWN: f32 = 0.7
 priv const OUT_THERE: f32 = 0.55
@@ -103,7 +106,7 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     doing: Angling = .Off, time: f32 = 0.0
     /// The button that the panda left with is still down, and is not for a roll into the pond.
     is_leaving: bool = false
-    /// Nobody stands there who could say what it is for, so this does.
+    /// Nobody stands there who could say what it is for, so this does each time that the panda comes by.
     remark: bve.ui.Remark = bve.ui.Remark {}
     /// What is left of the incense, what was caught in this round, and what that is worth.
     pub left: f32 = 0.0, pub caught: u32 = 0, pub points: u64 = 0
@@ -115,9 +118,10 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     load: f32 = 0.0, strain: f32 = 0.0, is_bent: bool = false
     /// How long ago the button went down.
     since: f32 = 9.0
-    /// What floats on the line, and the line.
-    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, dip: bve.motion.Spring = bve.motion.Spring {}
+    /// What floats on the line and how it is turned, the line, and how much of that is out.
+    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, tilt: math.Quat = math.Quat.IDENTITY, tilt_before: math.Quat = math.Quat.IDENTITY, dip: bve.motion.Spring = bve.motion.Spring {}
     @bve.inspect.Inspect(skip) line: bve.motion.Cord = bve.motion.Cord {}
+    out: f32 = 0.0
     @bve.inspect.Inspect(skip) bow: Option<bve.motion.Bow> = .None
     /// The number of the fish that is after it or on it, how often it will only nibble, and for how long nothing happens.
     who: Option<u64> = .None, nibbles: u32 = 0, wait: f32 = 0.0, is_lured: f32 = 0.0
@@ -160,10 +164,13 @@ fn times_of(flow: f32) -> f32 { tenths(1.0 + flow * 3.0) }
 fn Adventure.is_at_dock(g: Adventure) -> bool {
     g.fishing.dock.is_there && g.pond.is_there && g.is_at_leisure() && g.fishing.doing is .Off && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.fishing.dock.at) < NEAR_DOCK
 }
-/// Whether the dock calls: whoever comes near, has never caught anything and has nothing else to do.
-priv fn Adventure.is_dock_calling(g: Adventure) -> bool {
+/// The dock calls whoever comes near and has nothing else to do, as soon as they can see it. Whoever stands on it has found it.
+priv fn Adventure.call_to_dock(mut g: Adventure, aspect: f32) {
     let far = g.panda.at.distance(g.fishing.dock.at)
-    g.angler.caught == 0 && g.pond.is_there && g.is_at_leisure() && !g.is_engaged() && far >= NEAR_DOCK && far < CALLS_FROM
+    let is_free = g.pond.is_there && g.is_at_leisure() && !g.is_engaged()
+    if g.is_at_dock() { g.fishing.remark.is_known = true }
+    if !is_free { g.fishing.remark.hush() }
+    g.fishing.remark.greet("The fish are biting ...", CALLS_FOR, is_free && far < CALLS_FROM && g.eye.now.sees(g.fishing.dock.at, aspect, 0.0), far > GONE_FROM)
 }
 /// The one that the line is about.
 fn Adventure.hooked_fish(g: Adventure) -> Option<Fish> { if g.fishing.who is .Some(i) && i < g.pond.fish.len() { .Some(g.pond.fish[i]) } else { .None } }
@@ -178,9 +185,8 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     if g.fishing.doing is .Off {
         g.fishing.focus = bve.motion.ease(g.fishing.focus, 0.0, 5.0, DT)
         g.fishing.is_leaving = g.fishing.is_leaving && e.actions.is_down(TUCK)
-        if g.is_at_dock() {
-            if g.tempo.is_pressed(SURF) { g.step_up(mut e) }
-        } else if g.is_dock_calling() { g.fishing.remark.call("The fish are biting ...") }
+        g.call_to_dock(e.aspect)
+        if g.is_at_dock() && g.tempo.is_pressed(SURF) { g.step_up(mut e) }
         return
     }
     // Whatever threw it out, or whoever wants to be elsewhere.
@@ -192,6 +198,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     g.fishing.says_left = (g.fishing.says_left - DT).max(0.0)
     g.fishing.since = if g.tempo.is_pressed(STICK) { 0.0 } else { g.fishing.since + DT }
     g.fishing.float_before = g.fishing.float
+    g.fishing.tilt_before = g.fishing.tilt
     g.fishing.dip.step(0.0, 2.2, 0.25, DT)
     g.steer_rod(e)
     if g.fishing.doing is .Aims | .Bends | .Casts | .Waits | .Bites | .Fights { g.burn(mut e) }
@@ -223,7 +230,8 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    // The line begins at the tip of its bamboo.
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, remark: was.remark.clone(), left: INCENSE, aim: g.pond.at, float: g.pose.stick.b, float_before: g.pose.stick.b }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()
@@ -358,7 +366,7 @@ priv fn Adventure.draw_back(mut g: Adventure, mut e: bve.app.Engine) {
     }
     g.fishing.begin(.Casts)
     g.fishing.is_lured = if is_good { 1.0 } else { 0.0 }
-    g.fishing.bow = .Some(bve.motion.Bow { from: g.pose.stick.b, to: v(to.x, g.pond.at.y, to.z), high: 2.2, long: OUT_THERE })
+    g.fishing.bow = .Some(bve.motion.Bow { from: g.fishing.float, to: v(to.x, g.pond.at.y, to.z), high: 2.2, long: OUT_THERE })
     g.panda.rod.swing.speed = if is_good { 26.0 } else { 17.0 }
     g.fishing.load = 0.0
     g.sounds.play(mut e.sound, "whoosh", 1.0, 1.25)

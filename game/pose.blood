@@ -35,6 +35,8 @@ pub const SMALL: f32 = 0.07
 /// The stick: from one end to the other, and how far its middle is bent away.
 @derive(Copy) pub struct Stick { pub a: math.Vec3 = math.Vec3.ZERO, pub b: math.Vec3 = math.Vec3.Y, pub bend: math.Vec3 = math.Vec3.ZERO }
 pub fn Stick.point(s: Stick, u: f32) -> math.Vec3 { s.a.lerp(s.b, u).add(s.bend.scale(4.0 * u * (1.0 - u))) }
+/// Where one is that is seen from a place, in the world.
+fn Stick.within(s: Stick, on: math.Transform) -> Stick { Stick { a: on.transform_point3(s.a), b: on.transform_point3(s.b), bend: on.transform_vector3(s.bend) } }
 pub fn Stick.between(a: Stick, b: Stick, u: f32) -> Stick { Stick { a: a.a.lerp(b.a, u), b: a.b.lerp(b.b, u), bend: a.bend.lerp(b.bend, u) } }
 
 pub struct Pose {
@@ -846,19 +848,27 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
     if is_reaching { rig.pose(root, bends) } else { places }
 }
 
-/// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
-    let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
-    let from = stick.a
+/// Where its pieces are, from its lower end on, each a little turned from the last.
+fn Stick.places(k: Stick, wide: f32 = SMALL) -> Vec<math.Transform> {
+    let n: u64 = if k.bend == math.Vec3.ZERO { 3 } else { 9 }
+    let (out, from): (Vec<math.Transform>, math.Vec3) = ([], k.a)
     for i in 0..n {
-        let to = stick.point((i + 1).to_f32() / n.to_f32())
-        let way = to.sub(from)
-        let far = way.length()
-        if far > 0.001 {
-            let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
-            let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            (if i == n - 1 { x.tip } else { x.piece }).draw(mut s, place, paint)
-        }
+        let to = k.point((i + 1).to_f32() / n.to_f32())
+        let far = to.distance(from).max(0.001)
+        out.push(math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), math.Quat.from_rotation_arc(math.Vec3.Y, to.sub(from).scale(1.0 / far)), from))
         from = to
     }
+    out
+}
+/// The last of them.
+fn Stick.tip(k: Stick) -> math.Transform {
+    let all = k.places()
+    all[all.len() - 1]
+}
+/// Draws the stick in pieces. What hangs from its tip does so as `hung` says.
+pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL, hung: [bve.render.Hung] = []) {
+    let places = stick.places(wide)
+    let last = places.len() - 1
+    for i in 0..last { x.piece.draw(mut s, places[i], paint) }
+    x.tip.draw(mut s, places[last], paint, .None, hung)
 }
