@@ -1,9 +1,9 @@
 // A low table with tea that is still warm, and a cushion at it.
 color wood   8A5E3D made=wood
-color wood2  7A5233 made=clay
-color dark   5F4029 made=clay
-color cloth  C8452F made=clay
-color gold   F2BE4A made=clay
+color wood2  7A5233 made=wood
+color dark   5F4029 made=wood
+color cloth  C8452F made=cloth
+color gold   F2BE4A made=cloth
 color pot    3F7F86 made=clay
 color pot2   4F9399 made=clay
 color cup    F4EEDF made=clay
