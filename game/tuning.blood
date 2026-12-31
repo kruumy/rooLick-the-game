@@ -110,6 +110,14 @@ namespace rooLickthegame
     /// How much of the current takes it along, and how fast it climbs out.
     pub swim_drift: f32
     pub swim_climb: f32
+    // Leaves: how hard they take a fall, how fast it sinks in them then, how fast it gets through them and how hard it pushes for that, how
+    // soon they take all speed beyond that, and how much of it from whoever flies or slides through.
+    pub leaf_soak: f32
+    pub leaf_sink: f32
+    pub leaf_wade: f32
+    pub leaf_push: f32
+    pub leaf_slow: f32
+    pub leaf_brush: f32
     // Poles: how slow it gets on one at least, how fast it leaps there, and from how far away.
     pub rail_least: f32
     pub leap: f32

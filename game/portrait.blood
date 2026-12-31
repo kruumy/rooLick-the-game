@@ -60,7 +60,7 @@ fn Adventure.mien(g: Adventure) -> Mien {
     if h.chew > 0.0 { return .Chewing }
     if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
     if p.mode is .Fish && p.rod.is_towed { return .Scared }
-    if p.mode is .Swim | .Cloud { return .Puffed }
+    if p.mode is .Swim | .Cloud | .Leaves { return .Puffed }
     if p.mode is .Roll { return .Dizzy }
     if p.flow > GOLDEN || p.pace() > 22.0 { return .Wild }
     if p.hearts == 1 { return .Nervous }

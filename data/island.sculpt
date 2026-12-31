@@ -33,13 +33,13 @@ color wood   7A5233 grows=nothing made=wood
 color bark   5F4029 grows=nothing made=wood
 color plank  A9743F grows=nothing made=wood
 color rope   D2B57C made=cloth
-color leaf   4F9139 leaf made=leaf
-color crown  62A644 leaf made=leaf
-color blossom F2A7BE leaf made=leaf
-color petal  FFC9D8 leaf made=leaf
+color leaf   4F9139 leaf solid=off made=leaf
+color crown  62A644 leaf solid=off made=leaf
+color blossom F2A7BE leaf solid=off made=leaf
+color petal  FFC9D8 leaf solid=off made=leaf
 color bamboo 86BE4B made=bamboo
 color node   5F9A3A made=bamboo
-color sprig  6DB548 leaf made=leaf
+color sprig  6DB548 leaf solid=off made=leaf
 color water  3E9FDB water
 // All clouds take in whoever touches them: these are small, and throw them on at once.
 color cloud  FBFCFF mist
@@ -61,7 +61,7 @@ color null   F800F8 glow made=wrong
 color word   FF7AD9 glow made=wrong
 color remark 4F8F72 glow made=wrong
 color nil    101014 made=wrong
-color vine   4C8A3A leaf made=leaf
+color vine   4C8A3A leaf solid=off made=leaf
 color clay   B4573F grows=nothing made=clay
 color old    96493A grows=nothing made=clay
 seed 11

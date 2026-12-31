@@ -14,7 +14,7 @@ priv const ROOM: f32 = 5.0
 
 /// The perch that a leap would go for: see [[Wish.lock]].
 priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Perch> {
-    if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Ledge | .Swim | .Cloud | .Rail) { return .None }
+    if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Ledge | .Swim | .Cloud | .Leaves | .Rail) { return .None }
     // Standing still or straight across a pole, the camera tells which way along it to go on.
     let is_going = w.way.length() > 0.3 || p.pace() > 1.0
     let (from, ahead) = (p.middle(), if is_going { p.ahead(w).add(w.look.scale(0.1)) } else { w.look })

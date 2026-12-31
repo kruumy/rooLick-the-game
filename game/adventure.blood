@@ -95,6 +95,7 @@ fn actions() -> Vec<bve.input.Action> {
     @bve.inspect.Inspect(skip) halos: Vec<(math.Vec3, f32)> = []
     /// What the cloud that the camera is in leaves to be seen.
     veil: bve.motion.Veil = bve.motion.Veil {}
+    foliage: Foliage = Foliage {}
     hint: str = "", hint_left: f32 = 0.0
     told: str = "", told_more: str = "", told_left: f32 = 0.0
     /// Whether the title is there, and how much of its view is left, which goes once the panda is off to play.
@@ -469,6 +470,7 @@ impl bve.app.Game for Adventure {
         }
         stir_up(mut g.bits, g.panda, e.terrain, g.clock)
         g.make_waves(mut e.terrain)
+        g.rustle(e.terrain)
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         g.sounds.follow(mut e.sound, g.panda, e.terrain, g.emperor.winding(g.panda))
         g.sounds.waters(mut e.sound, e.terrain, g.panda.middle())
@@ -529,6 +531,7 @@ impl bve.app.Game for Adventure {
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
         for q in g.things.slams { ripples.push(q) }
+        s.hollow = .Some(g.hollow(middle))
         g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor, g.settings.grass)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
