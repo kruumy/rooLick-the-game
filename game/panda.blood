@@ -29,7 +29,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Trick, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Trick { trick: Trick, is_linked: bool }, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -136,6 +136,8 @@ pub struct Panda {
     pub stunt: Option<Stunt> = .None
     pub tricks: Vec<Trick> = []
     pub rush: f32 = 0.0
+    /// How much is left of the last push that a trick gave it, from 1 to 0.
+    pub surge: f32 = 0.0
     /// The way out of the last wall, and how much speed it had before that.
     pub wall: math.Vec3 = math.Vec3.Z
     pub brought: f32 = 0.0
@@ -173,6 +175,8 @@ pub struct Panda {
     priv along_side: f32 = 0.0
     priv is_skidding: bool = false
     since_trick: f32 = 9.0
+    /// Whether the last trick was begun while the one before glowed.
+    is_linked: bool = false
     priv next: Next = .None
     /// What the player held for a trick, which does not steer until they hold something else.
     unmeant: math.Vec3 = math.Vec3.ZERO
@@ -263,6 +267,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_down += DT
     p.since_pound += DT
     p.since_trick += DT
+    p.surge = (p.surge - DT / t.trick_surge).max(0.0)
     p.ledge_wait -= DT
     p.forget_wall()
     p.rail_wait -= DT
@@ -970,7 +975,9 @@ fn Panda.mount(mut p: Panda, rail: u64, far: f32, side: f32, pace: f32, t: Tunin
 priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let s = p.slide
     let (_, was) = land.rails[s.rail].at(s.far)
-    p.hold.speed = (p.hold.speed - was.y * s.side * 22.0 * DT - 0.2 * DT).clamp(t.rail_least * 0.8, t.most + p.rush)
+    // Uphill nothing holds back whoever is over the pole, and what is left of a push carries on.
+    let pull = -was.y * s.side * 22.0 * if was.y * s.side < 0.0 { 1.0 } else if p.is_over_pole() { 0.0 } else { 1.0 - p.surge }
+    p.hold.speed = (p.hold.speed + (pull - 0.2) * DT).clamp(t.rail_least * 0.8, t.most + p.rush)
     let far = s.far + s.side * p.hold.speed * DT
     p.slide.far = far
     let (at, along) = land.rails[s.rail].at(far)

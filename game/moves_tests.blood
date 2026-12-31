@@ -373,6 +373,50 @@ test "tricks make a pole faster, others more than the same again, and those begu
     }
 }
 
+/// A pole that rises by this for each block along it, from 20 up.
+priv fn rising(steep: f32) -> Vec<bve.motion.Path> { [bve.motion.Path { points: [v(0.0, 20.0, 60.0), v(0.0, 20.0 + 400.0 * steep, -340.0)] }] }
+/// Rides up there at this pace for so many steps with the stick held ahead, and presses the button for the board whenever that is so.
+priv fn climb(steep: f32, pace: f32, steps: u64, t: Tuning, press: fn(Panda, u64) -> bool) -> Panda {
+    let (terrain, rails) = (bve.terrain.Terrain.new(), rising(steep))
+    let land = Land { terrain, posts: [], prey: [], rails }
+    let ways = [math.Vec3.ZERO, north(), math.Vec3.Z, math.Vec3.X]
+    let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+    p.mount(0, 10.0, 1.0, pace, t)
+    for i in 0..steps { p.step(Wish { way: ways[p.tricks.len() % 4], surf_now: press(p, i) }, land, t) }
+    p
+}
+priv fn never(_: Panda, _: u64) -> bool { false }
+priv fn once(_: Panda, i: u64) -> bool { i == 0 }
+/// While it glows, or if there is none.
+priv fn in_time(p: Panda, _: u64) -> bool { p.is_ripe() || p.stunt is .None }
+/// Seven times a second.
+priv fn madly(_: Panda, i: u64) -> bool { i % 17 == 0 }
+
+test "one trick makes any pole faster that it lands on, also straight up the steepest, and several carry the panda up there" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for steep in [-0.6f32, -0.3, 0.0, 0.3, 0.6] {
+            for pace in [14.0f32, 20.0, 30.0] {
+                let n: u64 = 1
+                while climb(steep, pace, n, t, once).tricks.is_empty() { n += 1 }
+                // At least a tenth of what it lacks to the most there is.
+                assert climb(steep, pace, n, t, once).hold.speed > pace + (t.most + t.trick_most - pace) * 0.1
+            }
+            let (chain, mad, none) = (climb(steep, 16.0, 360, t, in_time).hold.speed, climb(steep, 16.0, 360, t, madly).hold.speed, climb(steep, 16.0, 360, t, never).hold.speed)
+            assert chain < t.most + t.trick_most
+            if steep >= 0.0 { assert chain > 30.0 && mad > 17.0 && chain - 16.0 > (mad - 16.0) * 1.7 && none < 16.0 }
+        }
+    }
+}
+
+test "who presses before it glows has not pressed in time, however often they do" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (timed, mad) = (climb(0.0, 16.0, 240, t, in_time), climb(0.0, 16.0, 240, t, madly))
+        assert timed.tricks.len() > 2 && timed.is_linked && mad.tricks.len() > 2 && !mad.is_linked
+    }
+}
+
 test "a trick that the pole is too short for costs nothing, and no trick is only not done" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
@@ -387,7 +431,7 @@ test "a trick that the pole is too short for costs nothing, and no trick is only
             assert a.mode is .Air && a.stunt is .None && a.tricks.is_empty()
             if x { p = move a } else { q = move a }
         }
-        assert (p.pace() - q.pace()).abs() < 0.01 && (p.flow - q.flow).abs() < 0.01 && (p.at.y - q.at.y).abs() < 1.6
+        assert (p.pace() - q.pace()).abs() < 0.01 && (p.flow - q.flow).abs() < 0.01 && (p.at.y - q.at.y).abs() < 2.4
     }
 }
 

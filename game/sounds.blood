@@ -196,12 +196,13 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.play(mut m, "jump", 1.1, 0.85)
                 s.play(mut m, "whoosh", 0.7, 1.1)
             }
-            .Trick => s.play(mut m, "whoosh", 0.8, 1.3),
+            .Trick { is_linked, .. } => s.play(mut m, if is_linked { "fling" } else { "whip" }),
             .Landed { power } => {
                 // Up the chord of the song, trick by trick.
                 let note = FIRST_NOTE
                 for _ in 0..std.num.min(p.tricks.len(), 12) { note = above(m, note) }
-                s.play(mut m, "board", 0.7 + power * 0.3, 1.1)
+                s.play(mut m, "slam", 0.6 + power * 0.4, 1.12 - power * 0.12)
+                s.play(mut m, "rush", 0.5 + power * 0.5)
                 s.play(mut m, "stride", 0.5 + power * 0.5, bve.sound.half_tones(note - 72.0))
             }
             .Flourish { power, .. } => {
