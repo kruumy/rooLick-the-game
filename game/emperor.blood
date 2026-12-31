@@ -511,16 +511,16 @@ priv fn Emperor.inhale(e: Emperor, mut p: Panda, mut t: Things, ground: bve.terr
     }
 }
 
-/// Where the panda is in its body: less than 1 is inside.
-priv fn Emperor.depth(e: Emperor, at: math.Vec3) -> f32 {
+/// Its body, as long as it is a dumpling: nobody goes through that, or sees through it.
+pub fn Emperor.body(e: Emperor) -> Option<bve.motion.Egg> {
+    if e.flat > 0.3 || e.act is .Asleep | .Gone { return .None }
     let q = e.squash.at.clamp(0.5, 1.4)
-    let d = at.sub(e.place.at.add(v(0.0, e.up + MIDDLE * q, 0.0)))
-    let (x, y) = (bve.motion.flat_length(d) * q.sqrt() / (ROUND + 0.4), d.y / (MIDDLE * q + 0.8))
-    x * x + y * y
+    .Some(bve.motion.Egg { at: e.place.at.add(v(0.0, e.up + MIDDLE * q, 0.0)), wide: (ROUND + 0.4) / q.sqrt(), high: MIDDLE * q + 0.8 })
 }
 
 priv fn Emperor.touch(mut e: Emperor, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, mut out: Vec<Dread>) {
-    if e.flat > 0.3 || e.depth(p.middle()) > 1.0 { return }
+    let .Some(body) = e.body() else { return }
+    if !body.holds(p.middle()) { return }
     let away = bve.motion.flat(p.at.sub(e.place.at))
     let is_over = p.speed.y < -2.0 && p.at.y > e.place.at.y + e.up + MIDDLE * 0.9
     let is_fast = p.is_fierce()

@@ -784,6 +784,14 @@ test "all that is around the middle of the picture and in reach is marked, where
             p.step(seen(p, Wish { way, look }), land, t)
             assert p.mark.is_some() == is_there && p.post.is_some() == is_there && p.perch.is_some() == is_there
         }
+        // Somebody large in front of all three or around them hides them, but not behind or beside them.
+        for (at, is_there) in [(v(0.0, 6.0, -3.0), false), (v(0.0, 6.0, -6.0), false), (v(0.0, 6.0, -12.0), true), (v(5.0, 6.0, -3.0), true)] {
+            let pole = v(0.0, 6.0, -6.0)
+            let land = Land { terrain, posts: [Post { at: pole, low: 0.0, high: 15.0 }], prey: [Prey { at: pole }], rails: [bve.motion.Path { points: [v(-20.0, 6.0, -6.0), v(20.0, 6.0, -6.0)] }], bodies: [bve.motion.Egg { at, wide: 2.5, high: 2.5 }] }
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.step(seen(p, Wish { way: ahead, look: ahead }), land, t)
+            assert p.mark.is_some() == is_there && p.post.is_some() == is_there && p.perch.is_some() == is_there
+        }
         // What is almost straight below, but behind, is no better.
         let below = Land { terrain, posts: [], prey: [Prey { at: v(0.0, -4.0, 0.9) }], rails: [] }
         let high = Panda.new(v(0.0, 6.0, 0.0), 0.0)
@@ -833,6 +841,69 @@ test "the Emperor is only prey while it can be struck" {
     for (act, from_ahead, from_behind) in [(Act.Wait, false, false), (Act.Dazed, true, true), (Act.Inhale, true, false), (Act.Leap, false, false)] {
         g.emperor.act = act
         assert g.emperor.prey(ahead).is_some() == from_ahead && g.emperor.prey(behind).is_some() == from_behind
+    }
+}
+
+/// Puts the Emperor in the middle, doing this for good, with one helper there, and lets the panda jump toward them and dive.
+priv fn dive_at_emperor(act: Act, helper: math.Vec3) -> Adventure needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = field()?
+    g.skip_title()
+    g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+    g.rouse(mut e, 2)
+    for x in mut g.things.buns.items { x.mood = .Gone }
+    let who = g.things.all.spawn()
+    g.panda = Panda.new(g.emperor.middle.add(v(0.0, 0.1, 13.0)), 0.0)
+    g.eye.jump_to(0.0)
+    for i in 0..24u64 {
+        g.emperor.act = act
+        g.emperor.time = 0.2
+        g.things.buns.set(who, Bun.new(.Bao, g.emperor.middle.add(helper), 0.0))
+        step_with(mut g, mut e, ["jump", "move.y", if i < 20 { "" } else { "tuck" }])
+    }
+    assert g.emperor.act == act && g.panda.is_tucked
+    g
+}
+
+test "a dive goes for nobody that the Emperor hides, whatever he does, and for whoever stands beside him" {
+    provide { std.sys.Host } {
+        for helper in [math.Vec3.ZERO, v(0.0, 0.0, -4.0), v(1.0, 0.0, 3.0)] { for act in [Act.Wait, .Crouch, .Spit] {
+            let g = dive_at_emperor(act, helper)?
+            assert g.panda.mark is .None && g.panda.pounce is .None
+        } }
+        for (act, helper) in [(Act.Wait, v(2.0, 0.0, 8.0)), (.Spit, v(0.0, 0.0, 9.0))] {
+            let g = dive_at_emperor(act, helper)?
+            assert g.panda.pounce is .Some(h) && h.prey.who != bve.ecs.Entity.NONE
+        }
+        // He is not in his own way.
+        for helper in [math.Vec3.ZERO, v(0.0, 0.0, -4.0)] {
+            let g = dive_at_emperor(.Dazed, helper)?
+            assert g.panda.pounce is .Some(h) && h.prey.who == bve.ecs.Entity.NONE
+        }
+        let (g, e) = field()?
+        g.rouse(mut e, 1)
+        g.emperor.act = .Dazed
+        for i in 0..30u64 {
+            g.emperor.squash.at = 0.3 + i.to_f32() * 0.05
+            let .Some(body) = g.emperor.body() else { fail bve.app.Trouble { message: "he has no body" } }
+            assert g.emperor.prey(math.Vec3.ZERO) is .Some(q) && q.size > body.wide.min(body.high)
+        }
+    }
+}
+
+test "a pounce ends when its prey cannot be had any more, and leaves the panda its own speed" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let prey = Prey { at: v(0.0, 6.0, -12.0) }
+        let (none, one): ([Prey], [Prey]) = ([], [prey])
+        for (left, at, goes_on) in [(one, v(0.0, 6.0, -20.0), true), (none, v(0.0, 6.0, -20.0), false), (one, v(0.0, 6.0, -8.0), false)] {
+            let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+            p.speed = v(0.0, 0.0, -14.0)
+            for i in 0..8u64 { p.step(seen(p, Wish { tuck: i > 0, tuck_now: i == 1 }), Land { terrain, posts: [], prey: [prey], rails: [] }, t) }
+            assert p.pounce is .Some(_) && p.pace() > 20.0
+            for _ in 0..2u64 { p.step(seen(p, Wish {}), Land { terrain, posts: [], prey: left, rails: [], bodies: [bve.motion.Egg { at, wide: 1.5, high: 1.5 }] }, t) }
+            assert p.pounce.is_some() == goes_on && p.mark.is_some() == goes_on && (p.pace() > 14.1) == goes_on
+        }
     }
 }
 
