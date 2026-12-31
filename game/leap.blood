@@ -14,10 +14,10 @@ priv const ROOM: f32 = 5.0
 
 /// The perch that a leap would go for: see [[Wish.lock]].
 priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Perch> {
-    if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Ledge | .Swim | .Cloud | .Rail) { return .None }
+    if !(p.mode is .Run | .Air | .Roll | .Surf | .Pound | .Ledge | .Swim | .Cloud | .Leaves | .Rail) { return .None }
     // Standing still or straight across a pole, the camera tells which way along it to go on.
     let is_going = w.way.length() > 0.3 || p.pace() > 1.0
-    let (from, ahead) = (p.middle(), if is_going { p.ahead(w).add(w.look.scale(0.1)) } else { w.look })
+    let ahead = if is_going { p.ahead(w).add(w.look.scale(0.1)) } else { w.look }
     let (best, found): (f32, Option<Perch>) = (-9.0, .None)
     for i in 0..land.rails.len() {
         if p.mode is .Rail && p.slide.rail == i { continue }
@@ -32,7 +32,7 @@ priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Per
         let at = land.rails[i].at(far).0.add(v(0.0, ON_POLE, 0.0))
         // Whoever is fast lands far to the side of the place that is looked at, so either will do.
         for spot in [at, land.rails[i].at(near).0] {
-            let .Some(score) = w.lock(land, t, from, Prey { at: spot.add(v(0.0, 0.4, 0.0)), size: 0.0 }, away / t.leap_reach, last != 0.0) else { continue }
+            let .Some(score) = w.lock(land, t, p, Prey { at: spot.add(v(0.0, 0.4, 0.0)), size: 0.0 }, away / t.leap_reach, last != 0.0) else { continue }
             if score <= best { continue }
             best = score
             found = .Some(Perch { rail: i, far, side, at })
