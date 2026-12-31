@@ -21,6 +21,8 @@ pub struct World {
     pub tufts: Vec<Tuft> = []
     pub posts: Vec<Post> = []
     pub rails: Vec<bve.motion.Path> = []
+    /// Those that are seen from a corner, such as tents.
+    pub rooms: Vec<bve.motion.Room> = []
     /// Those that blow from one cloud to another.
     pub winds: Vec<bve.motion.Path> = []
     /// What there is to hook on and to dive onto near the panda.
@@ -48,6 +50,7 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     terrain.set_ground(s.grid.clone(), move p, s.props.clone(), models)
     w.clouds = clouds_of(terrain.palette)
     w.rails.clear()
+    w.rooms = bve.motion.Room.all(s.marks)
     let rails: Map<str, u64> = Map.new()
     for m in s.marks {
         match m.name {

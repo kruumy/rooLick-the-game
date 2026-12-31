@@ -274,10 +274,10 @@ test "the main menu is the title, with all that was won and nothing that had onl
     assert g.leave(mut e) && g.is_paused() && e.unsaved is .None
     // The title waits until it can be seen.
     while !g.is_title { assert g.leave(mut e) }
-    while g.leave(mut e) { assert dark_at(g.leaving ?? 0.0) == 1.0 }
-    assert g.leaving is .Some(_)
+    while g.leave(mut e) { assert g.leaving.cover() == 1.0 }
+    assert g.leaving.is_on()
     for _ in 0..200 { g.leave(mut e) }
-    assert g.leaving is .None
+    assert !g.leaving.is_on()
     assert g.is_title && g.is_title_page() && !g.is_over && g.sign.has_panda && g.races.now is .None
     assert g.leaves == 7 && g.panda.hearts == HEARTS && g.panda.at == g.start && e.unsaved == .Some(g.save())
 }
@@ -1914,4 +1914,32 @@ test "whoever faints at the hen is not with her any more" {
 test "a file from before the hen can still be read" {
     let text = Adventure.new().save().replace(",\"hunted\":\"\"", "")
     assert !text.contains("hunted") && (try std.json.decode<Saved>(text)) is .Ok(s) && s.hunted == ""
+}
+
+test "all stands still while the flaps of a tent fall shut, the camera is in its corner once it is dark, and no button is forgotten" {
+    provide { std.sys.Host } {
+        let (g, e) = field()?
+        g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+        g.skip_title()
+        for _ in 0..200 { g.step(mut e) }
+        assert g.eye.room is .None && !g.eye.passage.is_on()
+        let room = bve.motion.Room { at: g.panda.at, eye: g.panda.at.add(v(-1.5, 2.0, -1.5)) }
+        g.world.rooms = [room]
+        g.step(mut e)
+        let (at, clock) = (g.panda.at, g.clock)
+        assert g.eye.passage.holds() && g.eye.room is .None
+        e.actions.step_to([if n == "jump" { 1.0 } else { 0.0 } for n in e.actions.names])
+        while g.eye.passage.holds() {
+            assert g.eye.room == (if g.eye.passage.is_turned() { .Some(room) } else { .None }) && g.panda.at == at && g.clock == clock
+            g.step(mut e)
+        }
+        // It goes on before all of it can be seen again.
+        for _ in 0..12 { g.step(mut e) }
+        assert g.eye.passage.is_on() && g.eye.now.eye == room.eye && g.panda.at.y > at.y
+        // Whoever is put somewhere else needs no flaps.
+        g.panda.return_to(at.add(v(0.0, 0.0, 9.0)))
+        g.eye.jump_to(0.0)
+        g.step(mut e)
+        assert !g.eye.passage.is_on() && g.eye.room is .None
+    }
 }

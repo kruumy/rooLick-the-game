@@ -59,7 +59,7 @@ fn actions() -> Vec<bve.input.Action> {
     /// The menu was asked to have the panda respawn, or to end the game.
     is_again: bool = false, is_over: bool = false
     /// How long it has been getting dark on the way back to the title, and light again there.
-    leaving: Option<f32> = .None
+    leaving: bve.motion.Passage = NIGHTFALL
     clock: f32 = 0.0
     /// How many days have gone by. What is left of the last one is the time of day.
     day: f64 = MORNING
@@ -303,6 +303,9 @@ impl bve.app.Game for Adventure {
             g.sounds.hush(mut e.sound)
             return
         }
+        g.pass(mut e)
+        let goes_on = g.tempo.step(e.actions, DT)
+        if g.tempo.is_held { return }
         g.clock += DT
         g.day += DT.to_f64() / DAY
         g.things.night = night_at(g.day)
@@ -319,7 +322,7 @@ impl bve.app.Game for Adventure {
         g.bar.step(g.emperor, mut g.bits)
         g.step_hud()
         g.bits.step(e.terrain, DT)
-        if !g.tempo.step(e.actions, DT) { return }
+        if !goes_on { return }
         g.count += 1
         if g.unreel(mut e) {
             g.panda.wind = 0.0
@@ -334,7 +337,7 @@ impl bve.app.Game for Adventure {
         // In a race it only gives up.
         let to_start = again && g.races.now is .None
         let t = plain.edited(g.edits).with(g.shards_found(), g.things.shards.len())
-        let ahead = bve.motion.way_of(g.eye.yaw)
+        let ahead = bve.motion.way_of(g.eye.heading(math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }))
         let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
         let way = ahead.scale(e.actions.value(MOVE_Y)).add(right.scale(e.actions.value(MOVE_X)))
         let far = way.length()
@@ -424,11 +427,10 @@ impl bve.app.Game for Adventure {
                 g.hint_left = 0.6
             }
         }
-        watch(mut g.eye, g.panda, g.quarry, e.actions.value(LOOK_X) * g.settings.look, e.actions.value(LOOK_Y) * g.settings.look, e.actions.is_down(CENTER), e.terrain)
+        g.watch(mut e)
         // Far away it is all a little off.
         g.wrong = wrongness(g.panda.at.x, g.panda.at.z)
         g.panda.weight = 1.0 - g.wrong * 0.28
-        e.sound.dull = (g.wrong * 0.55).max(g.focus * 0.35)
         e.sound.echo = 0.12 + g.wrong * 0.45
         let away = bve.motion.flat_length(g.panda.at)
         if away > g.farthest && away > HOME { g.farthest = away }
@@ -452,8 +454,15 @@ impl bve.app.Game for Adventure {
     }
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
+        // Wind and water stand still with the panda.
+        s.time = g.tempo.clock(s.time, between, DT)
+        let later = if g.is_paused() { 1.0 } else { between }
+        let passage = g.eye.passage.drawn(later, DT)
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.settings.widened(g.stage_camera(part) ?? g.eye.camera(part)) } else { g.eye.camera(part) }
+        let at = g.panda.before.lerp(g.panda.at, part)
+        let middle = middle_of(at)
+        if g.eye.fixed is .None { s.camera = passage.camera(s.camera, middle) }
         s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
         // And then it gets dark, as it does in the sea.
         s.look = s.look.moved(g.look("wrong"), g.look("deep"), bve.motion.part_of(g.wrong, 0.30, 0.85))
@@ -463,13 +472,13 @@ impl bve.app.Game for Adventure {
         s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25)
         s.look.flash = g.flash
         s.look.own.y = g.tear * g.settings.shaking
+        passage.look(mut s.look)
         s.look = g.settings.seen(s.look)
         let ripples = g.bits.ripples.clone()
         for q in g.quakes { ripples.push(q) }
         for q in g.things.slams { ripples.push(q) }
         g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor, g.settings.grass)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
-        let at = g.panda.before.lerp(g.panda.at, part)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
         let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
@@ -488,7 +497,7 @@ impl bve.app.Game for Adventure {
             }
         }
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
-        g.things.draw_beasts(mut s, g.models, at.add(v(0.0, 0.8, 0.0)), s.time, part)
+        g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)
         g.things.draw_pearls(mut s, s.time, g.is_known)
         g.draw_code(mut s)
@@ -496,9 +505,9 @@ impl bve.app.Game for Adventure {
         g.draw_halos(mut s)
         g.world.draw_winds(mut s)
         g.veil.draw_wisps(mut s)
-        g.wreath.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part)
+        g.wreath.draw(mut s, g.models.leaf, middle, part)
         g.hoop.draw_hoop(mut s, g.models.leaf, part)
-        g.perch.draw(mut s, g.models.leaf, at.add(v(0.0, 0.8, 0.0)), part, PERCH)
+        g.perch.draw(mut s, g.models.leaf, middle, part, PERCH)
         g.races.draw(mut s, s.time)
         if g.races.ghost() is .Some(p) {
             // The best run runs along.
@@ -507,7 +516,7 @@ impl bve.app.Game for Adventure {
         }
         for q in g.quakes { q.draw(mut s, e.terrain) }
         for q in g.things.slams { q.draw(mut s, e.terrain) }
-        g.bits.draw(mut s, e.terrain, if g.is_paused() { 1.0 } else { between })
+        g.bits.draw(mut s, e.terrain, if g.tempo.is_held { 1.0 } else { later })
         draw_mist(mut s, e.terrain)
         g.lay_table(mut s, e.terrain, part)
         for w in g.things.vents.items {
@@ -528,8 +537,9 @@ impl bve.app.Game for Adventure {
             // What stands on the ground is drawn by the engine.
             s.has_outlines = g.settings.outlines_things()
             g.show(mut s, e.actions)
+            g.show_flaps(mut s, middle, passage.cover())
             // Over the menu, and over the game if that goes on before it is all light.
-            if g.leaving is .Some(t) { s.ui.iris(s.width, s.height, dark_at(t)) }
+            s.ui.iris(s.width, s.height, g.leaving.cover())
         }
     }
 

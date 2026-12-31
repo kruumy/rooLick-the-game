@@ -19,6 +19,8 @@ color gold   F2BE4A
 color lamp   FFB057 glow
 color lamp2  FFD08A glow
 loop 24 10
+// Whoever is inside is seen from above the bed. Its flaps are red and cloth, with a hem of gold.
+mark room 0 1 0 wide=2.4 high=1.9 dx=-1.27 dy=1.95 dz=-1.27 cloth=C8452F cloth2=EADDC0 hem=F2BE4A
 
 // The wall, and the roof that reaches over it.
 cone 0 0 0  47 47 12 cloth|cloth2

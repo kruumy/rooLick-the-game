@@ -37,6 +37,8 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     // The spring of the bamboo.
     s.keep(mut m, "launch", bve.sound.make(0.5, |t: f32, n: f32| -> f32 { (std.f32.TAU * (190.0 * t + 340.0 * t * t) + 3.4 * (std.f32.TAU * 17.0 * t).sin() * bve.sound.fade(t, 5.0)).sin() * bve.sound.fade(t, 6.5) * 0.6 + n * bve.sound.fade(t, 26.0) * 0.16 }))
     s.keep(mut m, "whoosh", bve.sound.dull(bve.sound.make(0.36, |t: f32, n: f32| -> f32 { n * (0.5 - 0.5 * (t / 0.36 * std.f32.TAU).cos()) * 0.8 }), 0.16))
+    // Heavy cloth that falls, and slaps against more of it.
+    s.keep(mut m, "flap", bve.sound.dull(bve.sound.make(0.62, |t: f32, n: f32| -> f32 { n * ((t / 0.42).min(1.0) * std.f32.PI).sin() * (0.55 + 0.45 * bve.sound.sine(t, 13.0)) * 0.7 + if t > 0.38 { (n * 0.9 + bve.sound.sine(t, 74.0) * 0.6) * bve.sound.fade(t - 0.38, 17.0) } else { 0.0 } }), 0.22))
     s.keep(mut m, "hook", bve.sound.make(0.22, |t: f32, _n: f32| -> f32 { bve.sound.knock(t, 640.0) * 0.8 + bve.sound.slide(t, 400.0, 900.0, 0.22) * bve.sound.fade(t, 18.0) * 0.3 }))
     s.keep(mut m, "spear", bve.sound.make(0.35, |t: f32, n: f32| -> f32 { bve.sound.slide(t, 210.0, 90.0, 0.3) * bve.sound.fade(t, 15.0) * 0.8 + n * bve.sound.fade(t, 55.0) * 0.6 + bve.sound.sine(t, 61.0) * (std.f32.TAU * 24.0 * t).sin() * bve.sound.fade(t, 8.0) * 0.4 }))
     s.keep(mut m, "tuck", bve.sound.make(0.16, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 620.0, 260.0, 0.16) * bve.sound.fade(t, 14.0) * 0.45 }))

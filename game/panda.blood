@@ -182,7 +182,9 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
 
 pub fn Panda.pace(p: Panda) -> f32 { bve.motion.flat_length(p.speed) }
-pub fn Panda.middle(p: Panda) -> math.Vec3 { p.at.add(math.Vec3.new(0.0, 0.8, 0.0)) }
+pub fn Panda.middle(p: Panda) -> math.Vec3 { middle_of(p.at) }
+/// The middle of a panda whose feet are there.
+fn middle_of(feet: math.Vec3) -> math.Vec3 { feet.add(math.Vec3.new(0.0, 0.8, 0.0)) }
 
 fn Panda.enter(mut p: Panda, m: Mode) {
     if !(p.mode is .Run | .Roll | .Rail) && m is .Air { p.is_short = false }

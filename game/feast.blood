@@ -36,7 +36,7 @@ fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
             g.pose.stick_before = g.pose.stick
             if g.faint(was) { g.reel = .None }
             // Where it comes to all goes on, while it is still dark.
-            return t < MOVED
+            return !NIGHTFALL.at(t).is_turned()
         }
         .Foretold => {
             g.panda.before = g.panda.at
