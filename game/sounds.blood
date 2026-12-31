@@ -2,7 +2,8 @@
 namespace rooLickthegame
 
 /// All with sound in it. What others use comes first.
-fn sounds() -> Vec<str> { ["data/sounds.pulse", BAND, MEADOW, LANTERNS, FORTUNE, COPY, AFRAID, EMPEROR, HOMECOMING, RACE, DOCK] }
+fn sounds() -> Vec<str> { [EFFECTS, BAND, MEADOW, LANTERNS, FORTUNE, COPY, AFRAID, EMPEROR, HOMECOMING, RACE, DOCK] }
+priv const EFFECTS: str = "data/sounds.pulse"
 priv const BAND: str = "data/songs/band.pulse"
 priv const MEADOW: str = "data/songs/meadow.pulse"
 priv const LANTERNS: str = "data/songs/lanterns.pulse"
