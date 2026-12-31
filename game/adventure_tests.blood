@@ -2143,3 +2143,42 @@ test "leaves go up the chord of the song, and the Emperor has the music go where
         }
     }
 }
+
+test "the heart of the Emperor is only heard while there is something to fear" {
+    let (g, e) = field()?
+    g.is_title = false
+    g.rouse(mut e, 3)
+    assert g.air().song(MEADOW) == EMPEROR
+    // It stops as soon as he is gone, and all that comes after that has no music.
+    g.emperor.act = .Gone
+    assert g.air().song(MEADOW) == MEADOW
+    g.begin_reel(.Eaten)
+    assert g.air().song(MEADOW) == ""
+    // Nor is it there for whoever got away, however dark it still is.
+    g.calm(mut e)
+    g.reel = .None
+    g.dread = 1.0
+    g.panda.at = g.hill.floor.add(v(0.0, 0.0, HEARD + 1.0))
+    assert g.air().song(MEADOW) == MEADOW
+}
+
+test "a song gives way soon after its place is left" {
+    provide { std.sys.Host } {
+        let m = bve.sound.Mixer.new()
+        for path in sounds() { assert m.take(path, std.sys.Fs.read(path)?) == "" }
+        let s = Sounds {}
+        for (air, most) in [(Air { is_told: true }, 1.2f32), (Air { dread: 0.5 }, 0.7), (Air { awe: 1.0 }, 2.9), (Air { wrong: 1.0 }, 3.0)] {
+            for _ in 0..40u64 {
+                s.music(mut m, air)
+                m.mix(800)
+            }
+            let steps: u64 = 0
+            while steps == 0 || m.is_changing() {
+                s.music(mut m, Air {})
+                m.mix(800)
+                steps += 1
+                assert steps.to_f32() / 60.0 < most
+            }
+        }
+    }
+}

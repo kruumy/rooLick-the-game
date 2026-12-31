@@ -23,10 +23,12 @@ pub struct Air {
     pub dread: f32 = 0.0
     /// Whether it is at the stall, and she looks into the egg.
     pub is_told: bool = false, pub is_fated: bool = false
+    /// Whether there is no music, for what is seen is to be heard alone.
+    pub is_hushed: bool = false
 }
-/// Which song that is. Who is about to leave a place has its song for a little longer, or it would go to and fro at the edge.
+/// Which song that is, or `""` for none. Who is about to leave a place has its song for a little longer, or it would go to and fro at the edge.
 fn Air.song(a: Air, now: str) -> str {
-    if a.dread > 0.0 { EMPEROR } else if a.warmth > 0.0 { HOMECOMING } else if a.is_told { FORTUNE } else if a.awe > (if now == AFRAID { 0.25f32 } else { 0.4 }) { AFRAID } else if a.wrong > (if now == COPY { 0.25f32 } else { 0.35 }) { COPY } else if a.night > (if now == LANTERNS { 0.4f32 } else { 0.6 }) { LANTERNS } else { MEADOW }
+    if a.is_hushed { "" } else if a.dread > 0.0 { EMPEROR } else if a.warmth > 0.0 { HOMECOMING } else if a.is_told { FORTUNE } else if a.awe > (if now == AFRAID { 0.25f32 } else { 0.4 }) { AFRAID } else if a.wrong > (if now == COPY { 0.25f32 } else { 0.35 }) { COPY } else if a.night > (if now == LANTERNS { 0.4f32 } else { 0.6 }) { LANTERNS } else { MEADOW }
 }
 
 pub struct Sounds {

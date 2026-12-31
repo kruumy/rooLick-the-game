@@ -2,8 +2,8 @@
 use data/songs/band.pulse
 input warmth 1 4     // from 0 while it is only seen to 1 once the panda is there
 tempo 80
-enter bar 4
-leave 5
+enter beat 2
+leave beat 2
 
 chord CM9 C2 / C3 G3 B3 D4 E4
 chord FM9 F2 / F2 C3 E3 G3 B3

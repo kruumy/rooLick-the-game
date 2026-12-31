@@ -113,7 +113,7 @@ fn Adventure.dine(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     if g.emperor.act is .Asleep {
         g.hill.step(g.eye.now, at, g.bits.dice())
         if !g.is_awake() { g.hill.eye.lid = 0.0 }
-        if g.is_awake() && is_in && g.reel is .None && bve.motion.flat_length(at.sub(g.hill.floor)) < 20.0 { g.serve(mut e, 1) }
+        if g.is_awake() && is_in && g.reel is .None && bve.motion.flat_length(at.sub(g.hill.floor)) < ROUSED { g.serve(mut e, 1) }
     } else {
         // Whoever only falls off has not left.
         if !is_in && g.emperor.is_fighting() && !g.emperor.is_decided() && at.y > g.hill.floor.y - 3.0 {
@@ -197,15 +197,22 @@ fn Adventure.air(g: Adventure) -> Air {
         // Those that are near home are only strange.
         awe: awe.clamp(0.0, 1.0) * bve.motion.part_of(g.wrong, 0.1, 0.3),
         warmth: (1.15 - vec_of(END).distance(at) / 120.0).clamp(0.0, 1.0),
-        is_told: g.teller.is_busy() || (g.teller.is_there && g.teller.at.distance(at) < 9.0), is_fated: g.teller.doing is .Gazes,
+        is_told: g.teller.is_busy() || (g.teller.is_there && g.teller.at.distance(at) < 9.0), is_fated: g.teller.doing is .Gazes, is_hushed: g.reel is .Eaten,
     }
 }
+/// How near to the middle of the field it wakes up, and how near its heart is heard before that.
+priv const ROUSED: f32 = 20.0
+priv const HEARD: f32 = 28.0
 /// How much there is to fear, for the music.
 fn Adventure.fear(g: Adventure) -> f32 {
-    if g.reel is .Eaten { return 0.5 }
-    if g.emperor.act is .Asleep { return if g.dread > 0.2 || g.reel is .Woken { 0.5 } else { 0.0 } }
     // When it breathes in, all else holds its breath.
-    match g.emperor.act { .Gone => 0.0, .Fed | .Swell | .Wake | .Unfold | .Gape | .Inhale => 0.5, _ => g.emperor.stage.to_f32() }
+    match g.emperor.act {
+        .Gone => 0.0,
+        // Its heart is only heard by whoever is about to wake it.
+        .Asleep => if g.reel is .Woken || (g.is_awake() && !g.is_title && g.hill.holds(g.panda.at) && bve.motion.flat_length(g.panda.at.sub(g.hill.floor)) < HEARD) { 0.5 } else { 0.0 },
+        .Fed | .Swell | .Wake | .Unfold | .Gape | .Inhale => 0.5,
+        _ => g.emperor.stage.to_f32(),
+    }
 }
 
 /// What is heard and seen of a blow on its way: plates that are laid, earth that is thrown up, and what drips from a tooth.
