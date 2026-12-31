@@ -424,6 +424,54 @@ test "the Emperor wakes with all of its strength, and goes back to sleep" {
     assert !g.emperor.is_fighting()
 }
 
+/// How much is seen with the lowest field of view and with the highest one, as the game stands.
+priv fn Adventure.extremes(mut g: Adventure, mut e: bve.app.Engine) -> (f32, f32) {
+    let out = [0.0f32; 2]
+    for (i, x) in [(0u64, 46.0f32), (1, 86.0)] {
+        g.settings.angle = x
+        g.reel_time = 0.5
+        g.step(mut e)
+        out[i] = (g.stage_camera(1.0) ?? g.eye.camera(1.0)).angle
+    }
+    (out[0], out[1])
+}
+test "the field of view that is set is for play alone, and shows at once behind the menu" {
+    provide { std.sys.Host } {
+        let (g, e) = field()?
+        g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+        let (low, high) = g.extremes(mut e)
+        assert g.is_title && low == high
+        g.skip_title()
+        for _ in 0..200 { g.step(mut e) }
+        let (low, high) = g.extremes(mut e)
+        assert (high - low - 0.698).abs() < 0.01
+        for (reel, act) in [(Reel.Woken, Act.Wake), (.Eaten, .Wake), (.None, .Gone)] {
+            let h = g.clone()
+            h.reel = reel
+            h.emperor.act = act
+            let (low, high) = h.extremes(mut e)
+            assert h.stage_camera(1.0) is .Some(_) && low == high
+        }
+        // Halfway to somebody it is halfway between what is set and what that was made for.
+        for (much, part) in [(1.0f32, 0.0f32), (0.5, 0.5)] {
+            for i in 0..3u64 {
+                let h = g.clone()
+                match i { 0 => h.teller.focus = much, 1 => h.tailor.focus = much, _ => h.fishing.focus = much }
+                let seen = [0.0f32; 2]
+                for (k, wider) in [(0u64, -0.2f32), (1, 0.5)] {
+                    h.eye.widen(wider)
+                    let .Some(c) = h.stage_camera(1.0) else { assert false }
+                    seen[k] = c.angle
+                }
+                assert (seen[1] - seen[0] - 0.7 * part).abs() < 0.001
+            }
+        }
+        g.menu = bve.ui.Menu.open(e.actions, "video")
+        let (low, high) = g.extremes(mut e)
+        assert g.is_paused() && high - low > 0.6
+    }
+}
+
 test "the first fight begins where the panda stands, without a scene, and hurts nobody at first" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?

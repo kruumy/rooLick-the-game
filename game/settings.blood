@@ -5,7 +5,7 @@ namespace rooLickthegame
 @derive(Copy, Eq, std.Json) pub struct Settings {
     pub music: f32 = 1.0, pub sound: f32 = 1.0, pub look: f32 = 1.0
     pub is_full: bool = false, pub is_synced: bool = true, pub most: u64 = 0, pub meter: u64 = 0
-    /// How much can be seen, in degrees, while the panda stands still.
+    /// How much can be seen in play, in degrees, while the panda stands still. What is composed, such as a scene, stays as it was made.
     pub angle: f32 = USUAL_ANGLE
     pub exposure: f32 = 1.0
     /// How many pixels the world has for one of the picture, how far and how exact shadows are, and whether they are made of squares.
@@ -54,7 +54,7 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
     [
         bve.ui.toggle("full", "Fullscreen", s.is_full), bve.ui.toggle("sync", "V-sync", s.is_synced).noted("Prevents screen tearing. Can add input delay."),
         bve.ui.choice("most", "Frame limit", s.most, move most).noted("Caps the fps to save power and heat."),
-        bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("Higher shows more of the world at once."),
+        bve.ui.slider("angle", "Field of view", s.angle, 46.0, 86.0, 2.0, "deg").noted("Higher shows more of the world while you play."),
         bve.ui.slider("exposure", "Brightness", s.exposure, 0.5, 1.5),
         bve.ui.choice("outlines", "Outlines", s.outlines, ["off", "thin", "bold"]).noted("How thick the dark lines around things are."),
         bve.ui.choice("outlined", "Outlined", s.outlined, ["panda", "objects", "everything"]).noted("What has outlines. Everything adds terrain."),
@@ -71,8 +71,8 @@ fn Settings.most_pictures(s: Settings) -> u32 { MOST[std.num.min(s.most, MOST.le
 fn Settings.meter(s: Settings) -> bve.app.Meter { match s.meter { 0 => .Off, 1 => .Rate, _ => .Graph } }
 /// How many chunks to each side have all of their blocks.
 fn Settings.sight_part(s: Settings) -> i32 { [AROUND.chunks, AROUND.sight, 14][std.num.min(s.sight, 2)] }
-/// What the camera sees with the angle that was set.
-fn Settings.widened(s: Settings, c: bve.render.Camera) -> bve.render.Camera { bve.render.Camera { angle: (c.angle + (s.angle - USUAL_ANGLE) * 0.017453293).clamp(0.3, 2.2), ..c } }
+/// How much more than usual the camera behind the panda sees, in radians.
+fn Settings.wider(s: Settings) -> f32 { (s.angle - USUAL_ANGLE) * std.f32.PI / 180.0 }
 
 fn Settings.quality(s: Settings) -> bve.render.Quality {
     let exact = std.num.min(s.shadow_detail, 2)
@@ -113,9 +113,9 @@ test "every row of the video pages sets something of its own" {
     }
 }
 
-test "as nothing is set, a look and a camera stay as they are" {
-    let (s, l, c) = (Settings {}, bve.render.Look { shadow_squares: 10.0, rush: 0.2 }, bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z })
-    assert s.seen(l) == l && s.widened(c).angle == c.angle && s.quality() == bve.render.Quality {}
+test "as nothing is set, a look and the camera stay as they are" {
+    let (s, l) = (Settings {}, bve.render.Look { shadow_squares: 10.0, rush: 0.2 })
+    assert s.seen(l) == l && s.wider() == 0.0 && s.quality() == bve.render.Quality {}
 }
 
 test "settings that were kept with one that is gone can still be read" {
