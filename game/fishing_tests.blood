@@ -111,6 +111,37 @@ test "fishing begins and ends with a button at the dock, and neither is for the 
     }
 }
 
+test "the dock calls whoever comes near and has nothing else to do, until they have caught something" {
+    provide { std.sys.Host } {
+        let (g, e) = pondside()?
+        let near = g.fishing.dock.at.add(v(9.0, 0.0, 0.0))
+        // Right at it there is the button, also after a hop.
+        assert !g.fishing.remark.is_said()
+        step_with(mut g, mut e, ["jump"])
+        for _ in 0..10 { step_with(mut g, mut e, []) }
+        assert !g.is_at_dock() && !g.fishing.remark.is_said()
+        g.panda = Panda.new(near, 0.0)
+        step_with(mut g, mut e, [])
+        assert g.fishing.remark.is_said()
+        // Nobody who talks to somebody is called, nor anybody far away, nor to a dock without a pond.
+        g.teller.doing = .Talks
+        assert wait_for(mut g, mut e, 1.0, { g => !g.fishing.remark.is_said() })
+        g.teller.leave()
+        g.panda = Panda.new(near.add(v(5.0, 0.0, 10.0)), 0.0)
+        for _ in 0..10 { step_with(mut g, mut e, []) }
+        assert !g.fishing.remark.is_said()
+        g.panda = Panda.new(near, 0.0)
+        g.pond.is_there = false
+        step_with(mut g, mut e, [])
+        assert !g.fishing.remark.is_said()
+        g.pond.is_there = true
+        step_with(mut g, mut e, [])
+        assert g.fishing.remark.is_said()
+        g.angler.caught = 1
+        assert wait_for(mut g, mut e, 1.0, { g => !g.fishing.remark.is_said() })
+    }
+}
+
 test "whoever plays a round well wins the hat with it, and finds all that was won again" {
     provide { std.sys.Host } {
         let (g, e) = at_dock()?
