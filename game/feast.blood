@@ -248,6 +248,12 @@ priv fn Adventure.advise(mut g: Adventure) {
     g.hint_left = 0.4
 }
 
+/// A blow lands in its dough: the nearer to the last one of the stage, the louder and lower.
+priv fn Adventure.smack(g: Adventure, mut e: bve.app.Engine, at: math.Vec3) {
+    let worn = g.emperor.worn()
+    g.sounds.play_big(mut e.sound, at, "smack", 0.85 + worn * 0.3, 1.1 - worn * 0.25)
+}
+
 /// Makes what the Emperor does heard and seen.
 fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
     let dough = bve.motion.Bit { color: bve.render.hex(0xF1E3CA), size: 0.3, left: 2.6, is_solid: true }
@@ -286,7 +292,7 @@ fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
         }
         .Bounce => g.sounds.play_big(mut e.sound, lord, "cloud", 1.0, 0.7),
         .Struck(at) => {
-            g.sounds.play_big(mut e.sound, at, "burst", 1.1, 0.55)
+            g.smack(mut e, at)
             g.sounds.play_big(mut e.sound, at, "squeal", 1.1, 0.5)
             g.bits.spray(60, at, v(0.0, 6.0, 0.0), 9.0, dough)
             g.bits.spray(24, at, v(0.0, 6.0, 0.0), 8.0, bve.motion.Bit { color: bve.render.hex(0x7E1B14), ..dough })
@@ -349,7 +355,8 @@ fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             g.sounds.play_big(mut e.sound, lord, "growl", 0.67, 1.3)
         }
         .Pull(at) => {
-            g.sounds.play_big(mut e.sound, at, "crack", 1.1, 1.2)
+            g.smack(mut e, at)
+            g.sounds.play_big(mut e.sound, at, "crack", 0.7, 1.2)
             g.sounds.play_big(mut e.sound, at, "launch", 1.1, 0.7)
             g.sounds.play_big(mut e.sound, at, "squeal", 1.1, 0.45)
             g.bits.spray(50, at.add(v(0.0, 2.0, 0.0)), v(0.0, 8.0, 0.0), 8.0, dough)

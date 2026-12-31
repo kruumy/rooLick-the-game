@@ -949,6 +949,36 @@ test "the Emperor is only prey while it can be struck" {
     }
 }
 
+test "a blow is heard to smack the Emperor if it hurts, in each stage, and knows how near to the last one it is" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for (stage, act, left, worn) in [(1u32, Act.Dazed, 3u32, Option.Some(0.0f32)), (2, .Dazed, 2, .Some(0.5)), (2, .Inhale, 1, .Some(1.0)), (3, .Aim, 4, .Some(0.0)), (3, .Dazed, 1, .Some(1.0)), (1, .Wait, 3, .None), (2, .Spit, 3, .None)] {
+            let (g, e) = field()?
+            g.rouse(mut e, stage)
+            g.emperor.act = act
+            g.emperor.left = left
+            // It falls on its head, or into its mouth, or whirls around a stick that is nearly out.
+            let way = bve.motion.way_of(g.emperor.place.yaw)
+            g.panda.at = g.emperor.middle.add(if act is .Inhale { way.scale(5.0).add(v(0.0, 1.0, 0.0)) } else { v(0.0, 7.0, 0.0) })
+            g.panda.speed = if act is .Inhale { way.scale(-20.0) } else { v(0.0, -9.0, 0.0) }
+            g.panda.is_tucked = act is .Inhale
+            if act is .Aim {
+                g.emperor.flat = 1.0
+                g.emperor.pins[0].pull = 0.999
+                g.panda.mode = .Sling
+                g.panda.hold.at = g.emperor.pins[0].at
+            }
+            let heard: Vec<Dread> = []
+            g.emperor.step(mut g.panda, mut g.things, e.terrain, t, mut heard)
+            assert !heard.is_empty()
+            for x in heard { g.shudder(mut e, x) }
+            // Here no sound has been read, so the mixer tells which were asked for.
+            let smacked: Option<f32> = if e.sound.unknown.contains("smack") { .Some(g.emperor.worn()) } else { .None }
+            assert smacked == worn
+        }
+    }
+}
+
 /// Puts the Emperor in the middle, doing this for good, with one helper there, and lets the panda jump toward them and dive.
 priv fn dive_at_emperor(act: Act, helper: math.Vec3) -> Adventure needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
     let (g, e) = field()?
