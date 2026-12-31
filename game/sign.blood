@@ -458,13 +458,13 @@ priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models, o: Outf
     let hung = s.place(scene, if s.off is .Some(_) { 0.0 } else { s.drop.at })
     // Up, forward, and out of the picture, whichever way up the sign is.
     let leap = v(1.2 * t, 5.0 * t - 15.0 * t * t, 2.6 * t)
-    let own = math.Transform.mul(math.Transform.mul(hung, math.Transform.from_translation(leap)), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
-    let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), std.f32.PI, s.pose.stick)]
-    let (fur, bamboo) = (bve.render.Paint { outline: scene.new_outline(), glow: 0.06 }, bve.render.Paint { outline: scene.new_outline(), glow: 0.08 })
-    m.draw_panda(mut scene, o, places, fur)
+    let (out, swung) = (math.Transform.mul(hung, math.Transform.from_translation(leap)), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
     let k = s.pose.stick
-    let stick = Stick { a: own.transform_point3(k.a), b: own.transform_point3(k.b) }
-    draw_stick(m.shaft(o), mut scene, stick, bamboo, SMALL * own.x_axis.length())
+    // As seen from out there, where down is down for the sign whatever the camera sees.
+    let (within, stick) = ([math.Transform.mul(swung, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), std.f32.PI, k)], k.within(swung))
+    let (fur, bamboo) = (bve.render.Paint { outline: scene.new_outline(), glow: 0.06 }, bve.render.Paint { outline: scene.new_outline(), glow: 0.08 })
+    m.draw_panda(mut scene, o, [math.Transform.mul(out, x) for x in within], fur) { slot => m.hung_within(o, slot, within, stick, out) }
+    draw_stick(m.shaft(o), mut scene, stick.within(out), bamboo, SMALL * out.x_axis.length(), m.hung_within(o, .Stick, within, stick, out))
 }
 
 test "the sign looks the same whatever the camera sees" {
