@@ -202,6 +202,23 @@ sound cricket 4 loop
   each = t - floor(t / 0.93) * 0.93
   out = sine(4150) * max(sin(each * 22 * 2 * pi), 0) * if(each < 0.36, sin(each / 0.36 * pi), 0) * 0.3
 
+// ---- At the dock ----
+
+// The incense has nearly gone: a stick on a hollow log, for each second.
+sound tock 0.3 loud=-19db = tube(touch(2000) * 1.2, 330, 0.09) * 0.36 + tube(touch(1200, 0.012), 165, 0.06) * 0.16
+// And it is out.
+sound gong 3.2 loud=-14db tuned=C3 = bowl(touch(900) + touch(500, 0.01) * 0.6, 130.81, 2.8) * 0.3 + bowl(touch(1800), 196.5, 1.6) * 0.1 + body(65.41, 4) * 0.2
+// A float that nods: one drop, and the ring of water around it.
+sound plip 0.4 takes=5 loud=-22db = jar(drop(620 * about(4)) + drop(930 * about(4), 0.07) * 0.4) * 0.5 + low(high(noise, 700), 3000) * fade(40) * soft(t / 6ms) * 0.12
+// It goes under, and is not coming up by itself: two sticks that are struck, and all of the pond.
+sound struck 0.9 loud=-12db tuned=C5 = tube(touch(4200) * 1.2 + touch(4200, 0.085) * 1.4, 523.25, 0.16) * 0.34 + jar(drop(210, 0.02) + drop(150, 0.11) * 0.8) * 0.4 + body(74, 12) * 0.5
+// What was a line is two.
+sound twang 0.9 takes=2 loud=-14db = (ring(touch(5200) * 1.6, 311 * (1 - 0.3 * t), 0.5) * 0.4 + ring(touch(5200), 640 * (1 - 0.35 * t), 0.22) * 0.3) * (0.6 + 0.4 * sine(44 - 24 * t)) + touch(6000) * 0.5 + blown(196 - 80 * t, 0.5) * swell(0.7) * 0.12
+// A wet tail against whatever is there.
+sound slaps 0.5 takes=4 loud=-17db = slap(38) * 0.8 + low(noise(1), 1300) * fade(44, 0.13 + luck * 0.03) * 0.6 + low(noise(2), 1000) * fade(40, 0.29 + luck * 0.04) * 0.4 + crackle(1500, 2100) * fade(16) * 0.25
+// A hand on paper, and then the seal.
+sound stamp 0.7 loud=-15db = low(high(noise, 500), 3400) * arc(0, 0.2) * 0.14 + body(92, 22) * fade(1, 0.2) * 0.1 + (low(noise, 700) * fade(38, 0.21) * 0.9 + sine(84) * fade(17, 0.21) * soft((t - 0.21) / 3ms) * 0.8) + tube(touch(1500, 0.21), 196, 0.08) * 0.24
+
 // ---- What goes on all the time, and is only louder or quieter ----
 
 sound wind 3 loop loud=-34db = pole(noise, 0.035) + band(noise(1), 262, 5) * 0.08 * (0.6 + 0.4 * sine(1 / 3))
@@ -216,3 +233,6 @@ sound fall 2.6 loop loud=-28db = pole(noise * (0.85 + 0.15 * sine(5)), 0.12)
 // Bubbles of all sizes, one after the other.
 def bubble(every, hz, off) = sine(hz * (1 + (t + off - floor((t + off) / every) * every) * 10 + 0.25 * sin(floor((t + off) / every)))) * exp(-32 * (t + off - floor((t + off) / every) * every)) * 0.16
 sound stream 3 loop loud=-31db = pole(noise, 0.2) * 0.07 + bubble(0.11, 640, 0) + bubble(0.17, 880, 0.05) + bubble(0.23, 520, 0.11) + bubble(0.31, 1180, 0.02)
+// Bamboo that is bent and does not like it, and a line that runs out over it.
+sound taut 1.2 loop loud=-19db tuned=C3 = tube(slips(19) * (0.7 + 0.3 * sine(5 / 1.2)) + slips(31) * 0.5, 130.81, 0.1) * 0.5 + blown(261.63, 0.3) * 0.05
+sound reel 1 loop loud=-24db = tube(max(high(saw(26), 1500), 0) * (0.8 + 0.2 * sine(3)), 930, 0.02) * 0.4 + high(noise, 4200) * 0.02 * (0.7 + 0.3 * sine(13))

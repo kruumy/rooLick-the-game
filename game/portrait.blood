@@ -59,6 +59,7 @@ fn Adventure.mien(g: Adventure) -> Mien {
     if h.awe > 0.0 { return .Awed }
     if h.chew > 0.0 { return .Chewing }
     if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
+    if p.mode is .Fish && p.rod.is_towed { return .Scared }
     if p.mode is .Swim | .Cloud { return .Puffed }
     if p.mode is .Roll { return .Dizzy }
     if p.flow > GOLDEN || p.pace() > 22.0 { return .Wild }
@@ -68,8 +69,9 @@ fn Adventure.mien(g: Adventure) -> Mien {
     if p.flow > 0.3 { .Glad } else { .Calm }
 }
 
-/// What it would like to look at: whom it is after, or else the nearest shard or dumpling.
+/// What it would like to look at: what is on its line, whom it is after, or else the nearest shard or dumpling.
 priv fn Adventure.sight(g: Adventure) -> Option<math.Vec3> {
+    if g.hooked_fish() is .Some(x) { return .Some(x.body.at) }
     if g.panda.mark is .Some(q) { return .Some(q.at) }
     let (near, least): (Option<math.Vec3>, f32) = (.None, NOTICED)
     for x in g.things.shards.items { if !x.is_taken && x.at.distance(g.panda.at) < least {
@@ -92,7 +94,7 @@ fn Adventure.step_hud(mut g: Adventure) {
     g.hud.sway.speed -= push.dot(right) * 5.0
     g.hud.hop.speed += push.y * 3.0
 
-    let is_still = g.title == 0.0 && !(g.panda.mode is .Sleep) && g.panda.is_down && g.panda.pace() < 0.5 && g.reel is .None && !g.emperor.is_fighting() && g.heart_lost == 0.0
+    let is_still = g.title == 0.0 && !(g.panda.mode is .Sleep | .Fish) && g.panda.is_down && g.panda.pace() < 0.5 && g.reel is .None && !g.emperor.is_fighting() && g.heart_lost == 0.0
     g.hud.still = if is_still { g.hud.still + DT } else { 0.0 }
     g.hud.chew = (g.hud.chew - DT).max(0.0)
     g.hud.awe = (g.hud.awe - DT).max(0.0)

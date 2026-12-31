@@ -1,0 +1,203 @@
+/// Who lives in the pond by the dock, and what they do while nobody has them on a line: see `fishing.blood` for that.
+///
+/// They go about, make way for whoever jumps in, and leave by the stream once they were caught. Others come down the fall in their place.
+namespace rooLickthegame
+
+/// One of them, as it is written about: `name` is its part in `data/models/fish.sculpt`, and what its record is kept by.
+pub struct Species {
+    pub name: str, pub title: str, pub says: str
+    /// How many kilos it can have, and how large each of its voxels is then.
+    pub least: f32, pub most: f32, pub small: f32, pub large: f32
+    /// From its middle to its nose, in voxels.
+    pub nose: f32
+    /// How fast it is on the line, how hard it pulls, from 0 to 1, and how often it has to be snapped until it is tired.
+    pub pace: f32, pub pull: f32, pub needs: u32
+    /// How often it leaps by itself, in runs, and how many of so many it is by day and by night.
+    pub leaps: f32 = 0.0, pub day: f32 = 1.0, pub night: f32 = 1.0
+}
+/// The last one is the one that the pond is about.
+const SPECIES: [Species; 8] = [
+    Species { name: "puddle", title: "Puddle carp", says: "It says it was bigger in the water.", least: 0.3, most: 2.4, small: 0.075, large: 0.095, nose: 6.0, pace: 3.4, pull: 0.0, needs: 1, day: 5.0, night: 3.0 },
+    Species { name: "red", title: "Red koi", says: "Brings luck. Not to itself, as you can see.", least: 1.8, most: 6.5, small: 0.07, large: 0.095, nose: 8.0, pace: 4.2, pull: 0.2, needs: 2, leaps: 0.15, day: 4.0, night: 2.0 },
+    Species { name: "spotted", title: "Spotted koi", says: "No two are alike. This one is that one.", least: 2.2, most: 7.5, small: 0.07, large: 0.1, nose: 8.0, pace: 4.6, pull: 0.3, needs: 3, leaps: 0.3, day: 3.0, night: 2.0 },
+    Species { name: "golden", title: "Golden koi", says: "Worth its weight in itself.", least: 4.0, most: 11.0, small: 0.075, large: 0.105, nose: 8.4, pace: 5.6, pull: 0.45, needs: 4, leaps: 0.45, day: 1.2, night: 0.6 },
+    Species { name: "whiskers", title: "Old Whiskers", says: "Older than the dock. Angrier than the dock.", least: 9.0, most: 28.0, small: 0.09, large: 0.13, nose: 9.0, pace: 4.4, pull: 0.65, needs: 5, day: 0.8, night: 3.0 },
+    Species { name: "gyoza", title: "Fallen gyoza", says: "It fell in years ago. It has a family now.", least: 0.8, most: 5.0, small: 0.075, large: 0.105, nose: 7.4, pace: 5.2, pull: 0.25, needs: 3, leaps: 0.8, day: 1.2, night: 0.8 },
+    Species { name: "eye", title: "An eye", says: "It saw you first.", least: 5.0, most: 14.0, small: 0.07, large: 0.1, nose: 7.0, pace: 6.0, pull: 0.5, needs: 4, leaps: 0.2, day: 0.15, night: 1.6 },
+    Species { name: "old", title: "The Old One", says: "It let you have this.", least: 60.0, most: 99.0, small: 0.115, large: 0.135, nose: 18.0, pace: 7.4, pull: 0.85, needs: 8, leaps: 0.35, day: 0.0, night: 0.0 },
+]
+const OLD_ONE: u64 = SPECIES.len() - 1
+
+/// One that is in the pond now.
+@derive(Copy) pub struct Fish {
+    pub kind: u64
+    pub weight: f32
+    pub body: bve.motion.Swimmer
+    /// Where it is on its way to, and for how long still.
+    pub to: math.Vec3 = math.Vec3.ZERO
+    pub left: f32 = 0.0
+    /// How frightened it is, from 1 to 0, and whether it was caught and wants to leave.
+    pub fear: f32 = 0.0
+    pub is_done: bool = false
+}
+/// How large its voxels are.
+fn Fish.size(f: Fish) -> f32 {
+    let s = SPECIES[f.kind]
+    s.small.lerp(s.large, ((f.weight - s.least) / (s.most - s.least)).clamp(0.0, 1.0))
+}
+fn Fish.half(f: Fish) -> f32 { f.size() * SPECIES[f.kind].nose }
+fn Fish.new(kind: u64, weight: f32, at: math.Vec3, yaw: f32) -> Fish {
+    let f = Fish { kind, weight, body: bve.motion.Swimmer.new(at, yaw), to: at }
+    f.body.half = f.half()
+    f
+}
+
+/// The pond, and those in it. Its marks are on the island.
+@derive(bve.inspect.Inspect) pub struct Pond {
+    pub is_there: bool = false
+    /// Its middle, at the surface, and how far they go from there.
+    pub at: math.Vec3 = math.Vec3.ZERO, pub wide: f32 = 6.0
+    /// Where the water comes in, and where it leaves.
+    pub inlet: math.Vec3 = math.Vec3.ZERO, pub outlet: math.Vec3 = math.Vec3.ZERO
+    @bve.inspect.Inspect(skip) pub fish: Vec<Fish> = []
+    /// How often the dice were cast.
+    priv thrown: u32 = 0
+}
+/// So many are in it, all but the old one.
+const SHOAL: u64 = 7
+/// How deep they go.
+priv const DEEP: f32 = 0.45
+/// From how far away they see whoever wades, and who is let alone by them.
+priv const SHY: f32 = 4.5
+/// How far from the panda they still do something.
+priv const NOBODY_NEAR: f32 = 70.0
+
+/// Takes a mark in, if it is one of its own.
+fn Pond.take(mut w: Pond, m: bve.voxel.Mark) {
+    match m.name {
+        "pond" => {
+            w.is_there = true
+            w.at = m.at
+            w.wide = m.number("wide", 6.0)
+        }
+        "inlet" => w.inlet = m.at,
+        "outlet" => w.outlet = m.at,
+        _ => (),
+    }
+}
+/// A number from 0 to 1.
+fn Pond.dice(mut w: Pond) -> f32 {
+    w.thrown += 1
+    bve.voxel.chance(w.thrown, 7919)
+}
+/// Somewhere in it.
+fn Pond.anywhere(mut w: Pond) -> math.Vec3 { w.at.add(bve.motion.way_of(w.dice() * std.f32.TAU).scale(w.wide * w.dice().sqrt())).sub(v(0.0, DEEP + w.dice() * 0.5, 0.0)) }
+
+/// Which one comes next. Whoever has caught many finds heavier ones: `luck` goes from 0 to 1.
+fn Pond.another(mut w: Pond, night: f32, luck: f32, at: math.Vec3, yaw: f32) -> Fish {
+    let all: f32 = 0.0
+    for s in SPECIES { all += s.day.lerp(s.night, night) }
+    let left = w.dice() * all
+    let kind: u64 = 0
+    for i in 0..SPECIES.len() {
+        let much = SPECIES[i].day.lerp(SPECIES[i].night, night)
+        if much <= 0.0 { continue }
+        kind = i
+        left -= much
+        if left < 0.0 { break }
+    }
+    Fish.new(kind, w.weigh(kind, luck), at, yaw)
+}
+/// How heavy one is: most are light.
+fn Pond.weigh(mut w: Pond, kind: u64, luck: f32) -> f32 {
+    let (a, b) = (w.dice(), w.dice())
+    let s = SPECIES[kind]
+    let much = (a * b).lerp(a.max(b), luck)
+    tenths(s.least.lerp(s.most, much))
+}
+
+/// Goes a step on with all of them but the one that is on the line. `luck` is for those that come.
+fn Pond.step(mut w: Pond, t: bve.terrain.Terrain, p: Panda, night: f32, luck: f32, hooked: Option<u64>) {
+    if !w.is_there || p.at.distance(w.at) > NOBODY_NEAR { return }
+    while w.fish.len() < SHOAL {
+        let at = w.anywhere()
+        w.fish.push(w.another(night, luck, at, w.dice() * std.f32.TAU))
+    }
+    // Whoever is in the water, and moves there.
+    let danger: Option<math.Vec3> = if p.wet is .Some(_) || p.is_on_water { .Some(p.at) } else { .None }
+    for i in 0..w.fish.len() {
+        if hooked == .Some(i) { continue }
+        let f = w.fish[i]
+        f.left -= DT
+        f.fear = (f.fear - DT * 0.5).max(0.0)
+        if danger is .Some(at) && at.distance(f.body.at) < SHY {
+            f.fear = 1.0
+            f.to = f.body.at.add(bve.motion.flat(f.body.at.sub(at)).normalize_or_zero().scale(5.0))
+            f.left = 0.6
+        }
+        if f.is_done {
+            f.to = w.outlet.sub(v(0.0, DEEP, 0.0))
+            f.fear = f.fear.max(0.4)
+            if bve.motion.flat_length(f.body.at.sub(w.outlet)) < 1.6 || f.left < -9.0 {
+                // It is gone. Whoever came on top of the others, as the old one does, leaves no place behind.
+                if i >= SHOAL && i + 1 == w.fish.len() {
+                    w.fish.truncate(i)
+                    break
+                }
+                // Another one comes down the fall.
+                f = w.another(night, luck, w.inlet, bve.motion.yaw_of(w.at.sub(w.inlet)))
+                f.to = w.anywhere()
+                f.left = 3.0
+            }
+        } else if f.left <= 0.0 || bve.motion.flat_length(f.to.sub(f.body.at)) < 0.8 {
+            f.to = w.anywhere()
+            f.left = 2.0 + w.dice() * 5.0
+        }
+        f.body.step(t, f.to, 0.8 + SPECIES[f.kind].pace * (0.14 + f.fear * 1.1), 1.6 + f.fear * 5.0, DT)
+        w.fish[i] = f
+    }
+}
+/// Has them stand still, while something else is told.
+fn Pond.halt(mut w: Pond) { for f in mut w.fish { f.body.rest() } }
+/// Frightens all that are so near to a place.
+fn Pond.frighten(mut w: Pond, at: math.Vec3, far: f32) {
+    for f in mut w.fish {
+        let off = bve.motion.flat(f.body.at.sub(at))
+        if off.length() > far { continue }
+        f.fear = 1.0
+        f.to = f.body.at.add(off.normalize_or_zero().scale(4.0))
+        f.left = 0.9
+    }
+}
+
+/// `data/models/fish.sculpt`: the body and the tail of each species, what floats on the line, the bowl that the incense is in, and what each looks like in ink.
+pub struct Shoal { pub body: Vec<bve.motion.Part> = [], pub tail: Vec<bve.motion.Part> = [], pub float: bve.motion.Part = .{}, pub bowl: bve.motion.Part = .{}, pub prints: Vec<bve.voxel.Front> = [] }
+fn Shoal.of(r: bve.motion.Rig, s: bve.voxel.Sculpture, p: bve.voxel.Palette) -> Shoal fails { bve.voxel.ModelError } {
+    let out = Shoal { float: r.part("float")?, bowl: r.part("bowl")? }
+    for x in SPECIES {
+        let tail = "${x.name}_tail"
+        out.body.push(r.part(x.name)?)
+        out.tail.push(r.part(tail)?)
+        out.prints.push(s.side(p, [x.name.clone(), tail.clone()]))
+    }
+    out
+}
+/// Draws one around its middle, turned like this. `wag` is how far its tail has gone, and `wild` how far that swings.
+fn Shoal.draw(m: Shoal, mut s: bve.render.Scene, f: Fish, at: math.Vec3, turn: math.Quat, wag: f32, wild: f32, paint: bve.render.Paint) {
+    if m.body.is_empty() { return }
+    // All of it bends: the body a little against the tail.
+    let swing = wag.sin() * wild
+    let root = math.Transform.from_scale_rotation_translation(math.Vec3.splat(f.size()), turn.mul(math.Quat.from_rotation_y(-swing * 0.25)), at)
+    m.body[f.kind].draw(mut s, root, paint)
+    m.tail[f.kind].draw(mut s, math.Transform.mul(root, math.Transform.from_scale_rotation_translation(math.Vec3.ONE, math.Quat.from_rotation_y(swing), m.tail[f.kind].joint)), paint)
+}
+/// Draws those that nobody has on a line.
+fn Pond.draw(w: Pond, mut s: bve.render.Scene, m: Shoal, part: f32, hooked: Option<u64>) {
+    if !w.is_there || w.at.distance_sq(s.camera.eye) > 10000.0 { return }
+    for i in 0..w.fish.len() {
+        if hooked == .Some(i) { continue }
+        let f = w.fish[i]
+        let (at, yaw) = f.body.body(part)
+        m.draw(mut s, f, at, math.Quat.from_rotation_y(yaw), f.body.stroke, 0.45 + f.fear * 0.3, bve.render.Paint {})
+    }
+}
