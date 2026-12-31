@@ -2,6 +2,9 @@
 // it. It runs over two wheels, which the game turns, as it draws what is on it: from `rack` so many blocks to both sides. Whoever tries it on is at `stand`.
 mark rack 0 55 3 name=shop wide=3.1 dz=1
 mark stand 0 0 17 name=shop
+// The middle of each wheel, and how large that is around the line, in blocks.
+mark wheel -52 53.5 1.5 round=0.32
+mark wheel 52 53.5 1.5 round=0.32
 color bamboo 9CBF55 made=bamboo
 color node   6F9A3C made=bamboo
 color rope   D2B57C made=cloth

@@ -33,8 +33,9 @@ pub struct Garment {
     pub name: str
     /// What the tailor says of it.
     pub says: str
-    /// Where the line has it.
+    /// Where the line has it, and which of its parts hangs straight down from there, if it is long.
     pub hung: math.Vec3
+    pub falls: Option<u64> = .None
     pub rig: bve.motion.Rig
     /// The parts of the panda that its own are on. A stick has none, and is drawn as one.
     priv on: Vec<u64> = []
@@ -49,8 +50,11 @@ fn Garment.of(m: bve.voxel.Model, r: bve.motion.Rig) -> Garment fails { bve.voxe
     let word = mark.word("slot", "")
     let slot: Slot = match word { "head" => .Head, "neck" => .Neck, "body" => .Body, "stick" => .Stick, _ => fail bve.voxel.ModelError { message: "nothing is worn as `slot=$word`" } }
     let is_stick = slot is .Stick
+    let name = mark.word("falls", "")
+    let falls = r.parts.find_index({ x => x.name == name })
+    if !name.is_empty() && falls is .None { fail bve.voxel.ModelError { message: "it has no part `$name` to fall" } }
     Garment {
-        id: id_of(m.file), slot, deed: Deed.said_by(mark), earn: mark.word("earn", ""), name: mark.word("name", "Something"), says: mark.word("says", ""), hung: mark.at, rig: r.clone(),
+        id: id_of(m.file), slot, deed: Deed.said_by(mark), earn: mark.word("earn", ""), name: mark.word("name", "Something"), says: mark.word("says", ""), hung: mark.at, falls, rig: r.clone(),
         on: if is_stick { [] } else { r.worn_on(PANDA_PARTS)? }, shaft: if is_stick { .Some(Shaft { piece: r.part("piece")?, tip: r.part("tip")? }) } else { .None }, front: m.shape.front(m.palette),
     }
 }
@@ -113,9 +117,10 @@ fn Adventure.has_done(g: Adventure, d: Deed) -> bool {
 fn Adventure.owns(g: Adventure, x: Garment) -> bool { g.has_done(x.deed) || g.wardrobe.owned.contains(x.id) }
 
 /// The panda has done what one of them is there for, by its id: from now on it owns that, and is told so once there is time. Whoever says so
-/// saves the game then. To say it again does nothing.
+/// saves the game then. To say it again does nothing, nor to say it of what the panda has already.
 fn Adventure.earn(mut g: Adventure, id: str) {
-    if g.wardrobe.owned.contains(id) || g.models.garment(id) is .None { return }
+    let .Some(i) = g.models.garment(id) else { return }
+    if g.owns(g.models.wear[i]) { return }
     g.wardrobe.owned.push(id.clone())
     g.wardrobe.news.push(id.clone())
 }
@@ -151,7 +156,7 @@ fn Garment.show(x: Garment, mut ui: bve.render.Ui, at: math.Vec2, room: f32, k: 
     if f.wide == 0 { return }
     let dot = (room / std.num.max(f.wide, f.tall).to_f32()).min(3.0 * k)
     let on = bve.render.Easel { drop: 2.0 * k, ..bve.render.Easel.square(at.x - f.wide.to_f32() * dot * 0.5, at.y - f.tall.to_f32() * dot * 0.5, dot) }
-    ui.picture(on, f.wide, f.tall, (RIM * k).round(), INK) { i, j => if f.at(i, j) is .Some(c) { bve.render.hex(c).extend(1.0) } else { CLEAR } }
+    ui.front(on, f, (RIM * k).round(), INK)
 }
 
 /// The cocoon that shakes and breaks, and what was in it.
@@ -186,7 +191,6 @@ fn Adventure.show_hat(g: Adventure, mut ui: bve.render.Ui, head: bve.render.Ease
     let f = g.models.wear[i].front
     // Dots of the face to a voxel. The middle of the head is where x is 0, and its top is so high.
     let (across, up, top): (f32, f32, f32) = (1.35, 1.25, 23.8)
-    let (wide, tall) = ((f.wide.to_f32() * across).round().to_u64(), (f.tall.to_f32() * up).round().to_u64())
     let on = head.from(11.5 + f.from[0].to_f32() * across, (top - (f.from[1] + f.tall.to_i32()).to_f32()) * up)
-    ui.picture(on, wide, tall, rim, INK) { x, y => if f.at((x.to_f32() / across).to_u64(), (y.to_f32() / up).to_u64()) is .Some(c) { bve.render.hex(c).extend(1.0) } else { CLEAR } }
+    ui.front(on, f, rim, INK, across, up)
 }

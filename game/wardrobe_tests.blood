@@ -11,6 +11,8 @@ mark rack 0 4 -1 name=shop wide=3 dz=1
 mark stand 0 1 0 name=shop
 mark rack 10 4 -1 name=room wide=2 dz=1
 mark stand 10 1 0 name=room
+mark wheel -3 4 -1 round=0.3
+mark wheel 3 4 -1 round=0.3
 mark shard -9 2 1 at=a
 mark shard -9 2 2 at=b
 mark shard -9 2 3 at=c
@@ -101,7 +103,7 @@ test "nothing is sold for too few leaves, and what is to be earned not for any" 
         let .Pay(price) = g.models.wear[cheap].deed else { assert false }
         g.leaves = price - 1
         tap(mut g, mut e, "menu.choose")
-        assert g.leaves == price - 1 && g.wardrobe.owned.is_empty() && g.tailor.says_left > 0.0
+        assert g.leaves == price - 1 && g.wardrobe.owned.is_empty() && g.tailor.remark.is_said()
         g.leaves = 99999
         for _ in 0..g.goods().len() { tap(mut g, mut e, "menu.x") }
         let last = g.goods()[g.tailor.goods.at]
@@ -176,6 +178,11 @@ test "the game can give a thing for whatever it likes, once" {
         g.earn("koi")
         g.earn("koi")
         g.earn("no such thing")
+        // Nor is it news what the panda has anyway.
+        g.earn("bamboo")
+        for x in mut g.things.shards.items { x.is_taken = true }
+        g.earn("gate")
+        for x in mut g.things.shards.items { x.is_taken = false }
         assert g.wardrobe.owned == ["koi"] && g.wardrobe.news == ["koi"]
         let h = village()?.0
         assert h.load(mut e, g.save()) == "" && h.owns(h.models.wear[h.models.garment("koi") ?? 0]) && h.wardrobe.news.is_empty()
@@ -205,8 +212,37 @@ test "whoever faints at the tailor is not with her any more" {
         let (g, e) = village()?
         g.call_on(e)
         assert g.is_engaged() && g.tailor.talk.is_open
+        wait(mut g, mut e, 1.0)
+        assert g.tailor_camera(bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }) is .Some(_)
         g.come_to()
         assert !g.is_engaged() && !g.tailor.talk.is_open && g.outfit() == Outfit {}
+        // Nor is the camera, which would have to come all the way from her.
+        assert g.tailor_camera(bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }) is .None
+    }
+}
+
+test "what still rolls along when the panda leaves comes to rest" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.wardrobe.owned = ["koi"]
+        g.open_cocoon(e)
+        tap(mut g, mut e, "menu.x")
+        tap(mut g, mut e, "menu.choose")
+        assert !g.is_engaged() && g.tailor.own.off(1) > 0.1
+        wait(mut g, mut e, 3.0)
+        assert g.tailor.own.off(1).abs() < 0.01 && g.tailor.own.roll.speed.abs() < 0.01
+    }
+}
+
+test "every wheel of the line is there, and all that is said of a thing has room on the card" {
+    provide { std.sys.Host } {
+        let (g, _) = village()?
+        assert g.tailor.wheels.len() == 2 && g.tailor.round == 0.3
+        for (w, h) in SHAPES {
+            let k = point(w, h)
+            for x in g.models.wear { assert bve.render.wrapped(x.says, 1.5 * k, box_in(w, h, k).wide - 28.0 * k).len() <= 2 }
+            assert bve.render.wrapped(KEPT_WARM, 1.5 * k, box_in(w, h, k).wide - 28.0 * k).len() <= 2
+        }
     }
 }
 
