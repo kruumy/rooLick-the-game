@@ -42,8 +42,9 @@ test "a race begins with the gong, counts down, and ends in the last ring" {
         for _ in 0..steps(5.0) { if g.races.is_on() { step_with(mut g, mut e, ["move.y"]) } }
         assert g.races.outcome is .Some(o) && o.medal is .Gold && o.was == 0.0 && o.has_won
         assert g.races.all[0].best.splits.len() == 2 && g.races.all[0].best.splits[1] == g.races.all[0].best.time && e.unsaved is .Some(_)
-        // The same button that respawns elsewhere has it try again, as soon as the gong has rung for a moment.
-        for _ in 0..20u64 { step_with(mut g, mut e, ["again"]) }
+        // The same button that respawns elsewhere has it try again, once it has come down from the gong.
+        for _ in 0..steps(2.0) { step_with(mut g, mut e, []) }
+        for _ in 0..6u64 { step_with(mut g, mut e, ["again"]) }
         assert g.races.heat is .Some(h) && h.count == COUNT_QUICK && h.ghosts.len() == 1
     }
 }
