@@ -25,7 +25,8 @@ priv const MIDDLE: f32 = 4.3
 /// From the first look at the panda to the bite, and until when it still follows.
 const AIM: f32 = 0.75
 priv const LOCK: f32 = 0.55
-/// How long it only roars at first, and hurts nobody.
+/// When it roars at first, and how long it does no more than that, and hurts nobody.
+const ROAR: f32 = 0.6
 priv const ROARS: f32 = 2.3
 /// How long it takes to leap and to get there, and how wide it is when it does.
 const CROUCH: f32 = 0.5
@@ -240,7 +241,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
         .Wake => {
             turn = 2.3
             if e.time > 0.5 && e.time < 1.9 { jaw = 1.0 }
-            if e.reaches(was, 0.6) { out.push(.Roar) }
+            if e.reaches(was, ROAR) { out.push(.Roar) }
             if e.time > ROARS {
                 e.call(mut t, if e.stage == 2 { 3 } else { 1 })
                 e.turn_to(.Wait)

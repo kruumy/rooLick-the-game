@@ -25,7 +25,7 @@ priv const COLUMN: f32 = 2.0
 fn bar_middle(wide: f32, taken: f32) -> f32 { (wide * 0.5).max(taken + HALF_LONG) }
 
 pub fn Bar.step(mut b: Bar, e: Emperor, mut dice: bve.motion.Bits) {
-    let is_on = e.is_fighting() && !(e.act is .Wake && !(e.stage > 1) && e.time < 3.2 && b.is_in == 0.0)
+    let is_on = e.is_fighting() && !(e.act is .Wake && !(e.stage > 1) && e.time < ROAR + 0.2 && b.is_in == 0.0)
     b.is_in = bve.motion.ease(b.is_in, if is_on && !(e.act is .Fed) { 1.0 } else { 0.0 }, 6.0, DT)
     b.bite = bve.motion.ease(b.bite, 0.0, 5.0, DT)
     b.flat = bve.motion.ease(b.flat, if e.is_wrapper() { 1.0 } else { 0.0 }, 5.0, DT)
@@ -151,5 +151,13 @@ pub fn Bar.show(b: Bar, mut ui: bve.render.Ui, e: Emperor, center: f32, k: f32, 
     // How shut the wrapper is.
     if e.is_wrapper() { ui.centered(center, foot + 5.0 * k, k, if e.close > 0.75 { math.Vec4 { x: 1.0, y: 0.35, z: 0.25, w: 1.0 } } else { bve.render.fainter(WHITE, 0.8) }, if e.close > 0.75 { "it is closing!" } else { "EMPEROR BAO, and you are the filling" }) } else {
         ui.centered(center, foot + 5.0 * k, k, bve.render.fainter(WHITE, 0.85 * b.is_in), "EMPEROR BAO")
+    }
+}
+
+test "how much of it is left is shown as soon as it has roared for the first time" {
+    let (b, dice) = (Bar {}, bve.motion.Bits.new())
+    for (time, is_shown) in [(ROAR, false), (ROAR + 0.3, true)] {
+        b.step(Emperor { act: .Wake, time }, mut dice)
+        assert (b.is_in > 0.0) == is_shown
     }
 }

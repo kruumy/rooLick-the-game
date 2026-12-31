@@ -27,38 +27,25 @@ pub fn Emperor.spot(e: Emperor, i: u64, day: math.Vec3, clock: f32) -> bve.rende
     let q = e.pins[i]
     let around = bve.motion.yaw_of(q.at.sub(e.middle))
     let at = e.lining(around, 1.0).0.sub(bve.motion.way_of(around))
-    let far = at.distance(q.at)
-    bve.render.Light {
-        at, way: q.at.sub(at).scale(1.0 / far), color: day.mul(OVER_DOUGH).scale(e.limelight(i, clock)), reach: far * 1.9, cone: ((POOL + WIDER * q.pull) / far).atan() * 2.0, soft: 0.35, shadows: true, clear: 2.0, beam: 0.03 - 0.014 * q.pull,
-    }
+    let l = bve.render.Light.shining_on(at, q.at, POOL + WIDER * q.pull)
+    bve.render.Light { color: day.mul(OVER_DOUGH).scale(e.limelight(i, clock)), reach: l.reach * 1.9, soft: 0.35, shadows: true, clear: 2.0, beam: 0.03 - 0.014 * q.pull, ..l }
 }
 
 /// Lights it. `day` is the color of the light outside.
 fn Emperor.shine(e: Emperor, mut s: bve.render.Scene, day: math.Vec3) {
-    if e.rise <= 0.0 || !e.is_fighting() { return }
+    if !e.is_fighting() { return }
     for i in 0..3u64 {
         let l = e.spot(i, day, s.time)
         if l.color == math.Vec3.ZERO { continue }
         s.light(l)
-        draw_flour(mut s, l, l.at.distance(e.pins[i].at), i.to_f32() * 7.0 + e.pins[i].twist * 3.0)
+        // Flour hangs in it, and goes round with the stick.
+        s.motes(l, l.at.distance(e.pins[i].at), math.Vec4 { x: 1.0, y: 0.97, z: 0.9, w: 1.0 }, i.to_f32() * 7.0 + e.pins[i].twist * 3.0)
     }
     // Where it bites, its throat shines up red.
     let much = e.rise * if e.act is .Aim { 0.35 + 0.65 * (e.time / e.aim_time()).min(1.0) } else { (1.0 - e.since_bite * 2.0).max(0.0) }
     if much <= 0.0 { return }
-    s.light(bve.render.Light { at: e.to.add(v(0.0, 0.3, 0.0)), way: math.Vec3.Y, cone: (e.gape / 4.0).atan() * 2.0, reach: 13.0, soft: 0.6, color: THROAT.scale(1.5 * much), shadows: true, clear: 0.4, beam: 0.10 })
+    let from = e.to.add(v(0.0, 0.3, 0.0))
+    s.light(bve.render.Light { reach: 13.0, soft: 0.6, color: THROAT.scale(1.5 * much), shadows: true, clear: 0.4, beam: 0.10, ..bve.render.Light.shining_on(from, from.add(v(0.0, 4.0, 0.0)), e.gape) })
     s.light(bve.render.Light { at: e.to.add(v(0.0, 1.6, 0.0)), reach: e.gape * 3.5, color: THROAT.scale(much) })
 }
 priv const THROAT: math.Vec3 = math.Vec3 { x: 2.4, y: 0.16, z: 0.06 }
-
-/// Flour hangs in it, and goes round with the stick.
-priv fn draw_flour(mut s: bve.render.Scene, l: bve.render.Light, far: f32, turn: f32) {
-    let side = l.way.cross(math.Vec3.X).normalize_or_zero()
-    let up = side.cross(l.way)
-    for k in 0..40u64 {
-        let u = (s.time * 0.035 + k.to_f32() * 0.618) % 1.0
-        let a = k.to_f32() * 2.4 + turn + s.time * 0.15
-        let wide = (l.cone * 0.5).tan() * far * u * (0.15 + 0.75 * ((k * 7) % 11).to_f32() / 10.0)
-        let at = l.at.add(l.way.scale(far * u)).add(side.scale(a.cos() * wide)).add(up.scale(a.sin() * wide))
-        s.cube(bve.motion.placed(at, a, 0.05 * (u * std.f32.PI).sin()), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.97, z: 0.9, w: 1.0 }, casts: false })
-    }
-}

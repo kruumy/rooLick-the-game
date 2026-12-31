@@ -471,8 +471,8 @@ priv fn Adventure.is_far_out(g: Adventure) -> bool { g.reel is .Eaten && g.reel_
 
 /// Darkens the light where it should be dark.
 fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
-    // Nothing is dark. Only the color goes, and the wind.
     let (rise, sealed) = (g.emperor.rise, g.emperor.sealed())
+    // Outside nothing is dark. Only the color goes, and the wind.
     look = look.moved(g.look("day"), g.look("dread"), g.dread * (1.0 - rise))
     // No light comes through dough, at any hour. Where a side has fallen open the day is outside, and the rest is in its shade.
     look = look.lerp(SKY.over(g.look("inside"), g.day), sealed)
@@ -509,7 +509,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terra
     let is_awake = g.is_awake() && !(g.reel is .Woken && g.reel_time < 0.5)
     g.hill.draw(mut s, g.models.lord, terrain.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
     g.emperor.draw(mut s, g.models.lord, terrain, panda.add(v(0.0, 1.0, 0.0)), between)
-    g.emperor.shine(mut s, g.day_color())
+    if g.emperor.rise > 0.0 { g.emperor.shine(mut s, g.day_color()) }
     if !(g.reel is .Eaten) { return }
     let t = g.reel_time + between * DT
     let floor = g.hill.floor
