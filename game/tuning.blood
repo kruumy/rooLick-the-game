@@ -122,9 +122,12 @@ namespace rooLickthegame
     pub rail_least: f32
     pub leap: f32
     pub leap_reach: f32
-    // Tricks: how much faster one makes the panda, how much faster than usual they let it be in all, and how fast that is lost off the pole.
-    pub trick_speed: f32
+    // Tricks: how much of what the panda lacks to the most that they can do it gets when one lands, and when the pole flings it off for the next;
+    // how much faster than usual that most is, how long a push carries it uphill, and how fast all that is lost off the pole.
+    pub trick_land: f32
+    pub trick_link: f32
     pub trick_most: f32
+    pub trick_surge: f32
     pub trick_fade: f32
     // The copter.
     pub copter_time: f32

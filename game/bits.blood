@@ -43,10 +43,16 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.gust(p.middle().sub(p.wall.scale(0.4)), 10, 4.0, dust.color)
             }
             .Long => b.spray(12, feet, back.add(v(0.0, 1.2, 0.0)), 2.5, dust),
-            .Trick => b.spray(6, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark),
+            .Trick { is_linked, .. } => {
+                b.spray(8, feet, back.add(v(0.0, 2.0, 0.0)), 3.0, spark)
+                if is_linked { b.burst(p.at, p.speed, 10, 9.0, LINK_LIGHT) }
+            }
             .Landed { power } => {
-                b.spray(10 + (power * 16.0).to_u64(), feet, back.add(v(0.0, 3.0, 0.0)), 3.0 + power * 3.0, spark)
-                b.spray((power * 8.0).to_u64(), feet, v(0.0, 2.0, 0.0), 3.0, sprig)
+                let light = if p.is_linked { LINK_LIGHT } else { LAND_LIGHT }
+                b.burst(p.at, p.speed, 12 + (power * 14.0).to_u64(), 9.0 + power * 9.0, light)
+                b.spray(14 + (power * 26.0).to_u64(), feet, p.speed.scale(0.25).add(v(0.0, 4.0, 0.0)), 5.0 + power * 4.0, bve.motion.Bit { left: 0.6, size: 0.12, ..spark })
+                b.spray(4 + (power * 8.0).to_u64(), feet, p.speed.scale(0.4).add(v(0.0, 3.0, 0.0)), 4.0, sprig)
+                b.shivers.push(bve.motion.Shiver { path: p.slide.rail, at: p.slide.far, most: 30.0 + power * 40.0, pace: 60.0 + p.hold.speed, high: 0.15 + power * 0.35, tint: light.extend(0.5 + power * 0.4), glow: 0.5 + power * 0.9 })
             }
             .Flourish { power, .. } => {
                 b.spray(10 + (power * 16.0).to_u64(), p.middle(), p.speed.scale(0.3), 4.0, sprig)
@@ -70,7 +76,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.star(p.middle(), 12, 16.0, bve.render.hex(0xFFE27A))
                 b.spray(10, p.middle(), back, 4.0, sprig)
             }
-            .Splash | .Sink | .Shot | .Rustle => (),
+            .Splash | .Sink | .Shot | .Blow | .Rustle => (),
             .Stumble { power } => b.spray(6 + (power * 30.0).to_u64(), p.middle(), p.speed.scale(0.3).add(v(0.0, 2.5, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xC9A24A), ..sprig }),
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
         }
@@ -85,15 +91,20 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
         let (at, side) = (p.middle().sub(p.wall.scale(0.45)), bve.motion.right_of(p.wall))
         for q in [at.add(side.scale(1.05)).add(v(0.0, 0.6, 0.0)), at.sub(side.scale(1.05)).add(v(0.0, 0.6, 0.0)), at.sub(v(0.0, 0.6, 0.0))] { if b.dice() > 0.2 { b.spray(1, q, p.wall.scale(0.8).add(v(0.0, 1.2, 0.0)), 0.7, bve.motion.Bit { size: 0.13, ..dust }) } }
     }
-    if p.mode is .Rail { b.spray(2, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark) }
+    // The harder a trick has flung it on, the more of them.
+    if p.mode is .Rail && !p.is_over_pole() { b.spray(2 + (p.surge * 5.0).to_u64(), feet, back.add(v(0.0, 2.0 + p.surge * 2.0, 0.0)), 2.0 + p.surge * 2.0, spark) }
     // Only great speed shows in the air, and only a little.
-    if p.speed.length() > 26.0 && b.dice() > 0.6 {
+    if p.speed.length() > 26.0 && b.dice() > 0.6 || p.surge > 0.2 {
         let side = v(b.dice(), b.dice(), b.dice()).scale(2.8)
         b.push(bve.motion.Bit { at: p.middle().add(side).add(p.speed.scale(0.12)), speed: p.speed.scale(0.25), color: v(1.0, 1.0, 1.0), size: 0.025, left: 0.18, life: 0.18, weight: 0.0, glow: 0.15, long: 0.2 })
     }
     // Flow sheds a leaf now and then.
     if p.flow > 0.35 && p.pace() > 8.0 && b.dice() > 0.7 { b.spray(1, p.middle(), math.Vec3.ZERO, 0.6, bve.motion.Bit { size: 0.08, weight: 0.1, ..sprig }) }
 }
+
+/// The light of a trick that lands, and of one that was begun in time.
+priv const LAND_LIGHT: math.Vec3 = bve.render.hex(0xD8FFA0)
+const LINK_LIGHT: math.Vec3 = bve.render.hex(0xFFD24A)
 
 /// Dust that rolls away along the ground on all sides, and is held up by the air.
 priv fn bve.motion.Bits.roll_out(mut b: bve.motion.Bits, at: math.Vec3, count: u64, pace: f32, size: f32, one: bve.motion.Bit) {

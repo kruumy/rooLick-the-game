@@ -20,7 +20,7 @@ namespace rooLickthegame
 /// Blocks to a voxel of it.
 const BULK: f32 = 0.42
 /// From its middle to its skin, and how high its middle is.
-priv const ROUND: f32 = 6.2
+const ROUND: f32 = 6.2
 priv const MIDDLE: f32 = 4.3
 /// From the first look at the panda to the bite, and until when it still follows.
 const AIM: f32 = 0.75
@@ -33,7 +33,7 @@ const CROUCH: f32 = 0.5
 const LEAP: f32 = 0.85
 const LANDING: f32 = 5.6
 /// How long it stays out of breath, how long a stick has to be whirled around, and how long the wrapper takes to close.
-priv const OUT_OF_BREATH: f32 = 4.2
+const OUT_OF_BREATH: f32 = 4.2
 priv const TO_PULL: f32 = 1.5
 priv const TO_CLOSE: f32 = 48.0
 /// How long a side lies open whose stick is out, and how far it still is after that.
@@ -127,7 +127,7 @@ priv fn Emperor.reaches(e: Emperor, was: f32, x: f32) -> bool { was < x && e.tim
 /// Begins the fight in the middle of a field of this width, and looks at whoever woke it.
 pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32, guest: math.Vec3) {
     e = Emperor { middle, wide, stage, left: strikes(stage), place: Place { at: middle, before: middle, yaw: bve.motion.yaw_of(guest.sub(middle)) }, face: features(), strays: strays() }
-    for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * 2.0943952).scale(wide * 0.52)) } }
+    for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * THIRD).scale(wide * 0.52)) } }
     if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake) }
 }
 /// Goes back to sleep, and takes its helpers along.
@@ -162,7 +162,9 @@ pub fn Emperor.prey(e: Emperor, from: math.Vec3) -> Option<Prey> {
         .Gape | .Inhale => bve.motion.flat(from.sub(e.place.at)).normalize_or_zero().dot(bve.motion.way_of(e.place.yaw)) > 0.45,
         _ => false,
     }
-    if is_open && e.flat <= 0.3 { .Some(Prey { at: e.place.at.add(v(0.0, e.up + MIDDLE, 0.0)), size: ROUND }) } else { .None }
+    let body = e.body() ?? return .None
+    let at = e.place.at.add(v(0.0, e.up + MIDDLE, 0.0))
+    if is_open { .Some(Prey { at, size: ROUND, far: body.far(from, at) }) } else { .None }
 }
 /// How long it takes from the first look to the bite: whoever holds on to a stick has a little longer.
 pub fn Emperor.aim_time(e: Emperor) -> f32 { AIM + if e.gape > 2.0 { 0.25 } else { 0.0 } }
@@ -207,6 +209,7 @@ priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<
     p.spared = p.spared.max(1.2)
     e.squash.speed -= 9.0
     out.push(.Struck(p.middle()))
+    p.land_blow(ROUND)
     p.earn(p.mode, 0.3)
     p.bounce(16.0, tune)
     p.speed.x = away.x * 11.0

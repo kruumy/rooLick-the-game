@@ -521,7 +521,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terra
     let is_awake = g.is_awake() && !(g.reel is .Woken && g.reel_time < 0.5)
     g.hill.draw(mut s, g.models.lord, terrain.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
     g.emperor.draw(mut s, g.models.lord, terrain, panda.add(v(0.0, 1.0, 0.0)), between)
-    if g.emperor.rise > 0.0 { g.emperor.shine(mut s, g.day_color()) }
+    if g.emperor.rise > 0.0 { g.emperor.shine(mut s, g.day_color(), panda) }
     if !(g.reel is .Eaten) { return }
     let t = g.reel_time + between * DT
     let floor = g.hill.floor

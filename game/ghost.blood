@@ -32,7 +32,7 @@ priv fn Event.code(e: Event) -> f32 {
     let (kind, power): (f32, f32) = match e {
         .Jump => (1.0, 0.0), .Land { power } => (2.0, power), .Tumble { power } => (3.0, power), .Pound { power } => (4.0, power), .Rebound => (5.0, 0.0), .Plant | .Stride => (6.0, 0.0),
         .Launch { power } => (7.0, power), .Release => (8.0, 0.0), .Catch { power } => (9.0, power), .Heave => (10.0, 0.0), .Kip => (11.0, 0.0), .Kick => (12.0, 0.0),
-        .Long => (13.0, 0.0), .Trick => (14.0, 0.0), .Landed { power } => (15.0, power), .Flourish { trick: .Dumpling, power } => (16.0, power), .Flourish { power, .. } => (17.0, power),
+        .Long => (13.0, 0.0), .Trick { is_linked, .. } => (14.0, if is_linked { 1.0 } else { 0.0 }), .Landed { power } => (15.0, power), .Flourish { trick: .Dumpling, power } => (16.0, power), .Flourish { power, .. } => (17.0, power),
         .Leap => (18.0, 0.0), .Hook | .Spear => (19.0, 0.0), .Tuck | .Dive => (20.0, 0.0), .Pounce => (21.0, 0.0), .Ollie => (22.0, 0.0), .Skid => (23.0, 0.0), .Stumble { power } => (24.0, power),
         .Lost => (25.0, 0.0), .Twirl => (26.0, 0.0), .Fling => (27.0, 0.0), _ => return 0.0,
     }
@@ -42,7 +42,7 @@ priv fn event_of(code: f32) -> Option<Event> {
     let (kind, power) = ((code / 8.0).to_u32(), code % 8.0 / 7.0)
     .Some(match kind {
         1 => .Jump, 2 => .Land { power }, 3 => .Tumble { power }, 4 => .Pound { power }, 5 => .Rebound, 6 => .Plant, 7 => .Launch { power }, 8 => .Release, 9 => .Catch { power }, 10 => .Heave,
-        11 => .Kip, 12 => .Kick, 13 => .Long, 14 => .Trick, 15 => .Landed { power }, 16 => .Flourish { trick: .Dumpling, power }, 17 => .Flourish { trick: .Whisk, power },
+        11 => .Kip, 12 => .Kick, 13 => .Long, 14 => .Trick { trick: .Whisk, is_linked: power > 0.0 }, 15 => .Landed { power }, 16 => .Flourish { trick: .Dumpling, power }, 17 => .Flourish { trick: .Whisk, power },
         18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl, 27 => .Fling, _ => return .None,
     })
 }
