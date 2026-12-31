@@ -225,7 +225,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, out: was.out, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()
