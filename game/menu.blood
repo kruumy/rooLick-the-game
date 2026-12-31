@@ -121,7 +121,7 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
         }
         .Set(id, x) => {
             g.settings.set(id, x)
-            g.sounds.play(mut e.sound, "clink")
+            if rows[g.menu.at()].kind is .Slider { least, most, .. } { g.sounds.play(mut e.sound, "bead", 1.0, bve.sound.half_tones((x - least) / (most - least) * 24.0 - 7.0)) } else { g.sounds.play(mut e.sound, "pick") }
             return
         }
         .Chosen("forget") => {

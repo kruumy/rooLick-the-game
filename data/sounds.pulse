@@ -34,14 +34,17 @@ def hummed(x) = low(x, 420, 1.2) + band(x, 1050, 5) * 0.12
 // ---- What it walks on. The world says which that is ----
 
 def paw(much=1) = body(88 * about(1.4), 42) * 0.5 * much
-sound step_earth 0.13 takes=5 loud=-25db = paw() + low(noise, 700 * about(3)) * fade(70) * 0.4 + crackle(420, 900) * fade(40) * 0.5
-sound step_grass 0.17 takes=6 loud=-26db = paw(0.6) + crackle(2600, 2600 * about(4), 0.8) * (fade(36) * soft(t / 9ms) + fade(60, 0.055 + luck * 0.02) * 0.6) * 0.5
-sound step_leaf 0.2 takes=5 loud=-26db = crackle(3200, 3300 * about(4), 0.7) * (fade(26) + fade(40, 0.06) * 0.8) * 0.7 + paw(0.25)
+sound step_earth 0.13 takes=5 loud=-26db = paw() + low(noise, 620 * about(3)) * soft(t / 6ms) * fade(48) * 0.4
+// Blades that fold under a soft foot, and come up again behind it: a hush, and nothing that snaps.
+def hush(hz, from, to) = low(high(noise, 260), hz) * arc(from, to) ^ 1.5
+sound step_grass 0.2 takes=6 loud=-29db = paw(1.1) + hush(1300 * about(3), 0, 0.1) * 0.42 + hush(2300 * about(4), 0.05 + luck * 0.02, 0.19) * 0.16
+sound step_leaf 0.24 takes=6 loud=-29db = paw(0.8) + hush(1900 * about(3), 0, 0.08) * 0.36 + hush(3000 * about(4), 0.05 + luck * 0.02, 0.15) * 0.24 + hush(2400 * about(4), 0.12, 0.23) * 0.12
 sound step_sand 0.2 takes=5 loud=-27db = low(high(noise, 700), 2600 * about(3)) * soft(t / 24ms) * fade(30) * 0.6 + paw(0.5)
-sound step_stone 0.12 takes=5 loud=-25db tuned=C5..C6 = stone(touch(3400) + touch(2400, 0.028) * 0.3, 523.25) * 0.16 + paw(0.7)
+// A pad on a flag that lies on earth: low, short, and with no tune of its own, for there are many of them.
+sound step_stone 0.13 takes=6 loud=-29db = paw(1.1) + ring(touch(900), 236 * about(1.5), 0.05) * 0.1 + ring(touch(1200), 431 * about(1.5), 0.03) * 0.05 + hush(1500 * about(3), 0, 0.07) * 0.14
 sound step_wood 0.2 takes=5 loud=-24db tuned=C3..A3 = tube(touch(1500) + touch(900, 0.03) * 0.5, 130.81, 0.16) * 0.34 + paw(0.5)
 sound step_bamboo 0.24 takes=5 loud=-24db tuned=C4..C5 = tube(touch(1900) + touch(1200, 0.024) * 0.4, 261.63, 0.17) * 0.26 + paw(0.3)
-sound step_clay 0.2 takes=5 loud=-25db tuned=G4..G5 = bowl(touch(2600), 392, 0.09) * 0.14 + crackle(500, 2400) * fade(45) * 0.4 + paw(0.5)
+sound step_clay 0.2 takes=5 loud=-26db tuned=G4..G5 = bowl(touch(2000), 392, 0.07) * 0.11 + hush(1700 * about(3), 0, 0.09) * 0.2 + paw(0.7)
 sound step_cloth 0.16 takes=4 loud=-27db = paw(0.8) + low(noise, 1100) * soft(t / 14ms) * fade(38) * 0.34
 sound step_dough 0.22 takes=4 loud=-24db = low(slap(34), 700) * 0.8 + drop(210 * about(3), 0.05) * 0.35
 // What was only ever half made: the step of somebody else, a little too late.
@@ -52,7 +55,7 @@ sound step_wrong 0.2 takes=5 loud=-23db
 // ---- The panda, and its stick ----
 
 // It pushes off: weight that leaves, and the hem of the grass.
-sound jump 0.24 takes=4 loud=-22db = low(noise, 500 + 2600 * t / 0.24) * swell(0.2) * 0.3 + paw(0.9) + crackle(900, 1800) * fade(30) * 0.3
+sound jump 0.24 takes=4 loud=-22db = low(noise, 500 + 2600 * t / 0.24) * swell(0.2) * 0.3 + paw(0.9) + hush(1800, 0, 0.09) * 0.2
 // All of a panda, on its feet.
 sound land 0.42 takes=4 loud=-15db = body(62 * about(1), 17) * 0.8 + low(noise, 420) * fade(34) * 0.5 + slap(46) * 0.2 + tube(touch(700, 0.05), 196, 0.1) * 0.08
 sound plant 0.4 takes=4 loud=-17db tuned=C4..G4 = tube(touch(2600) + touch(1500, 0.017) * 0.35, 261.63, 0.26) * 0.36 + body(98, 34) * 0.35
@@ -113,6 +116,10 @@ sound off 1.1 loud=-16db = tube(touch(1500), 196, 0.3) * 0.4 + tube(touch(1300, 
 // Chopsticks, for the menu and wherever a hand is at work.
 sound pick 0.16 takes=4 loud=-24db = tube(touch(5200), 840 * about(0.6), 0.045) * 0.22 + tube(touch(4200, 0.021), 1130 * about(0.6), 0.03) * 0.12
 sound clink 0.5 takes=4 loud=-23db = bowl(touch(7000), 1480 * about(0.8), 0.3) * 0.13 + tube(touch(5000), 900, 0.04) * 0.1
+// A bead goes along the wire of an abacus: the further, the higher.
+sound bead 0.12 takes=4 loud=-29db rest=0.045 tuned=C4 = tube(touch(1100), 261.63, 0.07) * 0.3 + body(150, 60) * 0.12
+// Knuckles on the sign. All of it is there at once, as it answers a hand.
+sound knock 0.22 takes=4 loud=-17db = tube(touch(1900) * 1.3, 208 * about(0.4), 0.09) * 0.36 + body(104, 30) * 0.5
 
 // ---- Lunch, which fights back ----
 
@@ -186,13 +193,13 @@ sound cricket 4 loop
 
 // ---- What goes on all the time, and is only louder or quieter ----
 
-sound wind 3 loop loud=-20db = pole(noise, 0.05) + band(noise(1), 262, 9) * 0.1 * (0.6 + 0.4 * sine(1 / 3))
-// Both ends of the stick go by, and each is an open pipe.
-sound copter 1 loop loud=-16db tuned=C4 = blown(261.63, 0.6) * (0.12 + 0.88 * max(sine(8), 0) ^ 2) * 0.34 + blown(392, 0.4) * max(sine(8, 0.5), 0) ^ 2 * 0.24 + pole(noise, 0.1) * 0.25
+sound wind 3 loop loud=-34db = pole(noise, 0.035) + band(noise(1), 262, 5) * 0.08 * (0.6 + 0.4 * sine(1 / 3))
+// Both ends of the stick flick the air as they go by: light, dry, and with nothing in between.
+sound copter 1 loop loud=-31db = high(band(noise, 1050, 1.1) * max(sine(8), 0) ^ 5 + band(noise(1), 1500, 1.1) * max(sine(8, 0.5), 0) ^ 5 * 0.7, 420)
 sound rail 1 loop loud=-20db tuned=C4 = tube(slips(52) * (0.7 + 0.3 * sine(7)) + dust(300) * 1.2, 261.63, 0.12) * 0.3 + blown(523.25, 0.2) * 0.07
 sound sliding 1.5 loop loud=-18db = crackle(5200, 1700, 0.6) * 0.34 + low(noise, 520) * (0.75 + 0.25 * sine(10)) * 0.3
 sound winding 1 loop loud=-18db = tube(slips(14) + slips(23) * 0.4, 196, 0.07) * 0.5 + low(noise, 360) * 0.14
-sound fall 2.6 loop = pole(noise * (0.85 + 0.15 * sine(5)), 0.22)
+sound fall 2.6 loop loud=-28db = pole(noise * (0.85 + 0.15 * sine(5)), 0.12)
 // Bubbles of all sizes, one after the other.
 def bubble(every, hz, off) = sine(hz * (1 + (t + off - floor((t + off) / every) * every) * 10 + 0.25 * sin(floor((t + off) / every)))) * exp(-32 * (t + off - floor((t + off) / every) * every)) * 0.16
-sound stream 3 loop = noise * 0.05 + bubble(0.11, 640, 0) + bubble(0.17, 880, 0.05) + bubble(0.23, 520, 0.11) + bubble(0.31, 1180, 0.02)
+sound stream 3 loop loud=-31db = pole(noise, 0.2) * 0.07 + bubble(0.11, 640, 0) + bubble(0.17, 880, 0.05) + bubble(0.23, 520, 0.11) + bubble(0.31, 1180, 0.02)
