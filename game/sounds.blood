@@ -70,10 +70,10 @@ priv const TOP_NOTE: f32 = 104.0
 priv fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
 
 /// One of so many strides in a row: each is a note higher than the last.
-fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32) {
+fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32, gain: f32 = 1.0) {
     let note = FIRST_NOTE
     for _ in 0..std.num.min(count, 13) { note = above(m, note) }
-    s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
+    s.play(mut m, "stride", gain, bve.sound.half_tones(note - 72.0))
 }
 
 /// A fall and a stream, wherever they are nearest.
@@ -123,15 +123,12 @@ priv fn Sounds.muse(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
 }
 priv const MUSES: f32 = 7.0
 
-/// A pounce gathers all the way to its blow, however far that is. One that gets nobody lets it sink again, and the next begins anew.
+/// A pounce gathers all the way to its blow, however far that is. One that gets nobody lets it sink again.
 priv fn Sounds.gather(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
     if p.pounce is .Some(h) {
         s.gathered = h.come
         m.tell("prey", might(h.prey.size))
-    } else if s.gathered > 0.0 {
-        s.gathered = bve.motion.toward(s.gathered, 0.0, DT * 5.0)
-        s.pounces.forget()
-    }
+    } else { s.gathered = bve.motion.toward(s.gathered, 0.0, DT * 5.0) }
     m.tell("pounce", s.gathered)
     s.loops.play(mut m, "gather", bve.sound.How { gain: if s.gathered > 0.0 { 1.0 } else { 0.0 }, rate: s.pounces.rate() }, DT)
 }
@@ -205,10 +202,8 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             .Trick => s.play(mut m, "whoosh", 0.8, 1.3),
             .Landed { power } => {
                 // Up the chord of the song, trick by trick.
-                let note = FIRST_NOTE
-                for _ in 0..std.num.min(p.tricks.len(), 12) { note = above(m, note) }
                 s.play(mut m, "board", 0.7 + power * 0.3, 1.1)
-                s.play(mut m, "stride", 0.5 + power * 0.5, bve.sound.half_tones(note - 72.0))
+                s.stride(mut m, p.tricks.len().to_u32(), 0.5 + power * 0.5)
             }
             .Flourish { power, .. } => {
                 s.play(mut m, "launch", 0.5 + power * 0.4, 1.0 + power * 0.2)
@@ -220,7 +215,9 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             .Pounce => {
                 s.play(mut m, "whoosh", 0.5, 1.35)
                 s.play(mut m, "hup")
+                // It counts for the next one only once it gets somebody.
                 s.pounces.next(m)
+                s.pounces.forget()
                 s.gathered = 0.0
             }
             // The blow lets go what it has gathered, on the note where that ended.

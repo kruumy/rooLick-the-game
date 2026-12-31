@@ -829,7 +829,7 @@ test "a pounce gathers all the way to its blow, however far that is, and one tha
             // One more such step is the blow.
             let n = come.len()
             assert (come[n - 1] * 2.0 - come[n - 2] - 1.0).abs() < 0.04
-            assert e.sound.unknown.contains("loose") && e.sound.unknown.contains("unleashed") == (power > 0.0)
+            assert e.sound.unknown.contains("loose") && e.sound.unknown.contains("unleashed") == (power > 0.0) && g.sounds.pounces.left > 0.0
         }
         // A dumpling that is in the way of a pounce on the Emperor is still a dumpling.
         let (h, f) = dive_at_emperor(.Dazed, v(0.0, 0.0, -4.0))?
@@ -842,7 +842,7 @@ test "a pounce gathers all the way to its blow, however far that is, and one tha
         for b in mut g.things.buns.items { b.mood = .Gone }
         let (_, blows) = pounced(mut g, mut e)
         assert blows.is_empty() && !e.sound.unknown.contains("loose")
-        assert g.sounds.gathered > 0.0
+        assert g.sounds.gathered > 0.0 && g.sounds.pounces.left <= 0.0
         for _ in 0..30u64 { step_with(mut g, mut e, []) }
         assert g.sounds.gathered == 0.0
     }
@@ -2427,9 +2427,9 @@ test "leaves go up the chord of the song" {
         let notes: Vec<f32> = []
         for _ in 0..6u64 {
             s.leaf(mut m)
-            notes.push(s.leaves.note)
+            notes.push(s.leaves.up)
         }
-        assert notes == [72.0, 74.0, 76.0, 79.0, 83.0, 84.0]
+        assert notes == [0.0, 2.0, 4.0, 7.0, 11.0, 12.0]
     }
 }
 
