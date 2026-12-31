@@ -193,7 +193,7 @@ fn Adventure.air(g: Adventure) -> Air {
     for b in g.things.beasts.items { awe = awe.max(1.0 - b.place.at.distance(at) / (45.0 + 25.0 * b.size)) }
     for x in g.world.sky.sites { if x.isle.shape is .Head { awe = awe.max(1.6 - x.isle.middle().distance(at) / 120.0) } }
     Air {
-        flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(),
+        flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(), is_racing: g.races.now is .Some(_),
         // Those that are near home are only strange.
         awe: awe.clamp(0.0, 1.0) * bve.motion.part_of(g.wrong, 0.1, 0.3),
         warmth: (1.15 - vec_of(END).distance(at) / 120.0).clamp(0.0, 1.0),

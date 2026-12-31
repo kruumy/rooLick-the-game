@@ -2107,7 +2107,7 @@ test "each bed of the home islands can be slept in, under a sky that can be seen
 test "each place and hour has its song, and nobody at an edge hears two in turns" {
     assert Air {}.song("") == MEADOW && Air { night: 1.0 }.song(MEADOW) == LANTERNS && Air { wrong: 0.5, night: 1.0 }.song(LANTERNS) == COPY
     assert Air { wrong: 0.8, awe: 0.6 }.song(COPY) == AFRAID && Air { is_told: true, night: 1.0 }.song(LANTERNS) == FORTUNE && Air { warmth: 0.1 }.song(COPY) == HOMECOMING
-    assert Air { dread: 0.5, is_told: true }.song(MEADOW) == EMPEROR
+    assert Air { dread: 0.5, is_told: true, is_racing: true }.song(MEADOW) == EMPEROR && Air { is_racing: true, night: 1.0, wrong: 1.0, is_told: true }.song(MEADOW) == RACE
     assert Air { night: 0.5 }.song(MEADOW) == MEADOW && Air { night: 0.5 }.song(LANTERNS) == LANTERNS && Air { wrong: 0.3 }.song(COPY) == COPY && Air { wrong: 0.3 }.song(MEADOW) == MEADOW
 }
 
@@ -2167,7 +2167,7 @@ test "a song gives way soon after its place is left" {
         let m = bve.sound.Mixer.new()
         for path in sounds() { assert m.take(path, std.sys.Fs.read(path)?) == "" }
         let s = Sounds {}
-        for (air, most) in [(Air { is_told: true }, 1.2f32), (Air { dread: 0.5 }, 0.7), (Air { awe: 1.0 }, 2.9), (Air { wrong: 1.0 }, 3.0)] {
+        for (air, most) in [(Air { is_told: true }, 1.2f32), (Air { dread: 0.5 }, 0.7), (Air { is_racing: true }, 0.7), (Air { awe: 1.0 }, 2.9), (Air { wrong: 1.0 }, 3.0)] {
             for _ in 0..40u64 {
                 s.music(mut m, air)
                 m.mix(800)
