@@ -20,10 +20,13 @@ priv fn advice(name: str) -> [str; 2] {
         "grip" => ["[jump] [jump] [jump]", ""],
         "watcher" => ["Pandas lived here once. The small stone ones still keep watch.", "Each looks straight at something that was hidden."],
         "spear" => ["In the air at a wall, press [stick] to stick in it.", "Let go to spring off. Lean on the wall to climb it."],
+        "ledge" => ["Fall past an edge, and you hang on to it. [jump] pulls you up.", "Right as you catch it, [jump] throws you over it with all your speed."],
+        "kick" => ["Lean on a wall in the air to slide down it. [jump] kicks off.", "Two walls are as good as stairs."],
+        "long" => ["[tuck], and [jump] right after it: low, fast and very far.", "Too short? Hold on to the edge."],
         "slide" => ["Press [surf] to ride the bamboo. It loves slopes and water.", "Or hold [tuck] to be a ball."],
         "copter" => ["Steam lifts a copter: jump, then hold [jump] over the vent.", "Long falls hurt. Land with [tuck], and they turn into speed."],
         "pound" => ["[pound] in the air is a pound. So is [tuck] and nothing else.", "Jump right after it to go high. Grass that trembles hides leaves."],
-        "rail" => ["Blue leaves on a pole? [surf] leaps onto it. [jump] hops off.", "The steeper it goes down, the faster you leave it."],
+        "rail" => ["Blue leaves on a pole? [surf] leaps onto it. [jump] hops off.", "[surf] on it does tricks, which make you faster. [jump] flips out."],
         "goal" => ["That hill over there is a little too round.", "Three shards will wake what is under it."],
         "dizzy" => ["It is dizzy. Be fast: into it with [tuck], or vault with [stick].", "Slow pandas only bounce off."],
         "breath" => ["NOW! Run up its tongue, into its mouth!", "The tongue makes you fast. Slow pandas are lunch."],
@@ -79,6 +82,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     g.point_at_gate(mut s.ui, camera, w, h, k)
     g.show_wounds(mut s.ui, camera, w, h, k)
     g.show_log(mut s.ui, h, k)
+    g.show_tricks(mut s.ui, camera, w, h, k)
     g.pops.show(mut s, camera, w, h, k, g.shards_at())
     if g.panda.hearts == 1 && g.reel is .None {
         // It is close now.

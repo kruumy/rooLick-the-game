@@ -43,6 +43,15 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 b.gust(p.middle().sub(p.wall.scale(0.4)), 10, 4.0, dust.color)
             }
             .Long => b.spray(12, feet, back.add(v(0.0, 1.2, 0.0)), 2.5, dust),
+            .Trick => b.spray(6, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark),
+            .Landed { power } => {
+                b.spray(10 + (power * 16.0).to_u64(), feet, back.add(v(0.0, 3.0, 0.0)), 3.0 + power * 3.0, spark)
+                b.spray((power * 8.0).to_u64(), feet, v(0.0, 2.0, 0.0), 3.0, sprig)
+            }
+            .Flourish { power, .. } => {
+                b.spray(10 + (power * 16.0).to_u64(), p.middle(), p.speed.scale(0.3), 4.0, sprig)
+                if power > 0.9 { b.star(p.middle(), 10, 14.0, bve.render.hex(0xFFE27A)) }
+            }
             .Rebound => b.roll_out(feet, 12, 5.0, 0.3, dust),
             .Poise => (),
             .Plant => b.spray(6, p.vault.plant, v(0.0, 2.0, 0.0), 2.0, dust),

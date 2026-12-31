@@ -40,6 +40,7 @@ fn Panda.try_kick(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
 fn Panda.kick(mut p: Panda, n: math.Vec3, w: Wish, t: Tuning) {
     p.since_jump = 9.0
     p.since_kick = 0.0
+    p.since_wall = 9.0
     if n.dot(p.last_wall) < 0.9 { p.climb = 1.0 }
     p.last_wall = n
     let (pace, along) = (p.brought.max(t.kick_least), w.way.sub(n.scale(w.way.dot(n))))
@@ -58,5 +59,11 @@ fn Panda.kick(mut p: Panda, n: math.Vec3, w: Wish, t: Tuning) {
     p.is_short = true
 }
 
-/// How much of its steering it has: just off a wall it does not go back there at once.
-fn Panda.steering(p: Panda, w: Wish, t: Tuning) -> f32 { if p.since_kick < t.kick_wait && w.way.dot(p.speed) < 0.0 { 0.12 } else { 1.0 } }
+/// How much of its steering it has: just off a wall it does not go back there at once, and out of a trick what was held for that is not
+/// meant.
+fn Panda.steering(mut p: Panda, w: Wish, t: Tuning) -> f32 {
+    if p.unmeant != math.Vec3.ZERO {
+        if p.is_down || w.way.dot(p.unmeant) < 0.8 * w.way.length() * p.unmeant.length() || w.way.length() < 0.3 { p.unmeant = math.Vec3.ZERO } else { return 0.0 }
+    }
+    if p.since_kick < t.kick_wait && w.way.dot(p.speed) < 0.0 { 0.12 } else { 1.0 }
+}

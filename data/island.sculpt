@@ -9,8 +9,9 @@
 // Pandas lived here once. They left their houses, a gate with a face, camps that are still warm, and rooms that nobody is told
 // of. The small stone pandas are: each looks straight at one.
 //
-// What the panda can do, for whoever builds here: a jump goes 8 blocks far and 3 high, a vault that glows 17 and 6.5, a
-// stride 20 and more, and a vault with the copter 35. A whirl leaves at 14 to 20 blocks a second, and catches the next stalk
+// What the panda can do, for whoever builds here: a jump goes 8 blocks far and 3 high, a long one 16 and 2.5, a vault that
+// glows 17 and 6.5, a stride 20 and more, and a vault with the copter 35. Whoever falls past an edge hangs on to it, so that each of
+// these gets up 1.5 more. Two walls that are up to 10 apart are a way up, however high they are. A whirl leaves at 14 to 20 blocks a second, and catches the next stalk
 // 12 to 18 blocks on. So a gap of 6 is for feet, one of 14 for a vault, one of 30 for a chain; and there is always a way for
 // feet.
 
@@ -1358,6 +1359,9 @@ mark hint 0.5 1 -24.5 name=roll
 mark hint 26.5 1 53.5 name=watcher
 mark hint 40.5 1 55.5 name=kite
 mark hint -4.5 1 -88.5 name=spear
+mark hint -4.5 1 -100.5 name=kick
+mark hint 10.5 1 -40.5 name=ledge
+mark hint 6.5 1 -9.5 name=long
 mark hint -166.5 35 22.5 name=slide
 mark hint -118.5 31 -98.5 name=slide
 mark hint 36.5 41 -148.5 name=copter

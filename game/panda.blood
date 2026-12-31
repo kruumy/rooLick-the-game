@@ -13,6 +13,7 @@
 /// - With the stick under its feet it surfs: on slopes, on water, and along poles, which it leaps onto from anywhere near.
 /// - In deep water it swims: see `swim.blood`. A cloud takes it in and shoots it out again: see `cloud.blood`.
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
+/// - On a pole it does tricks, which make it faster there, and out of which it can jump: see `tricks.blood`.
 /// - Jumping again in the air spins the stick, to float.
 /// - Out of a tuck that has just begun a jump is a long one: low, fast and far.
 /// - It takes hold of an edge that it falls past, and a jump gets it over that, at the right moment with all of its speed: see `ledge.blood`.
@@ -28,7 +29,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Sink { power: f32 }, Shot { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Trick, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -47,6 +48,8 @@ const DT: f32 = bve.app.DT
     pub tuck_now: bool = false
     pub pound_now: bool = false
     pub surf_now: bool = false
+    /// That of the music, for tricks to land on.
+    pub beat: bve.sound.Beat = bve.sound.Beat {}
 }
 
 /// By this part of its reach something has to be inside to be marked. Once it is, it may go to the very end.
@@ -128,6 +131,10 @@ pub struct Panda {
     pub ledge: bve.voxel.Ledge = bve.voxel.Ledge { at: math.Vec3.ZERO, normal: math.Vec3.Z, voxel: 0 }
     pub shuffle: f32 = 0.0
     pub heave: Heave = Heave {}
+    /// The trick that it does on a pole, all that it did since it was on the ground, and how much faster than usual they let it be.
+    pub stunt: Option<Stunt> = .None
+    pub tricks: Vec<Trick> = []
+    pub rush: f32 = 0.0
     /// The way out of the last wall, and how much speed it had before that.
     pub wall: math.Vec3 = math.Vec3.Z
     pub brought: f32 = 0.0
@@ -163,6 +170,10 @@ pub struct Panda {
     priv along: math.Vec3 = math.Vec3.ZERO
     priv along_side: f32 = 0.0
     priv is_skidding: bool = false
+    since_trick: f32 = 9.0
+    priv next: Next = .None
+    /// What the player held for a trick, which does not steer until they hold something else.
+    unmeant: math.Vec3 = math.Vec3.ZERO
     /// From where it falls. Whoever only sinks does not.
     priv fall_from: f32 = 0.0
     /// From where it pounds.
@@ -218,6 +229,9 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.is_copter = false
     p.is_on_wall = false
     p.is_long = false
+    p.stunt = .None
+    p.next = .None
+    if !(m is .Air) { p.unmeant = math.Vec3.ZERO }
 }
 
 /// What the air gives back: on the ground, and whenever something was hooked or burst.
@@ -284,8 +298,10 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
     p.drift(land, t)
     p.step_flow(t)
-    let pace = p.pace()
-    if pace > t.most { p.set_flat(bve.motion.flat(p.speed).scale(t.most / pace)) }
+    // What tricks gave it fades once it is off the pole.
+    if !(p.mode is .Rail | .Leap) { p.rush = (p.rush - t.trick_fade * DT).max(0.0) }
+    let (pace, most) = (p.pace(), t.most + p.rush)
+    if pace > most { p.set_flat(bve.motion.flat(p.speed).scale(most / pace)) }
 }
 
 /// Finds the ground, and stays on it. While it goes along the ground it follows it down, but not over an edge.
@@ -317,6 +333,7 @@ fn Panda.feel(mut p: Panda, land: Land, t: Tuning) -> bool {
     p.since_down = 0.0
     p.climb = 1.0
     p.last_wall = math.Vec3.ZERO
+    p.tricks.clear()
     p.refresh(t)
     true
 }
@@ -581,8 +598,9 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
     // Steering: up to running speed it is free, and beyond that only the way changes.
     let pace = p.pace()
-    if want > 0.05 {
-        p.set_flat(bve.motion.pushed(p.speed, w.way.scale(t.air_push * p.steering(w, t) * DT), t.run))
+    let much = p.steering(w, t)
+    if want > 0.05 && much > 0.0 {
+        p.set_flat(bve.motion.pushed(p.speed, w.way.scale(t.air_push * much * DT), t.run))
         if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
     }
     if p.try_kick(w, land, t) { return }
@@ -941,7 +959,7 @@ fn Panda.mount(mut p: Panda, rail: u64, far: f32, side: f32, pace: f32, t: Tunin
 priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let s = p.slide
     let (_, was) = land.rails[s.rail].at(s.far)
-    p.hold.speed = (p.hold.speed - was.y * s.side * 22.0 * DT - 0.2 * DT).clamp(t.rail_least * 0.8, t.most)
+    p.hold.speed = (p.hold.speed - was.y * s.side * 22.0 * DT - 0.2 * DT).clamp(t.rail_least * 0.8, t.most + p.rush)
     let far = s.far + s.side * p.hold.speed * DT
     p.slide.far = far
     let (at, along) = land.rails[s.rail].at(far)
@@ -950,8 +968,17 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 16.0 * DT)
     p.idle = 0.0
     p.gain(0.06 * DT)
+    p.perform(w, t)
     let is_over = far <= 0.0 || far >= land.rails[s.rail].length()
+    if p.since_jump < t.buffer && p.flourish(w, land, t) {
+        p.rail_wait = 0.3
+        p.since_jump = 9.0
+        return
+    }
     if p.since_jump < t.buffer || is_over || w.tuck_now || p.since_stick < DT * 0.5 {
+        // From where it is in the middle of a trick.
+        let off = p.trick_off()
+        let _ = land.terrain.move_body(BODY, mut p.at, off)
         p.rail_wait = 0.3
         p.since_jump = 9.0
         p.speed.y = if is_over { p.speed.y.max(6.0) } else if w.tuck_now { 0.0 } else { t.jump + p.speed.y.max(0.0) * 0.3 }
