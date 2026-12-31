@@ -100,7 +100,7 @@ fn Sign.nudge(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, x: f32) {
     s.knock(x, 0.8 + s.temper * 0.12)
     s.strike()
     s.drop.speed = s.drop.speed.min(0.0) * 0.4 - 0.4
-    sounds.play(mut e.sound, "board", 0.92, 0.75 + s.temper * 0.09)
+    sounds.play(mut e.sound, "knock", 1.0, 0.9 + s.temper * 0.09)
     if s.drowse > 0.5 || s.temper > 2.0 { s.pose.start() }
     s.still = 0.0
     if s.has_panda && s.temper > TOO_MANY {
