@@ -231,7 +231,6 @@ model cocoon data/models/cocoon.sculpt 0.07
 model beam data/models/beam.sculpt 0.07 overgrown=0.7
 model pier data/models/pier.sculpt 0.07
 model boat data/models/boat.sculpt 0.07 solid=off  // may float
-model koi data/models/koi.sculpt 0.07 solid=off
 // What a camp is made of. The tent is open to +z, and so is the light in it.
 model stall data/models/stall.sculpt 0.07 overgrown=0.3
 model tent data/models/tent.sculpt 0.07 overgrown=0.8
@@ -496,8 +495,11 @@ stamp logs5 -45 1 -10
 stamp logs7 -57 1 -12
 // A landing at the pond.
 stamp pier -21 1 -21
-stamp boat -26 1 -17 1
-stamp koi -24 1 -13
+stamp boat -28 1 -17 1
+// Who lives there comes down the fall, and leaves by the stream.
+mark pond -23.5 1 -13 wide=5.6
+mark inlet -28 1 -18.5
+mark outlet -13.5 1 -11
 
 // Trees keep together: oaks behind the village, cherries on the hill in the west, willows at the water, pines in the north.
 stamp oak 56 7 -36

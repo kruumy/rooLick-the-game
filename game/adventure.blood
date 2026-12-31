@@ -73,6 +73,7 @@ fn actions() -> Vec<bve.input.Action> {
     quakes: Vec<bve.motion.Ripple> = []
     leaves: u64 = 0
     teller: Teller = Teller {}
+    pond: Pond = Pond {}, fishing: Fishing = Fishing {}, angler: Angler = Angler {}
     tailor: Tailor = Tailor {}
     wardrobe: Wardrobe = Wardrobe {}
     sleep: Sleep = Sleep {}
@@ -109,10 +110,10 @@ fn actions() -> Vec<bve.input.Action> {
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
 
 /// What is kept from one time to the next.
-@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "", pub owned: Vec<str> = [], pub worn: Vec<str> = [], pub feasts: u64 = 0 }
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "", pub owned: Vec<str> = [], pub worn: Vec<str> = [], pub feasts: u64 = 0, pub angler: Angler = Angler {} }
 
 fn Adventure.save(g: Adventure) -> str {
-    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone(), owned: g.wardrobe.owned.clone(), worn: g.wardrobe.worn.ids.to_vec(), feasts: g.wardrobe.feasts }
+    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone(), owned: g.wardrobe.owned.clone(), worn: g.wardrobe.worn.ids.to_vec(), feasts: g.wardrobe.feasts, angler: g.angler.clone() }
     for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_notes[x.number].name.clone()) } }
     for r in g.races.all {
         s.races.push(r.name.clone())
@@ -142,10 +143,11 @@ priv fn Adventure.remember(mut g: Adventure) {
     g.sealed = s.sealed
     g.hunted = s.hunted.clone()
     g.wardrobe = Wardrobe.kept(s)
+    g.angler = s.angler.clone()
 }
 
 /// Whether nothing goes on that the panda has to see to.
-fn Adventure.is_at_leisure(g: Adventure) -> bool { !g.is_title && g.reel is .None && g.races.now is .None && !g.emperor.is_fighting() }
+fn Adventure.is_at_leisure(g: Adventure) -> bool { !g.is_title && g.reel is .None && g.races.now is .None && !g.emperor.is_fighting() && !g.fishing.is_on() }
 
 fn Adventure.shards_found(g: Adventure) -> u64 {
     let n: u64 = 0
@@ -187,6 +189,9 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     g.hill = Hill.find(s.marks, e.terrain)
     g.camp_of = .None
     g.teller = Teller {}
+    g.stop_fishing(mut e)
+    g.pond = Pond {}
+    g.fishing = Fishing {}
     g.tailor = Tailor {}
     if g.reel is .Foretold { g.reel = .None }
     for m in mut s.marks {
@@ -194,6 +199,8 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
         if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = e.terrain.stand(m.at) }
         g.things.make(m)
         g.teller.take(m)
+        g.pond.take(m)
+        g.fishing.dock.take(m)
         g.tailor.take(m)
         let name = m.word("name", "")
         match m.name {
@@ -242,7 +249,7 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|fainted|eaten", "beast throne|seraph|host|ophan|stare", "title"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|fainted|eaten", "beast throne|seraph|host|ophan|stare", "fish ${std.text.join([x.name.clone() for x in SPECIES], "|")}", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
@@ -289,6 +296,11 @@ impl bve.app.Game for Adventure {
             } }),
             // One comes to be ahead of the panda, wherever that is.
             "beast" => g.things.beasts.set(g.things.all.spawn(), Beast.new(match o.words[0] { "throne" => .Throne, "seraph" => .Seraph, "host" => .Host, "ophan" => .Ophan, _ => .Stare }, g.panda.at.add(bve.motion.way_of(g.panda.yaw).scale(18.0)).add(v(0.0, 3.0, 0.0)), 1.0, 1.4)),
+            // One is on the line, whoever was there before.
+            "fish" => {
+                if !(g.fishing.dock.is_there && g.pond.is_there) { return "there is no dock at a pond here" }
+                g.hook(mut e, o.words[0])
+            }
             _ => (),
         }
         ""
@@ -308,7 +320,7 @@ impl bve.app.Game for Adventure {
         // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
         e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
-        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.is_engaged() && !(g.reel is .Foretold)
+        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.is_engaged() && !(g.reel is .Foretold) && !(g.fishing.doing is .Counts)
         if g.leave(mut e) {} else if g.menu.is_open() { g.attend(mut e) } else if is_still {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
@@ -346,12 +358,13 @@ impl bve.app.Game for Adventure {
         if g.unreel(mut e) {
             g.panda.wind = 0.0
             g.things.halt()
+            g.pond.halt()
             g.eye.rest()
             g.sounds.hush(mut e.sound)
             return
         }
         // Now and then it can only watch.
-        let is_led = g.is_title || g.is_engaged() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_led = g.is_title || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
         let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
         // In a race it only gives up.
         let to_start = again && g.races.now is .None
@@ -389,6 +402,7 @@ impl bve.app.Game for Adventure {
         g.step_halos()
         g.dine(mut e, t)
         g.consult(mut e)
+        g.angle(mut e)
         g.sew(mut e)
         g.step_news(mut e)
         g.slumber(mut e)
@@ -523,6 +537,7 @@ impl bve.app.Game for Adventure {
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)
+        g.draw_fishing(mut s, part)
         g.draw_tailor(mut s, at)
         g.draw_sleep(mut s, at)
         g.things.draw_pearls(mut s, s.time, g.is_known)
@@ -581,6 +596,13 @@ impl bve.app.Game for Adventure {
         f.word("tailor", g.tailor.errand.word())
         for x in SLOTS { f.word("worn.${x.title().lower()}", if g.outfit().ids[x.number()].is_empty() { "none" } else { g.outfit().ids[x.number()] }) }
         f.word("foretold", if g.foretold() is .Some(_) { g.hunted } else { "none" })
+        f.word("fishing", g.fishing.doing.word())
+        f.number("fishing.load", g.fishing.load)
+        f.number("fishing.left", g.fishing.left)
+        f.number("fishing.caught", g.fishing.caught.to_f32())
+        f.number("fishing.points", g.fishing.points.to_f32())
+        f.number("fishing.falls", if g.fishing.doing is .Flies && g.fishing.bow is .Some(b) { b.left() } else { 9.0 })
+        f.whether("fishing.flies", g.fishing.bow is .Some(_))
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
         f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))

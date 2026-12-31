@@ -210,7 +210,8 @@ fn Adventure.step_log(mut g: Adventure) {
         g.log.write(line)
     }
 }
-priv fn tenths(x: f32) -> f32 { (x * 10.0).round() / 10.0 }
+/// As near as one place after the point gets.
+fn tenths(x: f32) -> f32 { (x * 10.0).round() / 10.0 }
 fn Adventure.show_log(g: Adventure, mut ui: bve.render.Ui, h: f32, k: f32) {
     let y = h - 18.0 * k
     for n in 0..g.log.lines.len() {

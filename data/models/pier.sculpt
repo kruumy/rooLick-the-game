@@ -1,4 +1,9 @@
 // A landing over the water, which is where z grows. Somebody fishes here, and is not very good at it.
+// Whoever fishes stands there, and looks to +z.
+mark dock 0 14 24 dz=1
+// The bowl with the incense stands beside them, and what they have caught hangs in ink along the side.
+mark incense -15 14 19
+mark prints 25 36 18 dy=-0.1 dz=-4.8
 color plank  B07C47 made=wood
 color plank2 9C6C3B made=wood
 color plank3 C08C54 made=wood
@@ -8,11 +13,7 @@ color rope   D2B57C made=cloth
 color rope2  BFA262 made=cloth
 color iron   4A4548 made=wood
 color bamboo 9CBF55 made=bamboo
-color string EDE6D6 made=wood
-color red    C8452F made=wood
-color white  F4EEDF made=wood
 color fish   7FA6B8 made=wood
-loop 36 12
 
 // Each plank was cut by eye.
 box -20 9 -50  41 5 7 plank
@@ -42,15 +43,7 @@ carve cone -11 16 -8  3.4 4.6 10
 line -12 18 -8  -9 27 -8  1.6 fish
 box -12 27 -8  6 2 1 fish
 
-// The rod leans on a post, and its float bobs.
+// The rod leans on a post. What hangs from it is drawn by the game, for the panda borrows that.
+mark rod 26 40 58
 line 10 14 10  19 25 29  0.9 bamboo
 line 19 25 29  26 40 58  0.7 bamboo
-part _float - 26 0 58
-move 0   26 0 58
-move 9   26 1.6 58
-move 18  26 0.2 58
-move 24  26 -1.8 58
-move 36  26 0 58
-box 0 0 0  1 40 1 string
-ball 0.5 -2 0.5  2.4 1.6 2.4 white
-ball 0.5 0 0.5  2.4 1.8 2.4 red

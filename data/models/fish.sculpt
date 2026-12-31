@@ -1,0 +1,206 @@
+// All that lives in the pond, and what hangs on the line. Each looks to -z around its middle, and has a tail that the game swings.
+color orange F0702A
+color ember  D9531C
+color white  FBF3E6
+color cream  EADCC2
+color gold   F7C24A
+color gold2  E39E2B
+color olive  7C8A4A
+color olive2 66743C
+color belly  D9D3A8
+color mud    5B4A3C
+color mud2   6E5A48
+color pale   BFA98A
+color ink    2B2230
+color dot    FFFFFF
+color skin   F3DDB0
+color crisp  C98A4A
+color leek   6FBF4A
+color eye    EDE8DC
+color vein   C98F8F
+color iris   B7862B
+color inner  E8C65A
+color old    2F4A4E
+color old2   3C5C5C
+color ash    8FA39A
+color moss   6E9440
+color moss2  86B04C
+color stone  98948F
+color bamboo 9CBF55
+color node   6F9A3C
+color iron   4A4548
+color string EDE6D6
+color red    C8452F
+color glaze  3F7F86
+color sand   E8D9B0
+
+// ---- Those that one expects ----
+
+// What is in every pond, and says that it was bigger.
+part puddle - 0 0 0
+ball 0 0 0  2.4 2.6 6 olive|olive2
+paint box -4 -4 -8  8 2 16 belly
+box -1 2 -2  2 2 4 olive2
+box -4 -1 -2  1 1 2 olive2
+box 3 -1 -2  1 1 2 olive2
+box -3 0 -5  1 1 1 ink
+box 2 0 -5  1 1 1 ink
+part puddle_tail puddle 0 0 5
+box -1 -1 0  2 2 3 olive
+box -1 -2 2  2 5 2 olive2
+
+
+part red - 0 0 0
+ball 0 0 0  3.4 3.6 8 orange|orange|ember
+paint box -5 -5 -9  10 3 18 white
+paint ball 0 3 3  3 2.4 2.4 white
+box -1 3 -3  2 2 6 ember
+box -5 -1 -3  2 1 3 white
+box 3 -1 -3  2 1 3 white
+box -4 0 -6  1 2 1 ink
+box 3 0 -6  1 2 1 ink
+box -2 -1 -9  4 1 1 cream
+part red_tail red 0 0 7
+box -1 -2 0  2 4 4 orange
+box -1 -4 3  2 3 4 ember
+box -1 1 3  2 3 4 ember
+
+part spotted - 0 0 0
+ball 0 0 0  3.4 3.6 8 white
+paint ball 1 3 -4  3 3 2.6 orange
+paint ball -1 3 3  3.4 3 2.8 orange|ember
+paint ball 2 0 1  2 2 1.6 ink
+box -1 3 -3  2 2 6 white
+paint box -1 3 0  2 2 3 orange
+box -5 -1 -3  2 1 3 white
+box 3 -1 -3  2 1 3 white
+box -4 0 -6  1 2 1 ink
+box 3 0 -6  1 2 1 ink
+box -2 -1 -9  4 1 1 cream
+part spotted_tail spotted 0 0 7
+box -1 -2 0  2 4 4 white
+box -1 -4 3  2 3 4 white
+box -1 1 3  2 3 4 orange
+
+part golden - 0 0 0
+ball 0 0 0  3.6 4 8.4 gold|gold|gold2
+paint box -5 -5 -9  10 3 18 cream
+box -1 3 -4  2 3 8 gold2
+box -6 -1 -3  3 1 4 gold2
+box 3 -1 -3  3 1 4 gold2
+box -4 0 -6  1 2 1 ink
+box 3 0 -6  1 2 1 ink
+box -2 -1 -9  4 1 1 white
+part golden_tail golden 0 0 7
+box -1 -2 0  2 4 4 gold
+box -1 -5 3  2 4 6 gold2
+box -1 1 3  2 4 6 gold2
+
+// Wide at the front, and with whiskers that somebody's grandfather would be proud of.
+part whiskers - 0 0 0
+ball 0 0 -3  6 3.8 6 mud|mud2
+ball 0 0 4  4 3.4 8 mud|mud2
+paint box -7 -5 -10  14 3 24 pale
+box -1 3 -1  2 3 3 mud
+box -9 -2 -3  4 1 3 mud2
+box 5 -2 -3  4 1 3 mud2
+box -5 2 -7  2 1 1 dot
+box 3 2 -7  2 1 1 dot
+box -5 2 -8  1 1 1 ink
+box 4 2 -8  1 1 1 ink
+box -4 -1 -9  8 1 1 ink
+line -4 0 -9  -9 2 -14  0.6 ink
+line 3 0 -9  8 2 -14  0.6 ink
+line -4 -2 -8  -7 -4 -13  0.6 ink
+line 3 -2 -8  6 -4 -13  0.6 ink
+part whiskers_tail whiskers 0 0 11
+box -1 -2 0  2 4 6 mud
+box -1 -3 4  2 7 5 mud2
+
+// ---- Those that one does not ----
+
+// It fell in years ago, and has made a life of it.
+part gyoza - 0 0 0
+ball 0 -0.6 0.6  4.0 3.6 7.6 skin
+ball 0 2.2 1.6  1.4 3.2 7.4 skin
+box -4 -4 -5  8 1 11 crisp
+paint box -1 4 -8  2 3 3 leek
+paint box -1 4 -2  2 3 2 crisp
+paint box -1 4 4  2 3 3 leek
+box -3 0 -7  2 2 1 ink
+box 1 0 -7  2 2 1 ink
+box -6 -2 -2  3 1 3 leek
+box 3 -2 -2  3 1 3 leek
+part gyoza_tail gyoza 0 0 7
+box -1 -1 0  2 2 3 skin
+box -1 -3 2  2 7 3 leek
+
+// Somebody far away is missing it.
+part eye - 0 0 0
+ball 0 0 0  7 7 7 eye
+paint line -7 2 0  -4 3 -6  0.7 vein
+paint line 7 -1 0  5 -3 -5  0.7 vein
+paint line 2 7 0  2 5 -5  0.7 vein
+paint ball 0 0 -7  4.4 4.4 4 iris
+paint ball 0 0 -7  3.2 3.2 4 inner
+paint ball 0 0 -7  2.2 3.2 4 ink
+box 1 2 -8  1 1 1 dot
+part eye_tail eye 0 0 6
+line 0 0 0  0 1 4  1.4 vein
+line 0 1 4  0 -1 9  1.1 vein
+box -1 -2 8  2 3 3 vein
+
+// ---- The one that the pond is about ----
+
+// It was here before the dock. What grows on the hill grows on it, and it keeps what others have tried it with.
+part old - 0 0 0
+ball 0 0 0  7.4 8 17 old|old|old2
+ball 0 -1 -9  6.4 6.6 8.6 old2|old
+paint box -9 -9 -20  18 6 40 ash
+box -1 7 -7  2 4 15 old2
+box -1 11 -3  2 2 8 old
+paint ball 0 9 2  7 3 9 moss|moss2
+paint ball 4 7 -8  4 2.4 4 moss
+box -13 -3 -7  6 1 7 old2
+box 7 -3 -7  6 1 7 old2
+// Eyes that have seen the first bamboo.
+ball 6 2 -13  1.6 2 2 dot
+ball -6 2 -13  1.6 2 2 dot
+box -8 1 -14  1 2 2 ink
+box 7 1 -14  1 2 2 ink
+box -4 -3 -18  8 1 1 ink
+box -5 -4 -17  1 1 2 ink
+box 4 -4 -17  1 1 2 ink
+line -4 -4 -17  -9 -8 -20  0.8 ash
+line 3 -4 -17  8 -8 -20  0.8 ash
+// What is left of those who fished here before.
+line 5 -2 -17  7 -5 -18  0.6 iron
+line 7 -5 -18  9 3 -14  0.5 string
+line -5 0 -17  -7 -2 -18  0.6 iron
+// A sprout, and stones that somebody has piled up there. Nobody knows how.
+line 2 9 5  2 17 6  0.8 bamboo
+box 2 13 5  1 1 1 node
+box 3 15 6  3 1 1 moss2
+box -1 17 6  3 1 1 moss2
+ball -1 10.5 -3  3 1.6 3 stone
+ball -1 13 -3  2 1.4 2 stone
+ball -1 15 -3  1.2 1 1.2 stone
+part old_tail old 0 0 14
+box -2 -4 0  4 8 6 old
+box -1 -8 5  2 7 8 old2
+box -1 1 5  2 9 9 old2
+paint box -1 6 9  2 5 6 moss
+
+// ---- What hangs on the line ----
+
+part float - 0 0 0
+ball 0 -2 0  2.4 1.6 2.4 white
+ball 0 0 0  2.4 1.8 2.4 red
+box 0 1 0  1 3 1 iron
+
+// ---- What a round is timed with ----
+
+// A bowl of sand. The incense in it is drawn by the game, as that gets shorter.
+part bowl - 0 0 0
+box -4 0 -4  8 5 8 glaze
+paint box -3 4 -3  6 1 6 sand

@@ -21,7 +21,7 @@ namespace rooLickthegame
 /// How long a step takes. All of the game counts on it.
 const DT: f32 = bve.app.DT
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Cloud, Splat, Sleep }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Cloud, Splat, Sleep, Fish }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
@@ -130,6 +130,7 @@ pub struct Panda {
     pub entry: math.Vec3 = math.Vec3.ZERO
     pub since_cloud: f32 = 9.0
     pub nap: Nap = Nap {}
+    pub rod: Rod = Rod {}
     /// Where somebody holds it.
     pub grip: Option<math.Vec3> = .None
     /// The sky knows it: every cloud does its best at once, and none of them harms it.
@@ -233,6 +234,8 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.doze()
         return
     }
+    // Where it is then is up to what it fishes for.
+    if p.mode is .Fish { return }
     p.get_wet(land, t)
     p.sink_in(land)
     p.look_for_perch(w, land, t)
@@ -253,7 +256,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Swim => p.swim(w, land, t),
         .Cloud => p.float_in(w, land, t),
         .Splat => p.lie(land, t),
-        .Sleep => (),
+        .Sleep | .Fish => (),
     }
     p.drift(land, t)
     p.step_flow(t)
