@@ -80,11 +80,11 @@ priv fn soil_at(terrain: bve.terrain.Terrain, at: math.Vec3) -> math.Vec4 {
     if voxel == bve.voxel.AIR { math.Vec4.ZERO } else { bve.render.hex(terrain.palette.material(voxel).color).extend(0.6) }
 }
 
-/// Sees to it that there is a world around this place.
-pub fn World.follow(mut w: World, mut terrain: bve.terrain.Terrain, mut t: Things, at: math.Vec3, is_on_rail: bool) {
+/// Sees to it that there is a world around this place. While the panda `holds_on` to what is there, nothing else takes its place.
+pub fn World.follow(mut w: World, mut terrain: bve.terrain.Terrain, mut t: Things, at: math.Vec3, holds_on: bool) {
     terrain.follow(at)
     let cell = ((at.x / STEP).round().to_i32(), (at.z / STEP).round().to_i32())
-    if w.cell != .Some(cell) && !is_on_rail {
+    if w.cell != .Some(cell) && !holds_on {
         w.cell = .Some(cell)
         w.people(mut t, cell)
     }

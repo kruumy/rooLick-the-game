@@ -72,7 +72,6 @@ fn Adventure.go_home(mut g: Adventure, mut e: bve.app.Engine) {
     g.reel = .None
     g.is_again = false
     g.end_race()
-    g.races.outcome = .None
     g.stop_fishing(mut e)
     g.fishing.focus = 0.0
     g.told_left = 0.0

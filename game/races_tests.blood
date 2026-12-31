@@ -94,6 +94,47 @@ test "whoever falls, or loses all hearts, is back at the last ring, and the cloc
     }
 }
 
+test "once a race was run, the button is for another try and the menu for the start, until something else begins" {
+    provide { std.sys.Host } {
+        for (by_menu, wakes) in [(false, false), (true, false), (false, true)] {
+            let (g, e) = runway()?
+            g.line_up(mut e, 0)
+            while g.races.is_waiting() { step_with(mut g, mut e, []) }
+            for _ in 0..steps(5.0) { if g.races.is_on() { step_with(mut g, mut e, ["move.y"]) } }
+            for _ in 0..steps(2.0) { step_with(mut g, mut e, []) }
+            assert g.races.outcome is .Some(_)
+            if wakes {
+                g.rouse(mut e, 1)
+                assert g.races.outcome is .None
+            }
+            if by_menu { g.is_again = true }
+            // Slow steps wait for a button, and the panda is let go of once it has landed.
+            for _ in 0..6u64 { step_with(mut g, mut e, [if by_menu { "" } else { "again" }]) }
+            assert g.races.is_on() == (!by_menu && !wakes) && (g.races.is_on() || bve.motion.flat_length(g.panda.at.sub(g.start)) < 1.0)
+        }
+    }
+}
+
+test "the Emperor ends a race, and nothing of its course is left, whatever came to it" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let was = g.things.all.len()
+        g.panda.hearts = 1
+        g.hearts_were = 1
+        g.line_up(mut e, 0)
+        g.things.beasts.set(g.things.all.spawn(), Beast.new(.Stare, v(0.0, 9.0, -30.0), 0.0))
+        g.rouse(mut e, 1)
+        assert !g.races.is_on() && !g.things.is_course && g.things.beasts.len() == 0 && g.things.all.len() == was && g.things.buns.items[0].kind is .Bao
+    }
+}
+
+test "what has no gong or no rings is no race" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("$RUNWAY\nmark bun 3 1 3 race=typo\nmark gong 9 1 9 race=bare")) == "" && g.races.all.len() == 1
+    }
+}
+
 test "nobody races while the Emperor is awake" {
     provide { std.sys.Host } {
         let (g, e) = runway()?
@@ -180,7 +221,7 @@ test "each ring of the island hangs free, no farther than one can get, and each 
 }
 
 /// Where a run ends, and when.
-@derive(Eq) priv struct End { time: f32, at: math.Vec3, speed: math.Vec3, steps: u64, rings: u64 }
+@derive(Eq) priv struct End { time: f32, at: math.Vec3, speed: math.Vec3, steps: u64, rings: u64, is_whole: bool }
 /// Plays the run that shows how gold is won on two islands on which nothing else is the same, and has both come to the same end.
 priv fn is_fair(name: str) -> bool needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError, bve.input.Mistake } {
     let ends: Vec<End> = []
@@ -205,17 +246,18 @@ priv fn is_fair(name: str) -> bool needs { std.sys.Fs } fails { bve.app.Trouble,
         // What comes before that is for whoever plays it as a script.
         let lines = std.sys.Fs.read_text("$LAPS$name.track")?.lines()
         let track = bve.input.Track.parse(std.text.join(lines.slice(2, lines.len()), "\n"), e.actions)?
-        let step: u64 = 0
-        while g.races.is_on() && step < track.end + 60 {
+        let (step, rings) = (0u64, 0u64)
+        while g.races.heat is .Some(h) && step < track.end + 60 {
+            rings = h.next
             step += 1
             e.actions.step_to(track.play(step, 99999))
             g.step(mut e)
         }
-        ends.push(End { time: if g.races.outcome is .Some(o) { o.time } else { 0.0 }, at: g.panda.at, speed: g.panda.speed, steps: step, rings: g.races.all[i].best.splits.len() })
+        ends.push(End { time: if g.races.outcome is .Some(o) { o.time } else { 0.0 }, at: g.panda.at, speed: g.panda.speed, steps: step, rings, is_whole: g.races.outcome is .Some(_) })
     }
-    // All the way, unless the panda moves otherwise since: then `scout.blood` can find another way.
-    if ends[0].rings == 0 { dbg("$name: its run in $LAPS does not get to the end any more") }
-    ends[0] == ends[1]
+    // All the way, unless the panda moves otherwise since, or the system reckons otherwise: then it is still the same as far as it gets.
+    if !ends[0].is_whole { dbg("$name: its run in $LAPS does not get to the end any more. `scout.blood` can find another way.") }
+    ends[0].rings > 1 && ends[0] == ends[1]
 }
 test "the same presses come to the same end in the meadow" { provide { std.sys.Host } { assert is_fair("meadow")? } }
 test "the same presses come to the same end on the slide" { provide { std.sys.Host } { assert is_fair("slide")? } }

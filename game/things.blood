@@ -191,7 +191,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
         let d = p.at.sub(w.at)
         if bve.motion.flat_length(d) < 2.6 && d.y > -1.0 && d.y < w.high { p.wind = w.up * (1.0 - (d.y / w.high) * 0.55) }
     }
-    let (night, haste) = (t.drowse(), t.haste)
+    let (night, haste): (f32, f32) = (t.drowse(), if t.is_course { 1.0 } else { t.haste })
     for i in 0..t.buns.len() {
         // There is always more dough, wherever that is, and it rises as fast as the day goes by.
         if t.buns.items[i].mood is .Gone { t.buns.items[i].time += DT * haste }

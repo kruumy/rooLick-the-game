@@ -243,7 +243,10 @@ impl bve.app.Game for Adventure {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
         match o.name {
-            "title" => g.open_title(e),
+            "title" => {
+                g.end_race()
+                g.open_title(e)
+            }
             "go" => {
                 g.end_race()
                 g.break_off()
@@ -295,6 +298,7 @@ impl bve.app.Game for Adventure {
             // One is on the line, whoever was there before.
             "fish" => {
                 if !(g.fishing.dock.is_there && g.pond.is_there) { return "there is no dock at a pond here" }
+                g.end_race()
                 g.hook(mut e, o.words[0])
             }
             _ => (),
@@ -336,7 +340,7 @@ impl bve.app.Game for Adventure {
         g.time_races(mut e, plain)
         g.clock += DT
         g.day += (DT * g.sleep.haste).to_f64() / DAY
-        g.things.haste = if g.races.is_on() { 1.0 } else { g.sleep.haste }
+        g.things.haste = g.sleep.haste
         g.things.night = night_at(g.day)
         // It cannot be read while the hill wakes up.
         if !(g.reel is .Woken) { g.told_left = (g.told_left - DT).max(0.0) }
@@ -363,12 +367,14 @@ impl bve.app.Game for Adventure {
         }
         // Now and then it can only watch.
         let is_led = g.is_title || g.races.is_led() || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
-        let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
-        let race = g.races.to_repeat()
-        if again && race is .Some(i) {
+        let is_sent = !is_led && std.mem.replace(mut g.is_again, false)
+        let is_asked = !is_led && g.tempo.is_pressed(AGAIN)
+        // The button is for the race as long as there is one. Whoever is sent by the menu goes to the start.
+        if is_asked && !is_sent && g.races.to_repeat() is .Some(i) {
             g.line_up(mut e, i)
             return
         }
+        let again = is_sent || is_asked
         // Whatever makes a panda better than others does not count in a race.
         let t = if g.races.is_on() { plain } else { plain.edited(g.edits).with(g.shards_found(), g.things.shards.len()) }
         let ahead = bve.motion.way_of(g.eye.heading(math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }))
@@ -406,12 +412,13 @@ impl bve.app.Game for Adventure {
             g.edit(mut e)
             g.go_through(mut e)
             g.dine(mut e, t)
-            g.consult(mut e)
-            g.angle(mut e)
-            g.sew(mut e)
-            g.slumber(mut e)
             g.glean(mut e)
         }
+        // These go on, and see for themselves that it has none for them.
+        g.consult(mut e)
+        g.angle(mut e)
+        g.sew(mut e)
+        g.slumber(mut e)
         g.step_log()
         g.step_halos()
         g.step_news(mut e)

@@ -79,6 +79,8 @@ pub struct Heat {
     pub time: f32 = 0.0
     /// The ring that comes next, and how long it had taken at each before.
     pub next: u64 = 0, pub splits: Vec<f32> = []
+    /// Whether it began on the line, and not farther on, where a script can have it begin: only then it counts.
+    pub is_whole: bool = true
     /// How far ahead of the best run it was at the last ring, or behind if it is more than 0.
     pub gap: Option<f32> = .None
     @bve.inspect.Inspect(skip) recorder: Recorder = Recorder {}
@@ -102,6 +104,8 @@ const SPRINGS: f32 = 0.16
 priv const SPRUNG: f32 = 21.0
 
 fn Heat.is_waiting(h: Heat) -> bool { h.wait >= 0.0 }
+/// How many strokes of the drum are still to come.
+fn Heat.strokes(h: Heat) -> u64 { (h.wait / h.count).max(0.0).ceil().to_u64() }
 /// Where the song is, if it began with the race.
 fn Heat.beat(h: Heat) -> bve.sound.Beat { bve.sound.Beat { tempo: SONG, at: (h.time * SONG / 60.0).to_f64(), was: ((h.time - DT) * SONG / 60.0).to_f64() } }
 
@@ -129,12 +133,10 @@ pub struct Races {
 
 fn Races.find(r: Races, name: str) -> Option<u64> { r.all.find_index({ x => x.name == name }) }
 pub fn Races.is_on(r: Races) -> bool { r.heat is .Some(_) }
-/// Whether its clock runs.
-fn Races.is_running(r: Races) -> bool { if r.heat is .Some(h) { !h.is_waiting() } else { false } }
 /// Whether the panda stands on the line, and waits.
 fn Races.is_waiting(r: Races) -> bool { if r.heat is .Some(h) { h.is_waiting() } else { false } }
 /// Whether the panda is not the player's: until the third count, and while it comes down from the gong at the end.
-fn Races.is_led(r: Races) -> bool { r.is_waiting() || (if r.outcome is .Some(o) { o.ago < COMES_DOWN } else { false }) }
+fn Races.is_led(r: Races) -> bool { r.is_waiting() || (r.outcome is .Some(o) && o.ago < COMES_DOWN) }
 priv const COMES_DOWN: f32 = 1.2
 
 /// The one that is on, or that was just run and can be run again at once.
@@ -178,8 +180,9 @@ fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
     }
     true
 }
-/// Hangs up the rings, once all of them are there.
+/// Hangs up the rings, once all of them are there. What has no gong or no rings is no race.
 fn Races.lay(mut r: Races) {
+    r.all = r.all.filter { x => !x.title.is_empty() && !x.places.is_empty() }
     for x in mut r.all { x.hoops = bve.motion.Hoop.along(x.line.add(v(0.0, 1.0, 0.0)), x.places) }
     for k in r.masters { r.show_master(k) }
 }
@@ -208,6 +211,7 @@ priv fn Things.clear_course(mut t: Things) {
     for i in 0..t.buns.len() { t.all.despawn(t.buns.entity_at(i)) }
     for i in 0..t.stashes.len() { t.all.despawn(t.stashes.entity_at(i)) }
     for i in 0..t.hints.len() { t.all.despawn(t.hints.entity_at(i)) }
+    for i in 0..t.beasts.len() { t.all.despawn(t.beasts.entity_at(i)) }
     t.tidy()
 }
 
@@ -238,8 +242,11 @@ fn Adventure.line_up(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
         .None => (g.things.exchange(Loose {}), g.panda.hearts, if is_again { COUNT_QUICK } else { COUNT_SLOW }),
     }
     g.break_off()
+    g.stop_fishing(mut e)
     g.skip_title()
     g.reel = .None
+    // What was being told of is told once more afterwards.
+    g.wardrobe.news_time = 0.0
     g.things.is_course = true
     g.races.outcome = .None
     g.races.passed.clear()
@@ -264,8 +271,9 @@ priv fn Adventure.count_down(mut g: Adventure, mut e: bve.app.Engine, left: u64)
     g.shake = g.shake.max(0.25)
 }
 
-/// Ends the race that is on, and gives the island back what is its own.
+/// There is no race any more, neither on nor just run. The island gets back what is its own.
 fn Adventure.end_race(mut g: Adventure) {
+    g.races.outcome = .None
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     g.things.clear_course()
     let _ = g.things.exchange(h.island)
@@ -283,12 +291,12 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     h.pressed = if e.actions.is_pressed(JUMP) { 0.0 } else { h.pressed + DT }
     if h.is_waiting() {
-        let was = (h.wait / h.count).ceil()
+        let was = h.strokes()
         h.wait -= DT
         let race = h.race
-        let now = (h.wait / h.count).max(0.0).ceil()
+        let now = h.strokes()
         g.races.heat = .Some(h)
-        if now < was { g.count_down(mut e, now.to_u64()) }
+        if now < was { g.count_down(mut e, now) }
         if !g.races.is_waiting() {
             g.stand_on_line(e, race)
             g.races.film(g.panda, t)
@@ -398,6 +406,7 @@ fn Adventure.skip_to(mut g: Adventure, mut e: bve.app.Engine, rings: u64) {
     h.wait = -1.0
     h.next = std.num.min(rings, g.races.all[h.race].hoops.len() - 1)
     h.splits = Vec.filled(h.next, 0.0)
+    h.is_whole = false
     g.races.heat = .Some(h)
     g.go_back(mut e)
 }
@@ -419,16 +428,18 @@ priv fn Adventure.finish(mut g: Adventure, mut e: bve.app.Engine, time: f32) {
     let i = h.race
     let (was, medal, best) = (g.races.all[i].best.time, g.races.all[i].medal(time), g.races.all[i].medal(g.races.all[i].best.time))
     let at = g.races.all[i].hoops[h.next - 1].at
-    if was <= 0.0 || time < was { g.races.all[i].best = Lap { time, splits: h.splits.clone(), film: h.recorder.film.clone() } }
+    let is_best = h.is_whole && (was <= 0.0 || time < was)
+    if is_best { g.races.all[i].best = Lap { time, splits: h.splits.clone(), film: h.recorder.film.clone() } }
     g.races.heat = .Some(h)
     g.end_race()
-    g.races.outcome = .Some(Outcome { race: i, time, was, medal, has_won: medal.count() > best.count() })
-    if medal is .Gold { g.earn(g.races.all[i].prize) }
-    // It flew into the gong, and comes down under it.
-    if g.panda.mode is .Rail | .Surf | .Vault | .Sling { g.panda.enter(.Air) }
+    g.races.outcome = .Some(Outcome { race: i, time, was, medal, has_won: h.is_whole && medal.count() > best.count() })
+    if h.is_whole && medal is .Gold { g.earn(g.races.all[i].prize) }
+    // It flew into the gong, and comes down under it, whatever it was about to do.
+    g.panda.leave_ground()
+    g.panda.enter(.Air)
     g.panda.set_flat(bve.motion.flat(g.panda.speed).normalize_or_zero().scale(2.0))
     g.panda.speed.y = 8.0
-    g.arrive(mut e, at, was <= 0.0 || time < was)
+    g.arrive(mut e, at, is_best)
     e.save(g.save())
 }
 
@@ -439,7 +450,7 @@ fn Adventure.heed_gongs(mut g: Adventure, mut e: bve.app.Engine) {
     if near is .Some(_) { g.races.near = near }
     g.races.shown = bve.motion.ease(g.races.shown, if near is .Some(_) { 1.0 } else { 0.0 }, 9.0, DT)
     let .Some(i) = near else { return }
-    if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) || g.races.all[i].hoops.is_empty() { return }
+    if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) { return }
     g.races.all[i].swing.speed = 9.0
     g.sounds.play_at(mut e.sound, g.races.all[i].gong, "gong", 1.0, 1.0)
     g.line_up(mut e, i)

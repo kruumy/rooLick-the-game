@@ -119,7 +119,7 @@ priv fn Adventure.draw_gong(g: Adventure, mut s: bve.render.Scene, i: u64, betwe
     let disc = g.models.gong.disc
     disc.draw(mut s, hung(root, disc, sway + r.swing.at), bve.render.Paint { glow: r.swing.speed.abs().min(6.0) * 0.05, ..paint })
     // They count while the panda waits, and else tell what was won here.
-    let waits: Option<u64> = if g.races.heat is .Some(h) && h.race == i && h.is_waiting() { .Some(3 - (h.wait / h.count).ceil().to_u64() + 1) } else { .None }
+    let waits: Option<u64> = if g.races.heat is .Some(h) && h.race == i && h.is_waiting() { .Some(4 - h.strokes()) } else { .None }
     let medal = r.medal(r.best.time)
     for k in 0..3u64 {
         let lamp = g.models.gong.lamps[k]
@@ -132,8 +132,8 @@ priv fn Adventure.draw_gong(g: Adventure, mut s: bve.render.Scene, i: u64, betwe
 
 /// Three, two, one, and a word to go: each jumps up before the panda with its stroke of the drum, and falls away before the next.
 priv fn Adventure.draw_count(g: Adventure, mut s: bve.render.Scene, h: Heat, r: Race) {
-    let since_go = h.time
-    let (n, since): (u64, f32) = if h.is_waiting() { ((h.wait / h.count).ceil().to_u64(), h.count - (h.wait - ((h.wait / h.count).ceil() - 1.0) * h.count)) } else { (0, since_go) }
+    let n = h.strokes()
+    let since = if n > 0 { n.to_f32() * h.count - h.wait } else { h.time }
     let long = if n == 0 { 0.7 } else { h.count }
     if since > long || n >= g.models.count.words.len() || g.models.count.words.is_empty() { return }
     let (ahead, x) = (bve.motion.way_of(r.ahead()), g.models.count.words[n].clone())
@@ -204,7 +204,7 @@ priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, x: Heat, c: bve
         ui.rect(at - size, y - size, size * 2.0, size * 2.0, if i < x.next { GOLD } else if is_next { WHITE } else { HOLLOW }, size)
     }
     // What is still to be had, and until when.
-    let medal: Medal = if x.time <= r.gold { .Gold } else if x.time <= r.silver { .Silver } else if x.time <= r.bronze { .Bronze } else { .None }
+    let medal = r.medal(x.time.max(DT))
     if !(medal is .None) {
         let text = clock_text(r.time_for(medal))
         let long = bve.render.text_width(k, text) + 14.0 * k

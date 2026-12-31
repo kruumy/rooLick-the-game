@@ -163,6 +163,8 @@ fn Adventure.serve(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
 }
 /// Out of the ground, with all of its strength.
 fn Adventure.rouse(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
+    // Nobody races past the Emperor.
+    g.end_race()
     if g.hill.is_up { g.hill.shed(mut g.bits, e.terrain.palette) }
     g.hill.cover(mut e.terrain, false)
     g.emperor.begin(g.hill.floor, g.hill.wide, stage, g.panda.at)

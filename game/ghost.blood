@@ -88,24 +88,14 @@ pub fn Ghost.is_there(g: Ghost) -> bool { g.steps > 0 && (g.steps - 1) / PICTURE
 
 /// Farther apart than this two pictures are of two places, with no way between them.
 priv const ELSEWHERE: f32 = 5.0
-/// Between the second and the third of four places, without a corner at any of them.
-priv fn through(p: [math.Vec3; 4], u: f32) -> math.Vec3 {
-    if p[1].distance(p[2]) > ELSEWHERE { return if u < 0.5 { p[1] } else { p[2] } }
-    let (a, b) = (if p[0].distance(p[1]) > ELSEWHERE { p[1] } else { p[0] }, if p[3].distance(p[2]) > ELSEWHERE { p[2] } else { p[3] })
-    let (from, to) = (p[2].sub(a).scale(0.5), b.sub(p[1]).scale(0.5))
-    let (u2, u3) = (u * u, u * u * u)
-    p[1].scale(2.0 * u3 - 3.0 * u2 + 1.0).add(from.scale(u3 - 2.0 * u2 + u)).add(p[2].scale(3.0 * u2 - 2.0 * u3)).add(to.scale(u3 - u2))
-}
-priv fn Ghost.place(g: Ghost, picture: u64) -> math.Vec3 { v(g.film.at(picture, 0), g.film.at(picture, 1), g.film.at(picture, 2)) }
 
 /// Goes a step on.
 fn Ghost.step(mut g: Ghost, t: Tuning) {
     let (i, u) = (g.steps / PICTURE, (g.steps % PICTURE).to_f32() / PICTURE.to_f32())
     g.steps += 1
     g.panda.events.clear()
-    let last = g.film.len()
-    if i + 1 >= last { return }
-    let at = through([g.place(i.saturating_sub(1)), g.place(i), g.place(i + 1), g.place(std.num.min(i + 2, last - 1))], u)
+    if i + 1 >= g.film.len() { return }
+    let at = g.film.between(i, u, 0, ELSEWHERE)
     let is_first = g.steps == 1
     g.panda.before = if is_first || at.distance(g.panda.at) > ELSEWHERE { at } else { g.panda.at }
     g.panda.at = at
@@ -116,7 +106,7 @@ fn Ghost.step(mut g: Ghost, t: Tuning) {
     if g.panda.stunt is .Some(s) { g.panda.stunt = .Some(Stunt { part: g.film.at(i, 15).lerp(g.film.at(i + 1, 15).max(g.film.at(i, 15)), u), ..s }) }
     if u > 0.0 { return }
     let mode = MODES[std.num.min(g.film.at(i, 4).to_u64(), MODES.len() - 1)]
-    g.panda.hold.at = v(g.film.at(i, 7), g.film.at(i, 8), g.film.at(i, 9))
+    g.panda.hold.at = g.film.place(i, 7)
     g.panda.hold.normal = bve.motion.way_of(g.film.at(i, 10))
     if mode != g.panda.mode {
         g.panda.mode = mode
