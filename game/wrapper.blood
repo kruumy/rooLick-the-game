@@ -5,7 +5,8 @@ namespace rooLickthegame
 priv const PLEATS: u64 = 48
 priv const PIECES: u64 = 9
 priv const REACH: f32 = 44.0
-priv const THIRD: f32 = 2.0943952
+/// How far around it is from one side to the next.
+const THIRD: f32 = 2.0943952
 
 /// Which of the three sides is there. The stick of each is in front of its middle.
 fn side_of(around: f32) -> u64 { ((((around + THIRD * 0.5) / std.f32.TAU) % 1.0 + 1.0) % 1.0 * 3.0).to_u64() % 3 }

@@ -127,7 +127,7 @@ priv fn Emperor.reaches(e: Emperor, was: f32, x: f32) -> bool { was < x && e.tim
 /// Begins the fight in the middle of a field of this width, and looks at whoever woke it.
 pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32, guest: math.Vec3) {
     e = Emperor { middle, wide, stage, left: strikes(stage), place: Place { at: middle, before: middle, yaw: bve.motion.yaw_of(guest.sub(middle)) }, face: features(), strays: strays() }
-    for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * 2.0943952).scale(wide * 0.52)) } }
+    for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * THIRD).scale(wide * 0.52)) } }
     if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake) }
 }
 /// Goes back to sleep, and takes its helpers along.
