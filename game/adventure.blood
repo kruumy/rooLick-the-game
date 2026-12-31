@@ -189,6 +189,7 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     g.hill = Hill.find(s.marks, e.terrain)
     g.camp_of = .None
     g.teller = Teller {}
+    g.stop_fishing(mut e)
     g.pond = Pond {}
     g.fishing = Fishing {}
     g.tailor = Tailor {}

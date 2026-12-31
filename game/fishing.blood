@@ -226,6 +226,7 @@ fn Panda.take_rod(mut p: Panda) {
 }
 /// Puts the rod down, and lets go of whoever was on the line.
 fn Adventure.stop_fishing(mut g: Adventure, mut e: bve.app.Engine) {
+    if !g.fishing.is_on() { return }
     if g.fishing.who is .Some(i) && i < g.pond.fish.len() { g.leave_be(i) }
     g.pond.sink_old_one()
     let was_out = g.fishing.doing is .Fights | .Flies && g.panda.rod.is_towed

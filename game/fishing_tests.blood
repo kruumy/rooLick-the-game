@@ -188,6 +188,18 @@ test "a snap only counts while the bamboo glows, and one right after the other i
     }
 }
 
+test "a round is over with the way back to the main menu, and nothing of it counts" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        g.hook(mut e, "old")
+        for _ in 0..240 { step_with(mut g, mut e, ["stick"]) }
+        g.go_home(mut e)
+        assert !g.fishing.is_on() && g.fishing.focus == 0.0 && g.is_title && g.panda.at == g.start && g.angler == Angler {}
+        for _ in 0..60 { step_with(mut g, mut e, []) }
+        assert !g.fishing.is_on() && !g.pond.fish.any({ f => f.kind == OLD_ONE })
+    }
+}
+
 test "only what is heavier than all before is a record" {
     let a = Angler {}
     assert a.write_down("red", 3.0) && !a.write_down("red", 2.0) && a.write_down("eye", 1.0) && a.write_down("red", 3.5)
