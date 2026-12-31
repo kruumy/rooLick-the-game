@@ -2131,12 +2131,15 @@ test "leaves go up the chord of the song, and the Emperor has the music go where
         }
         assert notes == [72.0, 74.0, 76.0, 79.0, 83.0, 84.0]
         for (dread, section) in [(0.5f32, "waiting"), (1.0, "entrance"), (2.0, "press"), (0.5, "waiting"), (3.0, "climax")] {
+            // Within 15 seconds.
+            let is_there = false
             for _ in 0..900u64 {
                 s.music(mut m, Air { dread })
                 m.mix((DT * 48000.0).to_u64())
+                is_there = m.song_path() == EMPEROR && (if m.heard() is .Some(song) { song.place().0 == section } else { false })
+                if is_there { break }
             }
-            let song = m.heard() ?? return
-            assert m.song_path() == EMPEROR && song.place().0 == section
+            assert is_there
         }
     }
 }
