@@ -89,12 +89,12 @@ fn Adventure.tend_line(mut g: Adventure, t: bve.terrain.Terrain) {
 }
 
 /// The bamboo creaks the more it is bent, and the line runs out when a fish does. Without a fish on it neither is heard.
-fn Adventure.sing(g: Adventure, mut e: bve.app.Engine) {
+fn Adventure.sing(mut g: Adventure, mut e: bve.app.Engine) {
     let f = g.fishing
     let is_fight = f.doing is .Fights
-    e.sound.change(g.sounds.tackle[0], bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6, is_loop: true })
+    g.sounds.loops.play(mut e.sound, "taut", bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6 }, DT)
     let runs = is_fight && f.bow is .None && !f.is_bent
-    e.sound.change(g.sounds.tackle[1], bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 }, is_loop: true })
+    g.sounds.loops.play(mut e.sound, "reel", bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 } }, DT)
 }
 
 /// Where the camera is to be, and what it looks at.

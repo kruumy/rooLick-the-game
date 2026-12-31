@@ -17,6 +17,7 @@ priv fn advice(name: str) -> [str; 2] {
         "roll" => ["A spring roll is all spring: whatever falls on it bounces off.", "Jump, hold [stick] next to it, and whirl its crust off!"],
         "kite" => ["Spring rolls hang over the gaps. Hold [stick] to whirl around one.", "Let go, and it flings you up and on."],
         "cloud" => ["Great clouds hold you, and shoot you out where you steer.", "Press [jump] when it glows to go much higher, and hold it up there to glide."],
+        "leaves" => ["Treetops are soft and thick: you sink in, and go slowly.", "[jump] gets you out, from however deep. Fast feet run over them."],
         "grip" => ["[jump] [jump] [jump]", ""],
         "watcher" => ["Pandas lived here once. The small stone ones still keep watch.", "Each looks straight at something that was hidden."],
         "spear" => ["In the air at a wall, press [stick] to stick in it.", "Let go to spring off. Lean on the wall to climb it."],

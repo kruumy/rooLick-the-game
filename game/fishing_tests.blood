@@ -349,16 +349,21 @@ test "the pond does not get any fuller, however often the old one gets away" {
     }
 }
 
-test "nothing creaks while the menu is open" {
+test "nothing creaks while the menu is open, nor once the panda does something else" {
     provide { std.sys.Host } {
         let (g, e) = at_dock()?
         assert e.sound.take("tackle.pulse", std.bytes.of_str("sound taut 1 loop = sine(110)\nsound reel 1 loop = sine(220)")) == ""
-        g.sounds.prepare(mut e.sound)
         g.hook(mut e, "whiskers")
         for _ in 0..30 { step_with(mut g, mut e, ["stick"]) }
-        assert g.fishing.doing is .Fights && e.sound.gain_of(g.sounds.tackle[0]) > 0.2
+        assert g.fishing.doing is .Fights && g.sounds.loops.gain("taut") > 0.2
         step_with(mut g, mut e, ["pause"])
-        assert g.menu.is_open() && e.sound.gain_of(g.sounds.tackle[0]) == 0.0
+        assert g.menu.is_open() && g.sounds.loops.gain("taut") == 0.0
+        g.menu.close()
+        for _ in 0..30 { step_with(mut g, mut e, ["stick"]) }
+        assert g.sounds.loops.gain("taut") > 0.2
+        g.stop_fishing(mut e)
+        for _ in 0..240 { step_with(mut g, mut e, []) }
+        assert g.sounds.loops.gain("taut") == 0.0
     }
 }
 

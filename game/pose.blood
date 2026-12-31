@@ -378,6 +378,34 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             pupil = 1.0 - u * 0.4
             mouth = 0.2
         }
+        .Leaves => {
+            if p.is_rising {
+                // All of it goes up, with the stick ahead of it.
+                to[LEG_L] = v(-0.35, 0.0, -0.10)
+                to[LEG_R] = v(-0.15, 0.0, 0.10)
+                to[HEAD] = v(-0.45, 0.0, 0.0)
+                squash = 1.14
+                limb_pace = 9.0
+                stick = Stick { a: mid.sub(right.scale(0.95)).add(v(0.0, 1.05, 0.0)), b: mid.add(right.scale(0.95)).add(v(0.0, 1.05, 0.0)) }
+            } else {
+                // It lifts its knees high, and presses the leaves down before it with the stick.
+                let go = (pace / t.leaf_wade).min(1.4)
+                a.stride += DT * (1.1 + pace * 0.16) * std.f32.PI * if go > 0.15 { 1.0 } else { 0.4 }
+                let (s, c) = (a.stride.sin(), a.stride.cos())
+                to[LEG_L] = v(0.35 + s * (0.3 + go * 0.55), 0.0, -0.2)
+                to[LEG_R] = v(0.35 - s * (0.3 + go * 0.55), 0.0, 0.2)
+                to[HEAD] = v(-0.18 + go * 0.15, -s * 0.14, c * 0.12)
+                lean = v(-0.08 - go * 0.26, s * 0.12, s * 0.10 * go)
+                offset.y = s.abs() * 0.07 * go
+                squash = 1.0 + (a.stride * 2.0).sin() * 0.05
+                let hands = mid.add(ahead.scale(0.55 + go * 0.12 * c)).add(v(0.0, 0.22 + 0.24 * (a.stride * 2.0).cos() * go.min(1.0), 0.0))
+                stick = Stick { a: hands.sub(right.scale(1.0)).add(v(0.0, s * 0.18, 0.0)), b: hands.add(right.scale(1.0)).sub(v(0.0, s * 0.18, 0.0)), bend: v(0.0, 0.12 * go, 0.0) }
+                limb_pace = 5.0
+            }
+            grips = [0.64, 0.36]
+            eye = 1.12
+            mouth = 0.25
+        }
         .Splat => {
             // On its belly, with all fours out. The stick lies beside it.
             lean = v(-1.45, 0.0, 0.0)
@@ -741,12 +769,10 @@ priv fn Pose.react(mut a: Pose, e: Event) {
                 a.spin_way = 1.0
             }
         }
-        .Release { power } => {
+        .Fling => {
             a.squash.speed += 5.0
-            if power > 0.9 {
-                a.spin = -0.01
-                a.spin_left = 0.0
-            }
+            a.spin = -0.01
+            a.spin_left = 0.0
         }
         .Catch { power } => a.squash.speed += 3.0 + power * 5.0,
         .Heave => a.squash.speed += 5.0,
@@ -778,7 +804,7 @@ priv fn Pose.react(mut a: Pose, e: Event) {
             a.spin_left = std.f32.TAU
             a.spin_way = 1.0
         }
-        .Hook | .Spear => a.squash.speed += 5.0,
+        .Hook | .Spear | .Release => a.squash.speed += 5.0,
         .Tuck | .Dive => a.squash.speed -= 5.0,
         .Pounce => a.squash.speed += 8.0,
         .Ollie => {

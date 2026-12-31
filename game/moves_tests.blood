@@ -3,7 +3,8 @@ namespace rooLickthegame
 
 /// A field with a wall of this height across it, from z = 0 to the north.
 priv fn walled(high: i64) -> str { "color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 $high 40 grass\nmark start 0 1 30" }
-priv fn place(island: str) -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+/// An island of these lines, and how the panda moves on it.
+fn place(island: str) -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
     let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
     assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(island)) == ""
     (g, e, std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
