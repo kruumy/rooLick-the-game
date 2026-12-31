@@ -57,7 +57,7 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     let rails: Map<str, u64> = Map.new()
     for m in s.marks {
         match m.name {
-            "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0) }),
+            "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0), wide: m.number("wide", 1.0) }),
             "rail" => {
                 let name = m.word("name", "-")
                 if rails.lookup(name) is .Some(i) { w.rails[i].points.push(m.at) } else {
