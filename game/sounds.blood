@@ -50,6 +50,8 @@ pub struct Sounds {
     note: f32 = FIRST_NOTE, note_left: f32 = 0.0, count: u64 = 0
     /// A fall and a stream, wherever they are nearest.
     waters: Vec<bve.sound.Voice> = []
+    /// Bamboo that is bent while it is a rod, and the line that runs out.
+    tackle: Vec<bve.sound.Voice> = []
     /// How long until somebody sings.
     song_left: f32 = 2.0
     /// How long the panda has had nothing to do, and how far from home that is, and how much there is to fear.
@@ -65,6 +67,7 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.loops = [m.play_named(x, still) for x in ["wind", "wind", "copter", "rail", "sliding", "winding"]]
     s.crickets = [m.play_named("cricket", still) for _ in 0..3u64]
     s.waters = [m.play_named(x, still) for x in ["fall", "stream"]]
+    s.tackle = [m.play_named(x, still) for x in ["taut", "reel"]]
 }
 
 pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate }) }
@@ -75,14 +78,21 @@ pub fn Sounds.play_big(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: s
 
 /// Quiets what goes on all the time, until the panda is followed again.
 fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
-    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
+    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
 }
 
 /// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
-const FIRST_NOTE: f32 = 71.0
+priv const FIRST_NOTE: f32 = 71.0
 priv const TOP_NOTE: f32 = 104.0
 /// The next note up that is in tune with the music.
-fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
+priv fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
+
+/// One of so many strides in a row: each is a note higher than the last.
+fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32) {
+    let note = FIRST_NOTE
+    for _ in 0..std.num.min(count, 13) { note = above(m, note) }
+    s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
+}
 
 /// The water around a place.
 pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
@@ -153,11 +163,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.play(mut m, "plant")
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
-            .Stride => {
-                let note = FIRST_NOTE
-                for _ in 0..std.num.min(p.chain, 12) + 1 { note = above(m, note) }
-                s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
-            }
+            .Stride => s.stride(mut m, p.chain + 1),
             .Snap => s.play(mut m, "snap"),
             .Launch { power } => {
                 s.play(mut m, "launch", 0.55 + power * 0.45, 0.85 + power * 0.35)

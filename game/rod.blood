@@ -13,12 +13,6 @@ namespace rooLickthegame
     /// How far what was caught is held up, and whether the panda slides on its feet behind what it has caught.
     pub lifts: f32 = 0.0, pub is_towed: bool = false
 }
-/// A bow through the air.
-@derive(Copy) pub struct Bow { pub from: math.Vec3, pub to: math.Vec3, pub high: f32, pub long: f32, pub time: f32 = 0.0 }
-fn Bow.at(b: Bow, time: f32) -> math.Vec3 {
-    let u = (time / b.long).clamp(0.0, 1.0)
-    b.from.lerp(b.to, u).add(v(0.0, 4.0 * b.high * u * (1.0 - u), 0.0))
-}
 
 /// How the bamboo is held, and where the panda is with it.
 fn Adventure.hold_rod(mut g: Adventure) {
@@ -34,7 +28,7 @@ fn Adventure.hold_rod(mut g: Adventure) {
     g.panda.rod.shake = if f.strain > 0.0 { 0.4 + f.strain } else { f.load * 0.12 }
     g.panda.rod.glows = f.doing is .Bends | .Fights && f.glows()
     g.panda.rod.lifts = bve.motion.ease(g.panda.rod.lifts, if f.doing is .Shows || f.doing is .Flies && f.has_reached { 1.0 } else { 0.0 }, 14.0, DT)
-    let own = bve.motion.yaw_of(f.ahead)
+    let own = bve.motion.yaw_of(f.dock.ahead)
     let want = own
     if f.doing is .Steps {
         if f.bow is .Some(b) { g.panda.at = b.at(f.time) }
@@ -51,10 +45,10 @@ fn Adventure.hold_rod(mut g: Adventure) {
     } else if f.doing is .Flies && f.bow is .Some(b) {
         // Back to the dock, wherever it was.
         let u = (f.time / 0.9).min(1.0)
-        if g.panda.at.distance(f.dock) > 0.05 { g.panda.at = g.panda.at.lerp(f.dock, bve.motion.smooth(u) * 0.2).add(v(0.0, if u < 1.0 { (1.0 - u) * 0.10 } else { 0.0 }, 0.0)) }
-        if b.time > b.long - 0.4 { g.panda.at = bve.motion.ease3(g.panda.at, f.dock, 20.0, DT) }
+        if g.panda.at.distance(f.dock.at) > 0.05 { g.panda.at = g.panda.at.lerp(f.dock.at, bve.motion.smooth(u) * 0.2).add(v(0.0, if u < 1.0 { (1.0 - u) * 0.10 } else { 0.0 }, 0.0)) }
+        if b.left() < 0.4 { g.panda.at = bve.motion.ease3(g.panda.at, f.dock.at, 20.0, DT) }
     } else {
-        g.panda.at = bve.motion.ease3(g.panda.at, f.dock, 14.0, DT)
+        g.panda.at = bve.motion.ease3(g.panda.at, f.dock.at, 14.0, DT)
         if f.doing is .Fights | .Waits | .Casts { want = own + bve.motion.wrapped(bve.motion.yaw_of(f.float.sub(g.panda.at)) - own).clamp(-0.9, 0.9) }
     }
     if f.doing is .Shows { want = own }
@@ -85,22 +79,19 @@ fn Adventure.tend_line(mut g: Adventure, t: bve.terrain.Terrain) {
     g.fishing.line.step(tip, g.fishing.float.add(v(0.0, 0.2, 0.0)), long, DT, if g.fishing.doing is .Waits | .Bites | .Fights { g.pond.at.y + 0.02 } else { std.f32.NEG_INFINITY })
 }
 
-/// The bamboo creaks the more it is bent, and the line runs out when a fish does.
-fn Adventure.sing(mut g: Adventure, mut e: bve.app.Engine) {
-    let still = bve.sound.How { gain: 0.0, is_loop: true }
-    if g.fishing.voices.is_empty() { g.fishing.voices = [e.sound.play_named("taut", still), e.sound.play_named("reel", still)] }
-    if g.count % 4 != 0 { return }
+/// The bamboo creaks the more it is bent, and the line runs out when a fish does. Without a fish on it neither is heard.
+fn Adventure.sing(g: Adventure, mut e: bve.app.Engine) {
     let f = g.fishing
     let is_fight = f.doing is .Fights
-    e.sound.change(f.voices[0], bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6, is_loop: true })
+    e.sound.change(g.sounds.tackle[0], bve.sound.How { gain: if is_fight && f.load > 0.0 { 0.25 + f.load * 0.6 + f.strain * 0.5 } else { 0.0 }, rate: 0.7 + f.load * 0.8 + f.strain * 0.6, is_loop: true })
     let runs = is_fight && f.bow is .None && !f.is_bent
-    e.sound.change(f.voices[1], bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 }, is_loop: true })
+    e.sound.change(g.sounds.tackle[1], bve.sound.How { gain: if runs { 0.5 } else { 0.0 }, rate: if g.hooked_fish() is .Some(x) { 0.7 + x.body.pace * 0.09 } else { 1.0 }, is_loop: true })
 }
 
 /// Where the camera is to be, and what it looks at.
 priv fn Adventure.framing(g: Adventure) -> (math.Vec3, math.Vec3) {
     let f = g.fishing
-    let (ahead, right) = (f.ahead, f.right())
+    let (ahead, right) = (f.dock.ahead, f.right())
     let head = g.panda.at.add(v(0.0, 1.4, 0.0))
     match f.doing {
         .Fights => if g.panda.rod.is_towed {
@@ -115,18 +106,18 @@ priv fn Adventure.framing(g: Adventure) -> (math.Vec3, math.Vec3) {
         .Flies => {
             // Up with it, and down again to whoever has to catch it.
             let up = if g.hooked_fish() is .Some(x) { x.body.at } else { head }
-            (f.dock.sub(ahead.scale(6.4)).add(right.scale(1.6)).add(v(0.0, 0.9, 0.0)), head.lerp(up, (0.62f32).lerp(0.36, bve.motion.part_of(f.time, FLIGHT_TIME * 0.45, FLIGHT_TIME * 0.8))))
+            (f.dock.at.sub(ahead.scale(6.4)).add(right.scale(1.6)).add(v(0.0, 0.9, 0.0)), head.lerp(up, (0.62f32).lerp(0.36, bve.motion.part_of(f.time, FLIGHT_TIME * 0.45, FLIGHT_TIME * 0.8))))
         }
         .Shows | .Frees => {
             let half = if g.hooked_fish() is .Some(x) { x.half() } else { 0.6 }
             // It leaves room for what is written about it, on the right of the picture.
             let far = 3.3 + half * 1.6
-            (f.dock.add(ahead.scale(far)).add(right.scale(-0.9)).add(v(0.0, 1.45, 0.0)), f.dock.add(v(0.0, 1.62 + half * 0.25, 0.0)).sub(right.scale(far * 0.27)))
+            (f.dock.at.add(ahead.scale(far)).add(right.scale(-0.9)).add(v(0.0, 1.45, 0.0)), f.dock.at.add(v(0.0, 1.62 + half * 0.25, 0.0)).sub(right.scale(far * 0.27)))
         }
-        .Counts => (f.dock.sub(ahead.scale(4.6)).add(v(0.0, 3.4, 0.0)).add(right.scale(3.4)), f.dock.add(v(0.0, 1.2, 0.0))),
+        .Counts => (f.dock.at.sub(ahead.scale(4.6)).add(v(0.0, 3.4, 0.0)).add(right.scale(3.4)), f.dock.at.add(v(0.0, 1.2, 0.0))),
         _ => {
             let spot = if f.doing is .Aims | .Bends { f.aim } else { f.float }
-            (f.dock.sub(ahead.scale(3.9)).add(v(0.0, 4.5, 0.0)).add(right.scale(0.8)), g.pond.at.lerp(v(spot.x, g.pond.at.y, spot.z), 0.35).sub(ahead.scale(1.4)))
+            (f.dock.at.sub(ahead.scale(3.9)).add(v(0.0, 4.5, 0.0)).add(right.scale(0.8)), g.pond.at.lerp(v(spot.x, g.pond.at.y, spot.z), 0.35).sub(ahead.scale(1.4)))
         }
     }
 }
@@ -139,8 +130,8 @@ fn Adventure.start_camera(mut g: Adventure) {
 fn Adventure.film(mut g: Adventure) {
     let (eye, look) = g.framing()
     let (doing, time, was) = (g.fishing.doing, g.fishing.time, g.fishing.view)
-    // It cuts to the front of whoever holds something up, and goes everywhere else.
-    if doing is .Shows && time <= DT * 1.5 || doing is .Aims && time <= DT * 1.5 && was.way.dot(g.fishing.ahead) < 0.0 {
+    // It cuts to the front of whoever holds something up, and from there back behind them, and goes everywhere else.
+    if time <= DT * 1.5 && (doing is .Shows || doing is .Aims | .Counts && was.way.dot(g.fishing.dock.ahead) < 0.0) {
         g.start_camera()
         return
     }

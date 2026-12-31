@@ -9,10 +9,12 @@ priv const SUMI: math.Vec4 = math.Vec4 { x: 0.13, y: 0.12, z: 0.15, w: 1.0 }
 priv const SEAL: math.Vec4 = math.Vec4 { x: 0.79, y: 0.16, z: 0.13, w: 1.0 }
 priv const PINK: math.Vec3 = math.Vec3 { x: 1.0, y: 0.37, z: 0.7 }
 
-fn weight_text(w: f32) -> str {
-    let n = (w * 10.0).round().to_u64()
-    "${n / 10}.${n % 10} kg"
+/// With one place after its point, whatever that is.
+priv fn one_place(x: f32) -> str {
+    let n = (x * 10.0).round().to_u64()
+    "${n / 10}.${n % 10}"
 }
+priv fn weight_text(w: f32) -> str { "${one_place(w)} kg" }
 
 /// All of it that is in the world: those in the pond, the rod that somebody left there or what hangs from the panda's own, the incense, and
 /// the prints.
@@ -21,13 +23,13 @@ fn Adventure.draw_fishing(g: Adventure, mut s: bve.render.Scene, part: f32) {
     let m = g.models.shoal
     let hooked = if f.doing is .Fights | .Flies | .Shows | .Frees { f.who } else { Option<u64>.None }
     g.pond.draw(mut s, m, part, hooked)
-    if !f.is_there || f.dock.distance_sq(s.camera.eye) > 4900.0 { return }
+    if !f.dock.is_there || f.dock.at.distance_sq(s.camera.eye) > 4900.0 { return }
     let string = bve.render.Paint { tint: math.Vec4 { x: 0.97, y: 0.94, z: 0.86, w: 1.0 }, casts: false }
     g.draw_prints(mut s)
     if !f.is_on() {
         // As somebody left it.
-        let at = v(f.rod.x, g.pond.at.y + 0.02 + (s.time * 2.1).sin() * 0.05, f.rod.z)
-        s.line(f.rod, at.add(v(0.0, 0.2, 0.0)), 0.014, string)
+        let at = v(f.dock.rod.x, g.pond.at.y + 0.02 + (s.time * 2.1).sin() * 0.05, f.dock.rod.z)
+        s.line(f.dock.rod, at.add(v(0.0, 0.2, 0.0)), 0.014, string)
         m.float.draw(mut s, bve.motion.placed(at, 0.4, 0.07), bve.render.Paint {})
         return
     }
@@ -63,10 +65,11 @@ fn Adventure.draw_fishing(g: Adventure, mut s: bve.render.Scene, part: f32) {
             g.draw_ring(mut s, at, (x.half() + 0.35) * (1.0 + (1.0 - u).max(0.0) * 1.7), if f.glows() { GOLD.truncate() } else if f.load > GLOWS_TO { RED.truncate() } else { PINK }, f.glows())
         }
         .Flies => if f.bow is .Some(b) && !f.has_reached {
-            let left = ((b.long - b.time) / 1.1).clamp(0.0, 1.0)
+            let left = (b.left() / 1.1).clamp(0.0, 1.0)
             let to = b.to.add(v(0.0, 0.15, 0.0))
             g.draw_ring(mut s, to, x.half() + 0.45, WHITE.truncate(), false)
-            g.draw_ring(mut s, to, (x.half() + 0.45) * (1.0 + left * 3.2), if b.long - b.time < 0.34 { GOLD.truncate() } else { PINK }, b.long - b.time < 0.34)
+            let is_time = b.left() <= AT_ALL
+            g.draw_ring(mut s, to, (x.half() + 0.45) * (1.0 + left * 3.2), if is_time { GOLD.truncate() } else { PINK }, is_time)
         }
         _ => (),
     }
@@ -99,12 +102,12 @@ priv fn Adventure.draw_aim(g: Adventure, mut s: bve.render.Scene) {
         s.cube(bve.motion.placed(from.lerp(at, u).add(v(0.0, 8.8 * u * (1.0 - u), 0.0)), s.time * 3.0, 0.05 * (u * std.f32.PI).sin()), paint)
     }
 }
-/// Beside the panda, in a bowl of sand.
+/// In its bowl of sand, where the dock has a mark for that.
 priv fn Adventure.draw_incense(g: Adventure, mut s: bve.render.Scene) {
     let f = g.fishing
-    let at = f.dock.add(f.right().scale(1.05)).add(f.ahead.scale(-0.35)).add(v(0.0, 0.02, 0.0))
-    s.block(at.add(v(0.0, 0.1, 0.0)), v(0.16, 0.1, 0.16), bve.render.Paint { tint: bve.render.hex(0x3F7F86).extend(1.0), outline: s.new_outline() })
-    s.block(at.add(v(0.0, 0.205, 0.0)), v(0.13, 0.01, 0.13), bve.render.Paint { tint: bve.render.hex(0xE8D9B0).extend(1.0) })
+    let .Some(at) = f.dock.bowl else { return }
+    let paint = bve.render.Paint { outline: s.new_outline() }
+    g.models.shoal.bowl.draw(mut s, bve.motion.placed(at, bve.motion.yaw_of(f.dock.ahead), 0.04), paint)
     let high = 0.75 * f.left / INCENSE
     s.block(at.add(v(0.0, 0.2 + high * 0.5, 0.0)), v(0.022, high * 0.5 + 0.01, 0.022), bve.render.Paint { tint: bve.render.hex(0x8A4B3A).extend(1.0) })
     if f.left <= 0.0 { return }
@@ -124,10 +127,10 @@ priv fn Shoal.ink(m: Shoal, kind: u64, i: u64, j: u64) -> f32 {
     if kind >= m.prints.len() { return 0.0 }
     let p = m.prints[kind]
     if p.wide == 0 { return 0.0 }
-    // The old one is too large for any paper, and is printed at half its size.
-    let k = std.num.max((p.wide + SHEET.0 - 3) / (SHEET.0 - 2), (p.tall + SHEET.1 - 3) / (SHEET.1 - 2))
-    let (x, y) = (i.to_i64() * k.to_i64() - ((SHEET.0 * k - p.wide) / 2).to_i64(), j.to_i64() * k.to_i64() - ((SHEET.1 * k - p.tall) / 2).to_i64())
-    if x < 0 || y < 0 || x >= p.wide.to_i64() || y >= p.tall.to_i64() { return 0.0 }
+    // Whoever is too large for the paper is printed smaller, by no more than it takes.
+    let k = (p.wide.to_f32() / (SHEET.0 - 2).to_f32()).max(p.tall.to_f32() / (SHEET.1 - 2).to_f32()).max(1.0)
+    let (x, y) = ((i.to_f32() + 0.5 - SHEET.0.to_f32() * 0.5) * k + p.wide.to_f32() * 0.5, (j.to_f32() + 0.5 - SHEET.1.to_f32() * 0.5) * k + p.tall.to_f32() * 0.5)
+    if x < 0.0 || y < 0.0 { return 0.0 }
     let .Some(color) = p.at(x.to_u64(), y.to_u64()) else { return 0.0 }
     // What is light takes little ink.
     let light = bve.render.hex(color).dot(v(0.3, 0.59, 0.11))
@@ -148,12 +151,9 @@ priv fn Shoal.show_print(m: Shoal, mut ui: bve.render.Ui, kind: u64, x: f32, y: 
 
 /// How far down a cord hangs there.
 priv fn sagging(u: f32) -> math.Vec3 { v(0.0, -0.5 * u * (1.0 - u), 0.0) }
-/// They hang on a cord between the posts of the dock, on its side to the land.
+/// They hang on a cord between two posts, where the dock has a mark for that.
 priv fn Adventure.draw_prints(g: Adventure, mut s: bve.render.Scene) {
-    let f = g.fishing
-    let (right, back) = (f.right(), f.ahead.scale(-1.0))
-    let from = f.dock.add(right.scale(-1.75)).add(back.scale(-0.4)).add(v(0.0, 1.55, 0.0))
-    let to = f.dock.add(right.scale(-1.75)).add(back.scale(5.2)).add(v(0.0, 1.45, 0.0))
+    let .Some((from, to)) = g.fishing.dock.prints else { return }
     if g.angler.kinds.is_empty() { return }
     let wood = bve.render.Paint { tint: bve.render.hex(0x6F4C30).extend(1.0) }
     for at in [from, to] { s.block(at.sub(v(0.0, 0.95, 0.0)), v(0.07, 1.05, 0.07), wood) }
@@ -162,7 +162,7 @@ priv fn Adventure.draw_prints(g: Adventure, mut s: bve.render.Scene) {
         s.line(from.lerp(to, a).add(sagging(a)), from.lerp(to, b).add(sagging(b)), 0.015, bve.render.Paint { tint: bve.render.hex(0xD2B57C).extend(1.0) })
     }
     let along = to.sub(from).normalize_or_zero()
-    let is_near = s.camera.eye.distance_sq(f.dock) < 900.0
+    let is_near = s.camera.eye.distance_sq(g.fishing.dock.at) < 900.0
     for kind in 0..SPECIES.len() {
         if g.angler.record(SPECIES[kind].name) <= 0.0 { continue }
         let u = (kind.to_f32() + 0.6) / SPECIES.len().to_f32()
@@ -195,9 +195,9 @@ priv fn Adventure.draw_prints(g: Adventure, mut s: bve.render.Scene) {
 /// All of it that is written over the picture.
 fn Adventure.show_fishing(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let f = g.fishing
-    if !f.is_there { return }
+    if !f.dock.is_there { return }
     if !f.is_on() {
-        if g.is_at_dock() && c.project(f.dock.add(v(0.0, 2.9, 0.0)), w, h) is .Some(p) {
+        if g.is_at_dock() && c.project(f.dock.at.add(v(0.0, 2.9, 0.0)), w, h) is .Some(p) {
             bve.ui.keycap(mut ui, p.x, p.y, k, a.button("surf"), "fish")
             if g.angler.best > 0 && g.wardrobe.news.is_empty() { ui.centered(p.x, p.y - 16.0 * k, k, GOLD, "best round  ${g.angler.best}") }
         }
@@ -214,7 +214,7 @@ fn Adventure.show_fishing(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Cam
     }
     if f.doing is .Bites && c.project(f.float.add(v(0.0, 1.2, 0.0)), w, h) is .Some(p) {
         let much = 1.0 + 0.9 * (-f.time * 14.0).exp()
-        ui.centered(p.x, p.y - 20.0 * k * much, k * 4.0 * much, if f.time < 0.24 { GOLD } else { RED }, "!")
+        ui.centered(p.x, p.y - 20.0 * k * much, k * 4.0 * much, if f.time < QUICK { GOLD } else { RED }, "!")
     }
     if f.doing is .Fights && g.hooked_fish() is .Some(x) {
         // As many leaves as it has strength.
@@ -266,7 +266,7 @@ priv fn Adventure.show_round(g: Adventure, mut ui: bve.render.Ui, w: f32, k: f32
     let middle = x + long * 0.5
     ui.centered(middle, y + 11.0 * k, 2.0 * k, GOLD, "${f.points}")
     let times = times_of(g.panda.flow)
-    let text = "x${times.to_u64()}.${((times * 10.0).round().to_u64()) % 10}"
+    let text = "x${one_place(times)}"
     ui.centered(middle, y + 31.0 * k, k * if times >= 3.0 { 1.5 } else { 1.0 }, if times >= 3.0 { GOLD } else { GREEN }, text)
 }
 
@@ -284,7 +284,7 @@ priv fn Adventure.show_catch(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32
     let lines = bve.render.wrapped(s.says, k, wide - 24.0 * k)
     for i in 0..lines.len() { ui.label(left + 12.0 * k, top + (26.0 + i.to_f32() * 10.0) * k, k, WHITE, lines[i]) }
     ui.label(left + 12.0 * k, top + 52.0 * k, 1.5 * k, WHITE, weight_text(x.weight))
-    let sum = "x${f.times.to_u64()}.${((f.times * 10.0).round().to_u64()) % 10} = ${f.worth}"
+    let sum = "x${one_place(f.times)} = ${f.worth}"
     ui.label(left + wide - 12.0 * k - bve.render.text_width(1.5 * k, sum), top + 52.0 * k, 1.5 * k, GOLD, sum)
     let grasp = match f.grasp { 0 => "On the head. It counts.", 1 => "", _ => "Just so!" }
     if !grasp.is_empty() { ui.centered(left + wide * 0.5, top - 24.0 * k, if f.grasp == 2 { 2.0 } else { 1.5 } * k, if f.grasp == 2 { GOLD } else { WHITE }, grasp) }

@@ -10,6 +10,7 @@ box -7 0 -7 14 3 14 water
 mark start 0 3 -13
 mark dock 0 3 -8 dz=1
 mark rod 1 4 -8
+mark incense 1 3 -8
 mark pond 0 3 0 wide=5.6
 mark inlet -6 3 5
 mark outlet 6 3 5"
@@ -49,10 +50,10 @@ priv fn Fisher.hands(mut a: Fisher, g: Adventure) -> Vec<str> {
     a.doing = f.doing
     a.flew = flies
     a.load = f.load
-    let left = if f.bow is .Some(b) { b.long - b.time } else { 9.0 }
+    let left = if f.bow is .Some(b) { b.left() } else { 9.0 }
     // The middle of the glow, by how fast it bends.
     let kind = if g.hooked_fish() is .Some(x) { x.kind } else { 0 }
-    let rate = 1.0 / if f.doing is .Bends { 0.7 } else { (0.86f32).lerp(0.50, SPECIES[kind].pull) }
+    let rate = 1.0 / if f.doing is .Bends { DRAWN } else { SLACK.lerp(TAUT, SPECIES[kind].pull) }
     let is_ripe = f.load >= (GLOWS_FROM + GLOWS_TO) * 0.5 + a.off * rate
     a.holds = match f.doing {
         .Aims => f.time > a.sees + 0.1,
@@ -97,10 +98,10 @@ test "fishing begins and ends with a button at the dock, and neither is for the 
         assert g.is_at_dock()
         step_with(mut g, mut e, ["surf"])
         assert g.fishing.doing is .Steps && g.panda.mode is .Fish && !g.is_at_leisure() && !g.is_at_dock()
-        assert wait_for(mut g, mut e, 1.0, { g => g.fishing.doing is .Aims }) && g.panda.at.distance(g.fishing.dock) < 0.2 && g.fishing.left > INCENSE - 0.1
+        assert wait_for(mut g, mut e, 1.0, { g => g.fishing.doing is .Aims }) && g.panda.at.distance(g.fishing.dock.at) < 0.2 && g.fishing.left > INCENSE - 0.1
         // Whoever has caught nothing has nothing to look at. The button for it is that for a roll, too.
         for _ in 0..40 { step_with(mut g, mut e, ["tuck"]) }
-        assert !g.fishing.is_on() && g.panda.mode is .Run && g.panda.at.distance(g.fishing.dock) < 0.3 && g.angler == Angler {}
+        assert !g.fishing.is_on() && g.panda.mode is .Run && g.panda.at.distance(g.fishing.dock.at) < 0.3 && g.angler == Angler {}
         // From farther away it is for the board.
         g.panda = Panda.new(v(0.0, 3.0, -13.0), 0.0)
         for _ in 0..10 { step_with(mut g, mut e, []) }
@@ -211,15 +212,15 @@ test "the old one takes the panda along, and brings it back" {
         let (g, e) = at_dock()?
         g.hook(mut e, "old")
         for _ in 0..240 { step_with(mut g, mut e, []) }
-        assert g.fishing.doing is .Fights && g.panda.rod.is_towed && g.panda.at.distance(g.fishing.dock) > 2.0
+        assert g.fishing.doing is .Fights && g.panda.rod.is_towed && g.panda.at.distance(g.fishing.dock.at) > 2.0
         let a = Fisher { sees: 0.2 }
-        assert a.play(mut g, mut e, 40.0, { g => g.fishing.doing is .Shows }) && g.panda.at.distance(g.fishing.dock) < 0.3 && g.fishing.points > 600
+        assert a.play(mut g, mut e, 40.0, { g => g.fishing.doing is .Shows }) && g.panda.at.distance(g.fishing.dock.at) < 0.3 && g.fishing.points > 600
         // Whoever stops with it on the line stands on the dock again, too.
         g.hook(mut e, "old")
         for _ in 0..240 { step_with(mut g, mut e, []) }
         g.stop_fishing(mut e)
         for _ in 0..60 { step_with(mut g, mut e, []) }
-        assert !g.fishing.is_on() && g.panda.is_down && g.panda.at.distance(g.fishing.dock) < 0.5 && !g.pond.fish.any({ f => f.kind == OLD_ONE })
+        assert !g.fishing.is_on() && g.panda.is_down && g.panda.at.distance(g.fishing.dock.at) < 0.5 && !g.pond.fish.any({ f => f.kind == OLD_ONE })
     }
 }
 
@@ -245,5 +246,50 @@ test "a mouse aims and leans as a stick does" {
             let by = g.fishing.aim.sub(from)
             assert by.length() > 0.5 && by.dot(g.fishing.right()) > 0.0 && g.fishing.lean.dot(g.fishing.right()) > 0.4
         }
+    }
+}
+
+test "whoever is asked for is on the line at once, and not on the way that the panda came" {
+    provide { std.sys.Host } {
+        let (g, e) = pondside()?
+        // Before the panda has even stepped up.
+        g.hook(mut e, "red")
+        assert g.fishing.doing is .Fights && g.fishing.bow is .None
+        for _ in 0..20 { step_with(mut g, mut e, []) }
+        let x = g.hooked_fish() ?? Fish.new(0, 0.0, math.Vec3.ZERO, 0.0)
+        assert bve.motion.flat_length(x.body.at.sub(g.pond.at)) < 2.0
+        // Nor is it towed by whoever was there before.
+        g.hook(mut e, "old")
+        assert g.panda.rod.is_towed
+        g.hook(mut e, "red")
+        assert !g.panda.rod.is_towed
+        let h = Adventure.new()
+        assert h.tell(mut e, bve.app.Order { name: "fish", words: ["red"] }) != "" && !h.fishing.is_on()
+    }
+}
+
+test "the pond does not get any fuller, however often the old one gets away" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        for _ in 0..3 {
+            g.hook(mut e, "old")
+            // The line breaks.
+            for _ in 0..400 { if g.fishing.doing is .Fights { step_with(mut g, mut e, ["stick"]) } }
+            assert g.fishing.doing is .Slips && g.pond.fish.len() == SHOAL + 1
+            assert wait_for(mut g, mut e, 20.0, { g => g.pond.fish.len() == SHOAL })
+        }
+    }
+}
+
+test "nothing creaks while the menu is open" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        assert e.sound.take("tackle.pulse", std.bytes.of_str("sound taut 1 loop = sine(110)\nsound reel 1 loop = sine(220)")) == ""
+        g.sounds.prepare(mut e.sound)
+        g.hook(mut e, "whiskers")
+        for _ in 0..30 { step_with(mut g, mut e, ["stick"]) }
+        assert g.fishing.doing is .Fights && e.sound.gain_of(g.sounds.tackle[0]) > 0.2
+        step_with(mut g, mut e, ["pause"])
+        assert g.menu.is_open() && e.sound.gain_of(g.sounds.tackle[0]) == 0.0
     }
 }

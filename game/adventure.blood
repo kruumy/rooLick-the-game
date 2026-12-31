@@ -200,7 +200,7 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
         g.things.make(m)
         g.teller.take(m)
         g.pond.take(m)
-        g.fishing.take(m)
+        g.fishing.dock.take(m)
         g.tailor.take(m)
         let name = m.word("name", "")
         match m.name {
@@ -296,7 +296,10 @@ impl bve.app.Game for Adventure {
             // One comes to be ahead of the panda, wherever that is.
             "beast" => g.things.beasts.set(g.things.all.spawn(), Beast.new(match o.words[0] { "throne" => .Throne, "seraph" => .Seraph, "host" => .Host, "ophan" => .Ophan, _ => .Stare }, g.panda.at.add(bve.motion.way_of(g.panda.yaw).scale(18.0)).add(v(0.0, 3.0, 0.0)), 1.0, 1.4)),
             // One is on the line, whoever was there before.
-            "fish" => g.hook(mut e, o.words[0]),
+            "fish" => {
+                if !(g.fishing.dock.is_there && g.pond.is_there) { return "there is no dock at a pond here" }
+                g.hook(mut e, o.words[0])
+            }
             _ => (),
         }
         ""
@@ -316,7 +319,7 @@ impl bve.app.Game for Adventure {
         // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
         e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
-        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.is_engaged() && !(g.reel is .Foretold)
+        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.is_engaged() && !(g.reel is .Foretold) && !(g.fishing.doing is .Counts)
         if g.leave(mut e) {} else if g.menu.is_open() { g.attend(mut e) } else if is_still {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
@@ -354,6 +357,7 @@ impl bve.app.Game for Adventure {
         if g.unreel(mut e) {
             g.panda.wind = 0.0
             g.things.halt()
+            g.pond.halt()
             g.eye.rest()
             g.sounds.hush(mut e.sound)
             return
@@ -596,7 +600,7 @@ impl bve.app.Game for Adventure {
         f.number("fishing.left", g.fishing.left)
         f.number("fishing.caught", g.fishing.caught.to_f32())
         f.number("fishing.points", g.fishing.points.to_f32())
-        f.number("fishing.falls", if g.fishing.doing is .Flies && g.fishing.bow is .Some(b) { b.long - b.time } else { 9.0 })
+        f.number("fishing.falls", if g.fishing.doing is .Flies && g.fishing.bow is .Some(b) { b.left() } else { 9.0 })
         f.whether("fishing.flies", g.fishing.bow is .Some(_))
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())

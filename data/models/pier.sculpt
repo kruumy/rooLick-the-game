@@ -1,6 +1,9 @@
 // A landing over the water, which is where z grows. Somebody fishes here, and is not very good at it.
 // Whoever fishes stands there, and looks to +z.
 mark dock 0 14 24 dz=1
+// The bowl with the incense stands beside them, and what they have caught hangs in ink along the side.
+mark incense -15 14 19
+mark prints 25 36 18 dy=-0.1 dz=-4.8
 color plank  B07C47 made=wood
 color plank2 9C6C3B made=wood
 color plank3 C08C54 made=wood
