@@ -523,6 +523,48 @@ test "the light of each stick falls on its foot from above, however far the wrap
     }
 }
 
+test "the light of a stick shimmers while that flashes, and never by much at once" {
+    provide { std.sys.Host } {
+        let (g, _, _) = wrapped()?
+        let calm = g.emperor.limelight(0, 0.0)
+        assert g.emperor.limelight(0, 0.1) == calm
+        g.emperor.act = .Strain
+        let (least, most, was): (f32, f32, f32) = (9.0, 0.0, g.emperor.limelight(0, 0.0))
+        for n in 1..600u32 {
+            let now = g.emperor.limelight(0, n.to_f32() * DT)
+            assert (now - was).abs() < calm * 0.04
+            least = least.min(now)
+            most = most.max(now)
+            was = now
+        }
+        assert least >= calm * 0.99 && most > calm * 1.1 && most < calm * 1.25
+    }
+}
+
+priv fn faint(g: Adventure) -> f32 { g.emperor.halo(math.Vec3.ONE, g.emperor.middle).color.x }
+test "a wide light goes with the panda, fainter than those of the sticks, and gives way to one that is wound, to a bite and to the day" {
+    provide { std.sys.Host } {
+        let (g, _, _) = wrapped()?
+        let stick = g.emperor.spot(0, math.Vec3.ONE, 0.0)
+        for off in [v(0.0, 0.0, 0.0), v(12.0, 0.0, 5.0), v(-9.0, 4.0, 0.0)] {
+            let at = g.emperor.middle.add(off)
+            let l = g.emperor.halo(math.Vec3.ONE, at)
+            assert l.way.dot(at.sub(l.at).normalize_or_zero()) > 0.999 && l.way.y < -0.5 && l.reach > l.at.distance(at)
+            assert l.cone > stick.cone && l.color.x > 0.0 && l.color.x < stick.color.x * 0.5
+        }
+        let calm = faint(g)
+        g.emperor.act = .Aim
+        g.emperor.time = g.emperor.aim_time()
+        assert faint(g) < calm * 0.5
+        g.emperor.act = .Wait
+        g.emperor.pins[0].pull = 0.9
+        assert faint(g) < calm * 0.2
+        g.emperor.pins[0].pull = 0.0
+        g.emperor.pins[0].loose = 1.0
+        assert faint(g) == 0.0
+    }
+}
+
 test "the day bursts in where a stick is out, and stays only once none is left" {
     provide { std.sys.Host } {
         let (g, e, t) = wrapped()?

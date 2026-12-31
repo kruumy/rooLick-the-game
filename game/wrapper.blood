@@ -40,7 +40,7 @@ pub fn strays() -> Vec<Feature> {
 
 fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, m: Lord, panda: math.Vec3) {
     let eye = s.camera.eye
-    let pull = if e.act is .Strain { 0.5 + 0.5 * (s.time * 8.0).sin() } else { 0.0 }
+    let pull = e.calls(s.time)
     let is_there = e.flat > 0.05 || e.rise > 0.0 || e.act is .Fall | .Dazed | .Swell | .Gone
     if is_there {
         let (fold, dip) = (s.new_outline(), s.new_outline())
