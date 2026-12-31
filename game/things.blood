@@ -207,6 +207,8 @@ fn Bun.turn_to(mut b: Bun, m: Mood) {
     b.time = 0.0
 }
 
+/// How near a dumpling has to be to burst, from its feet to those of the panda.
+const TOUCH: f32 = 1.35
 priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, night: f32, who: bve.ecs.Entity, mut out: Vec<Affair>) {
     b.place.before = b.place.at
     b.puff = (b.puff - DT).max(0.0)
@@ -231,7 +233,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
     let is_asleep = b.is_asleep(night)
     // Whoever is hit hard bursts, and whoever is landed on.
     let is_under = p.speed.y < -2.0 && p.at.y > b.place.at.y + 0.35
-    let reach: f32 = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { 1.35 }
+    let reach = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { TOUCH }
     if far < reach && (p.is_fierce() || is_under) {
         b.burst(b.place.at.add(v(0.0, 0.5, 0.0)), mut p, tune, mut out)
         if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.speed = p.speed.scale(1.06) }
@@ -347,6 +349,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
 /// What is left of it is lunch, and for whoever did it that is as good as the ground.
 fn Bun.burst(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
     out.push(.Burst { at, kind: b.kind })
+    p.land_blow()
     p.earn(p.mode, 0.18)
     p.refresh(tune)
     b.turn_to(.Gone)

@@ -880,6 +880,48 @@ test "a dive toward a dumpling gets there, even if it was aimed beside it, and g
     }
 }
 
+/// Goes on until the pounce is over. Answers how far it had come step by step, and how hard each of its blows was.
+priv fn pounced(mut g: Adventure, mut e: bve.app.Engine) -> (Vec<f32>, Vec<f32>) {
+    let (come, blows): (Vec<f32>, Vec<f32>) = ([], [])
+    while g.panda.pounce is .Some(h) && come.len() < 120 {
+        come.push(h.come)
+        step_with(mut g, mut e, ["tuck"])
+        for x in g.panda.events { if x is .Blow { power } { blows.push(power) } }
+    }
+    (move come, move blows)
+}
+
+test "a pounce gathers all the way to its blow, however far that is, and one that gets nobody has none" {
+    provide { std.sys.Host } {
+        // Beside the Emperor, close and far, and then the Emperor himself.
+        for (act, helper, power) in [(Act.Wait, v(2.0, 0.0, 8.0), 0.0f32), (.Spit, v(0.0, 0.0, 9.0), 0.0), (.Dazed, v(0.0, 0.0, -4.0), 1.0)] {
+            let (g, e) = dive_at_emperor(act, helper)?
+            assert e.sound.unknown.contains("gather") && !e.sound.unknown.contains("loose")
+            let (come, blows) = pounced(mut g, mut e)
+            assert blows == [power] && g.sounds.gathered == 0.0
+            for i in 1..come.len() { assert come[i] > come[i - 1] }
+            // One more such step is the blow.
+            let n = come.len()
+            assert (come[n - 1] * 2.0 - come[n - 2] - 1.0).abs() < 0.04
+            assert e.sound.unknown.contains("loose") && e.sound.unknown.contains("unleashed") == (power > 0.0) && g.sounds.pounces.left > 0.0
+        }
+        // A dumpling that is in the way of a pounce on the Emperor is still a dumpling.
+        let (h, f) = dive_at_emperor(.Dazed, v(0.0, 0.0, -4.0))?
+        for b in mut h.things.buns.items { if !(b.mood is .Gone) { b.place = Place.new(h.panda.at.add(h.panda.speed.scale(DT * 4.0))) } }
+        let (_, small) = pounced(mut h, mut f)
+        assert small == [0.0] && h.emperor.act is .Dazed && !f.sound.unknown.contains("unleashed")
+        // Whoever it was after is gone.
+        let (g, e) = dive_at_emperor(.Wait, v(2.0, 0.0, 8.0))?
+        for _ in 0..5u64 { step_with(mut g, mut e, ["tuck"]) }
+        for b in mut g.things.buns.items { b.mood = .Gone }
+        let (_, blows) = pounced(mut g, mut e)
+        assert blows.is_empty() && !e.sound.unknown.contains("loose")
+        assert g.sounds.gathered > 0.0 && g.sounds.pounces.left <= 0.0
+        for _ in 0..30u64 { step_with(mut g, mut e, []) }
+        assert g.sounds.gathered == 0.0
+    }
+}
+
 test "the button for it pounds whatever the panda does in the air, and a tuck only without a way" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
@@ -1070,7 +1112,7 @@ test "a blow is heard to smack the Emperor if it hurts, in each stage, and knows
 }
 
 /// Puts the Emperor in the middle, doing this for good, with one helper there, and lets the panda jump toward them and dive.
-priv fn dive_at_emperor(act: Act, helper: math.Vec3) -> Adventure needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn dive_at_emperor(act: Act, helper: math.Vec3) -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
     let (g, e) = field()?
     g.skip_title()
     g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
@@ -1086,22 +1128,22 @@ priv fn dive_at_emperor(act: Act, helper: math.Vec3) -> Adventure needs { std.sy
         step_with(mut g, mut e, ["jump", "move.y", if i < 20 { "" } else { "tuck" }])
     }
     assert g.emperor.act == act && g.panda.is_tucked
-    g
+    (move g, move e)
 }
 
 test "a dive goes for nobody that the Emperor hides, whatever he does, and for whoever stands beside him" {
     provide { std.sys.Host } {
         for helper in [math.Vec3.ZERO, v(0.0, 0.0, -4.0), v(1.0, 0.0, 3.0)] { for act in [Act.Wait, .Crouch, .Spit] {
-            let g = dive_at_emperor(act, helper)?
+            let (g, _) = dive_at_emperor(act, helper)?
             assert g.panda.mark is .None && g.panda.pounce is .None
         } }
         for (act, helper) in [(Act.Wait, v(2.0, 0.0, 8.0)), (.Spit, v(0.0, 0.0, 9.0))] {
-            let g = dive_at_emperor(act, helper)?
+            let (g, _) = dive_at_emperor(act, helper)?
             assert g.panda.pounce is .Some(h) && h.prey.who != bve.ecs.Entity.NONE
         }
         // He is not in his own way.
         for helper in [math.Vec3.ZERO, v(0.0, 0.0, -4.0)] {
-            let g = dive_at_emperor(.Dazed, helper)?
+            let (g, _) = dive_at_emperor(.Dazed, helper)?
             assert g.panda.pounce is .Some(h) && h.prey.who == bve.ecs.Entity.NONE
         }
         let (g, e) = field()?
@@ -2459,9 +2501,9 @@ test "leaves go up the chord of the song" {
         let notes: Vec<f32> = []
         for _ in 0..6u64 {
             s.leaf(mut m)
-            notes.push(s.note)
+            notes.push(s.leaves.up)
         }
-        assert notes == [72.0, 74.0, 76.0, 79.0, 83.0, 84.0]
+        assert notes == [0.0, 2.0, 4.0, 7.0, 11.0, 12.0]
     }
 }
 

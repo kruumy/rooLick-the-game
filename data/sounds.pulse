@@ -3,10 +3,12 @@
 // Behind the wall it is the same things, played wrong: they `read` what is above them backwards, stuck, or with too few numbers.
 // What has a pitch is made at C, and `tuned` has it join in with the song.
 
-input pace 0     // how fast the panda goes: 1 is very fast
-input hard 0     // and what over, from grass to stone
-input swing 0    // how fast it whirls around something
-input aim 0      // and how nearly letting go would send it where the player wants to go, from -1 to 1
+input pace 0          // how fast the panda goes: 1 is very fast
+input hard 0          // and what over, from grass to stone
+input swing 0         // how fast it whirls around something
+input aim 0           // and how nearly letting go would send it where the player wants to go, from -1 to 1
+input pounce 0 15ms   // how far a pounce has come: 1 is the very moment that it gets there
+input prey 0 10ms     // and how big whoever it is after is, from 0 for a dumpling to 1 for the Emperor
 
 // ---- What the island is made of ----
 
@@ -72,6 +74,17 @@ sound launch 0.75 takes=3 loud=-15db tuned=C3..G3
   shakes = 0.5 + 0.5 * sine(31 - 16 * t)
   out = tube(slips(46 + 220 * t) * fade(17), 130.81, 0.3) * 0.32 + tube(touch(1800) * 1.2, 130.81, 0.5) * 0.24 * (0.3 + 0.7 * shakes) + blown(261.63 + 300 * t, 0.5) * swell(0.6) * 0.3
 sound whoosh 0.5 takes=4 loud=-20db tuned=C4..C5 = blown(261.63 * (0.86 + 0.14 * soft(t / 0.16)), 0.8) * swell(0.5) ^ 1.6
+// A pounce draws itself like a bow: the bamboo creaks faster and faster, and the air in it is drawn up an octave, onto the note that the blow lets go.
+// For somebody big the ground hums with it, and all of it holds its breath just before the blow.
+sound gather 1 loop tuned=C5
+  far = pounce ^ 1.6
+  up = half(12 * pounce)
+  held = 1 - prey * soft((pounce - 0.89) / 0.04) * 0.95
+  pipe = blown(261.63 * up, 0.4) * (0.1 + far) * (0.2 + 0.05 * prey)
+  bend = tube(slips(12 + 64 * far), 261.63 * up, 0.07) * (0.25 + far) * (0.05 + 0.17 * prey)
+  air = band(noise(1), 420 * half(38 * pounce), 1.6) * far * (0.2 + 0.36 * prey)
+  under = drive(sine(65.41 * up) + saw(130.81 * up) * 0.3, 2) * (0.6 + 0.4 * sine(8 + 24 * pounce)) * far * prey * 0.26
+  out = (pipe + bend + air + under) * held * (1 - 0.2 * prey) * soft(pounce / 0.04)
 // It lets go, and the bent stick is straight again: a thrum, a whip of air, and a breath in the pipe that opens up an octave.
 sound fling 1.1 takes=3 loud=-12db tuned=C4
   shakes = 0.5 + 0.5 * sine(34 - 16 * t)
@@ -156,6 +169,14 @@ sound knock 0.22 takes=4 loud=-17db = tube(touch(1900) * 1.3, 208 * about(0.4), 
 
 // The lid flies off a steamer: a pop, wet dough, and all the steam at once.
 sound burst 0.8 takes=4 loud=-12db = body(96 * about(2), 15) * 0.7 + slap(19) * 0.55 + tube(touch(2200, 0.012), 311, 0.09) * 0.22 + high(noise, 2400) * soft(t / 0.05) * fade(7) * 0.16 + jar(drop(260 * about(4), 0.08)) * 0.2
+// What a pounce has gathered is let go: a breath out of the pipe, and a drop that rings where the way up ended.
+sound loose 0.5 takes=5 loud=-20db tuned=C5 = jar(drop(523.25) + drop(1046.5, 0.03) * 0.5) * 0.5 + bowl(touch(4200), 1046.5, 0.3) * 0.09 + blown(523.25 * (1 - 0.3 * soft(t / 0.3)), 0.6) * soft(t / 12ms) * fade(11) * 0.4
+// The same on somebody as big as a hill. The blow itself has the first moment: then all the air rushes out over it, and a bell under the hill goes on.
+sound unleashed 2.6 loud=-12db tuned=C5
+  rush = band(noise, 3200 * half(-40 * soft(t / 1.1)), 0.9) * soft((t - 0.03) / 0.09) * fade(3)
+  under = (sine(65.41 * (1 + 0.7 * fade(9))) + sine(130.81) * 0.3) * soft((t - 0.02) / 0.1) * fade(2.6)
+  rings = bowl(touch(900, 0.05), 130.81, 2.2) * 0.3 + bowl(touch(1600, 0.06), 392, 1.6) * 0.16 + bowl(touch(2400, 0.07), 523.25, 1.4) * 0.12
+  out = rush * 2 + under * 0.5 + rings * 1.3
 // Steam that finds a small way out.
 sound squeal 0.42 takes=4 loud=-19db
   hz = (980 + 900 * soft(t / 0.16) - 700 * soft((t - 0.24) / 0.18)) * about(2) * (1 + 0.05 * sine(23))
