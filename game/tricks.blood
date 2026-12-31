@@ -89,7 +89,10 @@ priv fn Panda.freshness(p: Panda, x: Trick) -> f32 {
 
 /// The pole flings it on, by this part of what it lacks to the most that tricks can do.
 priv fn Panda.quicken(mut p: Panda, much: f32, t: Tuning) {
-    p.hold.speed += (t.most + t.trick_most - p.hold.speed).max(0.0) * much
+    let more = (t.most + t.trick_most - p.hold.speed).max(0.0) * much
+    p.hold.speed += more
+    // Also for whoever jumps off in the same step.
+    p.speed = p.speed.add(p.speed.normalize_or_zero().scale(more))
     p.rush = p.rush.max(p.hold.speed - t.most)
     p.surge = 1.0
 }
@@ -121,13 +124,12 @@ fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     let .Some(s) = p.stunt else { return false }
     let is_ripe = p.is_ripe()
     p.leave_trick(land)
-    let was = p.hold.speed
     let much = if s.part >= 1.0 { 1.0 } else if is_ripe { p.pay(s, t) } else { UNRIPE }
     let ahead = bve.motion.flat(p.speed).normalize_or_zero()
     let up = t.jump + p.speed.y.max(0.0) * 0.3
     let (more, higher): (f32, f32) = match s.trick { .Whisk => (1.0, 1.0), .Dumpling => (4.0, 0.0), .Swing => (0.0, 5.5), .Noodle => (0.0, 0.0) }
     let k = 0.6 + 0.6 * much
-    let pace = p.pace() + p.hold.speed - was + more * k
+    let pace = p.pace() + more * k
     p.rush = p.rush.max((pace - t.most).min(t.trick_most))
     p.set_flat(ahead.scale(pace))
     // What is still held for the trick is not meant for the way.
@@ -150,7 +152,7 @@ fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
 }
 
 /// How much of a trick is done between two moments of it, from 0 to 1.
-fn Stunt.over(s: Stunt, from: f32, to: f32) -> f32 { ((s.part - from) / (to - from)).clamp(0.0, 1.0) }
+priv fn Stunt.over(s: Stunt, from: f32, to: f32) -> f32 { ((s.part - from) / (to - from)).clamp(0.0, 1.0) }
 /// Up at once, hanging there, and down with a slam: how high it is between two moments, from 0 to 1.
 priv fn Stunt.hop(s: Stunt, from: f32, to: f32) -> f32 {
     let u = (2.0 * s.over(from, to) - 1.0).abs()

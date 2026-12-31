@@ -113,29 +113,26 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
 
 /// How far to both sides of the panda a pole gives way under it.
 priv const GIVES: f32 = 6.0
-/// The poles. The one that the panda rides gives way under it by `give`, and what runs along it shakes it.
-fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give: f32, shivers: [bve.motion.Shiver]) {
+/// The poles. The one that the panda rides, or did, gives way there by `give`, and what runs along it shakes it.
+fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give: f32, b: bve.motion.Bits) {
     for k in 0..w.rails.len() {
-        let (is_ridden, runs) = (p.mode is .Rail && p.slide.rail == k, shivers.any { x => x.path == k })
+        // It still swings once the panda is off it.
+        let gives = p.slide.rail == k && give.abs() > 0.001
+        let is_still = !gives && !b.shivers.any { x => x.path == k }
         let along: f32 = 0.0
         for i in 1..w.rails[k].points.len() {
             let (from, to, start) = (w.rails[k].points[i - 1], w.rails[k].points[i], along)
             along += from.distance(to)
             if to.distance_sq(s.camera.eye) > 62500.0 { continue }
-            if !is_ridden && !runs {
+            if is_still {
                 draw_stick(m.bamboo, mut s, Stick { a: from, b: to }, bve.render.Paint {}, POLE)
                 continue
             }
             draw_pieces(m.bamboo, mut s, 3, POLE) { u =>
                 let far = start.lerp(along, u)
-                let (up, paint) = (if is_ridden { -give * bve.motion.smooth(1.0 - (far - p.slide.far).abs() / GIVES) } else { 0.0 }, bve.render.Paint {})
-                for x in shivers { if x.path == k {
-                    let much = x.much(far)
-                    up += much * x.high
-                    paint.glow += much * x.glow
-                    paint.tint = paint.tint.lerp(x.tint, much)
-                } }
-                (from.lerp(to, u).add(v(0.0, up, 0.0)), paint)
+                let (up, paint) = b.shiver_at(k, far)
+                let down = if gives { give * bve.motion.smooth(1.0 - (far - p.slide.far).abs() / GIVES) } else { 0.0 }
+                (from.lerp(to, u).add(v(0.0, up - down, 0.0)), paint)
             }
         }
     }

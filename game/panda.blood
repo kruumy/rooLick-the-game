@@ -136,7 +136,7 @@ pub struct Panda {
     pub stunt: Option<Stunt> = .None
     pub tricks: Vec<Trick> = []
     pub rush: f32 = 0.0
-    /// How much is left of the last push that a trick gave it, from 1 to 0.
+    /// How much is left of the last push that a trick gave it on its pole, from 1 to 0.
     pub surge: f32 = 0.0
     /// The way out of the last wall, and how much speed it had before that.
     pub wall: math.Vec3 = math.Vec3.Z
@@ -242,6 +242,7 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.is_skidding = false
     p.stunt = .None
     p.next = .None
+    p.surge = 0.0
     if !(m is .Air) { p.unmeant = math.Vec3.ZERO }
 }
 

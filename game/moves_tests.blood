@@ -398,7 +398,7 @@ test "one trick makes any pole faster that it lands on, also straight up the ste
         for steep in [-0.6f32, -0.3, 0.0, 0.3, 0.6] {
             for pace in [14.0f32, 20.0, 30.0] {
                 let n: u64 = 1
-                while climb(steep, pace, n, t, once).tricks.is_empty() { n += 1 }
+                while n < 240 && climb(steep, pace, n, t, once).tricks.is_empty() { n += 1 }
                 // At least a tenth of what it lacks to the most there is.
                 assert climb(steep, pace, n, t, once).hold.speed > pace + (t.most + t.trick_most - pace) * 0.1
             }
@@ -463,6 +463,22 @@ test "a jump out of a trick leaves with what that wound up: far, high, floating 
         for _ in 0..5u64 { high.step(Wish { jump: true }, land, t) }
         for _ in 0..20u64 { high.step(Wish { way: math.Vec3.Z, jump: true }, land, t) }
         assert high.speed.z > -14.0
+    }
+}
+
+test "a jump in the very step in which a trick lands takes the push of the pole along" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+        p.mount(0, 10.0, 1.0, 18.0, t)
+        p.step(Wish { way: north(), surf_now: true }, land, t)
+        while p.stunt is .Some(s) && s.part + DT / s.long < 1.0 { p.step(Wish { way: north() }, land, t) }
+        let was = p.hold.speed
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        // Its own four blocks and more, and what it lacked to the most there is.
+        assert p.mode is .Air && p.tricks.len() == 1 && p.surge == 0.0 && p.pace() > was + 4.5 + (t.most + t.trick_most - was) * t.trick_land * 0.9
     }
 }
 

@@ -478,8 +478,8 @@ impl bve.app.Game for Adventure {
         g.make_waves(mut e.terrain)
         if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         if g.panda.is_over_pole() {
-            let (ends, color) = (g.pose.ends(g.panda), if g.panda.stunt is .Some(s) && s.worth > 1.0 { bve.render.hex(0xFFD24A) } else { bve.render.hex(0xA8F06A) })
-            for i in 0..ends.len() { g.bits.trace(ends[i], 0.05, 0.22, color, 0.9, i + 1) }
+            let color = if g.panda.stunt is .Some(s) && s.worth > 1.0 { LINK_LIGHT } else { bve.render.hex(0xA8F06A) }
+            for (line, at) in g.pose.ends(g.panda) { g.bits.trace(at, 0.05, 0.22, color, 0.9, line) }
         }
         g.sounds.follow(mut e.sound, g.panda, e.terrain, g.emperor.winding(g.panda))
         g.sounds.waters(mut e.sound, e.terrain, g.panda.middle())
@@ -514,7 +514,8 @@ impl bve.app.Game for Adventure {
             e.save(g.save())
         }
         g.beacon = bve.motion.ease(g.beacon, if g.is_called() { 1.0 } else { 0.0 }, 4.0, DT)
-        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail)
+        // What runs along a pole knows it by its number, too.
+        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail || !g.bits.shivers.is_empty())
     }
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
@@ -532,7 +533,7 @@ impl bve.app.Game for Adventure {
         g.dim(mut s.look)
         g.veil_look(mut s.look)
         s.sunlight = .SunOrMoon { full: 0.14 }
-        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25) + if g.panda.mode is .Rail { g.panda.surge * 0.35 } else { 0.0 }
+        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25) + g.panda.surge * 0.35
         s.look.flash = g.flash
         s.look.own.y = g.tear * g.settings.shaking
         passage.look(mut s.look)
@@ -555,7 +556,7 @@ impl bve.app.Game for Adventure {
         if !g.is_title { draw_stick(g.models.shaft(outfit), mut s, stick, bar) }
         s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
-        g.world.draw_poles(mut s, g.models, g.panda, g.pose.give.at, g.bits.shivers)
+        g.world.draw_poles(mut s, g.models, g.panda, g.pose.give.at, g.bits)
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)

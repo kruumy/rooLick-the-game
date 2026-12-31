@@ -562,8 +562,9 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
                     .Swing => {
                         // Like the hand of a clock, with all that is loose flung outward. Once it is off the pole it pulls up its knees.
                         let up = bve.motion.part_of(x.part, 0.60, 0.70)
-                        let feet = belly.sub(math.Quat.from_axis_angle(nose, turn * x.side).mul_vec3(math.Vec3.Y).scale(WAIST + 0.02))
-                        let round = math.Quat.from_axis_angle(nose, turn * x.side).mul_vec3(along)
+                        // The body goes round level, however steep the pole is.
+                        let clock = math.Quat.from_axis_angle(ahead, turn * x.side)
+                        let (feet, round) = (belly.sub(clock.mul_vec3(math.Vec3.Y).scale(WAIST + 0.02)), clock.mul_vec3(along))
                         does = Stick { a: feet.sub(round.scale(1.25)), b: feet.add(round.scale(1.25)), bend: v(0.0, 0.25 * up, 0.0) }
                         much = 1.0
                         lean = v(0.0, side * up * 0.6, 0.0)
@@ -579,7 +580,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
                     }
                     .Noodle => {
                         // As long and thin as it gets, with both paws at the stick, which stands on the pole and bends after it.
-                        let away = off.sub(v(0.0, off.y, 0.0))
+                        let away = bve.motion.flat(off)
                         does = Stick { a: middle, b: middle.add(v(0.0, 2.8, 0.0)), bend: away.scale(0.3) }
                         if much > 0.2 { grips = [0.74, 0.60] }
                         lean = math.Vec3.ZERO
@@ -598,7 +599,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
 
     // On the pole it goes down with that.
     a.stunt_at = off
-    a.sunk = if p.mode is .Rail { a.give.at * (1.0 - off.length() * 3.0).max(0.0) } else { 0.0 }
+    a.sunk = if p.mode is .Rail { a.give.at * (1.0 - off.length() * 3.0).max(0.0) } else { bve.motion.ease(a.sunk, 0.0, 20.0, DT) }
     a.stunt_turn = stunt_turn
 
     // Turning leans it over, and braking throws it forward.
@@ -733,16 +734,17 @@ priv fn turned_across(speed: math.Vec3, by: f32) -> math.Vec3 {
     nose.scale(by.cos()).add(right.scale(by.sin())).normalize_or_zero()
 }
 
-/// What goes round the farthest in a trick, to draw a line behind each.
-fn Pose.ends(a: Pose, p: Panda) -> Vec<math.Vec3> {
+/// What goes round the farthest in a trick, to draw a line behind each, and the number of that line: what is not the same thing in the next trick
+/// has another one.
+fn Pose.ends(a: Pose, p: Panda) -> Vec<(u64, math.Vec3)> {
     let .Some(x) = p.stunt else { return [] }
     let belly = p.at.add(a.stunt_at).add(v(0.0, WAIST, 0.0))
     match x.trick {
-        .Whisk | .Dumpling => [a.stick.a, a.stick.b],
+        .Whisk | .Dumpling => [(1, a.stick.a), (2, a.stick.b)],
         // Its ears.
-        .Swing => [belly.add(belly.sub(p.at).normalize_or_zero().scale(1.2)), a.stick.a],
+        .Swing => [(3, belly.add(belly.sub(p.at).normalize_or_zero().scale(1.2))), (1, a.stick.a)],
         // Its feet.
-        .Noodle => [belly.add(bve.motion.flat(a.stunt_at).normalize_or_zero().scale(1.0))],
+        .Noodle => [(4, belly.add(bve.motion.flat(a.stunt_at).normalize_or_zero()))],
     }
 }
 

@@ -54,8 +54,7 @@ priv fn trail(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, tur
     // On a pole it does not fall back, so that what the panda does there can be seen at any speed: it only sees more.
     e.far = bve.motion.ease(e.far, 8.2 + if p.mode is .Rail { -pace * 0.04 } else { pace * 0.13 + p.flow * 0.8 } + if p.mode is .Cloud && !(p.cloud is .Small) { -3.0 * p.squeeze } else { 0.0 } + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
     // A push of a pole opens the view at once, and it stays as wide as the speed is great.
-    let push = if p.mode is .Rail { p.surge } else { 0.0 }
-    e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013 + push * 0.16, 4.0 + push * 7.0, DT)
+    e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013 + p.surge * 0.16, 4.0 + p.surge * 7.0, DT)
     let lean = p.leaning(e, ground, quarry is .Some(_))
     // It never leans farther while the player looks around.
     e.lean = bve.motion.ease(e.lean, if e.since_look < 1.0 { lean.min(e.lean) } else { lean }, 3.5, DT)
