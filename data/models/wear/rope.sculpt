@@ -3,7 +3,6 @@ mark wear 0 13 0 slot=neck name="Gate rope" price=240 says="The gate has two. No
 color rope  D9C07E
 color rope2 B08F4E
 color white F7F3E8
-loop 24 12
 
 part neck - 0 10.6 0
 ball 0 0.4 0  7.2 2.2 6.6 rope
@@ -23,18 +22,11 @@ box 0 -4 0  2 2 1 white
 box -1 -6 0  2 2 1 white
 end
 part _left neck -4 -0.5 -7
-move 0  -4 -0.5 -7  1 0 0 6
-move 12  -4 -0.5 -7  1 0 0 -8
-move 24  -4 -0.5 -7  1 0 0 6
+hang
 stamp paper 0 0 0
 part _middle neck 0 -1 -8
-move 0  0 -1 -8  1 0 0 -4
-move 6  0 -1 -8  1 0 0 -8
-move 18  0 -1 -8  1 0 0 6
-move 24  0 -1 -8  1 0 0 -4
+hang
 stamp paper 0 0 0
 part _right neck 4 -0.5 -7
-move 0  4 -0.5 -7  1 0 0 -8
-move 12  4 -0.5 -7  1 0 0 6
-move 24  4 -0.5 -7  1 0 0 -8
+hang
 stamp paper 0 0 0

@@ -329,3 +329,30 @@ test "in the cocoon the mouse goes on, turns to another place, and is done only 
         }
     }
 }
+
+test "what hangs on what the panda wears swings as it runs, and hangs still again once it stands" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+        g.wardrobe.worn = Outfit { ids: ["paper", "rope", "", "rod"] }
+        for _ in 0..240 { step_with(mut g, mut e, []) }
+        assert g.sways.hung(.Body).is_empty() && g.sways.hung(.Neck).len() == 3
+        for slot in [Slot.Head, .Stick] {
+            assert g.sways.hung(slot).len() == 1 && g.slant(slot) < 0.15
+            let most: f32 = 0.0
+            for i in 0..120u64 {
+                step_with(mut g, mut e, if i < 60 { ["move.y"] } else { ["move.x"] })
+                most = most.max(g.slant(slot))
+            }
+            assert most > 0.5
+            for _ in 0..360 { step_with(mut g, mut e, []) }
+            assert g.slant(slot) < 0.15
+        }
+    }
+}
+/// How far to the side the end of a cord is, in parts of how long that is.
+priv fn Adventure.slant(g: Adventure, slot: Slot) -> f32 {
+    let cord = g.sways.hung(slot)[0].cord.clone()
+    let end = cord[cord.len() - 1]
+    bve.motion.flat_length(end) / end.length()
+}

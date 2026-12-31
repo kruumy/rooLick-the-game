@@ -82,10 +82,43 @@ fn Models.hang_up(mut m: Models, x: Garment) {
 }
 fn Models.garment(m: Models, id: str) -> Option<u64> { if id.is_empty() { .None } else { m.wear.find_index({ x => x.id == id }) } }
 
-/// The panda, with all that it has on but the stick.
-fn Models.draw_panda(m: Models, mut s: bve.render.Scene, o: Outfit, places: [math.Transform], paint: bve.render.Paint) {
+/// What hangs on all that it has on, by [[Slot]].
+pub struct Sways { priv all: [bve.motion.Sway; 4] = [.{}, .{}, .{}, .{}] }
+fn Sways.hung(w: Sways, slot: Slot, part: f32 = 1.0) -> Vec<bve.render.Hung> { w.all[slot.number()].hung(part) }
+
+/// Has it all swing, for as much as the panda moves about. That is for the eye only: it changes nothing else.
+fn Adventure.sway(mut g: Adventure, t: bve.terrain.Terrain) {
+    let (outfit, stick, (at, yaw)) = (g.outfit(), g.pose.stick, g.panda.body(1.0))
+    let head = at.add(v(0.0, 1.3, 0.0))
+    for slot in SLOTS {
+        let .Some(i) = g.models.garment(outfit.ids[slot.number()]) else { continue }
+        let x = g.models.wear[i]
+        if !x.rig.has_ties() { continue }
+        let now = g.sways.hung(slot)
+        let hooks = if x.shaft is .Some(b) { b.tip.figure.hooks(stick.places()[stick.places().len() - 1], g.clock, now) } else {
+            let places = g.pose.places(g.models.panda, at, yaw, stick)
+            x.rig.hooks([places[k] for k in x.on], g.clock, now)
+        }
+        g.sways.all[slot.number()].step(hooks, DT) { p, half =>
+            // It goes around the panda and the stick, lies on the ground, and floats.
+            let out = p
+            for (a, b, wide) in [(at.add(v(0.0, 0.5, 0.0)), head, 0.5f32), (stick.a, stick.b, SMALL)] {
+                let near = bve.motion.nearest_between(a, b, out)
+                let far = out.distance(near)
+                if far < wide + half && far > 0.0001 { out = near.add(out.sub(near).scale((wide + half) / far)) }
+            }
+            if t.pool(out) is .Some(q) { out.y += q.deep.min(FLOATS * DT) } else if t.ground(out.sub(v(0.0, half, 0.0)), 1.0, 0.0) is .Some(q) { out.y = out.y.max(q.y + half) }
+            out
+        }
+    }
+}
+/// How fast what hangs comes up in water, in blocks a second.
+priv const FLOATS: f32 = 2.5
+
+/// The panda, with all that it has on but the stick. Without `sways` all that hangs on it hangs still.
+fn Models.draw_panda(m: Models, mut s: bve.render.Scene, o: Outfit, places: [math.Transform], paint: bve.render.Paint, sways: Sways = Sways {}, part: f32 = 1.0) {
     m.panda.draw(mut s, places, paint)
-    for id in o.ids { if m.garment(id) is .Some(i) && m.wear[i].shaft is .None { m.wear[i].rig.draw_worn(mut s, m.wear[i].on, places, paint) } }
+    for slot in SLOTS { if m.garment(o.ids[slot.number()]) is .Some(i) && m.wear[i].shaft is .None { m.wear[i].rig.draw_worn(mut s, m.wear[i].on, places, paint, sways.hung(slot, part)) } }
 }
 /// What its stick is drawn as.
 fn Models.shaft(m: Models, o: Outfit) -> Shaft {

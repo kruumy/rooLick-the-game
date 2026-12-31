@@ -7,7 +7,6 @@ color ink2   4A3D41
 color gold   F2BE4A
 color rope   D9C07E
 color white  F7F3E8
-loop 24 12
 
 part head - 0 11.2 -0.4
 mirror on
@@ -21,8 +20,6 @@ box -10 20 -2  4 1 4 ink
 box 6 20 -2  4 1 4 ink
 box -1 16 -1  2 2 2 gold
 part _paper head 0 15 -1
-move 0  0 15 -1  1 0 0 -14
-move 12  0 15 -1  1 0 0 14
-move 24  0 15 -1  1 0 0 -14
+hang
 box -1 -1 0  1 1 1 white
 box 0 -2 0  1 1 1 white

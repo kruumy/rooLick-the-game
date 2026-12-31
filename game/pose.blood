@@ -848,19 +848,22 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
     if is_reaching { rig.pose(root, bends) } else { places }
 }
 
-/// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
-    let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
-    let from = stick.a
+/// Where its pieces are, from its lower end on, each a little turned from the last.
+fn Stick.places(k: Stick, wide: f32 = SMALL) -> Vec<math.Transform> {
+    let n: u64 = if k.bend == math.Vec3.ZERO { 3 } else { 9 }
+    let (out, from): (Vec<math.Transform>, math.Vec3) = ([], k.a)
     for i in 0..n {
-        let to = stick.point((i + 1).to_f32() / n.to_f32())
-        let way = to.sub(from)
-        let far = way.length()
-        if far > 0.001 {
-            let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
-            let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            (if i == n - 1 { x.tip } else { x.piece }).draw(mut s, place, paint)
-        }
+        let to = k.point((i + 1).to_f32() / n.to_f32())
+        let far = to.distance(from).max(0.001)
+        out.push(math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), math.Quat.from_rotation_arc(math.Vec3.Y, to.sub(from).scale(1.0 / far)), from))
         from = to
     }
+    out
+}
+/// Draws the stick in pieces. What hangs from its tip does so as `hung` says.
+pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL, hung: [bve.render.Hung] = []) {
+    let places = stick.places(wide)
+    let last = places.len() - 1
+    for i in 0..last { x.piece.draw(mut s, places[i], paint) }
+    x.tip.draw(mut s, places[last], paint, .None, hung)
 }

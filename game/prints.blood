@@ -42,7 +42,7 @@ fn Adventure.draw_fishing(g: Adventure, mut s: bve.render.Scene, part: f32) {
     if f.doing is .Casts | .Waits | .Bites | .Steps | .Aims | .Bends | .Slips {
         let at = f.float_before.lerp(f.float, part)
         let paint = bve.render.Paint { outline: s.new_outline() }
-        m.float.draw(mut s, bve.motion.placed(at, g.clock * 0.3, 0.075), paint)
+        m.float.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(0.075), f.tilt.mul(math.Quat.from_rotation_y(g.clock * 0.3)), at), paint)
     }
     let .Some(x) = g.hooked_fish() else { return }
     if hooked is .None { return }
