@@ -99,20 +99,14 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     let edge = 10.0 * k
     g.show_always(mut s.ui, w, h, k)
     g.show_feast(mut s, a, w, h, k)
-    if g.races.now is .Some(i) {
-        let r = g.races.all[i]
-        let (time, gates) = (clock_text(g.races.time), "${g.races.next}/${r.gates.len()}${if r.best > 0.0 { "   best ${clock_text(r.best)}" } else { "" }}")
-        s.ui.centered(w * 0.5, edge, k * 2.0, WHITE, time)
-        s.ui.centered(w * 0.5, edge + 20.0 * k, k, GOLD, gates)
-    }
-    if g.races.told_left > 0.0 { s.ui.centered(w * 0.5, h * 0.24, k * 2.0, bve.render.fainter(GOLD, g.races.told_left.min(1.0)), g.races.told) }
+    g.show_races(mut s.ui, camera, a, w, h, k)
     if g.told_left > 0.0 {
         let y = h * if g.emperor.is_fighting() { 0.58 } else { 0.3 }
         s.ui.centered(w * 0.5, y, k * 2.0, bve.render.fainter(GOLD, g.told_left.min(1.0)), g.told)
         s.ui.centered(w * 0.5, y + 22.0 * k, k, bve.render.fainter(WHITE, g.told_left.min(1.0)), g.told_more)
     }
     if bve.motion.flat_length(p.at) > HOME - 40.0 && !g.hill.holds(p.at) { s.ui.label(w - 110.0 * k, edge, k, if g.wrong > 0.5 { math.Vec4 { x: 1.0, y: 0.0, z: 1.0, w: 1.0 } } else { WHITE }, "${bve.motion.flat_length(p.at).to_u64()} from home") }
-    if g.hint_left > 0.0 && g.races.now is .None && aside == 0.0 {
+    if g.hint_left > 0.0 && !g.races.is_on() && g.races.shown < 0.1 && aside == 0.0 {
         let much = (g.hint_left * 4.0).min(1.0)
         let lines = advice(g.hint)
         let (one, two) = (a.filled(lines[0]), a.filled(lines[1]))

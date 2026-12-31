@@ -6,7 +6,7 @@ fn Adventure.watch(mut g: Adventure, mut e: bve.app.Engine) {
     if g.eye.visit(g.world.rooms, g.panda.at, g.panda.is_down, g.panda.yaw, g.stage_camera(0.0) is .None) { g.sounds.play(mut e.sound, "flap", 1.1) }
     g.look_on(e)
 }
-priv fn Adventure.look_on(mut g: Adventure, e: bve.app.Engine) {
+fn Adventure.look_on(mut g: Adventure, e: bve.app.Engine) {
     trail(mut g.eye, g.panda, g.quarry, e.actions.value(LOOK_X) * g.settings.look, e.actions.value(LOOK_Y) * g.settings.look, e.actions.is_down(CENTER), e.terrain)
 }
 /// Goes on through the flaps, and has all wait for that.

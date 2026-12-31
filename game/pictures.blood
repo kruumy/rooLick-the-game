@@ -145,21 +145,6 @@ const COCOON: [str; 14] = [
     "  dddsss  ",
     "   ssss   ",
 ]
-const GATE: [str; 13] = [
-    "    GGGGG    ",
-    "  GGYYYYYGG  ",
-    " GYYG   GGGG ",
-    " GYG      nn ",
-    "GYG      nnnG",
-    "GYG     nnn G",
-    "GYnn   nnn GG",
-    "GGnnn nnn  GG",
-    "GG nnnnn   GG",
-    " GG nnn   GG ",
-    " GGG n   GGG ",
-    "  GGGGGGGGG  ",
-    "    GGGGG    ",
-]
 /// Signs for those who have no faces.
 const SERAPH: [str; 15] = [
     "         w         ",

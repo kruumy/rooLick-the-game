@@ -1,125 +1,459 @@
-/// Races against the clock: a flag starts one, and rings lead to its end.
+/// Races against the clock. Whoever strikes the gong is put on its line, and at the third stroke of the drum it goes: through the rings in their order, up to the
+/// gong that hangs in the last.
+///
+/// A race is the same each time, so that only what is done in it counts. It begins with a fresh panda, that nothing it found or wears makes any better. The
+/// dumplings of the island are set aside with its leaves, and it has its own, which begin where they always do. Its clock is that of its things, and of the beat
+/// that tricks land on. So the same presses come to the same end: `races_tests.blood` plays a whole run of each to see that.
 namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Medal { None, Bronze, Silver, Gold }
+fn Medal.word(m: Medal) -> str { match m { .None => "", .Bronze => "bronze", .Silver => "silver", .Gold => "gold" } }
+fn Medal.color(m: Medal) -> math.Vec4 {
+    match m { .None => math.Vec4 { x: 0.55, y: 0.55, z: 0.6, w: 1.0 }, .Bronze => math.Vec4 { x: 0.86, y: 0.5, z: 0.27, w: 1.0 }, .Silver => math.Vec4 { x: 0.82, y: 0.87, z: 0.93, w: 1.0 }, .Gold => GOLD }
+}
+/// How many lanterns are lit for it.
+fn Medal.count(m: Medal) -> u64 { match m { .None => 0, .Bronze => 1, .Silver => 2, .Gold => 3 } }
+
+/// A run from the gong to the end: how long it took, how long it had taken at each ring, and what it looked like.
+pub struct Lap { pub time: f32 = 0.0, pub splits: Vec<f32> = [], pub film: bve.motion.Film = bve.motion.Film.new(SEEN) }
+/// The same as text, for what is saved and for `data/laps`. It is only good for the course that it was run on.
+@derive(std.Json) pub struct KeptLap { pub race: str, pub course: u64, pub time: f32, pub splits: Vec<f32>, pub film: str }
+/// Those that show how gold is won. Any that was saved can be one: it only has to be put there.
+const LAPS: str = "data/laps/"
+
+/// How far it is from the middle of a ring to its rim, if it does not say.
+const RING: f32 = 5.0
+/// Whoever only brushes the rim is through as well.
+priv const BRUSHED: f32 = 0.7
 
 pub struct Race {
     pub name: str
-    pub flag: math.Vec3
-    pub gates: Vec<math.Vec3> = []
+    /// What it is called.
+    pub title: str = ""
+    /// What gold is won with, by its id.
+    pub prize: str = ""
+    pub gong: math.Vec3 = math.Vec3.ZERO
+    /// How far that is turned.
+    pub yaw: f32 = 0.0
+    /// Where it begins.
+    pub line: math.Vec3 = math.Vec3.ZERO
+    /// The rings that lead to its end, and how large they are.
+    pub places: Vec<(math.Vec3, f32)> = []
+    @bve.inspect.Inspect(skip) pub hoops: Vec<bve.motion.Hoop> = []
     /// Seconds for each medal.
-    pub gold: f32
-    pub silver: f32
-    pub bronze: f32
-    /// 0 if it was never finished.
-    pub best: f32 = 0.0
-    /// Where the panda was in its best run, twenty times a second.
-    pub ghost: Vec<math.Vec3> = []
+    pub gold: f32 = 0.0, pub silver: f32 = 0.0, pub bronze: f32 = 0.0
+    /// What lives on its course and nowhere else.
+    @bve.inspect.Inspect(skip) pub marks: Vec<bve.voxel.Mark> = []
+    /// The best that was run, and the one to beat for gold.
+    @bve.inspect.Inspect(skip) pub best: Lap = Lap {}
+    @bve.inspect.Inspect(skip) pub master: Lap = Lap {}
+    /// How its gong swings.
+    pub swing: bve.motion.Spring = bve.motion.Spring {}
 }
+
+pub fn Race.medal(r: Race, t: f32) -> Medal { if t <= 0.0 || t > r.bronze { .None } else if t <= r.gold { .Gold } else if t <= r.silver { .Silver } else { .Bronze } }
+fn Race.time_for(r: Race, m: Medal) -> f32 { match m { .None => 0.0, .Bronze => r.bronze, .Silver => r.silver, .Gold => r.gold } }
+/// Where the panda looks on its line.
+fn Race.ahead(r: Race) -> f32 { if r.places.is_empty() { r.yaw } else { bve.motion.yaw_of(r.places[0].0.sub(r.line)) } }
+/// A number for all that makes its course what it is. Runs of another one cannot be compared.
+fn Race.course(r: Race) -> u64 {
+    let words = "${r.line.x} ${r.line.y} ${r.line.z}"
+    for (at, wide) in r.places { words.push(" ${at.x} ${at.y} ${at.z} $wide") }
+    for m in r.marks { words.push(" ${m.name} ${m.word("kind", "")} ${m.at.x} ${m.at.y} ${m.at.z}") }
+    let out: u64 = 7
+    for c in std.bytes.of_str(words) { out = (out * 131 + c.to_u64()) % 4294967291 }
+    out
+}
+fn Race.kept(r: Race) -> KeptLap { KeptLap { race: r.name.clone(), course: r.course(), time: r.best.time, splits: r.best.splits.clone(), film: r.best.film.text() } }
+/// A run that was kept, if it is of this course as it is now.
+fn Race.lap_of(r: Race, k: KeptLap) -> Option<Lap> {
+    if k.race != r.name || k.course != r.course() || k.time <= 0.0 || k.splits.len() != r.places.len() { return .None }
+    .Some(Lap { time: k.time, splits: k.splits.clone(), film: (try bve.motion.Film.read(k.film, SEEN)).ok() ?? bve.motion.Film.new(SEEN) })
+}
+
+/// The race that is on.
+pub struct Heat {
+    pub race: u64
+    /// How long until it goes, or less than 0 once it has gone, and how long each of the three counts is.
+    pub wait: f32 = 0.0, pub count: f32 = COUNT_SLOW
+    pub time: f32 = 0.0
+    /// The ring that comes next, and how long it had taken at each before.
+    pub next: u64 = 0, pub splits: Vec<f32> = []
+    /// Whether it began on the line, and not farther on, where a script can have it begin: only then it counts.
+    pub is_whole: bool = true
+    /// How far ahead of the best run it was at the last ring, or behind if it is more than 0.
+    pub gap: Option<f32> = .None
+    @bve.inspect.Inspect(skip) recorder: Recorder = Recorder {}
+    /// Whether the panda went a step since that was told.
+    priv has_moved: bool = true
+    @bve.inspect.Inspect(skip) ghosts: Vec<Ghost> = []
+    /// How long ago the button to jump was pressed, and whether that has made it spring off the line.
+    priv pressed: f32 = 9.0
+    pub has_sprung: bool = false
+    /// What was set aside for it: the things of the island, and how many hearts the panda had.
+    @bve.inspect.Inspect(skip) island: Loose = Loose {}
+    priv hearts: u32 = HEARTS
+}
+/// How long a count is for whoever comes to race, and for whoever tries again: two beats of the song, and one.
+const COUNT_SLOW: f32 = 120.0 / SONG
+const COUNT_QUICK: f32 = 60.0 / SONG
+/// Beats a minute of the song that it goes by.
+const SONG: f32 = 140.0
+/// Whoever jumps so near to the third count springs off, and how fast.
+const SPRINGS: f32 = 0.16
+priv const SPRUNG: f32 = 21.0
+
+fn Heat.is_waiting(h: Heat) -> bool { h.wait >= 0.0 }
+/// How many strokes of the drum are still to come.
+fn Heat.strokes(h: Heat) -> u64 { (h.wait / h.count).max(0.0).ceil().to_u64() }
+/// Where the song is, if it began with the race.
+fn Heat.beat(h: Heat) -> bve.sound.Beat { bve.sound.Beat { tempo: SONG, at: (h.time * SONG / 60.0).to_f64(), was: ((h.time - DT) * SONG / 60.0).to_f64() } }
+
+/// How one went, for a while after it.
+pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Medal, pub ago: f32 = 0.0 }
+/// For how long that is told, and how long the gong at its end still hangs there.
+const TELLS: f32 = 8.0
+const RINGS_ON: f32 = 3.2
+
+/// A ring that the panda just went through.
+@derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub ago: f32 = 0.0 }
+const BURSTS: f32 = 0.5
 
 pub struct Races {
     pub all: Vec<Race> = []
     /// The one that is on.
-    pub now: Option<u64> = .None
-    pub next: u64 = 0
-    pub time: f32 = 0.0
-    priv path: Vec<math.Vec3> = []
-    /// What to tell when one is over, for a while.
-    pub told: str = ""
-    pub told_left: f32 = 0.0
-    priv wait: f32 = 0.0
+    pub heat: Option<Heat> = .None
+    pub outcome: Option<Outcome> = .None
+    /// The runs that show how gold is won, as they were read.
+    @bve.inspect.Inspect(skip) masters: Vec<KeptLap> = []
+    passed: Vec<Passed> = []
+    /// The gong that the panda is at, and how much of what is told of it is there.
+    near: Option<u64> = .None, shown: f32 = 0.0
 }
-@derive(Copy) pub enum RaceEvent { None, Start, Gate, Finish { is_best: bool }, Off }
-pub const RING: f32 = 3.2
 
-fn Races.find(r: Races, name: str) -> Option<u64> {
-    for i in 0..r.all.len() { if r.all[i].name == name { return .Some(i) } }
-    .None
+fn Races.find(r: Races, name: str) -> Option<u64> { r.all.find_index({ x => x.name == name }) }
+pub fn Races.is_on(r: Races) -> bool { r.heat is .Some(_) }
+/// Whether the panda stands on the line, and waits.
+fn Races.is_waiting(r: Races) -> bool { if r.heat is .Some(h) { h.is_waiting() } else { false } }
+/// Whether the panda is not the player's: until the third count, and while it comes down from the gong at the end.
+fn Races.is_led(r: Races) -> bool { r.is_waiting() || (r.outcome is .Some(o) && o.ago < COMES_DOWN) }
+priv const COMES_DOWN: f32 = 1.2
+
+/// The one that is on, or that was just run and can be run again at once.
+fn Races.to_repeat(r: Races) -> Option<u64> { if r.heat is .Some(h) { .Some(h.race) } else if r.outcome is .Some(o) { .Some(o.race) } else { .None } }
+/// What a script can ask about them.
+fn Races.tell(r: Races, mut f: bve.app.Facts) {
+    f.word("race", if r.heat is .Some(h) { r.all[h.race].name } else { "none" })
+    f.whether("race.waits", r.is_waiting())
+    f.number("race.time", if r.heat is .Some(h) { h.time } else if r.outcome is .Some(o) { o.time } else { 0.0 })
+    f.number("race.next", if r.heat is .Some(h) { h.next.to_f32() } else { 0.0 })
+    f.whether("race.sprung", if r.heat is .Some(h) { h.has_sprung } else { false })
+    f.word("race.medal", if r.outcome is .Some(o) { o.medal.word() } else { "" })
+    f.whether("race.near", r.shown > 0.5)
 }
-pub fn Race.medal(r: Race, t: f32) -> str { if t <= 0.0 { "" } else if t <= r.gold { "GOLD" } else if t <= r.silver { "SILVER" } else if t <= r.bronze { "BRONZE" } else { "FINISHED" } }
+
 fn clock_text(t: f32) -> str {
     let n = (t.max(0.0) * 100.0).round().to_u64()
     let (s, c) = (n / 100, n % 100)
     if c < 10 { "$s.0$c" } else { "$s.$c" }
 }
 
-/// There is no time for any: the one that is on is forgotten, and no other starts for a moment.
-fn Races.drop(mut r: Races) {
-    if r.now is .Some(_) { r.told_left = 0.0 }
-    r.now = .None
-    r.wait = 2.0
-}
-
-fn Races.step(mut r: Races, p: Panda, gives_up: bool) -> RaceEvent {
-    r.told_left = (r.told_left - DT).max(0.0)
-    r.wait = (r.wait - DT).max(0.0)
-    let at = p.middle()
-    let .Some(i) = r.now else {
-        if r.wait > 0.0 { return .None }
-        for i in 0..r.all.len() {
-            if r.all[i].gates.is_empty() || at.distance(r.all[i].flag.add(v(0.0, 1.0, 0.0))) > 2.2 { continue }
-            r.now = .Some(i)
-            r.next = 0
-            r.time = 0.0
-            r.path = []
-            r.told = "${r.all[i].name}: go!"
-            r.told_left = 1.5
-            return .Start
+/// Takes a mark in, if it is one of a race. What else says `race=` is on its course only, whatever it is.
+fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
+    let name = m.word("race", "")
+    if name.is_empty() { return false }
+    let i = r.find(name) ?? r.all.len()
+    if i == r.all.len() { r.all.push(Race { name: name.clone() }) }
+    match m.name {
+        "gong" => {
+            r.all[i].gong = m.at
+            r.all[i].yaw = -m.turns.to_f32() * std.f32.HALF_PI
+            r.all[i].title = m.word("title", name)
+            r.all[i].prize = m.word("prize", "")
+            r.all[i].gold = m.number("gold", 20.0)
+            r.all[i].silver = m.number("silver", 30.0)
+            r.all[i].bronze = m.number("bronze", 45.0)
         }
-        return .None
+        "line" => r.all[i].line = m.at,
+        "ring" => r.all[i].places.push((m.at, m.number("wide", RING))),
+        _ => r.all[i].marks.push(m.clone()),
     }
-    r.time += DT
-    if (r.time * 20.0).to_u64() >= r.path.len() { r.path.push(p.at) }
-    if gives_up || r.time > r.all[i].bronze * 2.5 {
-        r.now = .None
-        r.wait = 2.0
-        r.told = "race over"
-        r.told_left = 2.0
-        return .Off
-    }
-    // Through the ring, however fast.
-    let ring = r.all[i].gates[r.next]
-    if bve.motion.nearest_between(middle_of(p.before), at, ring).distance(ring) > RING { return .None }
-    r.next += 1
-    if r.next < r.all[i].gates.len() { return .Gate }
-    let (time, best) = (r.time, r.all[i].best)
-    let is_best = best <= 0.0 || time < best
-    r.told = "${clock_text(time)}  ${r.all[i].medal(time)}${if is_best { "  new best!" } else { "" }}"
-    r.told_left = 5.0
-    if is_best {
-        r.all[i].best = time
-        r.all[i].ghost = r.path.clone()
-    }
-    r.now = .None
-    r.wait = 3.0
-    .Finish { is_best }
+    true
+}
+/// Hangs up the rings, once all of them are there. What has no gong or no rings is no race.
+fn Races.lay(mut r: Races) {
+    r.all = r.all.filter { x => !x.title.is_empty() && !x.places.is_empty() }
+    for x in mut r.all { x.hoops = bve.motion.Hoop.along(x.line.add(v(0.0, 1.0, 0.0)), x.places) }
+    for k in r.masters { r.show_master(k) }
+}
+/// Takes in a run that shows how gold is won, in place of the one before.
+fn Races.learn(mut r: Races, k: KeptLap) {
+    r.masters = r.masters.filter { x => x.race != k.race }
+    r.masters.push(k.clone())
+    r.show_master(k)
+}
+priv fn Races.show_master(mut r: Races, k: KeptLap) { for x in mut r.all { if x.lap_of(k) is .Some(l) { x.master = l } } }
+
+// ---- The things of the island, while a race is on ----
+
+/// All that a race has its own of.
+struct Loose {
+    leaves: bve.ecs.Pool<Leaf> = bve.ecs.Pool.new<Leaf>(), buns: bve.ecs.Pool<Bun> = bve.ecs.Pool.new<Bun>(), stashes: bve.ecs.Pool<Stash> = bve.ecs.Pool.new<Stash>()
+    hints: bve.ecs.Pool<Hint> = bve.ecs.Pool.new<Hint>(), beasts: bve.ecs.Pool<Beast> = bve.ecs.Pool.new<Beast>()
+}
+/// Puts others in the place of what is there, and answers what that was.
+priv fn Things.exchange(mut t: Things, move x: Loose) -> Loose {
+    Loose { leaves: std.mem.replace(mut t.leaves, x.leaves), buns: std.mem.replace(mut t.buns, x.buns), stashes: std.mem.replace(mut t.stashes, x.stashes), hints: std.mem.replace(mut t.hints, x.hints), beasts: std.mem.replace(mut t.beasts, x.beasts) }
+}
+/// Ends all that a race had of its own.
+priv fn Things.clear_course(mut t: Things) {
+    for i in 0..t.leaves.len() { t.all.despawn(t.leaves.entity_at(i)) }
+    for i in 0..t.buns.len() { t.all.despawn(t.buns.entity_at(i)) }
+    for i in 0..t.stashes.len() { t.all.despawn(t.stashes.entity_at(i)) }
+    for i in 0..t.hints.len() { t.all.despawn(t.hints.entity_at(i)) }
+    for i in 0..t.beasts.len() { t.all.despawn(t.beasts.entity_at(i)) }
+    t.tidy()
 }
 
-/// Where the best run was at this time.
-pub fn Races.ghost(r: Races) -> Option<math.Vec3> {
-    let .Some(i) = r.now else { return .None }
-    let x = r.time * 20.0
-    let k = x.to_u64()
-    let g = r.all[i].ghost
-    if k + 1 >= g.len() { return .None }
-    .Some(g[k].lerp(g[k + 1], x - k.to_f32()))
+// ---- What goes on ----
+
+/// Has the panda stand on the line as if nothing had been before. All that is random or remembered ends here.
+priv fn Adventure.stand_on_line(mut g: Adventure, e: bve.app.Engine, race: u64) {
+    let r = g.races.all[race]
+    g.panda = Panda { mode: .Run, is_down: true, chain_best: g.panda.chain_best, ..Panda.new(r.line, r.ahead()) }
+    g.hearts_were = HEARTS
+    g.things.clear_course()
+    for m in r.marks { g.things.make(m) }
+    g.things.slams.clear()
+    g.quakes.clear()
+    g.tempo = bve.input.Tempo.new()
+    g.quarry = .None
+    g.eye.start_over(r.ahead())
+    g.look_on(e)
 }
 
-fn Races.draw(r: Races, mut s: bve.render.Scene, clock: f32) {
-    let .Some(i) = r.now else { return }
-    let race = r.all[i]
-    for k in r.next..std.num.min(r.next + 2, race.gates.len()) {
-        let from = if k == 0 { race.flag } else { race.gates[k - 1] }
-        // A ring stands across the way that leads through it.
-        let to = if k + 1 < race.gates.len() { race.gates[k + 1] } else { race.gates[k] }
-        let way = bve.motion.flat(to.sub(from)).normalize_or_zero()
-        let side = v(-way.z, 0.0, way.x)
-        let is_next = k == r.next
-        let color = if is_next { math.Vec4 { x: 1.0, y: 0.78, z: 0.25, w: 1.0 } } else { math.Vec4 { x: 0.6, y: 0.8, z: 0.9, w: 1.0 } }
-        let n: u64 = 24
-        for j in 0..n {
-            let a = j.to_f32() / n.to_f32() * std.f32.TAU + clock * if is_next { 1.2 } else { 0.3 }
-            let at = race.gates[k].add(side.scale(a.cos() * RING * 0.92)).add(v(0.0, a.sin() * RING * 0.92, 0.0))
-            let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(way)).mul(math.Quat.from_rotation_z(a))
-            s.block(at, v(0.12, 0.2, 0.1), bve.render.Paint { tint: color, glow: if is_next { 0.9 } else { 0.1 } }, turn)
+/// Puts the panda on the line of a race, and begins to count.
+fn Adventure.line_up(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
+    // The world around it is there from the first step to the last.
+    if !g.races.is_on() { g.world.follow(mut e.terrain, mut g.things, g.races.all[race].line, false) }
+    let is_again = if g.races.outcome is .Some(o) { o.race == race } else { false }
+    let (island, hearts, count) = match std.mem.replace(mut g.races.heat, .None) {
+        .Some(h) => (h.island, h.hearts, COUNT_QUICK),
+        .None => (g.things.exchange(Loose {}), g.panda.hearts, if is_again { COUNT_QUICK } else { COUNT_SLOW }),
+    }
+    g.break_off()
+    g.stop_fishing(mut e)
+    g.skip_title()
+    g.reel = .None
+    // What was being told of is told once more afterwards.
+    g.wardrobe.news_time = 0.0
+    g.things.is_course = true
+    g.races.outcome = .None
+    g.races.passed.clear()
+    g.told_left = 0.0
+    g.hint_left = 0.0
+    let r = g.races.all[race]
+    let ghosts: Vec<Ghost> = []
+    if !r.best.film.is_empty() { ghosts.push(Ghost.new(r.best.film, false, g.outfit())) }
+    if !(r.medal(r.best.time) is .Gold) && !r.master.film.is_empty() { ghosts.push(Ghost.new(r.master.film, true, Outfit {})) }
+    g.races.heat = .Some(Heat { race, wait: count * 3.0, count, ghosts, island, hearts })
+    g.stand_on_line(e, race)
+    g.count_down(mut e, 3)
+}
+priv fn Adventure.count_down(mut g: Adventure, mut e: bve.app.Engine, left: u64) {
+    if left > 0 {
+        g.sounds.play(mut e.sound, "drum", 1.2, 1.0 + (3 - left).to_f32() * 0.06)
+        g.pose.start()
+    } else {
+        g.sounds.play(mut e.sound, "gong", 1.0, 1.5)
+        g.sounds.play(mut e.sound, "drum", 1.3, 1.5)
+    }
+    g.shake = g.shake.max(0.25)
+}
+
+/// There is no race any more, neither on nor just run. The island gets back what is its own.
+fn Adventure.end_race(mut g: Adventure) {
+    g.races.outcome = .None
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    g.things.clear_course()
+    let _ = g.things.exchange(h.island)
+    g.things.is_course = false
+    g.panda.hearts = h.hearts
+    g.hearts_were = h.hearts
+}
+
+/// Goes on with the count, and with the clock, which nothing stops: not even a dumpling that bursts holds it up.
+fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
+    for x in mut g.races.all { x.swing.step(0.0, 0.8, 0.12, DT) }
+    for x in mut g.races.passed { x.ago += DT }
+    g.races.passed = g.races.passed.filter { x => x.ago < BURSTS }
+    if g.races.outcome is .Some(o) { g.races.outcome = if o.ago + DT < TELLS { .Some(Outcome { ago: o.ago + DT, ..o }) } else { .None } }
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    h.pressed = if e.actions.is_pressed(JUMP) { 0.0 } else { h.pressed + DT }
+    if h.is_waiting() {
+        let was = h.strokes()
+        h.wait -= DT
+        let race = h.race
+        let now = h.strokes()
+        g.races.heat = .Some(h)
+        if now < was { g.count_down(mut e, now) }
+        if !g.races.is_waiting() {
+            g.stand_on_line(e, race)
+            g.film_race(e.terrain, t)
         }
+        return
     }
+    h.time += DT
+    g.races.heat = .Some(h)
+    g.film_race(e.terrain, t)
 }
+/// Writes down where the panda is now, and has the ghosts be where they were then.
+priv fn Adventure.film_race(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    h.recorder.take(g.panda, h.has_moved)
+    h.has_moved = false
+    for x in mut h.ghosts { x.follow(t, g.models, ground) }
+    g.races.heat = .Some(h)
+}
+
+/// Sees what the panda did in its last step, for the race that is on.
+fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    if h.is_waiting() {
+        g.races.heat = .Some(h)
+        return
+    }
+    if !h.has_sprung && h.time < SPRINGS && h.pressed < SPRINGS {
+        h.has_sprung = true
+        g.panda.spring_off(t)
+        g.eye.punch(-8.0)
+        g.shake = 0.5
+    }
+    h.has_moved = true
+    let r = g.races.all[h.race]
+    let hoop = r.hoops[h.next]
+    let .Some(c) = hoop.crossed(middle_of(g.panda.before), g.panda.middle(), BRUSHED) else {
+        // Below all that is near, or without hearts, it goes back to the last ring.
+        let last = if h.next == 0 { r.line } else { r.hoops[h.next - 1].at }
+        let is_lost = g.panda.at.y < last.y.min(hoop.at.y) - TOO_LOW && !g.panda.is_down
+        let is_late = h.time > r.bronze * 4.0
+        g.races.heat = .Some(h)
+        if is_late { g.leave_race(mut e) } else if is_lost { g.go_back(mut e) }
+        return
+    }
+    // As exact as it can be told, and not only by whole steps.
+    let time = h.time - DT + c.part * DT
+    h.splits.push(time)
+    h.next += 1
+    if r.best.time > 0.0 { h.gap = .Some(time - r.best.splits[h.next - 1]) }
+    g.races.passed.push(Passed { hoop })
+    if h.next == r.hoops.len() {
+        g.races.heat = .Some(h)
+        g.finish(mut e, time)
+        return
+    }
+    g.panda.spring_through(hoop, t)
+    let ring = Ring { hoop, next: h.next }
+    g.races.heat = .Some(h)
+    g.cheer(mut e, ring)
+}
+/// How far below the lower one of two rings nobody can still get to the next.
+priv const TOO_LOW: f32 = 16.0
+
+/// Off the line, from standing to flying.
+priv fn Panda.spring_off(mut p: Panda, t: Tuning) {
+    p.set_flat(bve.motion.way_of(p.yaw).scale(SPRUNG))
+    p.speed.y = 7.0
+    p.leave_ground()
+    p.refresh(t)
+    p.events.push(.Launch { power: 1.0 })
+    p.gain(0.3)
+    p.enter(.Air)
+    p.is_short = false
+}
+/// A ring is a spring as well: whoever goes through it is a little faster, and has all that the air had taken.
+priv fn Panda.spring_through(mut p: Panda, h: bve.motion.Hoop, t: Tuning) {
+    let pace = p.pace()
+    if pace > 1.0 { p.set_flat(bve.motion.flat(p.speed).scale((pace + RING_GIVES).min(pace.max(RING_MOST)) / pace)) }
+    if p.mode is .Rail { p.hold.speed = p.hold.speed.max((p.hold.speed + RING_GIVES).min(RING_MOST)) }
+    p.refresh(t)
+    p.earn(p.mode, 0.1)
+}
+priv const RING_GIVES: f32 = 2.0
+priv const RING_MOST: f32 = 24.0
+
+/// Back to the last ring, and through it once more, while the clock goes on.
+fn Adventure.go_back(mut g: Adventure, mut e: bve.app.Engine) {
+    let .Some(h) = g.races.heat else { return }
+    let r = g.races.all[h.race]
+    let (at, to) = (if h.next == 0 { r.line.add(v(0.0, 1.0, 0.0)) } else { r.hoops[h.next - 1].at.sub(v(0.0, 0.8, 0.0)) }, r.hoops[h.next].at)
+    let way = bve.motion.flat(to.sub(at)).normalize_or_zero()
+    g.panda.return_to(at)
+    g.panda.yaw = bve.motion.yaw_of(way)
+    g.panda.speed = way.scale(11.0).add(v(0.0, 7.0, 0.0))
+    g.panda.safe = at
+    g.panda.hearts = HEARTS
+    g.hearts_were = HEARTS
+    g.panda.spared = 1.0
+    g.eye.jump_to(g.panda.yaw)
+    g.opening = 0.7
+    g.sounds.play(mut e.sound, "lost", 0.8)
+}
+
+/// As if it were through so many rings, for whoever looks at a course.
+fn Adventure.skip_to(mut g: Adventure, mut e: bve.app.Engine, rings: u64) {
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    h.wait = -1.0
+    h.next = std.num.min(rings, g.races.all[h.race].hoops.len() - 1)
+    h.splits = Vec.filled(h.next, 0.0)
+    h.is_whole = false
+    g.races.heat = .Some(h)
+    g.go_back(mut e)
+}
+
+/// Gives the race up. The panda is at its gong again.
+fn Adventure.leave_race(mut g: Adventure, mut e: bve.app.Engine) {
+    let .Some(h) = g.races.heat else { return }
+    let r = g.races.all[h.race]
+    g.end_race()
+    g.panda.return_to(r.line.add(v(0.0, 0.2, 0.0)))
+    g.panda.safe = r.line
+    g.eye.jump_to(r.ahead())
+    g.opening = 0.7
+    g.sounds.play(mut e.sound, "off")
+}
+
+priv fn Adventure.finish(mut g: Adventure, mut e: bve.app.Engine, time: f32) {
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    let i = h.race
+    let (was, medal, is_whole) = (g.races.all[i].best.time, g.races.all[i].medal(time), h.is_whole)
+    let at = g.races.all[i].hoops[h.next - 1].at
+    let is_best = is_whole && (was <= 0.0 || time < was)
+    if is_best { g.races.all[i].best = Lap { time, splits: h.splits.clone(), film: h.recorder.film.clone() } }
+    g.races.heat = .Some(h)
+    g.end_race()
+    g.races.outcome = .Some(Outcome { race: i, time, was, medal })
+    if is_whole && medal is .Gold { g.earn(g.races.all[i].prize) }
+    // It flew into the gong, and comes down under it, whatever it was about to do.
+    g.panda.leave_ground()
+    g.panda.enter(.Air)
+    g.panda.set_flat(bve.motion.flat(g.panda.speed).normalize_or_zero().scale(2.0))
+    g.panda.speed.y = 8.0
+    g.arrive(mut e, at, is_best)
+    e.save(g.save())
+}
+
+/// Looks for a gong to strike, and has it struck.
+fn Adventure.heed_gongs(mut g: Adventure, mut e: bve.app.Engine) {
+    let can = g.is_at_leisure() && !g.is_engaged() && !g.is_by_somebody()
+    let near: Option<u64> = if can { g.races.all.find_index({ r => r.gong.distance(g.panda.at) < NEAR_GONG }) } else { .None }
+    if near is .Some(_) { g.races.near = near }
+    g.races.shown = bve.motion.ease(g.races.shown, if near is .Some(_) { 1.0 } else { 0.0 }, 9.0, DT)
+    let .Some(i) = near else { return }
+    if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) { return }
+    g.races.all[i].swing.speed = 9.0
+    g.sounds.play_at(mut e.sound, g.races.all[i].gong, "gong", 1.0, 1.0)
+    g.line_up(mut e, i)
+}
+const NEAR_GONG: f32 = 8.0
+const STRIKES_FROM: f32 = 3.6

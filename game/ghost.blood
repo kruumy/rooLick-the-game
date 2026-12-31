@@ -1,0 +1,156 @@
+/// A ghost: the panda as it was in a race, with every move that it made.
+///
+/// What is kept is what could be seen of it, thirty times a second, and the rest of its body goes after that as it does when it is played: see
+/// `pose.blood`. The presses alone would take less, but one number changed in the tuning, or one block on the course, and they would be those of
+/// another run: a [[bve.input.Track]] is for proving that nothing changed, and a [[bve.motion.Film]] for what is to outlast that.
+namespace rooLickthegame
+
+/// Steps from one picture to the next.
+const PICTURE: u64 = 4
+
+/// What there is in each picture, and how exact.
+const SEEN: [f32; 18] = [
+    // Where it is, and where it looks.
+    0.015625, 0.015625, 0.015625, 0.015625,
+    // Its mode, and what of [[Panda.looks]] is so.
+    1.0, 1.0,
+    // Its flow, what it holds on to, and the way out of that, and the edge that it climbs over.
+    0.0625, 0.0625, 0.0625, 0.0625, 0.0625, 0.0625,
+    // How it goes along an edge, and how far a cloud squeezes it.
+    0.125, 0.0625,
+    // Its trick, less than 0 to the other side, and how far that is.
+    1.0, 0.015625,
+    // Two of what happened to it since the last one.
+    1.0, 1.0,
+]
+
+priv const MODES: [Mode; 17] = [.Run, .Air, .Vault, .Spear, .Sling, .Roll, .Surf, .Leap, .Rail, .Pound, .Ledge, .Heave, .Swim, .Cloud, .Splat, .Sleep, .Fish]
+priv const TRICKS: [Trick; 4] = [.Whisk, .Dumpling, .Swing, .Noodle]
+
+/// What its body feels of what happens, as a number that also says how much of it there was. All else is 0.
+priv fn Event.code(e: Event) -> f32 {
+    let (kind, power): (f32, f32) = match e {
+        .Jump => (1.0, 0.0), .Land { power } => (2.0, power), .Tumble { power } => (3.0, power), .Pound { power } => (4.0, power), .Rebound => (5.0, 0.0), .Plant | .Stride => (6.0, 0.0),
+        .Launch { power } => (7.0, power), .Release => (8.0, 0.0), .Catch { power } => (9.0, power), .Heave => (10.0, 0.0), .Kip => (11.0, 0.0), .Kick => (12.0, 0.0),
+        .Long => (13.0, 0.0), .Trick { is_linked, .. } => (14.0, if is_linked { 1.0 } else { 0.0 }), .Landed { power } => (15.0, power), .Flourish { trick: .Dumpling, power } => (16.0, power), .Flourish { power, .. } => (17.0, power),
+        .Leap => (18.0, 0.0), .Hook | .Spear => (19.0, 0.0), .Tuck | .Dive => (20.0, 0.0), .Pounce => (21.0, 0.0), .Ollie => (22.0, 0.0), .Skid => (23.0, 0.0), .Stumble { power } => (24.0, power),
+        .Lost => (25.0, 0.0), .Twirl => (26.0, 0.0), .Fling => (27.0, 0.0), _ => return 0.0,
+    }
+    kind * 8.0 + (power.clamp(0.0, 1.0) * 7.0).round()
+}
+priv fn event_of(code: f32) -> Option<Event> {
+    let (kind, power) = ((code / 8.0).to_u32(), code % 8.0 / 7.0)
+    .Some(match kind {
+        1 => .Jump, 2 => .Land { power }, 3 => .Tumble { power }, 4 => .Pound { power }, 5 => .Rebound, 6 => .Plant, 7 => .Launch { power }, 8 => .Release, 9 => .Catch { power }, 10 => .Heave,
+        11 => .Kip, 12 => .Kick, 13 => .Long, 14 => .Trick { trick: .Whisk, is_linked: power > 0.0 }, 15 => .Landed { power }, 16 => .Flourish { trick: .Dumpling, power }, 17 => .Flourish { trick: .Whisk, power },
+        18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl, 27 => .Fling, _ => return .None,
+    })
+}
+
+/// What can be seen of it that is only so or not.
+priv fn Panda.looks(p: Panda) -> f32 {
+    let out: f32 = 0.0
+    for (is_so, bit) in [(p.is_tucked, 1.0f32), (p.is_copter, 2.0), (p.is_on_wall, 4.0), (p.is_long, 8.0), (p.is_down, 16.0)] { if is_so { out += bit } }
+    out
+}
+
+/// Writes down what a panda does.
+pub struct Recorder { pub film: bve.motion.Film = bve.motion.Film.new(SEEN), priv felt: Vec<f32> = [], priv yaw: f32 = 0.0, priv steps: u64 = 0 }
+/// To be told in each step. What happened to it only counts if `has_moved` says that it is new.
+fn Recorder.take(mut r: Recorder, p: Panda, has_moved: bool) {
+    if has_moved { for e in p.events { if e.code() > 0.0 { r.felt.push(e.code()) } } }
+    r.steps += 1
+    if (r.steps - 1) % PICTURE != 0 { return }
+    // It goes on turning, and never jumps from one side to the other.
+    r.yaw += bve.motion.wrapped(p.yaw - r.yaw)
+    let (trick, part): (f32, f32) = if p.stunt is .Some(s) { ((TRICKS.find_index({ x => x == s.trick }) ?? 0).to_f32() * s.side + s.side, s.part) } else { (0.0, 0.0) }
+    // The last things that happened matter most.
+    let n = r.felt.len()
+    r.film.take([
+        p.at.x, p.at.y, p.at.z, r.yaw, (MODES.find_index({ m => m == p.mode }) ?? 0).to_f32(), p.looks(), p.flow, p.hold.at.x, p.hold.at.y, p.hold.at.z, bve.motion.yaw_of(p.hold.normal), p.heave.top,
+        p.shuffle, p.squeeze, trick, part, if n > 1 { r.felt[n - 2] } else { 0.0 }, if n > 0 { r.felt[n - 1] } else { 0.0 },
+    ])
+    r.felt.clear()
+}
+
+/// One that is shown again.
+pub struct Ghost {
+    priv film: bve.motion.Film
+    /// Whether it is the one to beat for gold, and not the panda itself in its best run.
+    pub is_gold: bool = false
+    pub panda: Panda = Panda.new(math.Vec3.ZERO, 0.0)
+    pub pose: Pose = Pose {}
+    /// What it has on, and how that swings.
+    pub outfit: Outfit = Outfit {}, priv sways: Sways = Sways {}
+    priv steps: u64 = 0
+}
+fn Ghost.new(film: bve.motion.Film, is_gold: bool, outfit: Outfit) -> Ghost { Ghost { film: film.clone(), is_gold, outfit: outfit.clone() } }
+/// Whether there is still something of it to see.
+pub fn Ghost.is_there(g: Ghost) -> bool { g.steps > 0 && (g.steps - 1) / PICTURE + 1 < g.film.len() }
+
+/// Farther apart than this two pictures are of two places, with no way between them.
+priv const ELSEWHERE: f32 = 5.0
+
+/// Goes a step on.
+fn Ghost.step(mut g: Ghost, t: Tuning) {
+    let (i, u) = (g.steps / PICTURE, (g.steps % PICTURE).to_f32() / PICTURE.to_f32())
+    g.steps += 1
+    g.panda.events.clear()
+    if i + 1 >= g.film.len() { return }
+    let at = g.film.between(i, u, 0, ELSEWHERE)
+    let is_first = g.steps == 1
+    g.panda.before = if is_first || at.distance(g.panda.at) > ELSEWHERE { at } else { g.panda.at }
+    g.panda.at = at
+    g.panda.speed = at.sub(g.panda.before).scale(1.0 / DT)
+    g.panda.yaw = g.film.at(i, 3).lerp(g.film.at(i + 1, 3), u)
+    g.panda.time += DT
+    g.panda.twirl = (g.panda.twirl - DT * 3.0).max(0.0)
+    if g.panda.stunt is .Some(s) { g.panda.stunt = .Some(Stunt { part: g.film.at(i, 15).lerp(g.film.at(i + 1, 15).max(g.film.at(i, 15)), u), ..s }) }
+    if u > 0.0 { return }
+    let mode = MODES[std.num.min(g.film.at(i, 4).to_u64(), MODES.len() - 1)]
+    g.panda.hold.at = g.film.place(i, 7)
+    g.panda.hold.normal = bve.motion.way_of(g.film.at(i, 10))
+    if mode != g.panda.mode {
+        g.panda.mode = mode
+        g.panda.time = 0.0
+        // It stands where the panda plants it: see `Panda.plant`.
+        if mode is .Vault { g.panda.vault = Vault { plant: at.add(bve.motion.flat(g.panda.speed).normalize_or_zero().scale(1.1 + g.panda.pace() * 0.05)), from: at.y } }
+    }
+    let looks = g.film.at(i, 5).to_u32()
+    g.panda.is_tucked = looks & 1 != 0
+    g.panda.is_copter = looks & 2 != 0
+    g.panda.is_on_wall = looks & 4 != 0
+    g.panda.is_long = looks & 8 != 0
+    g.panda.is_down = looks & 16 != 0
+    g.panda.flow = g.film.at(i, 6)
+    g.panda.heave.top = g.film.at(i, 11)
+    g.panda.shuffle = g.film.at(i, 12)
+    g.panda.squeeze = g.film.at(i, 13)
+    let trick = g.film.at(i, 14)
+    g.panda.stunt = if trick == 0.0 { .None } else { .Some(Stunt { trick: TRICKS[std.num.min((trick.abs() - 1.0).to_u64(), TRICKS.len() - 1)], part: g.film.at(i, 15), side: if trick < 0.0 { -1.0 } else { 1.0 } }) }
+    for k in [16u64, 17] { if event_of(g.film.at(i, k)) is .Some(e) { g.panda.events.push(e) } }
+    if g.panda.events.any({ e => e is .Twirl }) { g.panda.twirl = 1.0 }
+}
+/// Lets its body go after it.
+fn Ghost.follow(mut g: Ghost, t: Tuning, m: Models, ground: bve.terrain.Terrain) {
+    g.step(t)
+    g.pose.step(g.panda, t)
+    g.sways.step(m, g.outfit, g.pose, g.panda, g.steps.to_f32() * DT, ground)
+}
+
+/// How near one may be to the panda or to the camera, and still be seen: nobody should lose themselves behind it.
+priv const TOO_NEAR: f32 = 1.5
+priv const IN_THE_WAY: f32 = 3.5
+/// The colors of the two.
+const PAST: math.Vec4 = math.Vec4 { x: 0.22, y: 0.62, z: 1.0, w: 0.58 }
+const GOLDEN_ONE: math.Vec4 = math.Vec4 { x: 1.0, y: 0.66, z: 0.08, w: 0.66 }
+
+fn Ghost.draw(g: Ghost, mut s: bve.render.Scene, m: Models, panda: math.Vec3, between: f32) {
+    if !g.is_there() { return }
+    let (at, yaw) = g.panda.body(between)
+    if at.distance(panda) < TOO_NEAR || middle_of(at).distance(s.camera.eye) < IN_THE_WAY { return }
+    let paint = bve.render.Paint { tint: if g.is_gold { GOLDEN_ONE } else { PAST }, glow: 0.28, outline: s.new_outline(), casts: false }
+    let stick = g.pose.stick_before.between(g.pose.stick, between)
+    m.draw_panda(mut s, g.outfit, g.pose.places(m.panda, at, yaw, stick), paint) { slot => g.sways.hung(slot, between) }
+    draw_stick(m.shaft(g.outfit), mut s, stick, paint, SMALL, g.sways.hung(.Stick, between))
+}

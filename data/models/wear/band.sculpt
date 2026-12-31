@@ -1,0 +1,21 @@
+// A cloth around the head, as whoever means it ties one. Its ends fly behind whoever is fast enough.
+mark wear 0 26 -2 slot=head name="Runner's headband" earn="Win gold in the Meadow dash." says="It does not make you faster. It makes you look as if."
+color white  F7F3E8
+color red    D9382C
+color red2   B52C22
+
+part head - 0 11.2 -0.4
+// Only its rim shows: the head is in it.
+ball 0 5.8 0  9.4 7.8 8.2 red|red2
+carve box -10 -3 -10  20 12 20
+carve box -10 11 -10  20 6 20
+paint ball 0 10 -7  2.2 2 1.6 white
+// The knot, and the two ends.
+box -2 8 6  4 3 3 red2
+part _long head -1 9 8.4
+hang
+line 0 0 0  -1 -5 1  1.1 red
+line -1 -5 1  -1 -10 1  1.1 red2
+part _short head 1 9 8.4
+hang
+line 0 0 0  1 -7 1  1.1 red

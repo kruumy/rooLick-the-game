@@ -49,7 +49,7 @@ fn Adventure.mind(mut g: Adventure, mut e: bve.app.Engine) {
     let is_beat = bve.motion.beats(g.clock, 1.4, DT)
     if is == 1 && is_beat { g.sounds.play(mut e.sound, "heart", 1.0, 1.2) }
     if is == 0 && !g.emperor.is_decided() {
-        if g.emperor.is_fighting() { g.emperor.feed() } else if g.reel is .None { g.begin_reel(.Fainted) }
+        if g.races.is_on() { g.go_back(mut e) } else if g.emperor.is_fighting() { g.emperor.feed() } else if g.reel is .None { g.begin_reel(.Fainted) }
     }
 }
 

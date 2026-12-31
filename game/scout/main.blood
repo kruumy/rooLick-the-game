@@ -1,0 +1,4 @@
+/// Writes the runs that show how gold is won: see `scout.blood`. It takes the names of races, or does all of them.
+namespace rooLickthegame.scout
+
+pub fn main() fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } { provide { std.sys.Host } { rooLickthegame.scout_all(std.os.args())? } }

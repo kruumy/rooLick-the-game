@@ -1,0 +1,19 @@
+// A gong as small as a cookie, on a ribbon. It hangs with weight.
+mark wear 0 13 0 slot=neck name="Little gong" earn="Win gold in the Whirl of the grove." says="Go on, tap it. I will wait. Thank you. Not again."
+color red    C8452F
+color red2   9E3324
+color bronze C98F3C
+color bright F2C65E
+color dull   9A6A2C
+
+part neck - 0 10.6 0
+ball 0 0.4 0  6.4 1.5 5.9 red
+mirror on
+line 0.5 -3 -7  4 0 -6  1 red|red2
+mirror off
+part _gong neck 0 -2.5 -7.6
+hang
+box -1 -1 -1  2 1 1 red2
+ball 0 -4 -0.5  3.4 3.4 0.8 bronze
+ball 0 -4 -0.5  2.4 2.4 1.2 bright
+paint ball 0 -4 -1  0.9 0.9 1.5 dull

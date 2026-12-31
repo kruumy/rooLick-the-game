@@ -59,7 +59,10 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
     if is_video(g.menu.page()) { return s.video_rows(g.menu.page()) }
     let all: Vec<bve.ui.Row> = [bve.ui.back("Resume")]
     for x in set { all.push(x.clone()) }
-    all.push(if g.races.now is .Some(_) { bve.ui.ask("again", "Give up the race", "Give up the race?", "Give up", "Race on").noted("Back to its flag, for another try.") } else { bve.ui.ask("again", "Respawn", "Respawn at the start?", "Respawn", "Stay here").noted("Shards and records stay yours.") })
+    if g.races.is_on() {
+        all.push(bve.ui.button("over", "Start over"))
+        all.push(bve.ui.button("off", "Leave the race"))
+    } else { all.push(bve.ui.ask("again", "Respawn", "Respawn at the start?", "Respawn", "Stay here").noted("Shards and records stay yours.")) }
     all.push(bve.ui.button("home", "Return to main menu"))
     all
 }
@@ -68,7 +71,7 @@ fn Adventure.rows(g: Adventure, a: bve.input.Actions) -> Vec<bve.ui.Row> {
 fn Adventure.go_home(mut g: Adventure, mut e: bve.app.Engine) {
     g.reel = .None
     g.is_again = false
-    g.races.drop()
+    g.end_race()
     g.stop_fishing(mut e)
     g.fishing.focus = 0.0
     g.told_left = 0.0
@@ -142,6 +145,8 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         }
         .Chosen("again") => g.is_again = true,
+        .Chosen("over") => if g.races.to_repeat() is .Some(i) { g.line_up(mut e, i) },
+        .Chosen("off") => g.leave_race(mut e),
         .Chosen("play") => g.play(),
         .Chosen(_) => g.is_over = true,
         .Left => if g.is_title {

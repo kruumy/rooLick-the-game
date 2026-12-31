@@ -1,0 +1,265 @@
+namespace rooLickthegame
+
+/// Two rings on a field, and what lives between them.
+priv const RUNWAY: str = "
+color grass 00FF00
+box -20 0 -40 40 1 60 grass
+mark start 0 1 10
+mark shard 0 1 -6 at=one
+mark bun 0 1 -8 kind=bao
+mark lantern 3 3 -4
+mark gong -4 1 0 race=short title=Short prize=band gold=4 silver=5 bronze=8
+mark line 0 1 0 race=short
+mark ring 0 3 -12 race=short
+mark ring 0 3 -26 race=short
+mark bun 18 1 -34 kind=gyoza race=short"
+
+priv fn runway() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(RUNWAY)) == ""
+    g.skip_title()
+    (move g, move e)
+}
+priv fn steps(seconds: f32) -> u64 { (seconds / DT).round().to_u64() }
+
+test "a race begins with the gong, counts down, and ends in the last ring" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        g.panda = Panda.new(v(-4.0, 1.0, 1.5), 0.0)
+        for _ in 0..30u64 { step_with(mut g, mut e, []) }
+        assert !g.races.is_on() && g.races.near == .Some(0)
+        step_with(mut g, mut e, ["stick"])
+        assert g.races.is_waiting() && bve.motion.flat_length(g.panda.at) < 0.01
+        // It waits, whatever is held.
+        let waited: u64 = 0
+        while g.races.is_waiting() {
+            assert bve.motion.flat_length(g.panda.at) < 0.01
+            step_with(mut g, mut e, ["move.y"])
+            waited += 1
+        }
+        assert (waited.to_f32() * DT - COUNT_SLOW * 3.0).abs() < 0.02
+        for _ in 0..steps(5.0) { if g.races.is_on() { step_with(mut g, mut e, ["move.y"]) } }
+        assert g.races.outcome is .Some(o) && o.medal is .Gold && o.was == 0.0
+        assert g.races.all[0].best.splits.len() == 2 && g.races.all[0].best.splits[1] == g.races.all[0].best.time && e.unsaved is .Some(_)
+        // The same button that respawns elsewhere has it try again, once it has come down from the gong.
+        for _ in 0..steps(2.0) { step_with(mut g, mut e, []) }
+        for _ in 0..6u64 { step_with(mut g, mut e, ["again"]) }
+        assert g.races.heat is .Some(h) && h.count == COUNT_QUICK && h.ghosts.len() == 1
+    }
+}
+
+test "whoever jumps with the third stroke springs off, and whoever is early or late does not" {
+    provide { std.sys.Host } {
+        for (at, springs) in [(-0.4f32, false), (-0.1, true), (0.0, true), (0.1, true), (0.4, false)] {
+            let (g, e) = runway()?
+            g.line_up(mut e, 0)
+            let presses = steps(COUNT_SLOW * 3.0 + at)
+            for i in 0..steps(COUNT_SLOW * 3.0 + 0.6) { step_with(mut g, mut e, [if i == presses { "jump" } else { "" }]) }
+            assert g.races.heat is .Some(h) && h.has_sprung == springs && (g.panda.pace() > 15.0) == springs
+        }
+    }
+}
+
+test "what is of the island is set aside in a race, and is there afterwards as it was" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        for _ in 0..200u64 { step_with(mut g, mut e, []) }
+        g.panda.hearts = 2
+        g.hearts_were = 2
+        let was = g.things.buns.items[0].place.at
+        g.line_up(mut e, 0)
+        assert g.things.buns.len() == 1 && g.things.buns.items[0].kind is .Gyoza && g.panda.hearts == HEARTS
+        // Right through where its dumpling and its shard are.
+        for _ in 0..steps(COUNT_SLOW * 3.0 + 0.8) { step_with(mut g, mut e, ["move.y"]) }
+        assert g.races.is_on() && g.panda.at.z < -6.5 && g.shards_found() == 0 && !g.things.lanterns.items[0].is_lit
+        g.leave_race(mut e)
+        assert !g.races.is_on() && g.things.buns.len() == 1 && g.things.buns.items[0].kind is .Bao && g.things.buns.items[0].place.at == was
+        assert g.panda.hearts == 2 && g.races.all[0].best.time == 0.0 && g.panda.at.distance(g.races.all[0].line) < 0.5
+    }
+}
+
+test "whoever falls, or loses all hearts, is back at the last ring, and the clock goes on" {
+    provide { std.sys.Host } {
+        for falls in [true, false] {
+            let (g, e) = runway()?
+            g.line_up(mut e, 0)
+            g.skip_to(mut e, 1)
+            for _ in 0..30u64 { step_with(mut g, mut e, []) }
+            let was = if g.races.heat is .Some(h) { h.time } else { 0.0 }
+            if falls { g.panda = Panda { at: v(60.0, -30.0, 0.0), before: v(60.0, -30.0, 0.0), ..g.panda } } else { g.panda.hearts = 0 }
+            step_with(mut g, mut e, [])
+            assert g.races.heat is .Some(x) && x.next == 1 && x.time > was && g.panda.at.distance(v(0.0, 2.2, -12.0)) < 1.0 && g.panda.hearts == HEARTS && g.reel is .None
+        }
+    }
+}
+
+test "once a race was run, the button is for another try and the menu for the start, until something else begins" {
+    provide { std.sys.Host } {
+        for (by_menu, wakes) in [(false, false), (true, false), (false, true)] {
+            let (g, e) = runway()?
+            g.line_up(mut e, 0)
+            while g.races.is_waiting() { step_with(mut g, mut e, []) }
+            for _ in 0..steps(5.0) { if g.races.is_on() { step_with(mut g, mut e, ["move.y"]) } }
+            for _ in 0..steps(2.0) { step_with(mut g, mut e, []) }
+            assert g.races.outcome is .Some(_)
+            if wakes {
+                g.rouse(mut e, 1)
+                assert g.races.outcome is .None
+            }
+            if by_menu { g.is_again = true }
+            // Slow steps wait for a button, and the panda is let go of once it has landed.
+            for _ in 0..6u64 { step_with(mut g, mut e, [if by_menu { "" } else { "again" }]) }
+            assert g.races.is_on() == (!by_menu && !wakes) && (g.races.is_on() || bve.motion.flat_length(g.panda.at.sub(g.start)) < 1.0)
+        }
+    }
+}
+
+test "the Emperor ends a race, and nothing of its course is left, whatever came to it" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let was = g.things.all.len()
+        g.panda.hearts = 1
+        g.hearts_were = 1
+        g.line_up(mut e, 0)
+        g.things.beasts.set(g.things.all.spawn(), Beast.new(.Stare, v(0.0, 9.0, -30.0), 0.0))
+        g.rouse(mut e, 1)
+        assert !g.races.is_on() && !g.things.is_course && g.things.beasts.len() == 0 && g.things.all.len() == was && g.things.buns.items[0].kind is .Bao
+    }
+}
+
+test "what has no gong or no rings is no race" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("$RUNWAY\nmark bun 3 1 3 race=typo\nmark gong 9 1 9 race=bare")) == "" && g.races.all.len() == 1
+    }
+}
+
+test "nobody races while the Emperor is awake" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        g.panda = Panda.new(v(-4.0, 1.0, 1.5), 0.0)
+        g.emperor.act = .Wake
+        assert g.emperor.is_fighting()
+        g.heed_gongs(mut e)
+        assert !g.races.is_on() && g.races.near is .None
+    }
+}
+
+test "what a file from before the races were redone holds of them is left alone" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        assert g.load(mut e, r#"{"shards":["one"],"races":["short","tower"],"bests":[12.5,31.25],"ghosts":[[1.0,2.0,3.0],[]],"chain":3,"farthest":0,"leaves":7,"owned":["koi"]}"#) == ""
+        assert g.leaves == 7 && g.shards_found() == 1 && g.wardrobe.owned == ["koi"] && g.races.all[0].best.time == 0.0
+    }
+}
+
+test "a run is kept with its course, and is forgotten once that is another one" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        g.races.all[0].best = Lap { time: 2.5, splits: [1.0, 2.5], ..Lap {} }
+        let text = g.save()
+        let (h, f) = runway()?
+        assert h.load(mut f, text) == "" && h.races.all[0].best.splits == [1.0, 2.5]
+        assert h.take(mut f, "data/island.sculpt", std.bytes.of_str(RUNWAY.replace("mark ring 0 3 -26", "mark ring 0 3 -25"))) == "" && h.races.all[0].best.time == 0.0
+    }
+}
+
+test "the ghost does what the panda did, where it did that" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let r = Recorder {}
+        let was: Vec<Panda> = []
+        g.panda = Panda.new(v(0.0, 1.0, 10.0), 0.0)
+        for i in 0..240u64 {
+            step_with(mut g, mut e, ["move.y", if i > 40 && i < 90 { "stick" } else if i > 150 && i < 170 { "jump" } else { "" }])
+            r.take(g.panda, true)
+            was.push(g.panda.clone())
+        }
+        assert was.any({ p => p.mode is .Vault }) && was.any({ p => p.mode is .Air })
+        let .Some(t) = g.tuning else { return () }
+        // Also if it was a text in between.
+        let ghost = Ghost.new(bve.motion.Film.read(r.film.text(), SEEN)?, false, Outfit {})
+        let (worst, wrong): (f32, u64) = (0.0, 0)
+        for i in 0..230u64 {
+            ghost.follow(t, g.models, e.terrain)
+            worst = worst.max(ghost.panda.at.distance(was[i].at))
+            if ghost.panda.mode != was[i].mode { wrong += 1 }
+        }
+        // It learns of each move with the next picture.
+        assert ghost.is_there() && worst < 0.2 && wrong < 24
+        for _ in 0..20u64 { ghost.follow(t, g.models, e.terrain) }
+        assert !ghost.is_there()
+    }
+}
+
+// ---- The races of the island ----
+
+test "each ring of the island hangs free, no farther than one can get, and each race has something to win and a run to beat" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        for path in setup().files { if path.starts_with(LAPS) { assert g.take(mut e, path, std.sys.Fs.read(path)?) == "" } }
+        assert g.races.all.len() == 4
+        let prizes: Vec<str> = []
+        for r in g.races.all {
+            assert r.gold < r.silver && r.silver < r.bronze && r.title.len() < 30 && g.models.garment(r.prize) is .Some(_) && !prizes.contains(r.prize)
+            prizes.push(r.prize.clone())
+            assert r.medal(r.master.time) is .Gold && r.master.splits.len() == r.hoops.len()
+            for h in r.hoops {
+                let (turn, in_the_way) = (h.turn(), 0u64)
+                for i in 0..48u64 { for far in -2i32..3 {
+                    let a = i.to_f32() * 0.5236
+                    let at = h.at.add(turn.mul_vec3(v(a.cos(), a.sin(), 0.0)).scale(h.wide * (0.2 + (i / 12).to_f32() * 0.2))).add(h.way.scale(far.to_f32()))
+                    if e.terrain.voxel_at(at) != bve.voxel.AIR { in_the_way += 1 }
+                } }
+                // The ground may come up to its rim.
+                if in_the_way > 12 { dbg("${r.name}: $in_the_way of 240 in the way at ${h.at.x} ${h.at.y} ${h.at.z}") }
+                assert in_the_way <= 12
+            }
+        }
+    }
+}
+
+/// Where a run ends, and when.
+@derive(Eq) priv struct End { time: f32, at: math.Vec3, speed: math.Vec3, steps: u64, rings: u64, is_whole: bool }
+/// Plays the run that shows how gold is won on two islands on which nothing else is the same, and has both come to the same end.
+priv fn is_fair(name: str) -> bool needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError, bve.input.Mistake } {
+    let ends: Vec<End> = []
+    for is_late in [false, true] {
+        let (g, e) = grounds()?
+        let i = g.races.find(name) ?? return false
+        if is_late {
+            // Late in the night, on another beat, by somebody who has found all that there is, and who was hurt on the way.
+            g.day = 7.9
+            g.clock = 1234.5
+            for x in mut g.things.shards.items { x.is_taken = true }
+            g.edits = 0xFF
+            g.is_known = true
+            for _ in 0..200u64 { step_with(mut g, mut e, ["move.y"]) }
+            g.panda.flow = 1.0
+            g.panda.hearts = 1
+            g.tempo.slow = 0.5
+            g.quakes.push(quake_of(g.races.all[i].line, 1.0))
+        }
+        g.line_up(mut e, i)
+        while g.races.is_waiting() { step_with(mut g, mut e, []) }
+        // What comes before that is for whoever plays it as a script.
+        let lines = std.sys.Fs.read_text("$LAPS$name.track")?.lines()
+        let track = bve.input.Track.parse(std.text.join(lines.slice(2, lines.len()), "\n"), e.actions)?
+        let (step, rings) = (0u64, 0u64)
+        while g.races.heat is .Some(h) && step < track.end + 60 {
+            rings = h.next
+            step += 1
+            e.actions.step_to(track.play(step, 99999))
+            g.step(mut e)
+        }
+        ends.push(End { time: if g.races.outcome is .Some(o) { o.time } else { 0.0 }, at: g.panda.at, speed: g.panda.speed, steps: step, rings, is_whole: g.races.outcome is .Some(_) })
+    }
+    // All the way, unless the panda moves otherwise since, or the system reckons otherwise: then it is still the same as far as it gets.
+    if !ends[0].is_whole { dbg("$name: its run in $LAPS does not get to the end any more. `scout.blood` can find another way.") }
+    ends[0].rings > 1 && ends[0] == ends[1]
+}
+test "the same presses come to the same end in the meadow" { provide { std.sys.Host } { assert is_fair("meadow")? } }
+test "the same presses come to the same end on the slide" { provide { std.sys.Host } { assert is_fair("slide")? } }
+test "the same presses come to the same end in the grove" { provide { std.sys.Host } { assert is_fair("grove")? } }
+test "the same presses come to the same end in the sky" { provide { std.sys.Host } { assert is_fair("sky")? } }

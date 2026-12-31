@@ -163,6 +163,8 @@ fn Adventure.serve(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
 }
 /// Out of the ground, with all of its strength.
 fn Adventure.rouse(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
+    // Nobody races past the Emperor.
+    g.end_race()
     if g.hill.is_up { g.hill.shed(mut g.bits, e.terrain.palette) }
     g.hill.cover(mut e.terrain, false)
     g.emperor.begin(g.hill.floor, g.hill.wide, stage, g.panda.at)
@@ -179,12 +181,12 @@ fn Adventure.air(g: Adventure) -> Air {
     for b in g.things.beasts.items { awe = awe.max(1.0 - b.place.at.distance(at) / (45.0 + 25.0 * b.size)) }
     for x in g.world.sky.sites { if x.isle.shape is .Head { awe = awe.max(1.6 - x.isle.middle().distance(at) / 120.0) } }
     Air {
-        flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(), is_racing: g.races.now is .Some(_),
+        flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(), is_racing: g.races.is_on(),
         is_fishing: g.fishing.is_on(), pull: g.fishing.pull(g.panda.rod.is_towed), late: g.fishing.lateness(),
         // Those that are near home are only strange.
         awe: awe.clamp(0.0, 1.0) * bve.motion.part_of(g.wrong, 0.1, 0.3),
         warmth: (1.15 - vec_of(END).distance(at) / 120.0).clamp(0.0, 1.0),
-        is_told: g.teller.is_busy() || (g.teller.is_there && g.teller.at.distance(at) < 9.0), is_fated: g.teller.doing is .Gazes, is_hushed: g.reel is .Eaten,
+        is_told: g.teller.is_busy() || (g.teller.is_there && g.teller.at.distance(at) < 9.0), is_fated: g.teller.doing is .Gazes, is_hushed: g.reel is .Eaten || g.races.is_waiting(),
     }
 }
 /// How near to the middle of the field it wakes up, and how near its heart is heard before that.
@@ -442,6 +444,7 @@ fn Adventure.stage_camera(g: Adventure, between: f32) -> Option<bve.render.Camer
                 let far = bve.render.Camera.looking_at(floor.add(back.scale(46.0)).add(v(0.0, 27.0, 0.0)), floor.add(v(0.0, 5.0, 0.0)), 1.05)
                 return .Some(own.toward(far, u))
             }
+            if g.race_camera(g.eye.camera(between), between) is .Some(c) { return .Some(c) }
             if g.teller_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
             if g.tailor_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
             if g.sleep.rest.is_outside() { return .Some(g.sleep_camera(between)) }

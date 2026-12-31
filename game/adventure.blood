@@ -112,29 +112,17 @@ fn actions() -> Vec<bve.input.Action> {
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
 
 /// What is kept from one time to the next.
-@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "", pub owned: Vec<str> = [], pub worn: Vec<str> = [], pub feasts: u64 = 0, pub angler: Angler = Angler {} }
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub laps: Vec<KeptLap> = [], pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "", pub owned: Vec<str> = [], pub worn: Vec<str> = [], pub feasts: u64 = 0, pub angler: Angler = Angler {} }
 
 fn Adventure.save(g: Adventure) -> str {
-    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone(), owned: g.wardrobe.owned.clone(), worn: g.wardrobe.worn.ids.to_vec(), feasts: g.wardrobe.feasts, angler: g.angler.clone() }
+    let s = Saved { shards: [], laps: [r.kept() for r in g.races.all if r.best.time > 0.0], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone(), owned: g.wardrobe.owned.clone(), worn: g.wardrobe.worn.ids.to_vec(), feasts: g.wardrobe.feasts, angler: g.angler.clone() }
     for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_notes[x.number].name.clone()) } }
-    for r in g.races.all {
-        s.races.push(r.name.clone())
-        s.bests.push(r.best)
-        let ghost: Vec<f32> = []
-        for p in r.ghost { for x in [p.x, p.y, p.z] { ghost.push((x * 100.0).round() / 100.0) } }
-        s.ghosts.push(move ghost)
-    }
     std.json.encode(s)
 }
 priv fn Adventure.remember(mut g: Adventure) {
     let .Some(s) = std.mem.replace(mut g.saved, .None) else { return }
     for x in mut g.things.shards.items { x.is_taken = s.shards.contains(g.things.shard_notes[x.number].name) }
-    for i in 0..s.races.len() {
-        let .Some(k) = g.races.find(s.races[i]) else { continue }
-        g.races.all[k].best = s.bests[i]
-        g.races.all[k].ghost.clear()
-        for j in 0..s.ghosts[i].len() / 3 { g.races.all[k].ghost.push(v(s.ghosts[i][j * 3], s.ghosts[i][j * 3 + 1], s.ghosts[i][j * 3 + 2])) }
-    }
+    for r in mut g.races.all { for k in s.laps { if r.lap_of(k) is .Some(x) { r.best = x } } }
     g.panda.chain_best = s.chain
     g.farthest = s.farthest
     g.leaves = s.leaves
@@ -149,7 +137,7 @@ priv fn Adventure.remember(mut g: Adventure) {
 }
 
 /// Whether nothing goes on that the panda has to see to.
-fn Adventure.is_at_leisure(g: Adventure) -> bool { !g.is_title && g.reel is .None && g.races.now is .None && !g.emperor.is_fighting() && !g.fishing.is_on() }
+fn Adventure.is_at_leisure(g: Adventure) -> bool { !g.is_title && g.reel is .None && !g.races.is_on() && !g.emperor.is_fighting() && !g.fishing.is_on() }
 
 fn Adventure.shards_found(g: Adventure) -> u64 {
     let n: u64 = 0
@@ -186,7 +174,7 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     g.world.settle(mut e.terrain, s, move p, e.models.all)
     g.write_lines(mut e.meshes)
     g.things = Things {}
-    g.races = Races {}
+    g.races = Races { masters: std.mem.replace(mut g.races.masters, []) }
     g.emperor = Emperor {}
     g.hill = Hill.find(s.marks, e.terrain)
     g.camp_of = .None
@@ -198,20 +186,16 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     if g.reel is .Foretold { g.reel = .None }
     for m in mut s.marks {
         // What stands on the ground need not be told how high that is.
-        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = e.terrain.stand(m.at) }
+        if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "gong" || m.name == "line" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = e.terrain.stand(m.at) }
+        if g.races.take(m) { continue }
         g.things.make(m)
         g.teller.take(m)
         g.pond.take(m)
         g.fishing.dock.take(m)
         g.tailor.take(m)
-        let name = m.word("name", "")
-        match m.name {
-            "start" => g.start = m.at,
-            "flag" => g.races.all.push(Race { name, flag: m.at, gold: m.number("gold", 20.0), silver: m.number("silver", 30.0), bronze: m.number("bronze", 45.0) }),
-            "gate" => if g.races.find(name) is .Some(i) { g.races.all[i].gates.push(m.at) },
-            _ => (),
-        }
+        if m.name == "start" { g.start = m.at }
     }
+    g.races.lay()
     g.remember()
     if was_empty {
         g.panda = Panda.new(g.start, 0.0)
@@ -237,6 +221,11 @@ impl bve.app.Game for Adventure {
             }
         } else if path == "data/island.sculpt" {
             try { g.settle(mut e, text)? } catch { wrong => return wrong.text() }
+        } else if path.starts_with(LAPS) {
+            match try std.json.decode<KeptLap>(text) {
+                .Ok(k) => g.races.learn(k),
+                .Err(wrong) => return "$wrong",
+            }
         }
         ""
     }
@@ -251,13 +240,17 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|fainted|eaten", "beast throne|seraph|host|ophan|stare", "fish ${std.text.join([x.name.clone() for x in SPECIES], "|")}", "title"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|fainted|eaten", "beast throne|seraph|host|ophan|stare", "race ${if g.races.all.is_empty() { "-" } else { std.text.join([r.name.clone() for r in g.races.all], "|") }} [RINGS]", "fish ${std.text.join([x.name.clone() for x in SPECIES], "|")}", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
         match o.name {
-            "title" => g.open_title(e),
+            "title" => {
+                g.end_race()
+                g.open_title(e)
+            }
             "go" => {
+                g.end_race()
                 g.break_off()
                 g.panda = Panda.new(o.vector(0), o.number(3))
                 g.eye.jump_to(o.number(3))
@@ -298,9 +291,16 @@ impl bve.app.Game for Adventure {
             } }),
             // One comes to be ahead of the panda, wherever that is.
             "beast" => g.things.beasts.set(g.things.all.spawn(), Beast.new(match o.words[0] { "throne" => .Throne, "seraph" => .Seraph, "host" => .Host, "ophan" => .Ophan, _ => .Stare }, g.panda.at.add(bve.motion.way_of(g.panda.yaw).scale(18.0)).add(v(0.0, 3.0, 0.0)), 1.0, 1.4)),
+            // The panda is on its line, or already through so many rings.
+            "race" => {
+                let .Some(i) = g.races.find(o.words[0]) else { return "there is no such race" }
+                g.line_up(mut e, i)
+                if o.number(0) > 0.0 { g.skip_to(mut e, o.number(0).to_u64()) }
+            }
             // One is on the line, whoever was there before.
             "fish" => {
                 if !(g.fishing.dock.is_there && g.pond.is_there) { return "there is no dock at a pond here" }
+                g.end_race()
                 g.hook(mut e, o.words[0])
             }
             _ => (),
@@ -338,6 +338,7 @@ impl bve.app.Game for Adventure {
         g.pass(mut e)
         let goes_on = g.tempo.step(e.actions, DT)
         if g.tempo.is_held { return }
+        g.time_races(mut e, plain)
         g.clock += DT
         g.day += (DT * g.sleep.haste).to_f64() / DAY
         g.things.haste = g.sleep.haste
@@ -367,11 +368,17 @@ impl bve.app.Game for Adventure {
             return
         }
         // Now and then it can only watch.
-        let is_led = g.is_title || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
-        let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
-        // In a race it only gives up.
-        let to_start = again && g.races.now is .None
-        let t = plain.edited(g.edits).with(g.shards_found(), g.things.shards.len())
+        let is_led = g.is_title || g.races.is_led() || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_sent = !is_led && std.mem.replace(mut g.is_again, false)
+        let is_asked = !is_led && g.tempo.is_pressed(AGAIN)
+        // The button is for the race as long as there is one. Whoever is sent by the menu goes to the start.
+        if is_asked && !is_sent && g.races.to_repeat() is .Some(i) {
+            g.line_up(mut e, i)
+            return
+        }
+        let again = is_sent || is_asked
+        // Whatever makes a panda better than others does not count in a race.
+        let t = if g.races.is_on() { plain } else { plain.edited(g.edits).with(g.shards_found(), g.things.shards.len()) }
         let ahead = bve.motion.way_of(g.eye.heading(math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }))
         let right = bve.motion.right_of(ahead)
         let way = ahead.scale(e.actions.value(MOVE_Y)).add(right.scale(e.actions.value(MOVE_X)))
@@ -382,7 +389,7 @@ impl bve.app.Game for Adventure {
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_by_somebody() && g.sleep.near is .None,
-            beat: g.sounds.beat,
+            beat: if g.races.heat is .Some(h) { h.beat() } else { g.sounds.beat },
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
@@ -391,28 +398,33 @@ impl bve.app.Game for Adventure {
         if g.emperor.prey(middle) is .Some(q) { g.world.prey.push(q) }
         if g.emperor.body() is .Some(b) { g.world.bodies.push(b) }
         g.panda.events.clear()
-        g.panda.is_known = g.is_known
+        g.panda.is_known = g.is_known && !g.races.is_on()
         g.panda.step(w, g.world.land(e.terrain), t)
         g.quake(mut e)
         g.world.blow(mut g.panda, t)
         g.cloud_over(e.terrain)
         let affairs: Vec<Affair> = []
-        g.things.step(mut g.panda, e.terrain, t, g.clock, mut affairs)
-        g.things.step_beasts(mut g.panda, t, g.clock, g.world.sky, camera, e.aspect, mut affairs)
+        let clock = if g.races.heat is .Some(h) { h.time } else { g.clock }
+        g.things.step(mut g.panda, e.terrain, t, clock, mut affairs)
+        g.things.step_beasts(mut g.panda, t, clock, g.world.sky, camera, e.aspect, mut affairs)
         for x in affairs { g.heed(mut e, x) }
-        g.find_pearl(mut e)
-        g.edit(mut e)
-        g.go_through(mut e)
-        g.step_log()
-        g.step_halos()
-        g.dine(mut e, t)
+        // Nobody has time for the island in a race.
+        if !g.races.is_on() {
+            g.find_pearl(mut e)
+            g.edit(mut e)
+            g.go_through(mut e)
+            g.dine(mut e, t)
+            g.glean(mut e)
+        }
+        // These go on, and see for themselves that it has none for them.
         g.consult(mut e)
         g.angle(mut e)
         g.sew(mut e)
-        g.step_news(mut e)
         g.slumber(mut e)
+        g.step_log()
+        g.step_halos()
+        g.step_news(mut e)
         g.mind(mut e)
-        g.glean(mut e)
         g.pose.step(g.panda, t)
         g.sway(e.terrain)
         if g.wreath.step(g.panda.mark, g.panda.pounce is .Some(_), 0.75) { g.sounds.play(mut e.sound, "pick", 0.7, 1.3) }
@@ -489,7 +501,8 @@ impl bve.app.Game for Adventure {
         g.sing(mut e)
         g.sounds.waters(mut e.sound, e.terrain, g.panda.middle())
         g.sounds.wild(mut e.sound, g.panda.middle(), g.things.night, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread))
-        g.race(mut e, again)
+        g.race(mut e, t)
+        g.heed_gongs(mut e)
         for h in g.things.hints.items {
             if h.at.distance(g.panda.at) < 6.0 {
                 g.hint = h.name.clone()
@@ -503,14 +516,14 @@ impl bve.app.Game for Adventure {
         e.sound.echo = 0.12 + g.wrong * 0.45
         let away = bve.motion.flat_length(g.panda.at)
         if away > g.farthest && away > HOME { g.farthest = away }
-        if g.panda.at.y < ABYSS || to_start {
+        if g.panda.at.y < ABYSS || again {
             // Falling out of the world hurts, too.
-            if !to_start {
+            if !again {
                 g.sounds.play(mut e.sound, "lost")
                 g.panda.hearts -= std.num.min(g.panda.hearts, 1)
                 if g.wrong > TOLD_FROM { g.log.write("panda.at = panda.safe") }
             }
-            let to = if to_start { g.start } else { g.panda.safe }
+            let to = if again { g.start } else { g.panda.safe }
             g.panda.return_to(to.add(math.Vec3.new(0.0, 3.0, 0.0)))
             g.revert()
             g.panda.spared = 1.5
@@ -520,7 +533,7 @@ impl bve.app.Game for Adventure {
         }
         g.beacon = bve.motion.ease(g.beacon, if g.is_called() { 1.0 } else { 0.0 }, 4.0, DT)
         // What runs along a pole knows it by its number, too.
-        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail || !g.bits.shivers.is_empty())
+        g.world.follow(mut e.terrain, mut g.things, g.panda.at, g.panda.mode is .Leap | .Rail || !g.bits.shivers.is_empty() || g.races.is_on())
     }
 
     fn draw(g: Adventure, e: bve.app.Engine, mut s: bve.render.Scene, between: f32) {
@@ -578,12 +591,7 @@ impl bve.app.Game for Adventure {
         g.wreath.draw(mut s, g.models.leaf, middle, part)
         g.hoop.draw_hoop(mut s, g.models.leaf, part)
         g.perch.draw(mut s, g.models.leaf, middle, part, PERCH)
-        g.races.draw(mut s, s.time)
-        if g.races.ghost() is .Some(p) {
-            // The best run runs along.
-            let ghost = bve.render.Paint { tint: math.Vec4 { x: 0.6, y: 0.95, z: 1.0, w: 0.85 }, glow: 0.7 }
-            g.models.panda.parts[HEAD].draw(mut s, bve.motion.placed(p.add(v(0.0, 1.0, 0.0)), s.time * 5.0, SMALL), ghost)
-        }
+        g.draw_races(mut s, at, part)
         for q in g.quakes { q.draw(mut s, e.terrain) }
         for q in g.things.slams { q.draw(mut s, e.terrain) }
         g.bits.draw(mut s, e.terrain, if g.tempo.is_held { 1.0 } else { later })
@@ -632,7 +640,8 @@ impl bve.app.Game for Adventure {
         f.number("fishing.points", g.fishing.points.to_f32())
         f.number("fishing.falls", if g.fishing.doing is .Flies && g.fishing.bow is .Some(b) { b.left() } else { 9.0 })
         f.whether("fishing.flies", g.fishing.bow is .Some(_))
-        f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
+        f.word("told", if g.told_left > 0.0 { g.told } else { "" })
+        g.races.tell(mut f)
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
         f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
@@ -789,35 +798,6 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
                 g.sounds.play(mut e.sound, "snap", 1.0, 1.2)
                 g.bits.star(at, 14, 16.0, bve.render.hex(0xFFE27A))
             }
-        }
-    }
-}
-fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, gives_up: bool) {
-    // Nobody races past the Emperor.
-    if g.emperor.is_fighting() { g.races.drop() }
-    let flag: Option<math.Vec3> = if g.races.now is .Some(i) { .Some(g.races.all[i].flag) } else { .None }
-    match g.races.step(g.panda, gives_up) {
-        .None => (),
-        .Start => g.sounds.play(mut e.sound, "gate", 1.1, 0.75),
-        .Gate => {
-            g.bits.star(g.panda.middle(), 16, 20.0, bve.render.hex(0xFFE27A))
-            g.pops.show_up(g.panda.middle().add(v(0.0, 1.2, 0.0)), .Gate, 1.6)
-            g.sounds.play(mut e.sound, "gate", 1.0, 1.0 + g.races.next.to_f32() * 0.04)
-            g.panda.earn(g.panda.mode, 0.1)
-            g.bits.spray(16, g.panda.middle(), g.panda.speed.scale(0.5), 6.0, bve.motion.Bit { color: bve.render.hex(0xFFCB4A), size: 0.12, left: 0.6, weight: 0.3, glow: 1.0 })
-        }
-        .Finish { is_best } => {
-            g.sounds.play(mut e.sound, "finish")
-            if is_best { g.hud.awe = AWED }
-            g.flash = if is_best { 0.5 } else { 0.2 }
-            e.save(g.save())
-        }
-        .Off => {
-            g.sounds.play(mut e.sound, "off")
-            if gives_up { if flag is .Some(at) {
-                g.panda.return_to(at.add(v(0.0, 1.0, 4.5)))
-                g.eye.jump_to(0.0)
-            } }
         }
     }
 }

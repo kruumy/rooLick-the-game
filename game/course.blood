@@ -1,0 +1,282 @@
+/// What there is of a race to be seen and heard: its gong, its rings, the count, who runs along, and how it goes.
+namespace rooLickthegame
+
+/// `data/models/gong.sculpt`: what hangs in the frame, and the three lanterns over it, which count, and later show what was won.
+pub struct GongParts { pub disc: bve.motion.Part = .{}, pub lamps: [bve.motion.Part; 3] = [.{}, .{}, .{}] }
+fn GongParts.of(r: bve.motion.Rig) -> GongParts fails { bve.voxel.ModelError } { GongParts { disc: r.part("disc")?, lamps: [r.part("lamp1")?, r.part("lamp2")?, r.part("lamp3")?] } }
+/// `data/models/count.sculpt`: what is counted, from the last to the first.
+pub struct CountParts { pub words: Vec<bve.motion.Part> = [] }
+fn CountParts.of(r: bve.motion.Rig) -> CountParts fails { bve.voxel.ModelError } { CountParts { words: [r.part("go")?, r.part("one")?, r.part("two")?, r.part("three")?] } }
+
+/// How large a voxel of the gong is, as the island has it, and how far a voxel of a ring is from the next if that is as large as `RING`.
+const GONG: f32 = 0.1
+priv const RING_WIDE: f32 = 50.0
+/// How many rings are seen at once.
+priv const AHEAD_RINGS: u64 = 3
+priv const OF_STRAW: u32 = 0xE8C878
+priv const SHIDE: u32 = 0xF7F3E8
+
+/// It went through a ring.
+@derive(Copy) struct Ring { hoop: bve.motion.Hoop, next: u64 }
+
+/// A ring bursts: straw, paper and light, all along it, and on with whoever went through.
+priv fn Adventure.burst_ring(mut g: Adventure, h: bve.motion.Hoop, many: u64) {
+    let turn = h.turn()
+    let on = g.panda.speed.scale(0.55)
+    for i in 0..many {
+        let a = i.to_f32() / many.to_f32() * std.f32.TAU
+        let out = turn.mul_vec3(v(a.cos(), a.sin(), 0.0))
+        let at = h.at.add(out.scale(h.wide))
+        g.bits.spray(1, at, out.scale(3.5).add(on), 2.5, bve.motion.Bit { color: bve.render.hex(if i % 3 == 0 { SHIDE } else { OF_STRAW }), size: if i % 3 == 0 { 0.2 } else { 0.13 }, left: 1.1, weight: 0.12, drag: 1.6, glow: 0.5 })
+    }
+}
+
+fn Adventure.cheer(mut g: Adventure, mut e: bve.app.Engine, x: Ring) {
+    g.burst_ring(x.hoop, 48)
+    g.sounds.play(mut e.sound, "gate", 1.0, 1.0 + x.next.to_f32() * 0.04)
+    g.sounds.play(mut e.sound, "whoosh", 0.8, 1.25)
+    g.eye.punch(-3.0)
+}
+
+/// The gong at the end was struck, by whoever flew into it.
+fn Adventure.arrive(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, is_best: bool) {
+    let h = if g.races.passed.is_empty() { bve.motion.Hoop { at } } else { g.races.passed[g.races.passed.len() - 1].hoop }
+    g.burst_ring(h, 90)
+    g.bits.star(at, 40, 34.0, bve.render.hex(0xFFE27A))
+    g.sounds.play(mut e.sound, "gong", 1.4, 0.75)
+    g.sounds.play(mut e.sound, "gong", 0.8, 1.5)
+    g.sounds.play(mut e.sound, "finish")
+    g.sounds.play(mut e.sound, "whee")
+    if is_best { g.hud.awe = AWED }
+    g.flash = if is_best { 0.55 } else { 0.3 }
+    g.shake = 1.0
+    g.eye.punch(-9.0)
+    // For as long as it rings, all else holds its breath.
+    g.tempo.stop = 0.07
+    g.tempo.slow = 0.7
+}
+
+// ---- In the world ----
+
+fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3, between: f32) {
+    let m = g.models
+    for i in 0..g.races.all.len() { g.draw_gong(mut s, i, between) }
+    for x in g.races.passed {
+        // It is thrown open, and gone.
+        let u = x.ago / BURSTS
+        if u > 0.35 { continue }
+        let size = x.hoop.wide / RING_WIDE * (1.0 + u * 0.9)
+        m.ring.draw(mut s, bve.motion.turned(x.hoop.at, x.hoop.turn().mul(math.Quat.from_rotation_z(u * 2.5)), size), bve.render.Paint { tint: math.Vec4 { x: 1.0, y: 0.92, z: 0.6, w: 0.85 }, glow: 1.6, casts: false })
+    }
+    if g.races.outcome is .Some(o) && o.ago < RINGS_ON { g.draw_last(mut s, g.races.all[o.race].hoops[g.races.all[o.race].hoops.len() - 1], .Some(o.ago)) }
+    let .Some(h) = g.races.heat else { return }
+    let r = g.races.all[h.race]
+    for k in h.next..std.num.min(h.next + AHEAD_RINGS, r.hoops.len()) {
+        let (hoop, is_next) = (r.hoops[k], k == h.next)
+        if k + 1 == r.hoops.len() {
+            g.draw_last(mut s, hoop, .None)
+            continue
+        }
+        let beat = if is_next { 1.0 + 0.025 * (s.time * 7.0).sin() } else { 1.0 }
+        let paint = ring_paint(mut s, is_next)
+        m.ring.draw(mut s, bve.motion.turned(hoop.at, hoop.turn(), hoop.wide / RING_WIDE * beat), paint)
+        if is_next { s.light(bve.render.Light { at: hoop.at, color: v(1.0, 0.72, 0.3).scale(1.1), reach: hoop.wide * 2.4 }) }
+    }
+    for x in h.ghosts { x.draw(mut s, m, panda, between) }
+    g.draw_count(mut s, h, r)
+}
+priv fn ring_paint(mut s: bve.render.Scene, is_next: bool) -> bve.render.Paint {
+    if is_next { bve.render.Paint { outline: s.new_outline(), tint: math.Vec4 { x: 1.0, y: 0.78, z: 0.25, w: 0.35 }, glow: 0.75 } } else { bve.render.Paint { glow: 0.12 } }
+}
+/// The ring at the end, with the gong in it. Once it is struck it goes over the top, and comes to rest.
+priv fn Adventure.draw_last(g: Adventure, mut s: bve.render.Scene, h: bve.motion.Hoop, ago: Option<f32>) {
+    let size = h.wide / RING_WIDE
+    let swing = if ago is .Some(t) { 1.0 - bve.motion.settling(t * 0.25) } else { 0.0 }
+    let gone = if ago is .Some(t) { 1.0 - bve.motion.part_of(t, RINGS_ON - 0.5, RINGS_ON) } else { 1.0 }
+    if gone < 0.02 { return }
+    let paint = ring_paint(mut s, true)
+    g.models.ring.draw(mut s, bve.motion.turned(h.at, h.turn(), size * gone), paint)
+    let hangs = h.at.add(h.turn().mul_vec3(v(0.0, h.wide * 0.92, 0.0)).scale(gone))
+    let turn = h.turn().mul(math.Quat.from_rotation_x(swing * std.f32.TAU))
+    // It never swings right through the camera.
+    let middle = hangs.sub(turn.mul_vec3(v(0.0, h.wide * 0.8, 0.0)))
+    if middle.distance(s.camera.eye) > h.wide {
+        let bell = bve.render.Paint { outline: s.new_outline(), glow: 0.35 + if ago is .Some(t) { 1.4 * (-t * 3.0).exp() } else { 0.0 } }
+        g.models.gong.disc.draw(mut s, bve.motion.turned(hangs, turn, GONG * 2.1 * gone), bell)
+    }
+    s.light(bve.render.Light { at: h.at, color: v(1.0, 0.72, 0.3).scale(1.5), reach: h.wide * 3.0 })
+}
+
+/// Where a part is that swings to and fro.
+priv fn hung(root: math.Transform, x: bve.motion.Part, turn: f32) -> math.Transform { math.Transform.mul(root, math.Transform.from_scale_rotation_translation(math.Vec3.ONE, math.Quat.from_rotation_x(turn), x.joint)) }
+/// The frame stands on the island. What hangs in it moves.
+priv fn Adventure.draw_gong(g: Adventure, mut s: bve.render.Scene, i: u64, between: f32) {
+    let r = g.races.all[i]
+    if r.gong.distance_sq(s.camera.eye) > 26000.0 { return }
+    let paint = bve.render.Paint { outline: s.new_outline() }
+    let root = bve.motion.placed(r.gong, r.yaw, GONG)
+    let sway = (s.time * 0.9 + r.gong.x).sin() * 0.03
+    let disc = g.models.gong.disc
+    disc.draw(mut s, hung(root, disc, sway + r.swing.at), bve.render.Paint { glow: r.swing.speed.abs().min(6.0) * 0.05, ..paint })
+    // They count while the panda waits, and else tell what was won here.
+    let waits: Option<u64> = if g.races.heat is .Some(h) && h.race == i && h.is_waiting() { .Some(4 - h.strokes()) } else { .None }
+    let medal = r.medal(r.best.time)
+    for k in 0..3u64 {
+        let lamp = g.models.gong.lamps[k]
+        let is_lit = k < (waits ?? medal.count())
+        let color = if waits is .Some(_) { v(1.0, 0.26, 0.06) } else { medal.color().truncate() }
+        lamp.draw(mut s, hung(root, lamp, sway * 2.0 * (1.0 + k.to_f32() * 0.4)), if is_lit { bve.render.Paint { tint: color.extend(0.9), glow: 0.3, casts: false, ..paint } } else { paint })
+        if is_lit { s.light(bve.render.Light { at: root.transform_point3(lamp.joint.sub(v(0.0, 5.0, 0.0))), color: color.scale(0.6), reach: 5.0 }) }
+    }
+}
+
+/// Three, two, one, and a word to go: each jumps up before the panda with its stroke of the drum, and falls away before the next.
+priv fn Adventure.draw_count(g: Adventure, mut s: bve.render.Scene, h: Heat, r: Race) {
+    let n = h.strokes()
+    let since = if n > 0 { n.to_f32() * h.count - h.wait } else { h.time }
+    let long = if n == 0 { 0.7 } else { h.count }
+    if since > long || n >= g.models.count.words.len() || g.models.count.words.is_empty() { return }
+    let (ahead, x) = (bve.motion.way_of(r.ahead()), g.models.count.words[n].clone())
+    let up = (1.0 - (-since * 14.0).exp() * (since * 22.0).cos()) * (1.0 - bve.motion.part_of(since, long - 0.13, long))
+    let at = r.line.add(ahead.scale(7.0 + if n == 0 { since * 14.0 } else { 0.0 })).add(v(0.0, 4.4, 0.0))
+    let paint = bve.render.Paint { outline: s.new_outline(), glow: 0.22, casts: false }
+    x.draw(mut s, bve.motion.placed(at, r.ahead(), 0.17 * up.max(0.01)), paint)
+}
+
+/// Where the camera is while the panda waits for the count: from over its course down to behind it, or there at once for whoever tries again.
+fn Adventure.race_camera(g: Adventure, own: bve.render.Camera, between: f32) -> Option<bve.render.Camera> {
+    let .Some(h) = g.races.heat else { return .None }
+    if !h.is_waiting() { return .None }
+    let r = g.races.all[h.race]
+    let (left, ahead) = ((h.wait - between * DT) / (h.count * 3.0), bve.motion.way_of(r.ahead()))
+    let u = bve.motion.smooth(((left - 0.3) / 0.7).clamp(0.0, 1.0))
+    let to = r.hoops[std.num.min(1, r.hoops.len() - 1)].at
+    let far = bve.render.Camera.looking_at(r.line.sub(ahead.scale(15.0)).add(bve.motion.right_of(ahead).scale(7.0)).add(v(0.0, 9.0, 0.0)), r.line.lerp(to, 0.4).add(v(0.0, 2.0, 0.0)), 1.0)
+    if h.count < COUNT_SLOW { return .Some(own.toward(bve.render.Camera { eye: own.eye.sub(own.way.scale(4.0)), ..own }, u)) }
+    .Some(own.toward(far, u))
+}
+
+// ---- Over the picture ----
+
+/// A gong in small, for medals.
+priv const COIN: [str; 9] = [
+    "  #####  ",
+    " ##ooo## ",
+    "##ooooo##",
+    "#oo###oo#",
+    "#oo#o#oo#",
+    "#oo###oo#",
+    "##ooooo##",
+    " ##ooo## ",
+    "  #####  ",
+]
+/// One with its middle there, and hollow if it is still to be won.
+priv fn draw_coin(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, m: Medal, is_won: bool, rim: f32) {
+    let c = m.color()
+    let dark = math.Vec4 { x: c.x * 0.62, y: c.y * 0.55, z: c.z * 0.55, w: 1.0 }
+    draw_picture(mut ui, COIN, bve.render.Easel.square(x - dot * 4.5, y - dot * 4.5, dot), rim) { _, _, letter => if !is_won { if letter == 'o' { HOLLOW } else { math.Vec4 { w: 0.7, ..dark } } } else if letter == 'o' { c } else { dark } }
+}
+/// A time before or behind another.
+priv fn gap_text(gap: f32) -> str { if gap < 0.0 { "-${clock_text(-gap)}" } else { "+${clock_text(gap)}" } }
+priv fn gap_color(gap: f32) -> math.Vec4 { if gap < 0.0 { GREEN } else { math.Vec4 { x: 1.0, y: 0.5, z: 0.4, w: 1.0 } } }
+
+fn Adventure.show_races(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    if g.races.heat is .Some(x) { g.show_heat(mut ui, x, c, w, h, k) }
+    if g.races.outcome is .Some(o) { g.show_outcome(mut ui, o, a, w, h, k) } else { g.show_plate(mut ui, a, w, h, k) }
+}
+
+/// The clock, the rings that are done, what can still be won, and where the next ring is.
+priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, x: Heat, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    let r = g.races.all[x.race]
+    let (middle, top) = (w * 0.5, 9.0 * k)
+    ui.centered(middle, top, k * 2.5, WHITE, clock_text(x.time))
+    // A bead for each ring.
+    let (n, apart) = (r.hoops.len(), 9.0 * k)
+    let left = middle - (n - 1).to_f32() * apart * 0.5
+    let y = top + 27.0 * k
+    ui.line(left, y, left + (n - 1).to_f32() * apart, y, INK, 4.0 * k)
+    ui.line(left, y, left + (n - 1).to_f32() * apart, y, GREEN, 2.0 * k)
+    for i in 0..n {
+        let is_next = i == x.next
+        let size = (if i + 1 == n { 3.6f32 } else { 2.6 }) * k * if is_next { 1.25 + 0.2 * (g.clock * 8.0).sin() } else { 1.0 }
+        let at = left + i.to_f32() * apart
+        ui.rect(at - size - k, y - size - k, (size + k) * 2.0, (size + k) * 2.0, INK, size + k)
+        ui.rect(at - size, y - size, size * 2.0, size * 2.0, if i < x.next { GOLD } else if is_next { WHITE } else { HOLLOW }, size)
+    }
+    // What is still to be had, and until when.
+    let medal = r.medal(x.time.max(DT))
+    if !(medal is .None) {
+        let text = clock_text(r.time_for(medal))
+        let long = bve.render.text_width(k, text) + 14.0 * k
+        draw_coin(mut ui, middle - long * 0.5 + 5.0 * k, y + 14.0 * k, k, medal, true, k)
+        ui.label(middle - long * 0.5 + 14.0 * k, y + 10.0 * k, k, medal.color(), text)
+    }
+    if x.gap is .Some(gap) && !x.splits.is_empty() {
+        let since = x.time - x.splits[x.splits.len() - 1]
+        if since < 1.8 { ui.label(middle + 44.0 * k, top + 4.0 * k, 1.5 * k * (1.0 + 0.35 * (-since * 9.0).exp()), bve.render.fainter(gap_color(gap), ((1.8 - since) * 4.0).min(1.0)), gap_text(gap)) }
+    }
+    if !x.is_waiting() {
+        let at = r.hoops[x.next].at
+        let (_, off) = c.mark(at, w, h, 34.0 * k)
+        if off is .Some(_) { let _ = bve.ui.Pointer { at, half: math.Vec2 { x: 5.0, y: 5.0 } }.draw(mut ui, c, w, h, k, g.clock, "${at.distance(g.panda.at).to_u64()}") }
+    }
+}
+
+/// A dark plate with a golden edge, so large, with its middle there.
+priv fn plate(mut ui: bve.render.Ui, x: f32, y: f32, wide: f32, high: f32, much: f32, k: f32) {
+    ui.rect(x - wide * 0.5, y, wide, high, bve.render.fainter(math.Vec4 { w: 0.86, ..DARK }, much), 7.0 * k)
+    ui.rim(x - wide * 0.5, y, wide, high, bve.render.fainter(GOLD, much), 7.0 * k, k)
+}
+
+/// The three medals with their times, and which of them are won.
+priv fn show_medals(mut ui: bve.render.Ui, r: Race, won: Medal, x: f32, y: f32, k: f32, much: f32) {
+    if much < 0.9 { return }
+    for (i, m) in [(0u64, Medal.Bronze), (1, .Silver), (2, .Gold)] {
+        let at = x + (i.to_f32() - 1.0) * 62.0 * k
+        let is_won = m.count() <= won.count()
+        draw_coin(mut ui, at - 19.0 * k, y + 4.0 * k, 1.3 * k, m, is_won, k)
+        ui.label(at - 9.0 * k, y, k, if is_won { m.color() } else { bve.render.fainter(WHITE, 0.75) }, clock_text(r.time_for(m)))
+    }
+}
+
+/// What is told of a race at its gong.
+priv fn Adventure.show_plate(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let .Some(i) = g.races.near else { return }
+    let much = g.races.shown
+    if much < 0.02 || i >= g.races.all.len() || g.races.is_on() { return }
+    let r = g.races.all[i]
+    let won = r.medal(r.best.time)
+    let prize = if !(won is .Gold) && g.models.garment(r.prize) is .Some(p) { "Gold wins the ${g.models.wear[p].name}." } else { "" }
+    let (wide, high) = (212.0 * k, (if prize.is_empty() { 62.0f32 } else { 76.0 }) * k)
+    let top = h * 0.66 + (1.0 - much) * 16.0 * k
+    plate(mut ui, w * 0.5, top, wide, high, much, k)
+    if much < 0.9 { return }
+    ui.centered(w * 0.5, top + 7.0 * k, 1.5 * k, GOLD, r.title)
+    show_medals(mut ui, r, won, w * 0.5, top + 26.0 * k, k, much)
+    if !prize.is_empty() { ui.centered(w * 0.5, top + 41.0 * k, k, WHITE, prize) }
+    let y = top + high - 12.0 * k
+    let best = if r.best.time > 0.0 { "race   best ${clock_text(r.best.time)}" } else { "race" }
+    bve.ui.keycap(mut ui, w * 0.5, y, k, a.button("stick"), best)
+}
+
+/// How it went.
+priv fn Adventure.show_outcome(g: Adventure, mut ui: bve.render.Ui, o: Outcome, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let r = g.races.all[o.race]
+    let much = ((o.ago - 0.45) * 5.0).clamp(0.0, 1.0) * ((TELLS - o.ago) * 4.0).clamp(0.0, 1.0)
+    if much < 0.02 { return }
+    let (wide, high) = (212.0 * k, 96.0 * k)
+    let top = h * 0.14 - (1.0 - much) * 14.0 * k
+    plate(mut ui, w * 0.5, top, wide, high, much, k)
+    if much < 0.9 { return }
+    ui.centered(w * 0.5, top + 7.0 * k, k, GOLD, r.title)
+    // The time runs up to what it was.
+    let u = bve.motion.smooth(((o.ago - 0.6) / 0.6).clamp(0.0, 1.0))
+    ui.centered(w * 0.5, top + 19.0 * k, 3.0 * k, WHITE, clock_text(o.time * u))
+    if u < 1.0 { return }
+    let line = if o.was <= 0.0 { ("first time through", GOLD) } else { ("${gap_text(o.time - o.was)}${if o.time < o.was { "   new best!" } else { "   best ${clock_text(o.was)}" }}", gap_color(o.time - o.was)) }
+    ui.centered(w * 0.5, top + 47.0 * k, k, line.1, line.0)
+    // One medal after the other.
+    let shown = std.num.min(o.medal.count(), ((o.ago - 1.2) / 0.22).max(0.0).to_u64())
+    show_medals(mut ui, r, [Medal.None, .Bronze, .Silver, .Gold][shown], w * 0.5, top + 62.0 * k, k, much)
+    bve.ui.keycap(mut ui, w * 0.5, top + high - 12.0 * k, k, a.button("again"), "race again")
+}
