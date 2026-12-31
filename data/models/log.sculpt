@@ -1,14 +1,14 @@
 // A trunk to sit on. It lies along z.
-color bark  5F4029
-color bark2 6F4C30
-color dark  4A3120
-color cut   D2A56C
-color ring  B5824C
-color moss  7C9248
-color moss2 92A855
-color cap   C8452F
-color dot   F7ECD2
-color stem  EADDC0
+color bark  5F4029 made=wood
+color bark2 6F4C30 made=wood
+color dark  4A3120 made=wood
+color cut   D2A56C made=wood
+color ring  B5824C made=wood
+color moss  7C9248 made=wood
+color moss2 92A855 made=wood
+color cap   C8452F made=wood
+color dot   F7ECD2 made=wood
+color stem  EADDC0 made=wood
 
 line 0 6 -23  0 6 23  7.2 bark|bark2|dark
 carve box -10 -4 -34  20 24 12

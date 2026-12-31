@@ -1,16 +1,16 @@
 // A low table with tea that is still warm, and a cushion at it.
-color wood   8A5E3D
-color wood2  7A5233
-color dark   5F4029
-color cloth  C8452F
-color gold   F2BE4A
-color pot    3F7F86
-color pot2   4F9399
-color cup    F4EEDF
-color tea    B87630
-color bao    F6EBDA
-color pinch  DCC9AA
-color steam  EDE8E0
+color wood   8A5E3D made=wood
+color wood2  7A5233 made=clay
+color dark   5F4029 made=clay
+color cloth  C8452F made=clay
+color gold   F2BE4A made=clay
+color pot    3F7F86 made=clay
+color pot2   4F9399 made=clay
+color cup    F4EEDF made=clay
+color tea    B87630 made=clay
+color bao    F6EBDA made=clay
+color pinch  DCC9AA made=clay
+color steam  EDE8E0 made=clay
 loop 36 12
 
 cone 0 9 0  14 14 3 wood|wood2

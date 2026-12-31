@@ -1,16 +1,16 @@
 // A lantern of stone, with moss on it. It stands on y = 0, and its flame is a part of its own, as only some are lit.
-color stone  A89F8D
-color pale   BDB4A1
-color worn   8C8475
-color slate  746D61
-color edge   928A7B
-color moss   7C9248
-color sprout 92A855
-color iron   3A322D
-color coal   5B3A2C
-color gold   FFD873 glow
-color orange FFA531 glow
-color red    FF7A2A glow
+color stone  A89F8D made=stone
+color pale   BDB4A1 made=cloth
+color worn   8C8475 made=cloth
+color slate  746D61 made=cloth
+color edge   928A7B made=cloth
+color moss   7C9248 made=cloth
+color sprout 92A855 made=cloth
+color iron   3A322D made=cloth
+color coal   5B3A2C made=cloth
+color gold   FFD873 glow made=cloth
+color orange FFA531 glow made=cloth
+color red    FF7A2A glow made=cloth
 loop 24
 // Whoever comes by lights it. This is where its flame is.
 mark lantern 0 29 0

@@ -1,11 +1,11 @@
 // The bowl that all of this is in, once the Emperor has eaten.
-color blue  2F5FB0
-color navy  1F3F86
-color white EEF1F4
-color pale  DDE6EE
-color broth C98A3A
-color brown B87630
-color fat   E3AE52
+color blue  2F5FB0 made=clay
+color navy  1F3F86 made=clay
+color white EEF1F4 made=clay
+color pale  DDE6EE made=clay
+color broth C98A3A made=clay
+color brown B87630 made=clay
+color fat   E3AE52 made=clay
 
 part bowl - 0 0 0
 cone 0 -16 0  13.4 13.4 1 blue

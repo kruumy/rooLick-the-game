@@ -1,12 +1,12 @@
 // A log to stack: eight blocks along z, from three before its own to four behind it.
-color bark  7A5233
-color bark2 8A5E3D
-color dark  5F4029
-color cut   D9AE74
-color ring  B5824C
-color rope  D2B57C
-color rope2 BFA262
-color scar  C99A62
+color bark  7A5233 made=wood
+color bark2 8A5E3D made=wood
+color dark  5F4029 made=wood
+color cut   D9AE74 made=wood
+color ring  B5824C made=wood
+color rope  D2B57C made=wood
+color rope2 BFA262 made=wood
+color scar  C99A62 made=wood
 
 line 0 7 -60  0 7 74  7.5 bark|bark2|dark
 carve box -10 -2 -80  20 20 30

@@ -46,6 +46,8 @@ pub struct Sounds {
     waters: Vec<bve.sound.Voice> = []
     /// How long until somebody sings.
     song_left: f32 = 2.0
+    /// How long the panda has had nothing to do, and how far from home that is, and how much there is to fear.
+    idle: f32 = 0.0, wrong: f32 = 0.0, dread: f32 = 0.0
     /// That of the music.
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
 }
@@ -104,10 +106,25 @@ pub fn Sounds.wild(mut s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, night: 
     s.play_at(mut m, at.add(from.scale(14.0)).add(v(0.0, 6.0, 0.0)), if night > 0.9 { "hoot" } else { "chirp" }, if night > 0.9 { 0.5 } else { 0.22 }, 0.85 + dice * 0.4)
 }
 
-/// What the panda does, as it sounds. `wound` is how far it has wound a chopstick out, or less than 0.
-pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32) {
+/// What a step on the ground sounds like: its color says what it is made of. Where all is a copy, some of them are somebody else's.
+fn Sounds.ground(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, voxel: u16, gain: f32 = 1.0, rate: f32 = 1.0) {
+    let made = t.palette.made_of(voxel)
+    let is_off = (bve.sound.hiss(s.count.to_u32()) + 1.0) * 0.5 < s.wrong * 0.4
+    s.play(mut m, "step_${if is_off { "wrong" } else if made.is_empty() { "earth" } else { made }}", gain, rate)
+}
+
+/// The panda hums to itself once it stood still for a while: a few notes with the song, and then it listens.
+priv fn Sounds.muse(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
+    s.idle = if p.mode is .Run && p.is_down && p.pace() < 0.2 && s.wrong < 0.2 && s.dread == 0.0 { s.idle + DT } else { 0.0 }
+    if s.idle < MUSES { return }
+    if s.beat.hit() is .Some(n) { if [0u64, 1, 2, 4].to_vec().contains(n % 16) { s.play(mut m, "hum") } }
+}
+priv const MUSES: f32 = 7.0
+
+/// What the panda does, as it sounds. How loud each is, and at which notes, is in the file: here it is only as much as there was of it.
+/// `wound` is how far it has wound a chopstick out, or less than 0.
+pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.terrain.Terrain, wound: f32) {
     s.count += 1
-    let odd = 0.94 + (s.count % 7).to_f32() * 0.02
     // Whoever is out, in whatever way, is not about to be let go.
     if !(p.mode is .Cloud) && s.swell is .Some(x) {
         m.stop(x)
@@ -115,71 +132,96 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
     }
     for e in p.events {
         match e {
-            .Step => if p.wet is .Some(_) { s.play(mut m, "plash", 0.35, odd) } else { let _ = m.play_named("step_${s.count % 3}", bve.sound.How { gain: 0.16 + (p.pace() * 0.008).min(0.14), rate: odd }) },
-            .Jump => s.play(mut m, "jump", 0.4, odd),
-            .Ollie => s.play(mut m, "jump", 0.4, 1.25),
-            .Skid => s.play(mut m, "skid", 0.4),
-            .Plant => s.play(mut m, "plant", 0.6, odd),
+            .Step => if p.wet is .Some(_) { s.play(mut m, "plash") } else { s.ground(mut m, t, p.ground, 0.6 + (p.pace() * 0.03).min(0.5)) },
+            .Jump => {
+                s.play(mut m, "jump")
+                s.play(mut m, "huff")
+            }
+            .Ollie => s.play(mut m, "board", 0.7, 1.3),
+            .Skid => {
+                s.play(mut m, "skid")
+                s.ground(mut m, t, p.ground, 1.2, 0.8)
+            }
+            // The stick is heard, and what it stands on.
+            .Plant => {
+                s.play(mut m, "plant")
+                s.ground(mut m, t, p.ground, 0.8, 0.8)
+            }
             .Stride => {
                 let note = FIRST_NOTE
                 for _ in 0..std.num.min(p.chain, 12) + 1 { note = above(m, note) }
-                s.play(mut m, "stride", 0.6, bve.sound.half_tones(note - 72.0))
+                s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
             }
-            .Snap => s.play(mut m, "snap", 0.26),
+            .Snap => s.play(mut m, "snap"),
             .Launch { power } => {
-                s.play(mut m, "launch", 0.35 + power * 0.25, 0.85 + power * 0.35)
-                s.play(mut m, "whoosh", power * 0.6, 1.2)
+                s.play(mut m, "launch", 0.55 + power * 0.45, 0.85 + power * 0.35)
+                if power > 0.9 { s.play(mut m, "whee") } else { s.play(mut m, "hup") }
             }
-            .Land { power } => s.play(mut m, "land", 0.2 + power * 0.7, 1.25 - power * 0.4),
-            .Hook => s.play(mut m, "hook", 0.6, odd),
-            .Release { power } => s.play(mut m, "whoosh", 0.8, 0.9 + power * 0.4),
-            .Spear => s.play(mut m, "spear", 0.7, odd),
-            .Twirl | .Copter => s.play(mut m, "whoosh", 0.5, 1.5),
-            .Tuck => s.play(mut m, "tuck", 0.5),
-            .Dive => s.play(mut m, "tuck", 0.6, 0.75),
+            .Land { power } => {
+                s.play(mut m, "land", 0.2 + power * 0.8, 1.25 - power * 0.4)
+                s.ground(mut m, t, p.ground, 1.0 + power, 0.8)
+                if power > 0.6 { s.play(mut m, "oof") }
+            }
+            .Hook => s.play(mut m, "hook"),
+            .Release { power } => {
+                s.play(mut m, "whoosh", 1.0, 0.9 + power * 0.4)
+                if power > 0.9 { s.play(mut m, "whee") }
+            }
+            .Spear => s.play(mut m, "spear"),
+            .Twirl | .Copter => s.play(mut m, "whoosh", 0.7, 1.5),
+            .Tuck => s.play(mut m, "tuck"),
+            .Dive => s.play(mut m, "tuck", 1.1, 0.75),
             .Pounce => {
-                s.play(mut m, "tuck", 0.6, 1.1)
-                s.play(mut m, "whoosh", 0.8, 1.35)
+                s.play(mut m, "whoosh", 1.0, 1.35)
+                s.play(mut m, "hup")
             }
             .Leap => {
-                s.play(mut m, "jump", 0.4, 1.15)
-                s.play(mut m, "whoosh", 0.7, 1.2)
+                s.play(mut m, "jump", 1.0, 1.15)
+                s.play(mut m, "whoosh", 0.9, 1.2)
             }
-            .Board | .Rail => s.play(mut m, "board", 0.6, odd),
+            .Board | .Rail => s.play(mut m, "board"),
             .Splash { power } => {
-                s.play(mut m, "splash", 0.35 + power * 0.5, 1.25 - power * 0.45)
-                if power > 0.35 { s.play(mut m, "plunge", power * 0.8, odd) }
+                s.play(mut m, "splash", 0.4 + power * 0.6, 1.25 - power * 0.45)
+                if power > 0.35 { s.play(mut m, "plunge", power) }
             }
             // A small one makes one sound of it.
             .Sink { power } => if !(p.cloud is .Small) {
-                s.play(mut m, "puff", 0.7 + power * 0.3, 0.7 - power * 0.2)
-                s.swell = .Some(m.play_named("swelling", bve.sound.How { gain: 0.6, rate: 1.0 / p.cloud.patience() }))
+                s.play(mut m, "puff", 0.8 + power * 0.3, 0.7 - power * 0.2)
+                s.swell = .Some(m.play_named("swelling", bve.sound.How { rate: 1.0 / p.cloud.patience() }))
             }
-            .Shot { power } => if p.cloud is .Small { s.play(mut m, "cloud", 0.6, 1.2 - power * 0.4) } else {
-                s.play(mut m, "launch", 0.3 + power * 0.4, 0.8 + power * 0.3)
-                s.play(mut m, "whoosh", 0.5 + power * 0.5, 0.7)
-                if power > 0.9 { s.play(mut m, "boom", 0.35, 1.4) }
+            .Shot { power } => if p.cloud is .Small { s.play(mut m, "cloud", 0.8, 1.2 - power * 0.4) } else {
+                s.play(mut m, "cloud", 0.6 + power * 0.5, 0.8 + power * 0.3)
+                s.play(mut m, "whee")
+                if power > 0.9 { s.play(mut m, "boom", 0.4, 1.4) }
             }
-            .Lost => s.play(mut m, "lost", 0.6),
-            .Stumble { power } => s.play(mut m, "lost", 0.2 + power * 0.5, 1.5),
-            .Poise => s.play(mut m, "whoosh", 0.45, 1.7),
+            .Lost => {
+                s.play(mut m, "lost")
+                s.play(mut m, "bleat")
+            }
+            .Stumble { power } => {
+                s.play(mut m, "lost", 0.3 + power * 0.6, 1.5)
+                s.play(mut m, "oof")
+            }
+            .Poise => s.play(mut m, "whoosh", 0.6, 1.7),
             .Pound { power } | .Tumble { power } => {
-                s.play(mut m, "land", 0.7 + power * 0.3, 0.8 - power * 0.2)
-                s.play(mut m, "boom", 0.3 + power * 0.4, 1.1 - power * 0.4)
+                s.play(mut m, "boom", 0.4 + power * 0.5, 1.1 - power * 0.4)
+                s.play(mut m, "land", 0.7 + power * 0.3, 0.8)
+                s.ground(mut m, t, p.ground, 2.0, 0.6)
             }
             .Rebound => {
-                s.play(mut m, "launch", 0.6, 1.1)
-                s.play(mut m, "whoosh", 0.4, 1.3)
+                s.play(mut m, "launch", 0.8, 1.1)
+                s.play(mut m, "whoosh", 0.6, 1.3)
             }
         }
     }
+    s.muse(mut m, p)
     let pace = p.speed.length()
     // Both ears hear the same wind, but never the same part of it, as one is a little faster.
-    let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0) * 0.96, 0.8 + pace * 0.02)
+    let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0), 0.8 + pace * 0.02)
     let to: [f32; 6] = [
-        wind, wind, if p.is_copter { 0.9 } else { 0.0 }, if p.mode is .Rail { 0.45 } else { 0.0 },
-        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) * 1.3 } else { 0.0 },
-        if wound >= 0.0 { 0.35 + wound * 0.55 } else { 0.0 },
+        wind, wind, if p.is_copter { 1.0 } else { 0.0 }, if p.mode is .Rail { 1.0 } else { 0.0 },
+        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) } else { 0.0 },
+        if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 },
     ]
     let rates: [f32; 6] = [gust * 0.95, gust * 1.05, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]
     let pans: [f32; 6] = [-0.8, 0.8, 0.0, 0.0, 0.0, 0.0]
@@ -193,12 +235,14 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, wound: f32
 pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.note = above(m, if s.note_left > 0.0 { s.note } else { FIRST_NOTE })
     s.note_left = 1.1
-    s.play(mut m, "leaf", 0.42, bve.sound.half_tones(s.note - 72.0))
+    s.play(mut m, "leaf", 1.0, bve.sound.half_tones(s.note - 72.0))
 }
 
 /// Has the music know how things are, and the beat know the music.
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
     s.note_left -= DT
+    s.wrong = a.wrong
+    s.dread = a.dread
     for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 })] { m.tell(name, x) }
     // It ends as it was, and not with the heart that it began with.
     if a.dread > 0.0 { m.tell("dread", a.dread) }

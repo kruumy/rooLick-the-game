@@ -1,17 +1,17 @@
 // A landing over the water, which is where z grows. Somebody fishes here, and is not very good at it.
-color plank  B07C47
-color plank2 9C6C3B
-color plank3 C08C54
-color bark   5F4029
-color bark2  6F4C30
-color rope   D2B57C
-color rope2  BFA262
-color iron   4A4548
-color bamboo 9CBF55
-color string EDE6D6
-color red    C8452F
-color white  F4EEDF
-color fish   7FA6B8
+color plank  B07C47 made=wood
+color plank2 9C6C3B made=wood
+color plank3 C08C54 made=wood
+color bark   5F4029 made=wood
+color bark2  6F4C30 made=wood
+color rope   D2B57C made=wood
+color rope2  BFA262 made=wood
+color iron   4A4548 made=wood
+color bamboo 9CBF55 made=bamboo
+color string EDE6D6 made=wood
+color red    C8452F made=wood
+color white  F4EEDF made=wood
+color fish   7FA6B8 made=wood
 loop 36 12
 
 // Each plank was cut by eye.

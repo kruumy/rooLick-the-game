@@ -2182,3 +2182,38 @@ test "a song gives way soon after its place is left" {
         }
     }
 }
+
+test "whatever the panda stands on has a step that sounds like it" {
+    provide { std.sys.Host } {
+        let m = bve.sound.Mixer.new()
+        for path in sounds() { assert m.take(path, std.sys.Fs.read(path)?) == "" }
+        let palette = bve.voxel.Palette.new()
+        let _ = bve.voxel.sculpt(std.text.from_utf8_lossy(std.sys.Fs.read("data/island.sculpt")?).split("// ---- Things that stand around ----")[0], mut palette, [])?
+        let made: Set<str> = Set.new()
+        for i in 1..palette.len() { made.insert(palette.made_of(i.to_u16())) }
+        assert made.len() > 6
+        for x in ["earth", "wrong"] { made.insert(x.clone()) }
+        for x in made.items_view() { assert x.is_empty() || m.sound("step_$x") is .Some(_) }
+    }
+}
+
+test "the panda hums once it has had nothing to do for a while, and not while there is something to fear" {
+    provide { std.sys.Host } {
+        for (dread, hums) in [(0.0f32, true), (0.5, false)] {
+            let m = bve.sound.Mixer.new()
+            for path in sounds() { assert m.take(path, std.sys.Fs.read(path)?) == "" }
+            let (s, t, p) = (Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
+            p.is_down = true
+            p.mode = .Run
+            s.prepare(mut m)
+            let is_heard = false
+            for _ in 0..1800u64 {
+                s.music(mut m, Air { dread })
+                let before = m.voices()
+                s.follow(mut m, p, t, -1.0)
+                if m.voices() > before { is_heard = true }
+            }
+            assert is_heard == hums
+        }
+    }
+}

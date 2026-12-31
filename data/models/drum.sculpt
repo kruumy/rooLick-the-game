@@ -1,9 +1,9 @@
 // A drum to bounce on. It stands on y = 0, and its skin is a part of its own, as it gives way under whoever lands on it.
-color gold  FFCB4A
-color red   C8452F
-color hide  EAD9B8
-color wood  7A5233
-color leafy 5FC25A
+color gold  FFCB4A made=wood
+color red   C8452F made=wood
+color hide  EAD9B8 made=wood
+color wood  7A5233 made=wood
+color leafy 5FC25A made=wood
 // Each stamp says how high it throws whoever lands on it: `up=30`.
 mark drum 0 0 0
 

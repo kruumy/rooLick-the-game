@@ -1,13 +1,13 @@
 // A boat for one panda, that lies on the water where y is 0. It looks to +z.
-color hull   9C6C3B
-color hull2  8A5E3D
-color rim    C08C54
-color seat   B07C47
-color inner  6F4C30
-color red    C8452F
-color ink    3A2F33
-color white  F4EEDF
-color green  86BE4B
+color hull   9C6C3B made=wood
+color hull2  8A5E3D made=wood
+color rim    C08C54 made=wood
+color seat   B07C47 made=wood
+color inner  6F4C30 made=wood
+color red    C8452F made=wood
+color ink    3A2F33 made=wood
+color white  F4EEDF made=wood
+color green  86BE4B made=wood
 loop 60 12
 
 part _hull - 0 0 0

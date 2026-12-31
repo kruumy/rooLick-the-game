@@ -3,7 +3,7 @@ namespace rooLickthegame
 
 /// Has the camera watch the panda. Into a tent and out of it, it goes through the flaps.
 fn Adventure.watch(mut g: Adventure, mut e: bve.app.Engine) {
-    if g.eye.visit(g.world.rooms, g.panda.at, g.panda.is_down, g.panda.yaw, g.stage_camera(0.0) is .None) { g.sounds.play(mut e.sound, "flap", 0.7) }
+    if g.eye.visit(g.world.rooms, g.panda.at, g.panda.is_down, g.panda.yaw, g.stage_camera(0.0) is .None) { g.sounds.play(mut e.sound, "flap", 1.1) }
     g.look_on(e)
 }
 priv fn Adventure.look_on(mut g: Adventure, e: bve.app.Engine) {
@@ -13,7 +13,7 @@ priv fn Adventure.look_on(mut g: Adventure, e: bve.app.Engine) {
 fn Adventure.pass(mut g: Adventure, mut e: bve.app.Engine) {
     if g.eye.pass(DT) {
         g.look_on(e)
-        g.sounds.play(mut e.sound, "flap", 0.55, 1.3)
+        g.sounds.play(mut e.sound, "flap", 0.92, 1.3)
     }
     g.tempo.is_held = g.eye.passage.holds()
     if g.tempo.is_held { g.sounds.hush(mut e.sound) }
