@@ -41,7 +41,7 @@ pub fn Emperor.limelight(e: Emperor, i: u64) -> f32 {
 }
 
 /// Light from outside, `much` of it, that falls in from a place onto another and is so wide there.
-priv fn fallen(day: math.Vec3, much: f32, from: math.Vec3, to: math.Vec3, wide: f32) -> bve.render.Light {
+priv fn daylit(day: math.Vec3, much: f32, from: math.Vec3, to: math.Vec3, wide: f32) -> bve.render.Light {
     bve.render.Light { color: day.mul(OVER_DOUGH).scale(much), shadows: true, clear: 2.0, ..bve.render.Light.shining_on(from, to, wide) }
 }
 
@@ -50,7 +50,7 @@ pub fn Emperor.spot(e: Emperor, i: u64, day: math.Vec3) -> bve.render.Light {
     let q = e.pins[i]
     let around = bve.motion.yaw_of(q.at.sub(e.middle))
     let at = e.lining(around, 1.0).0.sub(bve.motion.way_of(around))
-    bve.render.Light { soft: 0.35, beam: 0.03 - 0.014 * q.pull, ..fallen(day, e.limelight(i), at, q.at, POOL + WIDER * q.pull) }
+    bve.render.Light { soft: 0.35, beam: 0.03 - 0.014 * q.pull, ..daylit(day, e.limelight(i), at, q.at, POOL + WIDER * q.pull) }
 }
 
 /// A wide, gentle light that goes with the panda, from the hole in the middle of the top. It gives way to that of a stick, to the red of a
@@ -60,7 +60,7 @@ pub fn Emperor.halo(e: Emperor, day: math.Vec3, panda: math.Vec3) -> bve.render.
     let shut: u64 = 0
     for i in 1..3u64 { if e.pins[i].loose < e.pins[shut].loose { shut = i } }
     let from = v(e.middle.x, e.lining(shut.to_f32() * THIRD, 1.0).0.y, e.middle.z)
-    bve.render.Light { soft: 1.0, beam: 0.012, ..fallen(day, FAINT * e.sealed() * (1.0 - e.wound()) * (1.0 - 0.7 * e.hunger()), from, panda, WIDE) }
+    bve.render.Light { soft: 1.0, beam: 0.012, ..daylit(day, FAINT * e.sealed() * (1.0 - e.wound()) * (1.0 - 0.7 * e.hunger()), from, panda, WIDE) }
 }
 
 /// Lights it. `day` is the color of the light outside, and `panda` where that stands.
