@@ -965,7 +965,7 @@ test "the Emperor is only prey while it can be struck" {
     }
 }
 
-test "a blow is heard to smack the Emperor if it hurts, in each stage, and more so toward the last" {
+test "a blow is heard to smack the Emperor if it hurts, in each stage, and knows how near to the last one it is" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
         for (stage, act, left, worn) in [(1u32, Act.Dazed, 3u32, Option.Some(0.0f32)), (2, .Dazed, 2, .Some(0.5)), (2, .Inhale, 1, .Some(1.0)), (3, .Aim, 4, .Some(0.0)), (3, .Dazed, 1, .Some(1.0)), (1, .Wait, 3, .None), (2, .Spit, 3, .None)] {
@@ -989,7 +989,8 @@ test "a blow is heard to smack the Emperor if it hurts, in each stage, and more 
             assert !heard.is_empty()
             for x in heard { g.shudder(mut e, x) }
             // Here no sound has been read, so the mixer tells which were asked for.
-            assert e.sound.unknown.contains("smack") == worn.is_some() && (worn is .None || worn == .Some(g.emperor.worn()))
+            let smacked: Option<f32> = if e.sound.unknown.contains("smack") { .Some(g.emperor.worn()) } else { .None }
+            assert smacked == worn
         }
     }
 }
