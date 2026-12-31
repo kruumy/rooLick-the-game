@@ -1,5 +1,5 @@
 // The scarf that the panda came with. Somebody made it.
-mark wear 0 12 0 slot=neck name="Your scarf" says="My stitch. I would know it anywhere."
+mark wear 0 12 0 slot=neck falls=scarf1 name="Your scarf" says="My stitch. I would know it anywhere."
 color green  3F9E54
 color dark   2F7A45
 

@@ -90,7 +90,8 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
             m.hen = r.clone()
         }
         "data/models/tailor.sculpt" => {
-            for name in ["head", "jaw", "ring1", "ring2", "ring3", "ring4", "left", "right"] { let _ = r.part(name)? }
+            for name in ["head", "jaw", "left", "right"] { let _ = r.part(name)? }
+            for name in RINGS { let _ = r.part(name)? }
             m.worm = r.clone()
         }
         "data/models/laundry.sculpt" => m.wheel = r.part("wheel")?,

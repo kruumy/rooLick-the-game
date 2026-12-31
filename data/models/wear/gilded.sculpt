@@ -1,5 +1,5 @@
 // The other scarf: of shards, spun as fine as silk. What is lit on it runs along it.
-mark wear 0 12 0 slot=neck name="The other scarf" shards=15 says="There were always two of them."
+mark wear 0 12 0 slot=neck falls=scarf1 name="The other scarf" shards=15 says="There were always two of them."
 color gold   F2BE4A
 color deep   C98A24
 color lit    FFE79A glow

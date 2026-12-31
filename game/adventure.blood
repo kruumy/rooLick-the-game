@@ -249,6 +249,7 @@ impl bve.app.Game for Adventure {
         match o.name {
             "title" => g.open_title(e),
             "go" => {
+                g.break_off()
                 g.panda = Panda.new(o.vector(0), o.number(3))
                 g.eye.jump_to(o.number(3))
             }
@@ -273,6 +274,7 @@ impl bve.app.Game for Adventure {
             "own" => for x in g.models.wear { if (o.words[0] == "all" || x.id == o.words[0]) && !g.owns(x) { g.wardrobe.owned.push(x.id.clone()) } },
             "wear" => if g.models.garment(o.words[0]) is .Some(i) { g.wardrobe.worn = g.wardrobe.worn.with(g.models.wear[i].slot, o.words[0]) },
             "emperor" => {
+                g.break_off()
                 g.calm(mut e)
                 g.reel = .None
                 g.emperor.is_known = true
@@ -364,7 +366,7 @@ impl bve.app.Game for Adventure {
         let camera = g.settings.widened(g.stage_camera(1.0) ?? g.eye.now)
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
-            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_at_teller() && !g.is_at_line() && !g.is_at_cocoon() && g.sleep.near is .None,
+            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_by_somebody() && g.sleep.near is .None,
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
@@ -578,7 +580,7 @@ impl bve.app.Game for Adventure {
         f.number("leaves", g.leaves.to_f32())
         f.word("teller", if g.reel is .Foretold { "shows" } else { g.teller.doing.word() })
         f.word("tailor", g.tailor.errand.word())
-        for x in SLOTS { f.word("worn.${x.title().lower()}", g.outfit().ids[x.number()]) }
+        for x in SLOTS { f.word("worn.${x.title().lower()}", if g.outfit().ids[x.number()].is_empty() { "none" } else { g.outfit().ids[x.number()] }) }
         f.word("foretold", if g.foretold() is .Some(_) { g.hunted } else { "none" })
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
