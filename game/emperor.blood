@@ -164,7 +164,7 @@ pub fn Emperor.prey(e: Emperor, from: math.Vec3) -> Option<Prey> {
     }
     let body = e.body() ?? return .None
     let at = e.place.at.add(v(0.0, e.up + MIDDLE, 0.0))
-    if is_open { .Some(Prey { at, size: ROUND, touch: from.distance(at) - body.far(from, at) }) } else { .None }
+    if is_open { .Some(Prey { at, size: ROUND, far: body.far(from, at) }) } else { .None }
 }
 /// How long it takes from the first look to the bite: whoever holds on to a stick has a little longer.
 pub fn Emperor.aim_time(e: Emperor) -> f32 { AIM + if e.gape > 2.0 { 0.25 } else { 0.0 } }
@@ -209,7 +209,7 @@ priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<
     p.spared = p.spared.max(1.2)
     e.squash.speed -= 9.0
     out.push(.Struck(p.middle()))
-    p.land_blow()
+    p.land_blow(ROUND)
     p.earn(p.mode, 0.3)
     p.bounce(16.0, tune)
     p.speed.x = away.x * 11.0

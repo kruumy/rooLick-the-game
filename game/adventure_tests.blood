@@ -831,6 +831,11 @@ test "a pounce gathers all the way to its blow, however far that is, and one tha
             assert (come[n - 1] * 2.0 - come[n - 2] - 1.0).abs() < 0.04
             assert e.sound.unknown.contains("loose") && e.sound.unknown.contains("unleashed") == (power > 0.0)
         }
+        // A dumpling that is in the way of a pounce on the Emperor is still a dumpling.
+        let (h, f) = dive_at_emperor(.Dazed, v(0.0, 0.0, -4.0))?
+        for b in mut h.things.buns.items { if !(b.mood is .Gone) { b.place = Place.new(h.panda.at.add(h.panda.speed.scale(DT * 4.0))) } }
+        let (_, small) = pounced(mut h, mut f)
+        assert small == [0.0] && h.emperor.act is .Dazed && !f.sound.unknown.contains("unleashed")
         // Whoever it was after is gone.
         let (g, e) = dive_at_emperor(.Wait, v(2.0, 0.0, 8.0))?
         for _ in 0..5u64 { step_with(mut g, mut e, ["tuck"]) }

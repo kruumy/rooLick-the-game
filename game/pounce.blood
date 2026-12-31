@@ -2,28 +2,26 @@
 /// closes around that one, and from then on the dive is a pounce: it bends to its prey, and never misses by a hair.
 namespace rooLickthegame
 
-/// Something to dive onto: where its middle is, how large it is around that, and from how far away a dive hits it.
-@derive(Copy) pub struct Prey { pub at: math.Vec3, pub size: f32 = DUMPLING, pub touch: f32 = 1.65, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
+/// Something to dive onto: where its middle is, how large it is around that, and how far the panda still is from hitting it.
+@derive(Copy) pub struct Prey { pub at: math.Vec3, pub size: f32 = DUMPLING, pub far: f32 = 0.0, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
 /// How large a dumpling is.
 priv const DUMPLING: f32 = 0.5
 /// A pounce on its way: onto whom, how fast the panda was before, how long it may still take, and how far it was and has come, which is 1 at the blow.
 @derive(Copy) pub struct Pounce { pub prey: Prey, pub pace: f32, pub left: f32, pub far: f32 = 1.0, pub come: f32 = 0.0 }
 
-/// How far it still is to the blow.
-priv fn Prey.far(q: Prey, from: math.Vec3) -> f32 { (q.at.distance(from) - q.touch).max(0.0) }
-/// How big it is, from 0 for a dumpling to 1 for the Emperor.
-fn Prey.might(q: Prey) -> f32 { ((q.size - DUMPLING) / (ROUND - DUMPLING)).clamp(0.0, 1.0) }
+/// How big somebody of this size is, from 0 for a dumpling to 1 for the Emperor.
+fn might(size: f32) -> f32 { ((size - DUMPLING) / (ROUND - DUMPLING)).clamp(0.0, 1.0) }
 
 // ---- Who can be prey ----
 
-/// The dumplings that are still whole. Those that are rolled only laugh at a dive.
+/// The dumplings that are still whole, for a panda whose middle is there. Those that are rolled only laugh at a dive.
 fn Things.prey(t: Things, near: math.Vec3, reach: f32) -> Vec<Prey> {
     let out: Vec<Prey> = []
     for i in 0..t.buns.len() {
         let b = t.buns.items[i]
         if b.mood is .Gone || b.kind.is_rolled() { continue }
         let at = b.place.at.add(v(0.0, 0.5, 0.0))
-        if at.distance_sq(near) < reach * reach { out.push(Prey { at, who: t.buns.entity_at(i) }) }
+        if at.distance_sq(near) < reach * reach { out.push(Prey { at, far: middle_of(b.place.at).distance(near) - TOUCH, who: t.buns.entity_at(i) }) }
     }
     t.add_beasts(near, reach, mut out)
     out
@@ -70,7 +68,7 @@ fn Panda.chase(mut p: Panda, land: Land, t: Tuning) -> bool {
         p.end_pounce()
         return false
     }
-    h.come = h.come.max(1.0 - h.prey.far(p.middle()) / h.far)
+    h.come = h.come.max(1.0 - h.prey.far.max(0.0) / h.far)
     p.pounce = .Some(h)
     // In a bow, over whatever low things are in between.
     let d = h.prey.at.sub(p.at)
@@ -81,12 +79,12 @@ fn Panda.chase(mut p: Panda, land: Land, t: Tuning) -> bool {
 }
 
 fn Panda.begin_pounce(mut p: Panda, q: Prey, t: Tuning) {
-    p.pounce = .Some(Pounce { prey: q, pace: p.pace().max(t.roll_start), left: q.at.distance(p.at) / t.pounce + 0.35, far: q.far(p.middle()).max(0.1) })
+    p.pounce = .Some(Pounce { prey: q, pace: p.pace().max(t.roll_start), left: q.at.distance(p.at) / t.pounce + 0.35, far: q.far.max(0.1) })
     p.events.push(.Pounce)
 }
 
-/// Whoever is hit tells it before the panda bounces off: if that was a pounce, it got there.
-fn Panda.land_blow(mut p: Panda) { if p.pounce is .Some(h) { p.events.push(.Blow { power: h.prey.might() }) } }
+/// Whoever is hit tells it before the panda bounces off, and how large it is: a pounce ends there, even if it was after somebody else.
+fn Panda.land_blow(mut p: Panda, size: f32 = DUMPLING) { if p.pounce is .Some(_) { p.events.push(.Blow { power: might(size) }) } }
 
 /// The pounce was only lent its speed. What the panda had before, it keeps.
 fn Panda.end_pounce(mut p: Panda) {

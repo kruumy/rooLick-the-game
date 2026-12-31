@@ -75,7 +75,7 @@ fn Things.add_beasts(t: Things, near: math.Vec3, reach: f32, mut out: Vec<Prey>)
     for i in 0..t.beasts.len() {
         let b = t.beasts.items[i]
         if b.mood is .Gone || b.spared > 0.0 || b.breed is .Throne | .Eye || (b.breed is .Seraph && b.mood is .Charge) { continue }
-        if b.place.at.distance_sq(near) < reach * reach { out.push(Prey { at: b.place.at, size: b.size, touch: 0.75 + b.size * 0.9, who: t.beasts.entity_at(i) }) }
+        if b.place.at.distance_sq(near) < reach * reach { out.push(Prey { at: b.place.at, size: b.size, far: b.place.at.distance(near) - b.reach(), who: t.beasts.entity_at(i) }) }
     }
 }
 
@@ -135,12 +135,14 @@ priv fn Beast.take_hit(mut b: Beast, mut out: Vec<Affair>) {
     b.squash.speed -= 9.0
     b.turn_to(if b.breed is .Seraph { .Dizzy } else { .Idle })
 }
+/// From how far away the panda meets it, from middle to middle.
+priv fn Beast.reach(b: Beast) -> f32 { b.size * 0.9 + match b.breed { .Seraph => 1.0, .Host => 0.8, _ => 0.7 } }
 /// Whoever comes at it from above, or hard, hits it, and the last hit ends it. All others are hurt. Answers whether it was hit.
-priv fn Beast.meets(mut b: Beast, mut p: Panda, tune: Tuning, reach: f32, mut out: Vec<Affair>) -> bool {
-    if b.spared > 0.0 || p.middle().distance(b.place.at) > reach + b.size * 0.9 { return false }
+priv fn Beast.meets(mut b: Beast, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) -> bool {
+    if b.spared > 0.0 || p.middle().distance(b.place.at) > b.reach() { return false }
     let is_under = p.speed.y < -2.0 && p.middle().y > b.place.at.y + 0.7 * b.size
     if p.pounce is .Some(_) || p.is_fierce() || is_under {
-        p.land_blow()
+        p.land_blow(b.size)
         p.earn(p.mode, 0.24)
         p.bounce(19.0, tune)
         b.speed = b.place.at.sub(p.at).normalize_or_zero().scale(9.0)
@@ -206,7 +208,7 @@ priv fn Beast.offer(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_saf
         }
     }
     b.place.at = b.place.at.add(b.speed.scale(DT))
-    let _ = b.meets(mut p, tune, 1.0, mut out)
+    let _ = b.meets(mut p, tune, mut out)
 }
 
 priv fn Beast.wind_on(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_safe: bool, mut out: Vec<Affair>) {
@@ -235,7 +237,7 @@ priv fn Beast.wind_on(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_s
         p.lose_flow()
         p.enter(.Air)
         p.grip = .Some(b.mouth())
-    } else if b.meets(mut p, tune, 0.8, mut out) { return }
+    } else if b.meets(mut p, tune, mut out) { return }
     // Each link goes after the one before it.
     let before = b.place.at
     for i in 0..LINKS {
@@ -305,7 +307,7 @@ priv fn Beast.creep(mut b: Beast, mut p: Panda, tune: Tuning, is_safe: bool, cam
         b.place.before = b.place.at
     }
     let had = p.hearts
-    let _ = b.meets(mut p, tune, 0.7, mut out)
+    let _ = b.meets(mut p, tune, mut out)
     if p.hearts < had {
         out.push(.Growl(b.place.at))
         b.turn_to(.Gone)
@@ -342,7 +344,7 @@ priv fn Beast.judge(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_saf
             out.push(.Choir(b.place.at))
         }
     }
-    let _ = b.meets(mut p, tune, 0.7, mut out)
+    let _ = b.meets(mut p, tune, mut out)
 }
 priv fn Beast.sight(b: Beast) -> f32 { SIGHT + b.size * 5.0 }
 /// How wide its light is, from the middle.

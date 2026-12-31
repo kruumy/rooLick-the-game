@@ -50,8 +50,9 @@ pub struct Sounds {
     /// A pounce that gathers, and how far that is.
     gather: Option<bve.sound.Voice> = .None
     gathered: f32 = 0.0
-    /// The next leaf sounds higher, if it comes soon, and so does the next pounce.
-    leaves: Climb = Climb {}, pounces: Climb = Climb {}
+    /// The next leaf sounds higher, if it comes soon, and so does the next pounce, within one octave.
+    leaves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 1.1 }
+    pounces: bve.sound.Climb = bve.sound.Climb { most: 83.0, soon: 2.0 }
     count: u64 = 0
     /// A fall and a stream, wherever they are nearest.
     waters: Vec<bve.sound.Voice> = []
@@ -63,16 +64,6 @@ pub struct Sounds {
     idle: f32 = 0.0, wrong: f32 = 0.0, dread: f32 = 0.0
     /// That of the music.
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
-}
-
-/// What sounds a note higher each time, as long as the next comes soon: which note the last one was, and how long it is remembered.
-@derive(Copy) struct Climb { note: f32 = FIRST_NOTE, left: f32 = 0.0 }
-/// The next one up the chord of the music, but none above `most`.
-fn Climb.next(mut c: Climb, m: bve.sound.Mixer, soon: f32, most: f32 = TOP_NOTE) -> f32 {
-    let last = if c.left > 0.0 { c.note } else { FIRST_NOTE }
-    c.note = if last < most { above(m, last) } else { last }
-    c.left = soon
-    c.note
 }
 
 /// Has all begin that goes on and on, too quiet to be heard.
@@ -97,7 +88,7 @@ fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
     if s.gather is .Some(x) { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
 }
 
-/// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
+/// The note that strides begin above, and the highest that they and the leaves get to: 72 is the C that they are made for.
 priv const FIRST_NOTE: f32 = 71.0
 priv const TOP_NOTE: f32 = 104.0
 /// The next note up that is in tune with the music.
@@ -157,13 +148,13 @@ priv const MUSES: f32 = 7.0
 priv fn Sounds.gather(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda) {
     if p.pounce is .Some(h) {
         s.gathered = h.come
-        m.tell("prey", h.prey.might())
+        m.tell("prey", might(h.prey.size))
     } else if s.gathered > 0.0 {
         s.gathered = bve.motion.toward(s.gathered, 0.0, DT * 5.0)
-        s.pounces.left = 0.0
+        s.pounces.forget()
     }
     m.tell("pounce", s.gathered)
-    let how = bve.sound.How { rate: bve.sound.half_tones(s.pounces.note - 72.0), is_loop: true }
+    let how = bve.sound.How { rate: s.pounces.rate(), is_loop: true }
     if s.gathered > 0.0 {
         let x = s.gather ?? m.play_named("gather", how)
         m.change(x, how)
@@ -250,15 +241,14 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             .Pounce => {
                 s.play(mut m, "whoosh", 0.5, 1.35)
                 s.play(mut m, "hup")
-                let _ = s.pounces.next(m, 2.0, FIRST_NOTE + 12.0)
+                s.pounces.next(m)
                 s.gathered = 0.0
             }
             // The blow lets go what it has gathered, on the note where that ended.
             .Blow { power } => {
-                let note = bve.sound.half_tones(s.pounces.note - 72.0)
-                s.play(mut m, "loose", 1.0, note)
-                if power > 0.0 { s.play(mut m, "unleashed", power, note) }
-                s.pounces.left = 2.0
+                s.play(mut m, "loose", 1.0, s.pounces.rate())
+                if power > 0.0 { s.play(mut m, "unleashed", power, s.pounces.rate()) }
+                s.pounces.hold()
                 s.gathered = 0.0
             }
             .Leap => {
@@ -320,13 +310,14 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
 
 /// One leaf after the other goes up the chord of the music.
 pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
-    s.play(mut m, "leaf", 1.0, bve.sound.half_tones(s.leaves.next(m, 1.1) - 72.0))
+    s.leaves.next(m)
+    s.play(mut m, "leaf", 1.0, s.leaves.rate())
 }
 
 /// Has the music know how things are, and the beat know the music.
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
-    s.leaves.left -= DT
-    s.pounces.left -= DT
+    s.leaves.step(DT)
+    s.pounces.step(DT)
     s.wrong = a.wrong
     s.dread = a.dread
     for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 }), ("pull", a.pull), ("late", a.late)] { m.tell(name, x) }
