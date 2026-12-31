@@ -32,6 +32,8 @@ priv const HOP_TIME: f32 = 0.3
 
 /// How long a slip can be saved.
 priv const SAVED: f32 = 0.25
+/// At a wall it takes until the panda falls along it: only then there is an edge to take hold of.
+priv const SAVED_UP: f32 = 0.55
 /// What it costs to turn around on the spot, and to hold on to a post until that throws the panda off.
 const SLIP_SKID: f32 = 0.12
 const SLIP_POST: f32 = 0.15
@@ -65,14 +67,14 @@ fn Panda.go_on(mut p: Panda) {
 }
 
 /// Something went wrong. Of two slips at once only the worse one counts.
-fn Panda.slip_up(mut p: Panda, much: f32) {
-    p.slip = .Some(if p.slip is .Some(s) { Slip { much: s.much.max(much), left: s.left } } else { Slip { much, left: SAVED } })
+fn Panda.slip_up(mut p: Panda, much: f32, left: f32 = SAVED) {
+    p.slip = .Some(if p.slip is .Some(s) { Slip { much: s.much.max(much), left: s.left } } else { Slip { much, left } })
 }
 
 /// A wall took so much speed at once.
 fn Panda.bump(mut p: Panda, lost: f32) {
     // A vault goes up a wall, and a leap finds its own way.
-    if lost > HARD_WALL && p.mode is .Run | .Air | .Roll | .Surf { p.slip_up((lost / 40.0).clamp(0.2, 0.4)) }
+    if lost > HARD_WALL && p.mode is .Run | .Air | .Roll | .Surf { p.slip_up((lost / 40.0).clamp(0.2, 0.4), if p.is_down { SAVED } else { SAVED_UP }) }
 }
 
 /// It came down on its feet from so high up.

@@ -171,6 +171,21 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 if power > 0.9 { s.play(mut m, "whee") }
             }
             .Spear => s.play(mut m, "spear"),
+            .Catch { power } => s.play(mut m, "catch", 0.7 + power * 0.3),
+            .Shuffle => s.play(mut m, "shuffle"),
+            .Heave => s.play(mut m, "heave"),
+            .Kip => {
+                s.play(mut m, "launch", 0.8, 1.25)
+                s.play(mut m, "hup")
+            }
+            .Kick => {
+                s.play(mut m, "kick")
+                s.play(mut m, "huff")
+            }
+            .Long => {
+                s.play(mut m, "jump", 1.1, 0.85)
+                s.play(mut m, "whoosh", 0.7, 1.1)
+            }
             .Twirl | .Copter => s.play(mut m, "whoosh", 0.7, 1.5),
             .Tuck => s.play(mut m, "tuck"),
             .Dive => s.play(mut m, "tuck", 1.1, 0.75),
@@ -223,7 +238,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
     let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0), 0.8 + pace * 0.02)
     let to: [f32; 6] = [
         wind * wind, wind * wind, if p.is_copter { 1.0 } else { 0.0 }, if p.mode is .Rail { 1.0 } else { 0.0 },
-        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) } else { 0.0 },
+        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) } else if p.is_on_wall { 0.45 } else { 0.0 },
         if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 },
     ]
     let rates: [f32; 6] = [gust * 0.95, gust * 1.05, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]

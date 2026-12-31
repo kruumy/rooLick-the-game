@@ -71,6 +71,14 @@ sound flap 0.7 takes=2 loud=-17db = low(noise, 1400) * swell(0.44) * (0.45 + 0.5
 // Bamboo grips bamboo.
 sound hook 0.34 takes=3 loud=-18db tuned=C4..G4 = tube(touch(2800) + touch(2200, 0.034) * 0.8 + slips(70) * fade(14, 0.034) * 0.12, 261.63, 0.16) * 0.34
 sound spear 0.6 takes=3 loud=-16db tuned=C3..G3 = tube(touch(1500) * 1.3, 130.81, 0.34) * 0.3 * (0.6 + 0.4 * sine(27)) + slap(40) * 0.35 + crackle(900, 1500) * fade(18) * 0.5
+// The stick is laid on an edge, takes the weight, and gives under it.
+sound catch 0.46 takes=3 loud=-17db tuned=C4..G4 = tube(touch(1900) + touch(1500, 0.03) * 0.7 + slips(38 - 30 * t) * fade(9, 0.05) * 0.14, 261.63, 0.18) * 0.32 + slap(44) * 0.3 + body(92, 30) * 0.3
+// A paw further along, and the stick after it.
+sound shuffle 0.2 takes=5 loud=-27db tuned=C4..E4 = tube(touch(1000, 0.05) * 0.6, 261.63, 0.09) * 0.22 + low(high(noise, 500), 1900 * about(3)) * arc(0, 0.12) * 0.24 + paw(0.4)
+// Up, with all that there is of it.
+sound heave 0.36 takes=3 loud=-20db tuned=C3..G3 = tube(slips(60 + 130 * t) * fade(12), 196, 0.18) * 0.24 + low(noise, 500 + 1500 * t) * swell(0.32) * 0.4 + paw(0.6)
+// All four paws off a wall.
+sound kick 0.36 takes=4 loud=-17db tuned=C4..G4 = body(104, 26) * 0.6 + slap(40) * 0.45 + tube(touch(2000, 0.012), 261.63, 0.12) * 0.16 + low(noise, 600 + 3000 * t) * swell(0.3) * 0.3
 sound tuck 0.26 takes=3 loud=-22db = low(noise, 1500 - 3400 * t) * swell(0.24) * 0.5 + paw(0.35)
 sound board 0.45 takes=3 loud=-18db tuned=C4..E4 = tube(touch(1700) + touch(2600, 0.06) * 0.6 + touch(2000, 0.095) * 0.3, 261.63, 0.18) * 0.32 + body(84, 26) * 0.4
 sound skid 0.36 takes=3 loud=-22db = crackle(2800, 1500, 0.6) * fade(7) * soft(t / 12ms) * 0.8 + low(noise, 620) * fade(11) * (0.6 + 0.4 * sine(38)) * 0.4

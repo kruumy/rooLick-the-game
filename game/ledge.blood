@@ -1,0 +1,170 @@
+/// Edges, which the panda takes hold of by itself as it falls past them and wants to go there.
+///
+/// It lays its bamboo along the edge and hangs from that by both paws. What speed it came with stays in the stick, which bends, and
+/// glows for a moment: whoever jumps then is over the edge with all of it. Later the stick only pulls the panda up, and what speed there
+/// was is slowly lost. It can also go along the edge, around corners too, let go with a tuck, or leap off backwards, as from a wall.
+///
+/// Whoever misses an edge by less than a step goes on over it, without a stop.
+namespace rooLickthegame
+
+/// Its way over an edge: how high that is, which way it goes on there and how fast. With `up` it does not stop on top, but flies on.
+@derive(Copy) pub struct Heave { pub top: f32 = 0.0, pub way: math.Vec3 = math.Vec3.ZERO, pub pace: f32 = 0.0, pub up: f32 = 0.0 }
+
+/// From this far below an edge on the feet get there by themselves, and up to here they do with a scramble.
+priv const STEPPED: f32 = 0.72
+priv const SCRAMBLED: f32 = 0.95
+/// So much air has to be under its feet, or it would rather stand.
+priv const DANGLES: f32 = 1.0
+/// How long it does not take the edge again that it let go.
+priv const SPURNED: f32 = 0.35
+/// For so long the stick holds all of the speed.
+priv const FRESH: f32 = 0.4
+/// How fast it swings under the edge.
+priv const SETTLES: f32 = 20.0
+
+fn Tuning.arms(t: Tuning, more: f32 = 0.0) -> bve.voxel.Arms { bve.voxel.Arms { low: STEPPED, high: t.ledge_high, reach: t.ledge_reach + more, hang: t.ledge_hang } }
+
+/// Takes hold of an edge, if it falls past one. Answers whether it did.
+fn Panda.catch(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
+    if p.speed.y > 0.0 || p.is_tucked || p.ledge_wait > 0.0 || p.since_stick == 0.0 { return false }
+    // Whoever does not steer goes on as they went.
+    let way = if w.way.length() > 0.3 { w.way.normalize_or_zero() } else if p.since_wall < 0.1 { p.wall.neg() } else if p.pace() > 2.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { return false }
+    let .Some(l) = land.terrain.ledge(BODY, t.arms(p.pace() * DT), p.at, way) else { return false }
+    // Something else still takes it away from there.
+    if p.speed.dot(l.normal) > 4.0 || land.terrain.ground(l.feet(BODY, t.arms()), 0.0, DANGLES) is .Some(_) { return false }
+    let pace = p.pace().max(p.brought)
+    p.go_on()
+    p.refresh(t)
+    if l.at.y - p.at.y < SCRAMBLED {
+        p.heave_up(l, w, pace, 0.0)
+        return true
+    }
+    // What goes along the edge goes on along it.
+    p.shuffle = p.speed.dot(l.right())
+    p.ledge = l
+    p.hold = Hold { at: l.at, normal: l.normal, speed: pace }
+    p.speed = math.Vec3.ZERO
+    p.stepped = 0.0
+    p.ground = l.voxel
+    p.events.push(.Catch { power: (pace / 20.0).min(1.0) })
+    p.enter(.Ledge)
+    true
+}
+
+/// Whether a jump now gets all of the speed out of the stick.
+pub fn Panda.is_kipping(p: Panda, t: Tuning) -> bool { p.mode is .Ledge && p.time < t.kip_time }
+
+/// Hangs from an edge.
+fn Panda.dangle(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    let arms = t.arms()
+    let l = p.ledge
+    if !land.terrain.has_ledge(BODY, arms, l) || p.at.distance(l.feet(BODY, arms)) > 2.5 {
+        p.enter(.Air)
+        return
+    }
+    p.shuffle = bve.motion.ease(p.shuffle, p.side_along(w, l) * t.shuffle, 9.0, DT)
+    if p.shuffle.abs() > 0.05 {
+        if land.terrain.along(BODY, arms, l, p.shuffle * DT) is .Some(next) {
+            p.stepped += p.shuffle.abs() * DT * 1.1
+            l = next
+        } else { p.shuffle = 0.0 }
+        p.ledge = l
+    }
+    if p.stepped > 1.0 {
+        p.stepped = 0.0
+        p.events.push(.Shuffle)
+    }
+    let next = bve.motion.ease3(p.at, l.feet(BODY, arms), SETTLES, DT)
+    let _ = land.terrain.move_body(BODY, mut p.at, next.sub(p.at))
+    p.speed = l.right().scale(p.shuffle)
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(l.normal.neg()), 16.0 * DT)
+    let speed = if p.time > FRESH { bve.motion.ease(p.hold.speed, 0.0, 1.5, DT) } else { p.hold.speed }
+    p.hold = Hold { at: l.at, normal: l.normal, speed }
+    if w.pound_now {
+        p.begin_pound()
+        return
+    }
+    if w.tuck_now {
+        p.speed = math.Vec3.ZERO
+        p.let_go()
+        return
+    }
+    if p.since_stick == 0.0 {
+        // A post that is marked, or else it is up there in time for a vault.
+        if p.post is .Some(_) { p.reach_out(w, land, t, .None) } else { p.heave_up(l, w, speed, 0.0) }
+        return
+    }
+    if p.since_jump >= t.buffer { return }
+    p.since_jump = 9.0
+    if w.way.dot(l.normal) > 0.45 {
+        p.brought = speed
+        p.kick(l.normal, w, t)
+        p.ledge_wait = SPURNED
+    } else if p.is_kipping(t) {
+        p.earn(.Ledge, 0.16)
+        p.events.push(.Kip)
+        p.heave_up(l, w, speed.max(t.run) + t.snap_speed, t.kip_up)
+    } else {
+        p.earn(.Ledge, 0.05)
+        p.events.push(.Heave)
+        p.heave_up(l, w, speed, 0.0)
+    }
+}
+
+/// Which way along the edge the player wants, from -1 to 1. Around a corner it goes on for as long as they keep the stick as it was.
+priv fn Panda.side_along(mut p: Panda, w: Wish, l: bve.voxel.Ledge) -> f32 {
+    let much = w.way.length()
+    if much < 0.3 {
+        p.along_side = 0.0
+        return 0.0
+    }
+    let way = w.way.scale(1.0 / much)
+    let side = way.dot(l.right())
+    // The camera turns it slowly, and only a hand does so fast.
+    if p.along_side == 0.0 || way.dot(p.along) < 0.97 { p.along_side = if side > 0.5 { 1.0 } else if side < -0.5 { -1.0 } else { 0.0 } }
+    p.along = way
+    p.along_side * much
+}
+
+priv fn Panda.let_go(mut p: Panda) {
+    p.ledge_wait = SPURNED
+    p.enter(.Air)
+}
+
+/// Goes over an edge: up along the wall first, and then ahead. If it does not fly on, it is on its feet there.
+priv fn Panda.heave_up(mut p: Panda, l: bve.voxel.Ledge, w: Wish, pace: f32, up: f32) {
+    // Ahead is where the player wants to go, if that is over the edge at all.
+    let into = l.normal.neg()
+    let way = if w.way.dot(into) > 0.3 { w.way.normalize_or_zero() } else { into }
+    // It does not stop on the edge if it is to go on.
+    p.heave = Heave { top: l.at.y, way, pace: pace.max(if w.way.length() > 0.3 { 9.0 } else { 4.0 }), up }
+    p.leave_ground()
+    p.is_tucked = false
+    p.enter(.Heave)
+}
+
+fn Panda.heave_over(mut p: Panda, land: Land, t: Tuning) {
+    let h = p.heave
+    let left = h.top - p.at.y
+    // What is pressed on the way waits for the top.
+    if p.since_stick < t.buffer { p.since_stick -= DT }
+    if p.since_jump < t.buffer { p.since_jump -= DT }
+    p.speed = v(0.0, t.heave.max(h.up), 0.0)
+    if left < BODY.step {
+        // Nothing holds it back any more.
+        p.set_flat(h.way.scale(h.pace))
+        if h.up > 0.0 {
+            p.enter(.Air)
+            p.is_short = true
+            return
+        }
+    }
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(h.way), 16.0 * DT)
+    let _ = p.go(land)
+    if p.at.y >= h.top {
+        p.at.y = h.top
+        p.speed.y = 0.0
+        let is_down = p.feel(land, t)
+        p.enter(if is_down { .Run } else { .Air })
+    } else if p.time > 0.6 { p.let_go() }
+}

@@ -153,6 +153,37 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
                 squash = 1.07
                 mouth = 1.0
                 eye = 1.2
+            } else if p.is_on_wall {
+                // It holds the stick against the wall with both paws, and brakes with that and its feet.
+                let shake = (a.clock * 47.0).sin() * 0.02
+                let hands = mid.add(ahead.scale(0.42 + shake)).add(v(0.0, 0.62, 0.0))
+                stick = Stick { a: hands.sub(right.scale(1.1)), b: hands.add(right.scale(1.1)), bend: ahead.scale(-0.16) }
+                stick_rate = 60.0
+                grips = [0.68, 0.32]
+                to[LEG_L] = v(1.15 + shake * 5.0, 0.0, -0.35)
+                to[LEG_R] = v(0.8 - shake * 5.0, 0.0, 0.35)
+                to[HEAD] = v(0.05, (a.clock * 2.1).sin() * 0.3, shake * 2.0)
+                lean = v(0.30, 0.0, 0.0)
+                squash = 1.06
+                eye = 1.2
+                look.y = -0.6
+                mouth = 0.4
+            } else if p.is_long {
+                // Stretched out behind the stick, and once it comes down the feet go first.
+                let down = bve.motion.part_of(-p.speed.y, 2.0, 11.0)
+                lean = v((-1.15f32).lerp(0.35, down), 0.0, 0.0)
+                to[HEAD] = v((0.85f32).lerp(0.0, down), 0.0, 0.0)
+                to[LEG_L] = v((-0.35f32).lerp(1.2, down) + (a.clock * 15.0).sin() * 0.12, 0.0, -0.12)
+                to[LEG_R] = v((-0.5f32).lerp(1.0, down) - (a.clock * 15.0).sin() * 0.12, 0.0, 0.12)
+                let hands = mid.add(ahead.scale(0.75)).add(v(0.0, 0.12, 0.0))
+                let along = ahead.add(v(0.0, up * 0.35, 0.0)).normalize_or_zero()
+                stick = Stick { a: hands.sub(along.scale(0.7)), b: hands.add(along.scale(1.6)) }
+                stick_rate = 40.0
+                grips = [0.42, 0.24]
+                squash = 1.16
+                limb_pace = 7.0
+                mouth = 0.9
+                eye = 1.2
             } else {
                 // Up: everything trails below. Down: everything trails above, and it is not amused.
                 let flail = (-up).max(0.0)
@@ -264,6 +295,44 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             pupil = 0.6
             look.y = -0.6
         },
+        .Ledge => {
+            // It hangs from the stick, whose ends lie on the edge, and swings on under it, toward the wall and back.
+            let n = p.hold.normal
+            let swing = (-p.time * 3.2).exp()
+            let bob = (p.time * 17.0).cos() * (-p.time * 6.0).exp()
+            let go = (p.shuffle / t.shuffle).clamp(-1.0, 1.0)
+            let step = (p.stepped * std.f32.TAU).sin() * go.abs()
+            let on = p.hold.at.sub(n.scale(0.10)).add(v(0.0, 0.07, 0.0))
+            stick = Stick { a: on.sub(right.scale(1.15)), b: on.add(right.scale(1.15)), bend: n.scale(0.26 + bob * 0.10).sub(v(0.0, 0.10 + bob * 0.14, 0.0)) }
+            stick_rate = 70.0
+            grips = [0.67 + step * 0.05, 0.33 + step * 0.05]
+            lean = v(0.95 * swing * (p.time * 8.0).cos() + 0.06, 0.0, go * 0.30 + step * 0.10 + (a.clock * 1.7).sin() * 0.03)
+            // Whoever hangs around kicks with the legs, and looks how far down it is.
+            let bored = bve.motion.part_of(p.time, 1.6, 2.4) * (1.0 - go.abs())
+            to[LEG_L] = v(0.25 + 0.7 * swing + step * 0.5 + (a.clock * 4.3).sin() * 0.45 * bored, 0.0, -0.18)
+            to[LEG_R] = v(0.10 + 0.5 * swing - step * 0.5 - (a.clock * 4.3).sin() * 0.45 * bored, 0.0, 0.18)
+            to[HEAD] = v(0.30 - bored * 0.75 * (0.5 + 0.5 * (a.clock * 0.9).sin()), -go * 0.5, step * 0.12)
+            squash = 1.10 + bob * 0.08
+            offset.y = -bob * 0.10
+            eye = 1.15
+            mouth = 0.35 + swing * 0.6
+            look.y = 0.5 - bored
+        }
+        .Heave => {
+            // Chin over the edge first, then the belly, and the feet come after.
+            let u = bve.motion.part_of(p.at.y, p.heave.top - t.ledge_hang, p.heave.top)
+            let on = v(p.at.x, p.heave.top + 0.08, p.at.z).add(ahead.scale(0.25))
+            stick = Stick { a: on.sub(right.scale(1.15)), b: on.add(right.scale(1.15)), bend: v(0.0, -0.05, 0.0) }
+            stick_rate = 60.0
+            grips = [0.67, 0.33]
+            lean = v(-0.25 - (u * std.f32.PI).sin() * 0.75, 0.0, 0.0)
+            to[LEG_L] = v(1.5 * u, 0.0, -0.3)
+            to[LEG_R] = v(-0.3 + 0.6 * u, 0.0, 0.3)
+            to[HEAD] = v(0.4, 0.0, 0.0)
+            squash = 1.0 + u * 0.10
+            limb_pace = 8.0
+            mouth = 0.8
+        }
         .Swim => {
             // Head out, and all four paws go; on its belly when it goes somewhere, and upright when it does not.
             let go = (pace / t.swim).min(1.0)
@@ -437,7 +506,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.stick = Stick { a: a.stick.a.add(moved).lerp(stick.a, near), b: a.stick.b.add(moved).lerp(stick.b, near), bend: a.stick.bend.lerp(stick.bend, near) }
     a.grips = grips
     for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
-    a.glow = bve.motion.ease(a.glow, if p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
+    a.glow = bve.motion.ease(a.glow, if p.is_kipping(t) || p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
 }
 
 /// What it does while it sits somewhere: how its head and its body are turned, how much its legs swing and its arms wave, and what it
@@ -562,6 +631,19 @@ priv fn Pose.react(mut a: Pose, e: Event) {
                 a.spin_left = 0.0
             }
         }
+        .Catch { power } => a.squash.speed += 3.0 + power * 5.0,
+        .Heave => a.squash.speed += 5.0,
+        .Kip => {
+            // Over the edge head over heels, as out of a good vault.
+            a.squash.speed += 10.0
+            a.spin = 0.0
+            a.spin_left = std.f32.TAU
+        }
+        .Kick => {
+            a.squash.speed += 9.0
+            a.lean.speed.x += 9.0
+        }
+        .Long => a.squash.speed += 8.0,
         .Leap => {
             // Once over, board and all.
             a.squash.speed += 8.0

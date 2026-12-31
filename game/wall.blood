@@ -1,0 +1,62 @@
+/// Bare walls, without the stick. A panda that falls along one and leans on it slides down slowly, on its paws. Jumping off a wall gives
+/// back all of the speed that the wall took, so that whoever goes from one to another only gets higher.
+namespace rooLickthegame
+
+/// How fast what a wall took is lost.
+priv const FORGETS: f32 = 1.0
+
+/// It met a wall that takes from this speed.
+fn Panda.meet(mut p: Panda, n: math.Vec3, pace: f32) {
+    if p.since_wall > 0.2 || pace > p.brought { p.brought = pace }
+    p.since_wall = 0.0
+    p.wall = n
+}
+
+/// Remembers walls for a while.
+fn Panda.forget_wall(mut p: Panda) {
+    p.since_wall += DT
+    p.since_kick += DT
+    p.brought = bve.motion.ease(p.brought, 0.0, FORGETS, DT)
+}
+
+/// Slides down the wall that it leans on, if it does.
+fn Panda.slide_down(mut p: Panda, w: Wish, t: Tuning) {
+    p.is_on_wall = p.since_wall < DT * 0.5 && p.speed.y < 0.0 && !p.is_tucked && !p.is_copter && w.way.dot(p.wall) < -0.4
+    if !p.is_on_wall { return }
+    p.speed.y = p.speed.y.max(bve.motion.toward(p.speed.y, -t.wall_fall, t.wall_grip * DT))
+    p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.wall.neg()), 16.0 * DT)
+}
+
+/// A jump off a wall, if one is wanted and there is one. Right before it lands the jump is for the ground.
+fn Panda.try_kick(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
+    if p.since_jump >= t.buffer || p.since_wall > t.wall_time || p.since_down <= t.coyote { return false }
+    if p.speed.y <= 0.0 && land.terrain.ground(p.at, 0.3, (-p.speed.y * t.buffer).max(0.5)) is .Some(_) { return false }
+    if land.terrain.cast(p.middle(), p.wall.neg(), 1.2) is .Some(h) { p.ground = h.voxel }
+    p.kick(p.wall, w, t)
+    true
+}
+
+/// Off a wall: away from it, and along it as far as the player wants that or it already goes there.
+fn Panda.kick(mut p: Panda, n: math.Vec3, w: Wish, t: Tuning) {
+    p.since_jump = 9.0
+    p.since_kick = 0.0
+    if n.dot(p.last_wall) < 0.9 { p.climb = 1.0 }
+    p.last_wall = n
+    let (pace, along) = (p.brought.max(t.kick_least), w.way.sub(n.scale(w.way.dot(n))))
+    if along.length() < 0.3 { along = bve.motion.flat(p.speed).sub(n.scale(p.speed.dot(n))).scale(1.0 / pace) }
+    p.set_flat(n.add(along).normalize_or_zero().scale(pace))
+    // Each time off the same wall it gets less, as with the stick.
+    p.speed.y = t.kick_up * p.climb
+    p.climb *= 0.8
+    p.yaw = bve.motion.yaw_of(p.speed)
+    p.is_tucked = false
+    p.refresh(t)
+    p.events.push(.Kick)
+    p.earn(.Air, 0.1)
+    // The board stays under its feet.
+    if !(p.mode is .Surf) { p.enter(.Air) }
+    p.is_short = true
+}
+
+/// How much of its steering it has: just off a wall it does not go back there at once.
+fn Panda.steering(p: Panda, w: Wish, t: Tuning) -> f32 { if p.since_kick < t.kick_wait && w.way.dot(p.speed) < 0.0 { 0.12 } else { 1.0 } }
