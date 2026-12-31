@@ -50,7 +50,7 @@ fn Garment.of(m: bve.voxel.Model, r: bve.motion.Rig) -> Garment fails { bve.voxe
     let slot: Slot = match word { "head" => .Head, "neck" => .Neck, "body" => .Body, "stick" => .Stick, _ => fail bve.voxel.ModelError { message: "nothing is worn as `slot=$word`" } }
     let is_stick = slot is .Stick
     Garment {
-        id: m.file[WEAR.len()..m.file.len() - ".sculpt".len()].clone(), slot, deed: Deed.said_by(mark), earn: mark.word("earn", ""), name: mark.word("name", "Something"), says: mark.word("says", ""), hung: mark.at, rig: r.clone(),
+        id: id_of(m.file), slot, deed: Deed.said_by(mark), earn: mark.word("earn", ""), name: mark.word("name", "Something"), says: mark.word("says", ""), hung: mark.at, rig: r.clone(),
         on: if is_stick { [] } else { r.worn_on(PANDA_PARTS)? }, shaft: if is_stick { .Some(Shaft { piece: r.part("piece")?, tip: r.part("tip")? }) } else { .None }, front: m.shape.front(m.palette),
     }
 }
@@ -62,6 +62,14 @@ fn Outfit.with(o: Outfit, slot: Slot, id: str) -> Outfit {
     out.ids[slot.number()] = id.clone()
     out
 }
+
+/// The ids of all that there is, as the files say, with `|` between them.
+fn wearable() -> str {
+    let out = ""
+    for x in setup().models { if x.starts_with(WEAR) { out.push(if out.is_empty() { id_of(x) } else { "|${id_of(x)}" }) } }
+    out
+}
+priv fn id_of(file: str) -> str { file[WEAR.len()..file.len() - ".sculpt".len()].clone() }
 
 /// Puts one among the others, in place of what its file was before.
 fn Models.hang_up(mut m: Models, x: Garment) {
@@ -123,6 +131,8 @@ fn Adventure.hatch(mut g: Adventure, before: (u64, u64)) {
 /// How long something new is told of, and how long until the cocoon that it comes in breaks.
 priv const NEWS: f32 = 5.0
 const BREAKS: f32 = 1.1
+priv const HATCHES: str = "Something hatches ..."
+priv const WAITS: str = "It waits in the cocoon."
 fn Adventure.step_news(mut g: Adventure, mut e: bve.app.Engine) {
     // One thing after the other, and neither over what is told already nor while there is something to see to.
     if g.wardrobe.news.is_empty() || (g.wardrobe.news_time == 0.0 && (g.told_left > 0.0 || !g.is_at_leisure() || g.is_engaged())) { return }
@@ -151,7 +161,8 @@ fn Adventure.show_news(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
     let .Some(i) = g.models.garment(g.wardrobe.news[0]) else { return }
     let x = g.models.wear[i]
     let much = (t * 5.0).min(1.0) * ((NEWS - t) * 4.0).clamp(0.0, 1.0)
-    let (wide, high) = (190.0 * k, 46.0 * k)
+    let wide = 62.0 * k + bve.render.text_width(1.5 * k, x.name).max(bve.render.text_width(k, HATCHES)).max(bve.render.text_width(k, WAITS))
+    let high = 46.0 * k
     let (left, top) = ((w - wide) * 0.5, h * 0.17 - (1.0 - much) * 20.0 * k)
     ui.rect(left, top, wide, high, bve.render.fainter(math.Vec4 { w: 0.86, ..DARK }, much), 7.0 * k)
     ui.rim(left, top, wide, high, bve.render.fainter(GOLD, much), 7.0 * k, k)
@@ -160,12 +171,12 @@ fn Adventure.show_news(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f
     if t < BREAKS {
         let dot = 2.0 * k
         draw_picture(mut ui, COCOON, bve.render.Easel { lean: (t * 50.0).sin() * 0.25 * k * t / BREAKS, ..bve.render.Easel.square(at.x - COCOON[0].len().to_f32() * dot * 0.5, at.y - COCOON.len().to_f32() * dot * 0.5, dot) }, (RIM * k).round()) { _, _, c => ink_of(c) }
-        ui.label(left + 50.0 * k, top + 19.0 * k, k, WHITE, "Something hatches in the village ...")
+        ui.label(left + 50.0 * k, top + 19.0 * k, k, WHITE, HATCHES)
     } else {
         let beat = 1.0 + 0.5 * (-(t - BREAKS) * 9.0).exp()
         x.show(mut ui, at, 34.0 * k * beat, k)
         ui.label(left + 50.0 * k, top + 10.0 * k, 1.5 * k, GOLD, x.name)
-        ui.label(left + 50.0 * k, top + 28.0 * k, k, WHITE, "It waits in the cocoon.")
+        ui.label(left + 50.0 * k, top + 28.0 * k, k, WHITE, WAITS)
     }
 }
 

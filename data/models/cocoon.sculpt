@@ -1,6 +1,6 @@
 // The cocoon that something large came out of, long ago. It is open to +z, and the panda gets dressed in it, under a line with all that it
 // owns: see `laundry.sculpt`. What moves in the wind are threads.
-mark rack 0 59 6 name=room wide=1.9 dz=1
+mark rack 0 56 4 name=room wide=1.9 dz=1
 mark stand 0 4 8 name=room
 color silk   F6F0E0 made=cloth
 color silk2  EBE1CA made=cloth
@@ -57,9 +57,9 @@ cone 0 2 6  13 13 1 wood
 cone 0 2 6  11.6 11.6 1 red|red2
 
 // The line inside, from wall to wall.
-line -34 60 6  34 60 6  0.8 rope
-ball -34 60 6  2 2 2 gold
-ball 34 60 6  2 2 2 gold
+line -35 57 4  35 57 4  0.8 rope
+ball -35 57 4  2 2 2 gold
+ball 35 57 4  2 2 2 gold
 
 // A mirror: a tray of water that somebody has stood on its side, and it stayed.
 ball -26 20 -12  8 13 2 stone

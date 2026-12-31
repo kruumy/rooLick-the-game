@@ -242,7 +242,7 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own ID|all", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "beast throne|seraph|host|ophan|stare", "title"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "beast throne|seraph|host|ophan|stare", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
@@ -259,10 +259,19 @@ impl bve.app.Game for Adventure {
             "view" => g.eye.fixed = if o.numbers.is_empty() { .None } else { .Some(bve.render.Camera { eye: o.vector(0), way: bve.motion.look_of(o.number(3), o.number(4)) }) },
             "push" => g.panda.speed = o.vector(0),
             "flow" => g.panda.flow = o.number(0),
-            "shards" => for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < o.number(0) },
+            "shards" => {
+                let before = g.shards_found()
+                for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < o.number(0) }
+                g.hatch((before, g.wardrobe.feasts))
+            }
             "leaves" => g.leaves = o.number(0).max(0.0).to_u64(),
-            "feasts" => g.wardrobe.feasts = o.number(0).max(0.0).to_u64(),
+            "feasts" => {
+                let before = g.wardrobe.feasts
+                g.wardrobe.feasts = o.number(0).max(0.0).to_u64()
+                g.hatch((g.shards_found(), before))
+            }
             "own" => for x in g.models.wear { if (o.words[0] == "all" || x.id == o.words[0]) && !g.owns(x) { g.wardrobe.owned.push(x.id.clone()) } },
+            "wear" => if g.models.garment(o.words[0]) is .Some(i) { g.wardrobe.worn = g.wardrobe.worn.with(g.models.wear[i].slot, o.words[0]) },
             "emperor" => {
                 g.calm(mut e)
                 g.reel = .None
