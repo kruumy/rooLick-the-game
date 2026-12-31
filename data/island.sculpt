@@ -1438,7 +1438,7 @@ mark ring 124 12 5 race=grove
 mark ring 138 19 34 race=grove
 mark ring 136 19 66 race=grove
 mark ring 118 19 92 race=grove
-mark ring 75 23 128 race=grove
+mark ring 79 22 126 race=grove
 mark bun 132.5 11 22.5 kind=kite race=grove
 
 stamp gong -2 1 -80 race=sky title="Up and all the way down" prize=pinwheel gold=42 silver=58 bronze=90

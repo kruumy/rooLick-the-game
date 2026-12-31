@@ -108,7 +108,7 @@ fn Heat.beat(h: Heat) -> bve.sound.Beat { bve.sound.Beat { tempo: SONG, at: (h.t
 /// How one went, for a while after it.
 pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Medal, pub has_won: bool, pub ago: f32 = 0.0 }
 /// For how long that is told, and how long the gong at its end still hangs there.
-const TELLS: f32 = 9.0
+const TELLS: f32 = 8.0
 const RINGS_ON: f32 = 3.2
 
 /// A ring that the panda just went through.
@@ -133,6 +133,9 @@ pub fn Races.is_on(r: Races) -> bool { r.heat is .Some(_) }
 fn Races.is_running(r: Races) -> bool { if r.heat is .Some(h) { !h.is_waiting() } else { false } }
 /// Whether the panda stands on the line, and waits.
 fn Races.is_waiting(r: Races) -> bool { if r.heat is .Some(h) { h.is_waiting() } else { false } }
+/// Whether the panda is not the player's: until the third count, and while it comes down from the gong at the end.
+fn Races.is_led(r: Races) -> bool { r.is_waiting() || (if r.outcome is .Some(o) { o.ago < COMES_DOWN } else { false }) }
+priv const COMES_DOWN: f32 = 1.2
 
 /// The one that is on, or that was just run and can be run again at once.
 fn Races.to_repeat(r: Races) -> Option<u64> { if r.heat is .Some(h) { .Some(h.race) } else if r.outcome is .Some(o) { .Some(o.race) } else { .None } }
@@ -423,8 +426,8 @@ priv fn Adventure.finish(mut g: Adventure, mut e: bve.app.Engine, time: f32) {
     if medal is .Gold { g.earn(g.races.all[i].prize) }
     // It flew into the gong, and comes down under it.
     if g.panda.mode is .Rail | .Surf | .Vault | .Sling { g.panda.enter(.Air) }
-    g.panda.set_flat(bve.motion.flat(g.panda.speed).normalize_or_zero().scale(5.0))
-    g.panda.speed.y = 9.0
+    g.panda.set_flat(bve.motion.flat(g.panda.speed).normalize_or_zero().scale(2.0))
+    g.panda.speed.y = 8.0
     g.arrive(mut e, at, was <= 0.0 || time < was)
     e.save(g.save())
 }

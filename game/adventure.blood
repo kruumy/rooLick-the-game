@@ -362,7 +362,7 @@ impl bve.app.Game for Adventure {
             return
         }
         // Now and then it can only watch.
-        let is_led = g.is_title || g.races.is_waiting() || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_led = g.is_title || g.races.is_led() || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
         let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
         let race = g.races.to_repeat()
         if again && race is .Some(i) {

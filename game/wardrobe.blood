@@ -140,7 +140,7 @@ priv const HATCHES: str = "Something hatches ..."
 priv const WAITS: str = "It waits in the cocoon."
 fn Adventure.step_news(mut g: Adventure, mut e: bve.app.Engine) {
     // One thing after the other, and neither over what is told already nor while there is something to see to. It waits while the panda is at a shop.
-    if g.wardrobe.news.is_empty() || g.is_engaged() || (g.wardrobe.news_time == 0.0 && (g.told_left > 0.0 || !g.is_at_leisure())) { return }
+    if g.wardrobe.news.is_empty() || g.is_engaged() || (g.wardrobe.news_time == 0.0 && (g.told_left > 0.0 || g.races.outcome is .Some(_) || !g.is_at_leisure())) { return }
     if g.wardrobe.news_time == 0.0 { g.sounds.play(mut e.sound, "spin") }
     if bve.motion.comes_to(g.wardrobe.news_time, BREAKS, DT) { g.sounds.play(mut e.sound, "hatch") }
     g.wardrobe.news_time += DT

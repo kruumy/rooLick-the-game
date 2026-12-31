@@ -97,8 +97,13 @@ priv fn Adventure.draw_last(g: Adventure, mut s: bve.render.Scene, h: bve.motion
     let paint = ring_paint(mut s, true)
     g.models.ring.draw(mut s, bve.motion.turned(h.at, h.turn(), size * gone), paint)
     let hangs = h.at.add(h.turn().mul_vec3(v(0.0, h.wide * 0.92, 0.0)).scale(gone))
-    let bell = bve.render.Paint { outline: s.new_outline(), glow: 0.35 + if ago is .Some(t) { 1.4 * (-t * 3.0).exp() } else { 0.0 } }
-    g.models.gong.disc.draw(mut s, bve.motion.turned(hangs, h.turn().mul(math.Quat.from_rotation_x(swing * std.f32.TAU)), GONG * 2.1 * gone), bell)
+    let turn = h.turn().mul(math.Quat.from_rotation_x(swing * std.f32.TAU))
+    // It never swings right through the camera.
+    let middle = hangs.sub(turn.mul_vec3(v(0.0, h.wide * 0.8, 0.0)))
+    if middle.distance(s.camera.eye) > h.wide {
+        let bell = bve.render.Paint { outline: s.new_outline(), glow: 0.35 + if ago is .Some(t) { 1.4 * (-t * 3.0).exp() } else { 0.0 } }
+        g.models.gong.disc.draw(mut s, bve.motion.turned(hangs, turn, GONG * 2.1 * gone), bell)
+    }
     s.light(bve.render.Light { at: h.at, color: v(1.0, 0.72, 0.3).scale(1.5), reach: h.wide * 3.0 })
 }
 
