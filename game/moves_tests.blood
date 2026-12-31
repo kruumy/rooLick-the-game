@@ -1,0 +1,503 @@
+/// How the moves at edges, at walls and on poles work, and how they lead to each other and to the older ones.
+namespace rooLickthegame
+
+/// A field with a wall of this height across it, from z = 0 to the north.
+priv fn walled(high: i64) -> str { "color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 $high 40 grass\nmark start 0 1 30" }
+priv fn place(island: str) -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(island)) == ""
+    (g, e, std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+}
+/// Goes on for so many steps, or until it is in this mode, and answers how many those were.
+priv fn Panda.until(mut p: Panda, m: Mode, most: u64, land: Land, t: Tuning, wish: fn(Panda) -> Wish) -> u64 {
+    let n: u64 = 0
+    while n < most && !(p.mode == m) {
+        p.events.clear()
+        p.step(wish(p), land, t)
+        n += 1
+    }
+    n
+}
+priv fn north() -> math.Vec3 { v(0.0, 0.0, -1.0) }
+priv fn on(_: Panda) -> Wish { Wish { way: north() } }
+priv fn nothing(_: Panda) -> Wish { Wish {} }
+/// One that is about to fall past the edge of a wall of 9, north of it.
+priv fn falling(pace: f32) -> Panda {
+    let p = Panda.new(v(0.5, 8.6, 1.5), 0.0)
+    p.speed = v(0.0, 0.0, -pace)
+    p.flow = 0.5
+    p
+}
+/// One that hangs there.
+priv fn hanging(pace: f32, land: Land, t: Tuning) -> Panda {
+    let p = falling(pace)
+    assert p.until(.Ledge, 60, land, t, on) < 60
+    p
+}
+
+test "an edge is taken hold of by whoever falls past it and wants to go there, and never on the way up" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(4))?
+        let land = g.world.land(e.terrain)
+        // A run, and a jump that is a block too low.
+        let p = Panda.new(v(0.5, 1.0, 12.0), 0.0)
+        for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
+        for i in 0..200u64 {
+            p.step(Wish { way: north(), jump: true, jump_now: i == 0 }, land, t)
+            if p.mode is .Ledge { break }
+            assert p.speed.y > 0.0 || p.at.y > 3.0
+        }
+        assert p.mode is .Ledge && p.ledge.at.y == 5.0 && p.ledge.at.z == 0.0
+        // It hangs there for as long as nobody asks for more, and then stands on top and runs on.
+        for _ in 0..200u64 { p.step(Wish { way: north() }, land, t) }
+        assert p.mode is .Ledge && (p.at.y - (5.0 - t.ledge_hang)).abs() < 0.05
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.until(.Run, 60, land, t, on) < 50 && p.at.y == 5.0 && p.at.z < 0.0
+        // Not one who looks elsewhere, is a ball, or only stands before a low wall.
+        let away = falling(0.0)
+        away.at.z = 0.6
+        for _ in 0..40u64 { away.step(Wish { way: math.Vec3.Z }, land, t) }
+        assert !(away.mode is .Ledge)
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        let ball = falling(12.0)
+        ball.is_tucked = true
+        for _ in 0..40u64 { ball.step(Wish { way: north(), tuck: true }, land, t) }
+        assert !(ball.mode is .Ledge)
+        // Or who just then asks for something else.
+        let diver = falling(12.0)
+        while diver.at.z > 0.7 { diver.step(Wish { way: north() }, land, t) }
+        diver.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert diver.is_tucked && !(diver.mode is .Ledge)
+        let (g, e, t) = place(walled(2))?
+        let low = Panda.new(v(0.5, 1.9, 0.6), 0.0)
+        for _ in 0..60u64 {
+            low.step(Wish { way: north() }, g.world.land(e.terrain), t)
+            assert !(low.mode is .Ledge)
+        }
+    }
+}
+
+test "a jump right at the catch gets the panda over the edge with more speed than it came with, and later with less" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        let paces: [f32; 2] = [0.0; 2]
+        for (i, wait) in [(0u64, 6u64), (1, 180)] {
+            let p = hanging(18.0, land, t)
+            assert p.speed == math.Vec3.ZERO && p.is_kipping(t)
+            for _ in 0..wait { p.step(Wish { way: north() }, land, t) }
+            assert p.is_kipping(t) == (i == 0)
+            p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            for _ in 0..40u64 { p.step(Wish { way: north() }, land, t) }
+            assert p.at.y >= 9.9 && p.at.z < -1.0
+            paces[i] = p.pace()
+        }
+        assert paces[0] > 18.0 && paces[1] < 14.0 && paces[1] > 8.0
+    }
+}
+
+test "a jump that is pressed too early for the catch still gets the panda over the edge, and not off the wall" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        // Falling just above where it would hold on, and on its way up.
+        for (y, up) in [(8.6f32, -3.0f32), (8.1, 9.0)] {
+            let p = Panda.new(v(0.5, y, 1.0), 0.0)
+            p.speed = v(0.0, up, -14.0)
+            for _ in 0..6u64 { p.step(Wish { way: north() }, land, t) }
+            for i in 0..45u64 { p.step(Wish { way: north(), jump: true, jump_now: i == 0 }, land, t) }
+            assert p.at.y > 10.0 && p.at.z < -2.0 && p.pace() > 14.0
+        }
+    }
+}
+
+test "whoever misses an edge by less than a step goes on over it as fast as before" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let p = Panda.new(v(0.5, 9.25, 1.2), 0.0)
+        p.speed = v(0.0, -1.0, -18.0)
+        for _ in 0..30u64 {
+            p.step(Wish { way: north() }, g.world.land(e.terrain), t)
+            assert !(p.mode is .Ledge)
+        }
+        assert p.at.y == 10.0 && p.at.z < -2.0 && p.pace() > 16.0
+    }
+}
+
+test "on an edge the panda goes sideways and around the corner for as long as the stick is held, lets go with a tuck, and leaps off backward" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -3 1 -7 6 9 7 grass\nmark start 0 1 30")?
+        let land = g.world.land(e.terrain)
+        let p = hanging(5.0, land, t)
+        for _ in 0..200u64 { p.step(Wish { way: math.Vec3.X }, land, t) }
+        assert p.mode is .Ledge && p.ledge.normal == math.Vec3.X && p.at.x > 3.3 && p.at.z < -0.5
+        // Let go, it falls, and does not take the same edge again.
+        let q = p.clone()
+        q.step(Wish { tuck: true, tuck_now: true }, land, t)
+        for _ in 0..50u64 { q.step(Wish { way: math.Vec3.NEG_X }, land, t) }
+        assert !(q.mode is .Ledge)
+        assert q.at.y < 7.0
+        p.step(Wish { way: math.Vec3.X, jump: true, jump_now: true }, land, t)
+        assert p.mode is .Air && p.speed.x >= t.kick_least * 0.9 && p.speed.y > 12.0
+    }
+}
+
+test "from one edge to the one across, the panda goes the way that is held, and not the way it went on the first" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 9 40 grass\nbox -30 1 4 60 9 30 grass\nmark start 0 1 38")?
+        let land = g.world.land(e.terrain)
+        let p = hanging(5.0, land, t)
+        let east = Wish { way: v(0.9, 0.0, 0.42) }
+        for _ in 0..60u64 { p.step(east, land, t) }
+        let far = p.at.x
+        assert p.mode is .Ledge && far > 1.0
+        // Let go of the one and hold on to the other, with the stick held as it was.
+        p.enter(.Air)
+        p.at = v(far, 8.6, 3.4)
+        p.speed = v(0.0, 0.0, 5.0)
+        for _ in 0..60u64 { if !(p.mode is .Ledge) { p.step(east, land, t) } }
+        assert p.mode is .Ledge && p.ledge.normal == math.Vec3.NEG_Z
+        let from = p.at.x
+        for _ in 0..60u64 { p.step(east, land, t) }
+        assert p.mode is .Ledge && p.at.x > from + 1.0
+    }
+}
+
+test "what a wall took is not had at an edge elsewhere" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        let p = falling(5.0)
+        p.brought = 25.0
+        p.since_wall = 0.5
+        assert p.until(.Ledge, 60, land, t, on) < 60 && p.hold.speed < 10.0
+    }
+}
+
+test "a ledge leads on into a vault, a roll and a pound without another stop" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        let p = hanging(16.0, land, t)
+        p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+        assert p.until(.Vault, 60, land, t, |_: Panda| -> Wish { Wish { way: v(0.0, 0.0, -1.0), stick: true } }) < 40
+        assert p.at.y >= 9.9 && p.vault.speed > 15.5
+        let p = hanging(16.0, land, t)
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.until(.Roll, 90, land, t, |_: Panda| -> Wish { Wish { way: v(0.0, 0.0, -1.0), tuck: true } }) < 90
+        assert p.at.y >= 9.9 && p.pace() > 16.0
+        let p = hanging(16.0, land, t)
+        p.step(Wish { pound_now: true }, land, t)
+        assert p.mode is .Pound
+    }
+}
+
+test "a panda that leans on a wall slides down it slowly, and is not hurt however high that was" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(60))?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 50.0, 1.0), 0.0)
+        for i in 0..240u64 {
+            p.step(Wish { way: north() }, land, t)
+            if i > 60 { assert p.is_on_wall && p.speed.y >= -t.wall_fall - 0.01 }
+        }
+        assert p.until(.Run, 1600, land, t, on) < 1600 && p.hearts == HEARTS
+        // Whoever does not lean on it falls.
+        let q = Panda.new(v(0.5, 50.0, 0.42), 0.0)
+        for _ in 0..60u64 { q.step(Wish {}, land, t) }
+        assert !q.is_on_wall && q.speed.y < -15.0
+    }
+}
+
+test "a jump off a wall gives back what the wall took, gets higher between two of them, and not on one alone" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(60))?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 20.0, 3.0), 0.0)
+        p.speed = v(0.0, 2.0, -20.0)
+        p.flow = 0.8
+        p.chain = 4
+        while p.pace() > 1.0 { p.step(Wish { way: north() }, land, t) }
+        for _ in 0..8u64 { p.step(Wish { way: north() }, land, t) }
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.speed.z > 18.0 && p.speed.y > 12.0
+        // The wall costs no flow then.
+        for _ in 0..70u64 { p.step(Wish { way: math.Vec3.Z, jump: true }, land, t) }
+        assert p.flow > 0.8 && p.chain == 5
+        // Again and again on the same one.
+        let q = Panda.new(v(0.5, 20.0, 0.5), 0.0)
+        let highest: f32 = 0.0
+        for _ in 0..1200u64 {
+            q.step(Wish { way: north(), jump: true, jump_now: q.is_on_wall }, land, t)
+            highest = highest.max(q.at.y)
+        }
+        assert highest < 25.0 && q.at.y < 12.0
+        // From one to the other and back.
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 60 40 grass\nbox -30 1 7 60 60 9 grass\nmark start 0 1 30")?
+        let r = Panda.new(v(0.5, 4.0, 1.0), 0.0)
+        for _ in 0..900u64 {
+            let way = if r.speed.z.abs() > 1.0 { v(0.0, 0.0, r.speed.z).normalize_or_zero() } else { r.wall.neg() }
+            r.step(Wish { way, jump: true, jump_now: r.is_on_wall }, g.world.land(e.terrain), t)
+        }
+        assert r.at.y > 16.0
+    }
+}
+
+test "off a wall the stick, the board and a dive are there at once" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(40))?
+        let land = g.world.land(e.terrain)
+        for k in 0..4u64 {
+            let p = Panda.new(v(0.5, 20.0, 1.0), 0.0)
+            for _ in 0..60u64 { p.step(Wish { way: north() }, land, t) }
+            p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            for _ in 0..5u64 { p.step(Wish { jump: true }, land, t) }
+            let pace = p.pace()
+            // The wall is still in reach of the stick.
+            p.step(match k { 0 => Wish { way: north(), stick: true, stick_now: true }, 1 => Wish { surf_now: true }, 2 => Wish { way: math.Vec3.Z, tuck: true, tuck_now: true }, _ => Wish { jump: true, jump_now: true } }, land, t)
+            assert match k { 0 => p.mode is .Spear, 1 => p.mode is .Surf, 2 => p.is_tucked, _ => p.is_copter }
+            if k > 0 { assert p.pace() >= pace - 0.5 }
+        }
+    }
+}
+
+/// How far a jump gets, and how high, that is a long one or not.
+priv fn leapt(is_long: bool) -> (Panda, f32, f32) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e, t) = place("color grass 00FF00\nbox -8 0 -60 16 1 120 grass\nmark start 0 1 50")?
+    let land = g.world.land(e.terrain)
+    let p = Panda.new(v(0.5, 1.0, 40.0), 0.0)
+    for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
+    let from = p.at.z
+    if is_long { for i in 0..5u64 { p.step(Wish { way: north(), tuck: true, tuck_now: i == 0 }, land, t) } }
+    p.step(Wish { way: north(), jump: true, jump_now: true, tuck: is_long }, land, t)
+    assert p.is_long == is_long
+    let high: f32 = 0.0
+    while !p.is_down {
+        p.step(Wish { way: north(), jump: true }, land, t)
+        high = high.max(p.at.y - 1.0)
+    }
+    (p.clone(), from - p.at.z, high)
+}
+test "a jump right after a tuck is lower, faster and much farther, and keeps its speed when it lands" {
+    provide { std.sys.Host } {
+        let (_, far, high) = leapt(false)?
+        let (p, long, low) = leapt(true)?
+        assert long > far * 1.6 && low < high && low > 1.8 && p.pace() > 15.0
+    }
+}
+
+test "a long jump that is too short ends on the edge, and goes on from there" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -8 8 10 16 1 40 grass\nbox -8 0 -65 16 10 60 grass\nmark start 0 9 40")?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 9.0, 26.0), 0.0)
+        while p.at.z > 11.5 { p.step(Wish { way: north() }, land, t) }
+        for i in 0..4u64 { p.step(Wish { way: north(), tuck: true, tuck_now: i == 0 }, land, t) }
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.is_long
+        let pace = p.pace()
+        while !(p.mode is .Ledge | .Heave) && p.at.y > 0.0 { p.step(Wish { way: north() }, land, t) }
+        assert p.mode is .Ledge | .Heave
+        p.step(Wish { way: north(), jump: true, jump_now: p.mode is .Ledge }, land, t)
+        for _ in 0..60u64 { p.step(Wish { way: north() }, land, t) }
+        assert p.at.y >= 9.9 && p.pace() > pace * 0.85
+    }
+}
+
+test "whoever turns around on the spot goes back the way they came" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(4))?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 1.0, 30.0), 0.0)
+        for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
+        // The camera is never quite behind.
+        let back = v(0.05, 0.0, 1.0).normalize_or_zero()
+        let widest: f32 = 0.0
+        for _ in 0..60u64 {
+            p.step(Wish { way: back }, land, t)
+            widest = widest.max((p.at.x - 0.5).abs())
+        }
+        assert widest < 0.35 && p.speed.normalize_or_zero().dot(back) > 0.99 && p.pace() > 10.0
+    }
+}
+
+test "each turn on the spot is a slide of its own, also right after one that was broken off" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(4))?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 1.0, 30.0), 0.0)
+        for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
+        for _ in 0..5u64 { p.step(Wish { way: math.Vec3.Z }, land, t) }
+        assert p.is_skidding
+        p.step(Wish {}, land, t)
+        assert !p.is_skidding
+        for _ in 0..5u64 { p.step(Wish { way: math.Vec3.Z }, land, t) }
+        p.step(Wish { way: math.Vec3.Z, jump: true, jump_now: true }, land, t)
+        assert p.mode is .Air && !p.is_skidding
+    }
+}
+
+// ---- Tricks ----
+
+priv fn pole() -> Vec<bve.motion.Path> { [bve.motion.Path { points: [v(0.0, 20.0, 60.0), v(0.0, 20.0, -240.0)] }] }
+/// Rides, and does these tricks one after the other: which way the player holds for each, and at which part of the one before they press.
+priv fn ride(ways: [math.Vec3], at: f32, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+    p.mount(0, 10.0, 1.0, 15.0, t)
+    for way in ways {
+        for i in 0..200u64 {
+            let is_due = if p.stunt is .Some(s) { s.part >= at } else { true }
+            p.step(Wish { way, surf_now: is_due }, land, t)
+            if is_due { break }
+        }
+        // Until that one is on its way.
+        for _ in 0..200u64 { if !(p.stunt is .Some(s) && s.part < at) { p.step(Wish { way }, land, t) } }
+    }
+    for _ in 0..200u64 { if p.stunt is .Some(_) { p.step(Wish {}, land, t) } }
+    p
+}
+test "tricks make a pole faster, others more than the same again, and those begun in time most of all" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let ways = [math.Vec3.ZERO, north(), math.Vec3.Z, math.Vec3.X]
+        let none = ride([], 0.9, land, t)
+        let mixed = ride(ways, 0.9, land, t)
+        let early = ride(ways, 0.3, land, t)
+        let same = ride([north(), north(), north(), north()], 0.9, land, t)
+        assert mixed.mode is .Rail && mixed.tricks == [.Whisk, .Dumpling, .Swing, .Noodle] && same.tricks.len() == 4
+        assert mixed.hold.speed > none.hold.speed + 5.0
+        assert mixed.hold.speed > early.hold.speed + 1.0 && mixed.hold.speed > same.hold.speed + 2.0 && early.hold.speed > none.hold.speed + 3.0
+    }
+}
+
+test "a trick that the pole is too short for costs nothing, and no trick is only not done" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let (p, q) = (Panda.new(v(0.0, 20.0, -232.0), 0.0), Panda.new(v(0.0, 20.0, -232.0), 0.0))
+        for x in [true, false] {
+            let a = Panda.new(v(0.0, 20.0, -232.0), 0.0)
+            a.mount(0, 292.0, 1.0, 20.0, t)
+            a.flow = 0.6
+            for i in 0..60u64 { a.step(Wish { way: north(), surf_now: x && i == 20 }, land, t) }
+            assert a.mode is .Air && a.stunt is .None && a.tricks.is_empty()
+            if x { p = move a } else { q = move a }
+        }
+        assert (p.pace() - q.pace()).abs() < 0.01 && (p.flow - q.flow).abs() < 0.01 && (p.at.y - q.at.y).abs() < 1.6
+    }
+}
+
+/// Jumps out of a trick when this much of it is done.
+priv fn out_of(way: math.Vec3, part: f32, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+    p.mount(0, 10.0, 1.0, 18.0, t)
+    for _ in 0..40u64 { p.step(Wish {}, land, t) }
+    p.step(Wish { way, surf_now: true }, land, t)
+    while p.stunt is .Some(s) && s.part < part { p.step(Wish { way }, land, t) }
+    p.step(Wish { way, jump: true, jump_now: true }, land, t)
+    p
+}
+test "a jump out of a trick leaves with what that wound up: far, high, floating or on the board, and with more when it glows" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let far = out_of(north(), 0.4, land, t)
+        let high = out_of(math.Vec3.Z, 0.4, land, t)
+        let floats = out_of(math.Vec3.X, 0.4, land, t)
+        let board = out_of(math.Vec3.ZERO, 0.4, land, t)
+        assert far.mode is .Air && far.pace() > 20.0 && high.speed.y > t.jump + 3.0 && floats.is_copter && board.mode is .Surf
+        assert out_of(north(), 0.8, land, t).pace() > far.pace() + 0.5 && out_of(math.Vec3.Z, 0.8, land, t).speed.y > high.speed.y + 0.5
+        // What was held for the trick does not brake it.
+        for _ in 0..30u64 { high.step(Wish { way: math.Vec3.Z, jump: true }, land, t) }
+        assert high.speed.z < -17.0
+        // Until it is held anew.
+        for _ in 0..5u64 { high.step(Wish { jump: true }, land, t) }
+        for _ in 0..20u64 { high.step(Wish { way: math.Vec3.Z, jump: true }, land, t) }
+        assert high.speed.z > -14.0
+    }
+}
+
+test "one that glows is worth more than one that does not, whichever it is and however often it was done" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let (early, ripe) = (out_of(math.Vec3.X, 0.4, land, t), out_of(math.Vec3.X, 0.8, land, t))
+        assert ripe.speed.y >= early.speed.y - 0.01 && ripe.copter_left > early.copter_left + 0.1
+        // The same again.
+        let paces: [f32; 2] = [0.0; 2]
+        for (i, part) in [(0u64, 0.4f32), (1, 0.8)] {
+            let p = ride([north()], 0.9, land, t)
+            p.hold.speed = 18.0
+            p.step(Wish { way: north(), surf_now: true }, land, t)
+            while p.stunt is .Some(s) && s.part < part { p.step(Wish { way: north() }, land, t) }
+            p.hold.speed = 18.0
+            p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            paces[i] = p.pace()
+        }
+        assert paces[1] > paces[0]
+    }
+}
+
+test "tricks count for the best chain, and are told of only once" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let p = ride([math.Vec3.ZERO, north(), math.Vec3.Z], 0.9, land, t)
+        assert p.chain > 1 && p.chain_best == p.chain
+        // In the air the time goes on, too.
+        p.step(Wish { jump: true, jump_now: true }, land, t)
+        let since = p.since_trick
+        for _ in 0..60u64 { p.step(Wish { way: math.Vec3.X, jump: true }, land, t) }
+        assert p.mode is .Air && (p.since_trick - since - 60.0 * DT).abs() < 0.01
+    }
+}
+
+test "whoever leaves a pole in the middle of a trick goes on from where they are seen, by any way out" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for k in 0..3u64 {
+            let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+            p.mount(0, 10.0, 1.0, 18.0, t)
+            p.step(Wish { way: north(), surf_now: true }, land, t)
+            while p.stunt is .Some(s) && s.part < 0.5 { p.step(Wish { way: north() }, land, t) }
+            let was = p.at.add(p.trick_off())
+            assert was.y > p.at.y + 1.0
+            if k == 2 {
+                // As a leap to the next one does.
+                p.leave_trick(land)
+            } else { p.step(if k == 0 { Wish { jump: true, jump_now: true } } else { Wish { tuck: true, tuck_now: true } }, land, t) }
+            assert p.stunt is .None && (p.before.y - was.y).abs() < 0.05 && (p.at.y - was.y).abs() < 0.2
+        }
+    }
+}
+
+test "a trick lands on the beat or between two, at any tempo, and none takes long" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for tempo in [68.0f32, 96.0, 140.0] { for from in [0.0f64, 0.2, 0.45, 0.8] {
+            let (p, beat) = (Panda.new(v(0.0, 20.0, 50.0), 0.0), bve.sound.Beat { tempo, at: from })
+            p.mount(0, 10.0, 1.0, 18.0, t)
+            let n: u64 = 0
+            loop {
+                p.step(Wish { surf_now: n == 0, beat }, land, t)
+                if p.stunt is .Some(s) && s.part >= 1.0 { break }
+                beat.step(DT)
+                n += 1
+            }
+            let off = beat.part() * 2.0 % 1.0
+            assert off < 0.08 || off > 0.92
+            assert n > 45 && n < 110
+        } }
+    }
+}

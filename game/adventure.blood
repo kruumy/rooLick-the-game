@@ -371,7 +371,7 @@ impl bve.app.Game for Adventure {
         let to_start = again && g.races.now is .None
         let t = plain.edited(g.edits).with(g.shards_found(), g.things.shards.len())
         let ahead = bve.motion.way_of(g.eye.heading(math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }))
-        let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
+        let right = bve.motion.right_of(ahead)
         let way = ahead.scale(e.actions.value(MOVE_Y)).add(right.scale(e.actions.value(MOVE_X)))
         let far = way.length()
         // A board would go on without end.
@@ -380,6 +380,7 @@ impl bve.app.Game for Adventure {
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_by_somebody() && g.sleep.near is .None,
+            beat: g.sounds.beat,
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
@@ -435,6 +436,20 @@ impl bve.app.Game for Adventure {
                     g.shake = g.shake.max(0.3)
                 }
                 .Leap => g.eye.punch(-4.0),
+                .Kip => {
+                    g.eye.punch(-5.0)
+                    g.shake = g.shake.max(0.35)
+                }
+                .Kick => g.eye.jolt(0.15),
+                .Catch { power } => g.shake = g.shake.max(0.15 + power * 0.25),
+                .Landed { power } => {
+                    g.eye.punch(-2.0 - power * 3.0)
+                    g.shake = g.shake.max(0.15 + power * 0.25)
+                }
+                .Flourish { power, .. } => {
+                    g.eye.punch(-power * 7.0)
+                    g.shake = g.shake.max(power * 0.4)
+                }
                 .Hook | .Spear => {
                     g.eye.jolt(0.3)
                     g.shake = g.shake.max(0.45)

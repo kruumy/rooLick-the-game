@@ -71,6 +71,30 @@ namespace rooLickthegame
     /// For so long after it a jump goes this high.
     pub pound_time: f32
     pub pound_jump: f32
+    // Edges: from how far below one it is held, how far in front of the body, and how far under it the feet hang; how fast the panda goes
+    // along it, and up over it.
+    pub ledge_high: f32
+    pub ledge_reach: f32
+    pub ledge_hang: f32
+    pub shuffle: f32
+    pub heave: f32
+    /// For so long after it a jump gets the panda over the edge with all of its speed, and this high.
+    pub kip_time: f32
+    pub kip_up: f32
+    // Walls: how fast it slides down one, how hard it brakes until then, and for how long after touching one it can still jump off.
+    pub wall_fall: f32
+    pub wall_grip: f32
+    pub wall_time: f32
+    /// How high that goes, how fast at least, and for how long the way back is barred.
+    pub kick_up: f32
+    pub kick_least: f32
+    pub kick_wait: f32
+    // The long jump: how soon after a tuck, how high, how much faster and up to which speed, and how much of its weight is left.
+    pub long_time: f32
+    pub long_up: f32
+    pub long_speed: f32
+    pub long_most: f32
+    pub long_weight: f32
     // The board.
     pub surf_start: f32
     pub surf_slope: f32
@@ -90,6 +114,10 @@ namespace rooLickthegame
     pub rail_least: f32
     pub leap: f32
     pub leap_reach: f32
+    // Tricks: how much faster one makes the panda, how much faster than usual they let it be in all, and how fast that is lost off the pole.
+    pub trick_speed: f32
+    pub trick_most: f32
+    pub trick_fade: f32
     // The copter.
     pub copter_time: f32
     pub copter_fall: f32
