@@ -1,0 +1,331 @@
+/// What the panda wears, from the line to the file that it is kept in.
+namespace rooLickthegame
+
+/// An island with nothing but a tailor on it, and all that she makes.
+priv const VILLAGE: str = "
+color grass 00FF00
+box -20 0 -20 40 1 40 grass
+mark start 0 1 0
+mark tailor 4 9 0
+mark rack 0 4 -1 name=shop wide=3 dz=1
+mark stand 0 1 0 name=shop
+mark rack 10 4 -1 name=room wide=2 dz=1
+mark stand 10 1 0 name=room
+mark wheel -3 4 -1 round=0.3
+mark wheel 3 4 -1 round=0.3
+mark shard -9 2 1 at=a
+mark shard -9 2 2 at=b
+mark shard -9 2 3 at=c
+mark shard -9 2 4 at=d
+mark shard -9 2 5 at=e
+mark shard -9 2 6 at=f"
+
+priv fn village() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, bve.voxel.ModelError } {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    for file in setup().models { if file.starts_with(WEAR) || file.ends_with("panda.sculpt") {
+        e.models.take(file, std.sys.Fs.read(file)?)?
+        assert g.take(mut e, file, []) == ""
+    } }
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(VILLAGE)) == ""
+    g.skip_title()
+    (g, e)
+}
+/// Presses one of these for a step, and lets it go for one.
+priv fn tap(mut g: Adventure, mut e: bve.app.Engine, name: str, value: f32 = 1.0) {
+    for x in [value, 0.0] {
+        e.actions.step_to([if n == name { x } else { 0.0 } for n in e.actions.names])
+        g.sew(mut e)
+    }
+}
+priv fn wait(mut g: Adventure, mut e: bve.app.Engine, seconds: f32) {
+    e.actions.step_to([0.0 for _ in e.actions.names])
+    for _ in 0..(seconds / DT).to_u64() { g.sew(mut e) }
+}
+priv fn id_at(g: Adventure, all: [Option<u64>], at: u64) -> str { if all[at] is .Some(i) { g.models.wear[i].id.clone() } else { "" } }
+
+test "all that can be worn says what it is, fits the panda, and hangs on the line or is earned" {
+    provide { std.sys.Host } {
+        let (g, _) = village()?
+        assert g.models.wear.len() >= 20
+        let (paid, earned, slots) = (0u64, 0u64, [0u64; 4])
+        for x in g.models.wear {
+            assert x.name.len() < 28 && !x.says.is_empty() && x.says.len() < 90 && x.front.wide > 0 && (x.shaft is .Some(_)) == (x.slot is .Stick)
+            slots[x.slot.number()] += 1
+            if x.deed.is_earned() { earned += 1 } else if x.deed is .Pay(_) { paid += 1 }
+        }
+        assert paid >= 12 && earned >= 6 && slots.to_vec().all({ n => n >= 3 })
+        // It begins with a scarf and a stick, and with nothing else.
+        let own: Vec<str> = [x.id.clone() for x in g.models.wear if g.owns(x)]
+        assert own == ["bamboo", "scarf"] && g.outfit() == Outfit {}
+        assert g.goods().len() == paid + earned
+    }
+}
+
+test "whatever is in the middle of the line is tried on, and is the panda's once it is paid for" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.tailor.is_known = true
+        g.leaves = 1000
+        g.call_on(e)
+        // Nothing is bought before it is seen.
+        tap(mut g, mut e, "menu.choose")
+        assert g.tailor.errand is .Shops && g.leaves == 1000 && g.wardrobe.owned.is_empty()
+        wait(mut g, mut e, 1.0)
+        let first = id_at(g, g.goods(), g.tailor.goods.at)
+        tap(mut g, mut e, "menu.x")
+        let id = id_at(g, g.goods(), g.tailor.goods.at)
+        let i = g.models.garment(id) ?? 0
+        let x = g.models.wear[i].clone()
+        assert id != first && g.outfit().ids[x.slot.number()] == id && g.wardrobe.worn == Outfit {}
+        let .Pay(price) = x.deed else { assert false }
+        let before = g.goods().len()
+        tap(mut g, mut e, "menu.choose")
+        assert g.leaves == 1000 - price && g.owns(x) && g.wardrobe.worn.ids[x.slot.number()] == id && e.unsaved == .Some(g.save())
+        // It is counted as she eats it, and nothing can be bought twice meanwhile.
+        assert g.tailor.owed() > 0 && g.goods().len() == before
+        tap(mut g, mut e, "menu.choose")
+        assert g.leaves == 1000 - price
+        wait(mut g, mut e, EATS + 0.1)
+        assert g.tailor.owed() == 0 && g.goods().len() == before - 1 && !g.goods().contains(.Some(i))
+        // Whoever goes takes along what was paid for, and not what was only tried on.
+        tap(mut g, mut e, "menu.back")
+        assert !g.is_engaged() && g.outfit() == g.wardrobe.worn && g.outfit().ids[x.slot.number()] == id
+    }
+}
+
+test "nothing is sold for too few leaves, and what is to be earned not for any" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.tailor.is_known = true
+        g.call_on(e)
+        wait(mut g, mut e, 1.0)
+        let cheap = g.models.garment(id_at(g, g.goods(), g.tailor.goods.at)) ?? 0
+        let .Pay(price) = g.models.wear[cheap].deed else { assert false }
+        g.leaves = price - 1
+        tap(mut g, mut e, "menu.choose")
+        assert g.leaves == price - 1 && g.wardrobe.owned.is_empty() && g.tailor.remark.is_said()
+        g.leaves = 99999
+        for _ in 0..g.goods().len() { tap(mut g, mut e, "menu.x") }
+        let last = g.goods()[g.tailor.goods.at]
+        assert g.is_wrapped(last) && g.outfit() == Outfit {}
+        tap(mut g, mut e, "menu.choose")
+        assert g.leaves == 99999 && g.wardrobe.owned.is_empty()
+    }
+}
+
+test "in the cocoon the panda puts on what it owns, and can take off all but its stick" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.wardrobe.owned = ["koi", "oar"]
+        g.open_cocoon(e)
+        assert g.tailor.errand is .Dresses && g.own(.Head)[0] is .None && g.own(.Stick)[0] is .Some(_)
+        tap(mut g, mut e, "menu.x")
+        assert g.wardrobe.worn.ids[0] == "koi" && g.outfit().ids[0] == "koi"
+        // What is still in its cocoon can be seen there, and not be worn.
+        tap(mut g, mut e, "menu.x")
+        assert g.is_wrapped(g.own(.Head)[2]) && g.wardrobe.worn.ids[0] == "koi"
+        tap(mut g, mut e, "menu.y", -1.0)
+        assert g.tailor.own.row == 1 && id_at(g, g.own(.Neck), g.tailor.own.at) == "scarf"
+        tap(mut g, mut e, "menu.x", -1.0)
+        assert g.wardrobe.worn.ids[1] == ""
+        tap(mut g, mut e, "menu.y", -1.0)
+        tap(mut g, mut e, "menu.y", -1.0)
+        tap(mut g, mut e, "menu.x")
+        assert g.wardrobe.worn.ids[3] == "oar"
+        e.unsaved = .None
+        tap(mut g, mut e, "menu.choose")
+        assert !g.is_engaged() && e.unsaved == .Some(g.save())
+        let h = village()?.0
+        assert h.load(mut e, g.save()) == "" && h.outfit().ids == ["koi", "", "", "oar"] && h.wardrobe.owned == ["koi", "oar"]
+        // Built anew while it is played, it keeps that too.
+        assert h.take(mut e, "data/island.sculpt", std.bytes.of_str(VILLAGE)) == "" && h.outfit().ids == ["koi", "", "", "oar"]
+    }
+}
+
+test "shards and feasts earn what is there for them, which is told once, one after the other" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        let (gate, chop, crown, wings) = (g.models.garment("gate") ?? 0, g.models.garment("chopstick") ?? 0, g.models.garment("crown") ?? 0, g.models.garment("wings") ?? 0)
+        for i in 0..5u64 {
+            assert !g.owns(g.models.wear[gate])
+            g.things.shards.items[i].is_taken = true
+            g.heed(mut e, .Shard { at: math.Vec3.ZERO, number: i })
+        }
+        assert g.owns(g.models.wear[gate]) && !g.owns(g.models.wear[wings]) && g.wardrobe.news == ["gate"]
+        g.things.shards.items[5].is_taken = true
+        g.heed(mut e, .Shard { at: math.Vec3.ZERO, number: 5 })
+        assert g.owns(g.models.wear[wings]) && g.wardrobe.news == ["gate", "wings"]
+        g.shudder(mut e, .Burst(math.Vec3.ZERO))
+        assert g.wardrobe.feasts == 1 && g.owns(g.models.wear[chop]) && !g.owns(g.models.wear[crown]) && g.wardrobe.news.len() == 3
+        g.shudder(mut e, .Burst(math.Vec3.ZERO))
+        assert g.wardrobe.news.len() == 3
+        g.shudder(mut e, .Burst(math.Vec3.ZERO))
+        assert g.owns(g.models.wear[crown]) && g.wardrobe.news == ["gate", "wings", "chopstick", "crown"]
+        // It waits until what it was earned with is told.
+        g.reel = .None
+        g.emperor.act = .Asleep
+        g.step_news(mut e)
+        assert g.wardrobe.news_time == 0.0
+        g.told_left = 0.0
+        for _ in 0..(21.0 / DT).to_u64() { g.step_news(mut e) }
+        assert g.wardrobe.news.is_empty()
+    }
+}
+
+test "the game can give a thing for whatever it likes, once" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.earn("koi")
+        g.earn("koi")
+        g.earn("no such thing")
+        // Nor is it news what the panda has anyway.
+        g.earn("bamboo")
+        for x in mut g.things.shards.items { x.is_taken = true }
+        g.earn("gate")
+        for x in mut g.things.shards.items { x.is_taken = false }
+        assert g.wardrobe.owned == ["koi"] && g.wardrobe.news == ["koi"]
+        let h = village()?.0
+        assert h.load(mut e, g.save()) == "" && h.owns(h.models.wear[h.models.garment("koi") ?? 0]) && h.wardrobe.news.is_empty()
+        let p = bve.voxel.Palette.new()
+        let s = bve.voxel.sculpt("mark wear 0 0 0 slot=head earn=\"Catch something\"", mut p)?
+        assert Deed.said_by(s.marks[0]) is .Other
+    }
+}
+
+test "an older file has nothing but what its shards and its win are worth" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        let text = r#"{"shards":[SHARDS],"races":[],"bests":[],"ghosts":[],"chain":3,"farthest":0,"leaves":7,"fastest":TIME}"#
+        assert g.load(mut e, text.replace("SHARDS", "").replace("TIME", "0")) == "" && g.wardrobe.feasts == 0 && g.outfit() == Outfit {} && !g.owns(g.models.wear[g.models.garment("chopstick") ?? 0])
+        let names = [g.things.shard_notes[x.number].name.clone() for x in g.things.shards.items]
+        let found = ""
+        for i in 0..5u64 { found = "$found${if i > 0 { "," } else { "" }}\"${names[i]}\"" }
+        assert g.load(mut e, text.replace("SHARDS", found).replace("TIME", "92.5")) == ""
+        assert g.shards_found() == 5 && g.owns(g.models.wear[g.models.garment("chopstick") ?? 0]) && g.owns(g.models.wear[g.models.garment("gate") ?? 0]) && g.leaves == 7
+        // Nothing of that is news.
+        assert g.wardrobe.news.is_empty()
+    }
+}
+
+test "whoever faints at the tailor is not with her any more" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.call_on(e)
+        assert g.is_engaged() && g.tailor.talk.is_open
+        wait(mut g, mut e, 1.0)
+        assert g.tailor_camera(bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }) is .Some(_)
+        g.come_to()
+        assert !g.is_engaged() && !g.tailor.talk.is_open && g.outfit() == Outfit {}
+        // Nor is the camera, which would have to come all the way from her.
+        assert g.tailor_camera(bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }) is .None
+    }
+}
+
+test "what still rolls along when the panda leaves comes to rest" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.wardrobe.owned = ["koi"]
+        g.open_cocoon(e)
+        tap(mut g, mut e, "menu.x")
+        tap(mut g, mut e, "menu.choose")
+        assert !g.is_engaged() && g.tailor.own.off(1) > 0.1
+        wait(mut g, mut e, 3.0)
+        assert g.tailor.own.off(1).abs() < 0.01 && g.tailor.own.roll.speed.abs() < 0.01
+    }
+}
+
+test "every wheel of the line is there, and all that is said of a thing has room on the card" {
+    provide { std.sys.Host } {
+        let (g, _) = village()?
+        assert g.tailor.wheels.len() == 2 && g.tailor.round == 0.3
+        for (w, h) in SHAPES {
+            let k = point(w, h)
+            for x in g.models.wear { assert bve.render.wrapped(x.says, 1.5 * k, box_in(w, h, k).wide - 28.0 * k).len() <= 2 }
+            assert bve.render.wrapped(KEPT_WARM, 1.5 * k, box_in(w, h, k).wide - 28.0 * k).len() <= 2
+        }
+    }
+}
+
+/// A click there, in pixels of a picture of this size.
+priv fn click(mut g: Adventure, mut e: bve.app.Engine, x: f32, y: f32, w: f32, h: f32) {
+    e.aspect = w / h
+    e.high = h
+    for down in [1.0f32, 0.0] {
+        e.actions.step_to([match n { "menu.at.x" => (x - w * 0.5) / h, "menu.at.y" => (y - h * 0.5) / h, "menu.press" => down, _ => 0.0 } for n in e.actions.names])
+        g.sew(mut e)
+    }
+}
+/// Pictures of many shapes: a wide window, a small one, a phone on its side, one that is held upright, and a very wide one.
+priv const SHAPES: [(f32, f32); 7] = [(1280.0, 720.0), (1920.0, 1080.0), (960.0, 600.0), (640.0, 300.0), (420.0, 640.0), (800.0, 800.0), (3440.0, 1000.0)]
+
+test "a click on an arrow or near it goes on, and only the button buys" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.tailor.is_known = true
+        g.leaves = 99999
+        g.call_on(e)
+        wait(mut g, mut e, 1.0)
+        for (w, h) in SHAPES {
+            let (middle, k) = (g.panda_in(w, h), point(w, h))
+            // All over what is drawn, with the most that it swings and grows, and as far again to the outside.
+            for (x, y) in [(0.0f32, 0.0f32), (0.0, -0.035), (0.0, 0.035), (0.03, 0.0), (0.06, 0.0), (0.12, 0.03)] {
+                let was = g.tailor.goods.at
+                let (on, back) = ((way_at(middle, 1.0, w, h) + x * h).min(w - 1.0), (way_at(middle, -1.0, w, h) - x * h).max(1.0))
+                click(mut g, mut e, on, (WAYS + y) * h, w, h)
+                assert g.tailor.goods.at == was + 1 && g.leaves == 99999
+                click(mut g, mut e, back, (WAYS + y) * h, w, h)
+                assert g.tailor.goods.at == was && g.leaves == 99999
+            }
+            // Nowhere but on the button is anything paid, wherever that is.
+            let b = keys_in(box_in(w, h, k), g.keys(e.actions), k)
+            assert b.len() == 2
+            for i in 0..24u64 { for j in 0..24u64 {
+                let (x, y) = (w * (i.to_f32() + 0.5) / 24.0, h * (j.to_f32() + 0.5) / 24.0)
+                let p = math.Vec2 { x, y }
+                if b[0].grown(6.0 * k).has(p) || b[1].grown(6.0 * k).has(p) { continue }
+                click(mut g, mut e, x, y, w, h)
+                assert g.leaves == 99999 && g.wardrobe.owned.is_empty() && g.tailor.errand is .Shops
+            } }
+            g.tailor.goods.show(2)
+        }
+        let (w, h) = SHAPES[0]
+        let b = keys_in(box_in(w, h, point(w, h)), g.keys(e.actions), point(w, h))
+        click(mut g, mut e, b[1].x + 3.0, b[1].y + 3.0, w, h)
+        assert g.leaves < 99999 && g.wardrobe.owned.len() == 1
+        wait(mut g, mut e, EATS + 0.1)
+        let b = keys_in(box_in(w, h, point(w, h)), g.keys(e.actions), point(w, h))
+        click(mut g, mut e, b[0].x + 3.0, b[0].y + 3.0, w, h)
+        assert !g.is_engaged() && g.wardrobe.owned.len() == 1
+    }
+}
+
+test "in the cocoon the mouse goes on, turns to another place, and is done only at the button" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        for x in ["steamer", "koi", "oar"] { g.earn(x) }
+        g.open_cocoon(e)
+        for (w, h) in SHAPES {
+            let (middle, k) = (g.panda_in(w, h), point(w, h))
+            let (b, y) = (box_in(w, h, k), WAYS * h)
+            for i in [3u64, 1, 2, 0] {
+                let s = slots_in(b, k)[i]
+                click(mut g, mut e, s.x + s.wide * 0.5, s.y + s.high * 0.5, w, h)
+                assert g.tailor.own.row == i && g.tailor.errand is .Dresses
+            }
+            g.tailor.own.show(0)
+            click(mut g, mut e, way_at(middle, 1.0, w, h), y, w, h)
+            assert g.tailor.own.at == 1 && g.tailor.errand is .Dresses
+            click(mut g, mut e, way_at(middle, -1.0, w, h), y, w, h)
+            assert g.tailor.own.at == 0 && g.tailor.errand is .Dresses
+            // On the panda, and on the card.
+            for (x, y) in [(middle, y), (b.x + b.wide * 0.4, b.y + b.high * 0.5)] {
+                click(mut g, mut e, x, y, w, h)
+                assert g.tailor.own.at == 0 && g.tailor.errand is .Dresses
+            }
+            let done = keys_in(b, g.keys(e.actions), k)[0]
+            click(mut g, mut e, done.x + done.wide * 0.5, done.y + done.high * 0.5, w, h)
+            assert !g.is_engaged()
+            g.open_cocoon(e)
+        }
+    }
+}

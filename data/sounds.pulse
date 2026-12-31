@@ -153,6 +153,17 @@ sound swelling 1 loud=-17db = (tube(slips(18 + 110 * t ^ 2) * 0.6, 160 + 190 * t
 // The hen.
 sound cluck 0.2 takes=5 loud=-19db by=hen = mouth(throat((620 - 900 * t) * about(2.4), 0.35), 900, 1900) * fade(26) * soft(t / 5ms) * 1.1 + touch(4000) * 0.12
 
+// ---- The silkworm ----
+
+// Somebody small with a large opinion of herself, through her nose.
+sound worm 0.3 takes=5 loud=-20db by=worm = mouth(throat(470 * about(2) * (1 + 0.22 * soft(t / 0.09) - 0.3 * soft((t - 0.14) / 0.12)), 0.18), 1150, 2600) * swell(0.3) ^ 0.7 * 0.7
+// A leaf goes, from its edge inward.
+sound nibble 0.11 takes=6 loud=-24db = crackle(2600, 3000 * about(3), 0.8) * fade(38) * 0.8 + touch(2600 * about(3)) * 0.12
+// Thread that is wound up on a spool, faster and faster.
+sound spin 1.15 loud=-22db = tube(slips(14 + 90 * t), 392, 0.05) * 0.3 * soft(t / 0.1) + band(noise, 900 + 1900 * t, 5) * swell(1.15) * 0.8
+// A cocoon breaks, and what is in it is new.
+sound hatch 1.6 loud=-15db tuned=C5 = crackle(3200, 2100, 0.7) * fade(13) * 0.9 + tube(touch(2400), 261.63, 0.1) * 0.2 + shaken(523.25, 0.08) * 0.8 + shaken(783.99, 0.2) * 0.8 + bowl(touch(2200, 0.3), 1046.5, 1.2) * 0.09
+
 // ---- The Emperor: a basket as big as a hill, and something in it is hungry ----
 
 def wicker(rate, hz) = tube(slips(rate) + dust(rate * 3) * 2, hz, 0.07) * 0.4

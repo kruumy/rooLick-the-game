@@ -6,8 +6,6 @@ color soft   34303E
 color blush  F2A0A6
 color tongue F4647E
 color wet    FF8FA0
-color green  3F9E54
-color dark   2F7A45
 color eye    FFFFFF
 color pupil  14121A
 
@@ -17,20 +15,11 @@ ball 0 4.6 -0.8  5.0 4.6 5.2 cream
 ball 0 9.2 0.2  6.4 2.6 5.0 black
 ball 0 2.2 6.0  1.8 1.8 1.6 black
 
+// What it wears goes along with its parts: see `wear`. A scarf has the neck, and three that fly behind it.
 part neck body 0 10.6 0
-ball 0 0.4 0  6.2 1.5 5.6 green
-paint box -7 0 -7 14 1 14 dark|green
-
 part scarf1 neck 2.5 0.5 5.0
-box -2 -1 0  4 1 4 green
 part scarf2 scarf1 0 0 4
-box -2 -1 0  4 1 4 green
-paint box -2 -1 2 4 1 1 dark
 part scarf3 scarf2 0 0 4
-box -2 -1 0  4 1 4 green
-box -2 -1 4  1 1 1 green
-box 1 -1 4  1 1 1 green
-paint box -2 -1 2 4 1 1 dark
 
 part head neck 0 0.6 -0.4
 ball 0 5.8 0  8.4 6.8 7.2 white

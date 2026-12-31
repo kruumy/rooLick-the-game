@@ -51,7 +51,7 @@ priv fn Adventure.show_always(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f3
     let aside = g.hud.aside.at
     if aside > 0.98 { return }
     // Who is talked to has that place.
-    if !(g.teller.doing is .Talks) { g.show_bamboo(mut ui, w * 0.5, h - (20.0 - 60.0 * aside) * k, k) }
+    if !(g.teller.doing is .Talks) && !g.tailor.is_busy() { g.show_bamboo(mut ui, w * 0.5, h - (20.0 - 60.0 * aside) * k, k) }
     // One thing, that hangs in the corner. Only the face swings by itself before it.
     let left = CORNER - 220.0 * aside
     let (x, y) = ((left + g.hud.sway.at * 0.25) * k, (CORNER + g.hud.hop.at * 0.15) * k)
@@ -123,5 +123,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     }
     g.show_sleep(mut s.ui, camera, a, w, h, k)
     g.show_teller(mut s.ui, camera, a, w, h, k)
+    g.show_tailor(mut s.ui, camera, a, w, h, k)
+    g.show_news(mut s.ui, w, h, k)
     g.show_dark(mut s.ui, w, h, k)
 }

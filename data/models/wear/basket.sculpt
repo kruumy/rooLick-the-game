@@ -1,0 +1,34 @@
+// A basket for the back, as they stand in the camps, with lunch in it.
+mark wear 0 16 6 slot=body name="Camp basket" price=320 says="Lunch goes in. It never comes out."
+color wicker  C99A55
+color wicker2 B5853F
+color rim     8A5E3D
+color dark    4A3120
+color strap   3A2F33
+color shoot   86BE4B
+color node    5F9A3A
+color red     C8452F
+color cream   EADDC0
+color gourd   D9A048
+
+part body - 0 0 0
+cone 0 2 9  3.6 5 9 wicker|wicker2
+paint box -6 4 3  12 1 13 rim
+paint box -6 7 3  12 1 13 rim
+cone 0 10 9  5.4 5.4 1 rim
+carve cone 0 8 9  3.4 4 4
+cone 0 9 9  4 4 1 dark
+line -2 9 8  -3 18 9  1 shoot
+line 1 9 10  2 20 11  1 shoot
+paint box -5 13 5  12 1 9 node
+paint box -5 17 5  12 1 9 node
+// The blanket, rolled up.
+line -6 12 10  6 12 10  1.9 red
+paint box -7 9 7  1 6 7 cream
+paint box 6 9 7  1 6 7 cream
+// Straps.
+mirror on
+box 3 9 -6  1 1 12 strap
+box 3 4 -6  1 5 1 strap
+mirror off
+ball 6 4 9  1.9 1.9 1.9 gourd

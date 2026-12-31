@@ -1,0 +1,12 @@
+// The oar of the boat on the pond.
+mark wear 0 4 0 slot=stick name="Oar" price=100 says="The boat was not going anywhere."
+color wood   C08C54
+color wood2  A9743F
+color red    C8452F
+part piece - 0 0 0
+box -1 0 -1  2 4 2 wood
+paint box -1 1 -1  2 1 2 wood2
+part tip - 0 0 0
+box -1 0 -1  2 2 2 red
+box -2 1 -1  4 3 1 wood
+box -3 2 -1  6 2 1 wood|wood2

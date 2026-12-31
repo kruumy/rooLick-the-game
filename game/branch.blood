@@ -19,8 +19,8 @@ priv const PLANK: f32 = 2.0
 /// Where the pictures of a leaf and a shard are on their tags.
 const LEAVES_AT: (f32, f32) = (68.0, 42.0)
 
-/// Those that are on their way to the hen are still counted.
-priv fn Adventure.leaves_shown(g: Adventure) -> u64 { g.leaves + g.teller.owed() }
+/// Those that are on their way to whoever sells something are still counted.
+priv fn Adventure.leaves_shown(g: Adventure) -> u64 { g.leaves + g.teller.owed() + g.tailor.owed() }
 /// How wide the tags are. Many leaves take a longer one, and push the next one on.
 priv fn Adventure.leaf_tag(g: Adventure) -> f32 { 28.0 + (std.num.max("${g.leaves_shown()}".len(), 3) * 9).to_f32() }
 priv fn Adventure.shard_tag(g: Adventure) -> f32 { 48.0 + ("${g.shards_found()}".len() * 9).to_f32() }

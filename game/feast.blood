@@ -262,7 +262,7 @@ priv fn Adventure.advise(mut g: Adventure) {
 }
 
 /// Makes what the Emperor does heard and seen.
-priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
+fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
     let dough = bve.motion.Bit { color: bve.render.hex(0xF1E3CA), size: 0.3, left: 2.6, is_solid: true }
     let spit = bve.motion.Bit { color: bve.render.hex(0xA52A26), size: 0.17, left: 0.8, weight: 0.6 }
     let clod = bve.motion.Bit { color: bve.render.hex(0x7A5A3A), size: 0.24, left: 1.0, ..dough }
@@ -409,6 +409,8 @@ priv fn Adventure.shudder(mut g: Adventure, mut e: bve.app.Engine, x: Dread) {
             let time = g.emperor.clock
             let is_best = g.fastest <= 0.0 || time < g.fastest
             if is_best { g.fastest = time }
+            g.wardrobe.feasts += 1
+            g.hatch((g.shards_found(), g.wardrobe.feasts - 1))
             g.told = "The Emperor is eaten."
             g.told_more = "${clock_text(time)} seconds${if is_best { ", your best" } else { "" }}"
             g.told_left = 4.0
@@ -447,6 +449,7 @@ fn Adventure.stage_camera(g: Adventure, between: f32) -> Option<bve.render.Camer
                 return .Some(own.toward(far, u))
             }
             if g.teller_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
+            if g.tailor_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
             if g.sleep.rest.is_outside() { return .Some(g.sleep_camera(between)) }
             // The first thing to see is where it leads: over the meadow, to a hill that is a little too round.
             if g.title <= 0.0 || !g.hill.is_there() || g.panda.at.distance(g.start) > 12.0 { return .None }

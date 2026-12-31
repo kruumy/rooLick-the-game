@@ -33,8 +33,8 @@ pub struct Angel { pub blade: bve.motion.Part = .{}, pub left: bve.motion.Part =
 
 pub struct Models {
     pub panda: bve.motion.Rig = .{}
-    /// The stick, and the stalks: a piece of one, and its end.
-    pub piece: bve.motion.Part = .{}, pub tip: bve.motion.Part = .{}
+    /// All that it can wear, in the order in which it hangs on the line, and what stalks are made of.
+    pub wear: Vec<Garment> = [], pub bamboo: Shaft = .{}
     /// What grows.
     pub tuft: bve.render.Figure = bve.render.Figure.empty(), pub flower: bve.render.Figure = bve.render.Figure.empty(), pub poppy: bve.render.Figure = bve.render.Figure.empty()
     pub bao: Dumpling = .{}, pub gyoza: Dumpling = .{}, pub soup: Dumpling = .{}
@@ -48,6 +48,8 @@ pub struct Models {
     pub drum: bve.motion.Rig = .{}, pub skin: bve.motion.Part = .{}
     pub table: bve.motion.Rig = .{}
     pub hen: bve.motion.Rig = .{}
+    /// The tailor, a wheel of her line, and what she wraps up what is not earned yet in.
+    pub worm: bve.motion.Rig = .{}, pub wheel: bve.motion.Part = .{}, pub pupa: bve.motion.Part = .{}
     pub sign: SignParts = .{}
     /// These move by themselves.
     pub leaf: bve.render.Figure = bve.render.Figure.empty(), pub shard: bve.render.Figure = bve.render.Figure.empty()
@@ -63,11 +65,6 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
     errdefer r.free(mut meshes)
     match model.file {
         "data/models/panda.sculpt" => m.panda = r.clone(),
-        "data/models/bamboo.sculpt" => {
-            let (piece, tip) = (r.part("piece")?, r.part("tip")?)
-            m.piece = piece
-            m.tip = tip
-        }
         "data/models/tuft.sculpt" => m.tuft = r.still.clone(),
         "data/models/flower.sculpt" => m.flower = r.still.clone(),
         "data/models/poppy.sculpt" => m.poppy = r.still.clone(),
@@ -92,10 +89,17 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
             for name in ["head", "jaw", "left", "right"] { let _ = r.part(name)? }
             m.hen = r.clone()
         }
+        "data/models/tailor.sculpt" => {
+            for name in ["head", "jaw", "left", "right"] { let _ = r.part(name)? }
+            for name in RINGS { let _ = r.part(name)? }
+            m.worm = r.clone()
+        }
+        "data/models/laundry.sculpt" => m.wheel = r.part("wheel")?,
+        "data/models/cocoon.sculpt" => m.pupa = r.part("pupa")?,
         "data/models/sign.sculpt" => m.sign = SignParts.of(r)?,
         "data/models/leaf.sculpt" => m.leaf = r.still.clone(),
         "data/models/shard.sculpt" => m.shard = r.still.clone(),
-        _ => (),
+        _ => if model.file.starts_with(WEAR) { m.hang_up(Garment.of(model, r)?) },
     }
     if m.rigs.remove(model.file) is .Some(was) { was.free(mut meshes) }
     m.rigs.insert(model.file.clone(), move r)

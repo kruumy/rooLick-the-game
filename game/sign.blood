@@ -419,7 +419,7 @@ fn Sign.flight(s: Sign, aspect: f32) -> math.Transform {
     math.Transform.from_rotation_translation(turn, bar.sub(turn.mul_vec3(bar)))
 }
 
-fn Sign.draw(s: Sign, mut scene: bve.render.Scene, m: Models, night: f32) {
+fn Sign.draw(s: Sign, mut scene: bve.render.Scene, m: Models, o: Outfit, night: f32) {
     if s.is_away() { return }
     let root = math.Transform.mul(s.place(scene, s.drop.at), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
     let size = root.x_axis.length()
@@ -455,10 +455,10 @@ fn Sign.draw(s: Sign, mut scene: bve.render.Scene, m: Models, night: f32) {
     } else {
         m.sign.nail.draw(mut scene, math.Transform.mul(on_plank, math.Transform.from_translation(v(LOOSE_NAIL, 0.0, 3.0 + 4.0 * (1.0 - s.nailed())))), iron)
     }
-    if s.has_panda { s.draw_panda(mut scene, m) }
+    if s.has_panda { s.draw_panda(mut scene, m, o) }
 }
 
-priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models) {
+priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models, o: Outfit) {
     let t = s.off ?? 0.0
     if t > 1.4 { return }
     // Once it is off, the sign goes up without it.
@@ -468,8 +468,8 @@ priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models) {
     let own = math.Transform.mul(math.Transform.mul(hung, math.Transform.from_translation(leap)), math.Transform.mul(s.flight(scene.aspect()), s.swing()))
     let places = [math.Transform.mul(own, x) for x in s.pose.places(m.panda, SEAT.scale(SMALL).sub(v(0.0, 2.0 * SMALL, 0.0)).add(s.slip.at), std.f32.PI, s.pose.stick)]
     let (fur, bamboo) = (bve.render.Paint { outline: scene.new_outline(), glow: 0.06 }, bve.render.Paint { outline: scene.new_outline(), glow: 0.08 })
-    m.panda.draw(mut scene, places, fur)
+    m.draw_panda(mut scene, o, places, fur)
     let k = s.pose.stick
     let stick = Stick { a: own.transform_point3(k.a), b: own.transform_point3(k.b) }
-    draw_stick(m, mut scene, stick, bamboo, SMALL * own.x_axis.length())
+    draw_stick(m.shaft(o), mut scene, stick, bamboo, SMALL * own.x_axis.length())
 }

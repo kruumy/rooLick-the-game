@@ -128,6 +128,23 @@ const CHOPSTICK: [str; 15] = [
     "               ",
     "  G  G  G      ",
 ]
+/// What something new comes in.
+const COCOON: [str; 14] = [
+    "    ww    ",
+    "    ww    ",
+    "   wddd   ",
+    "  wdwwdd  ",
+    " wdddddds ",
+    " wdwwwdds ",
+    "wdddddddds",
+    "wdwwwwddds",
+    "wdddddddds",
+    "wddwwwddds",
+    " dddddddss",
+    " ddwwddss ",
+    "  dddsss  ",
+    "   ssss   ",
+]
 const GATE: [str; 13] = [
     "    GGGGG    ",
     "  GGYYYYYGG  ",
