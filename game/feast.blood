@@ -2,7 +2,7 @@
 namespace rooLickthegame
 
 /// What plays by itself.
-@derive(Copy, Eq, Show) pub enum Reel { None, Woken, Met, Fainted, Eaten, Foretold }
+@derive(Copy, Eq, Show) pub enum Reel { None, Woken, Fainted, Eaten, Foretold }
 
 /// When each part of the end begins: it gets dark, all of it is seen, they come for the panda, and it is over.
 priv const AWAY: f32 = 3.4
@@ -12,9 +12,8 @@ priv const LIFT: f32 = 14.1
 priv const CUT: f32 = 15.6
 priv const NAMES: f32 = 18.2
 priv const LAST: f32 = 32.0
-/// How long the others are.
+/// How long it takes the hill to wake up.
 priv const WOKEN: f32 = 5.2
-priv const MET: f32 = 4.7
 
 pub fn Adventure.is_awake(g: Adventure) -> bool { g.shards_found() >= TO_WAKE }
 
@@ -42,14 +41,6 @@ fn Adventure.unreel(mut g: Adventure, mut e: bve.app.Engine) -> bool {
             g.panda.before = g.panda.at
             g.pose.stick_before = g.pose.stick
             if g.behold(mut e, was) { g.reel = .None }
-        }
-        .Met => {
-            // The panda stands there, and so does whoever plays.
-            if t > MET {
-                g.reel = .None
-                g.eye.jump_to(0.0)
-            }
-            return false
         }
         .Woken => {
             if was < 0.5 && t >= 0.5 {
@@ -141,18 +132,13 @@ fn Adventure.dine(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     }
     let lord = g.emperor
     g.quarry = if !lord.is_fighting() || lord.act is .Unfold { .None } else if lord.is_wrapper() { if lord.nearest_pin(at) is .Some(i) { .Some(lord.pins[i].at) } else { .None } } else { .Some(lord.place.at.add(v(0.0, lord.up, 0.0))) }
-    g.dread = bve.motion.ease(g.dread, if lord.is_fighting() { 1.0 } else if is_in && g.is_awake() && lord.act is .Asleep { 0.35 } else { 0.0 }, 1.6, DT)
-    g.inside = bve.motion.ease(g.inside, if lord.is_wrapper() { 1.0 } else { 0.0 }, 2.2, DT)
+    // Once the last stick is out, the day is back.
+    g.dread = bve.motion.ease(g.dread, if lord.is_fighting() && !(lord.stage == 3 && lord.left <= 1) { 1.0 } else if is_in && g.is_awake() && lord.act is .Asleep { 0.35 } else { 0.0 }, 1.6, DT)
     g.focus = bve.motion.ease(g.focus, if lord.act is .Gape | .Inhale { 1.0 } else { 0.0 }, 6.0, DT)
 }
 
 /// Wakes the Emperor for the panda.
 fn Adventure.serve(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
-    if !g.emperor.is_known {
-        g.begin_reel(.Met)
-        g.panda.return_to(g.hill.floor.add(v(0.0, 0.1, 18.0)))
-        g.panda.yaw = 0.0
-    }
     g.rouse(mut e, stage)
     g.sounds.play(mut e.sound, "crack", 1.0, 0.5)
     g.sounds.play(mut e.sound, "boom", 0.89, 0.6)
@@ -179,7 +165,7 @@ fn Adventure.serve(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
 fn Adventure.rouse(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
     if g.hill.is_up { g.hill.shed(mut g.bits, e.terrain.palette) }
     g.hill.cover(mut e.terrain, false)
-    g.emperor.begin(g.hill.floor, g.hill.wide, stage)
+    g.emperor.begin(g.hill.floor, g.hill.wide, stage, g.panda.at)
     g.panda.hearts = HEARTS
     g.hearts_were = HEARTS
     g.panda.safe = g.panda.at
@@ -466,10 +452,6 @@ fn Adventure.stage_camera(g: Adventure, between: f32) -> Option<bve.render.Camer
             let u = bve.motion.part_of(t, 0.6, 3.2)
             .Some(bve.render.Camera.looking_at(floor.add(v(-14.0, 13.0, 40.0).lerp(v(-2.5, 6.4, 17.0), u)), floor.add(v(0.0, 4.5, 0.0)), 0.9))
         }
-        .Met => {
-            let u = bve.motion.part_of(t, 0.0, 4.2)
-            .Some(bve.render.Camera.looking_at(floor.add(v(-9.0, 6.0, 20.0).lerp(v(5.5, 1.0, 16.0), u)), g.emperor.place.at.add(v(0.0, 3.6 + u * 1.9, 0.0)), 0.95))
-        }
         .Eaten => {
             if t < AWAY {
                 let u = bve.motion.part_of(t, 0.8, AWAY)
@@ -491,10 +473,14 @@ priv fn Adventure.is_far_out(g: Adventure) -> bool { g.reel is .Eaten && g.reel_
 
 /// Darkens the light where it should be dark.
 fn Adventure.dim(g: Adventure, mut look: bve.render.Look) {
-    // Nothing is dark. Only the color goes, and the wind.
-    look = look.moved(g.look("day"), g.look("dread"), g.dread * (1.0 - g.inside))
-    // Light that has come through dough. Each side that falls open lets some of the day in.
-    look = look.moved(g.look("day"), g.look("inside"), g.inside * (0.35 + 0.65 * (g.emperor.left.to_f32() - 1.0).max(0.0) / 3.0))
+    let (rise, sealed) = (g.emperor.rise, g.emperor.sealed())
+    // Outside nothing is dark. Only the color goes, and the wind.
+    look = look.moved(g.look("day"), g.look("dread"), g.dread * (1.0 - rise))
+    // No light comes through dough, at any hour. Where a side has fallen open the day is outside, and the rest is in its shade.
+    look = look.lerp(SKY.over(g.look("inside"), g.day), sealed)
+    look.ambient *= 1.0 - 0.72 * (rise - sealed)
+    // Whoever comes out of the dark sees too much at first.
+    if g.emperor.act is .Fall { look.exposure *= 1.0 + 0.7 * (1.0 - g.emperor.time / FALLS).max(0.0) }
     // And when it opens its mouth, there is nothing else.
     let f = g.focus
     look.sun_color = look.sun_color.scale(1.0 - 0.62 * f)
@@ -525,6 +511,7 @@ fn Adventure.lay_table(g: Adventure, mut s: bve.render.Scene, terrain: bve.terra
     let is_awake = g.is_awake() && !(g.reel is .Woken && g.reel_time < 0.5)
     g.hill.draw(mut s, g.models.lord, terrain.palette, is_awake, if g.reel is .Woken { s.camera.eye } else { panda.add(v(0.0, 1.0, 0.0)) })
     g.emperor.draw(mut s, g.models.lord, terrain, panda.add(v(0.0, 1.0, 0.0)), between)
+    if g.emperor.rise > 0.0 { g.emperor.shine(mut s, g.day_color()) }
     if !(g.reel is .Eaten) { return }
     let t = g.reel_time + between * DT
     let floor = g.hill.floor
@@ -558,14 +545,14 @@ priv const BOWL: f32 = 11.0
 
 /// How far the black bars of a cinema are in, from 0 to 1. What else is on the picture makes room for them.
 fn Adventure.curtain(g: Adventure) -> f32 {
-    let last = match g.reel { .None | .Fainted => return 0.0, .Woken => WOKEN, .Met => MET, .Eaten => 999.0, .Foretold => g.teller.visit.lasts() }
+    let last = match g.reel { .None | .Fainted => return 0.0, .Woken => WOKEN, .Eaten => 999.0, .Foretold => g.teller.visit.lasts() }
     (g.reel_time * 3.0).min(1.0) * ((last - g.reel_time) * 3.0).clamp(0.0, 1.0)
 }
 
 /// What is written over it.
 fn Adventure.show_feast(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let e = g.emperor
-    if !(g.reel is .Met) { g.bar.show(mut s.ui, e, bar_middle(w / k, g.hud_end()) * k, k, g.clock) }
+    g.bar.show(mut s.ui, e, bar_middle(w / k, g.hud_end()) * k, k, g.clock)
     if e.act is .Fed {
         // Teeth, and then nothing.
         let u = (e.time / 0.55).min(1.0)

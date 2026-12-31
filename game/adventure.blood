@@ -46,8 +46,8 @@ fn actions() -> Vec<bve.input.Action> {
     fastest: f32 = 0.0
     /// What plays by itself, and for how long it has.
     reel: Reel = .None, reel_time: f32 = 0.0
-    /// How much of the color is gone, how far the panda is wrapped up, and how much only one thing matters.
-    dread: f32 = 0.0, inside: f32 = 0.0, focus: f32 = 0.0
+    /// How much of the color is gone, and how much only one thing matters.
+    dread: f32 = 0.0, focus: f32 = 0.0
     /// Where the panda comes to when it has no hearts left, and the lantern there.
     camp: math.Vec3 = math.Vec3.ZERO, camp_of: Option<bve.ecs.Entity> = .None
     /// The hearts of the step before, how many went at once, and how long ago some were lost or won: these fall from 1 to 0, as does the dark.
@@ -249,7 +249,7 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "beast throne|seraph|host|ophan|stare", "fish ${std.text.join([x.name.clone() for x in SPECIES], "|")}", "title"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|fainted|eaten", "beast throne|seraph|host|ophan|stare", "fish ${std.text.join([x.name.clone() for x in SPECIES], "|")}", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
@@ -284,14 +284,13 @@ impl bve.app.Game for Adventure {
                 g.break_off()
                 g.calm(mut e)
                 g.reel = .None
-                g.emperor.is_known = true
                 g.panda = Panda.new(g.hill.floor.add(v(0.0, 0.1, 18.0)), 0.0)
                 g.eye.jump_to(0.0)
                 g.rouse(mut e, o.number(0).clamp(1.0, 3.0).to_u32())
             }
             "hearts" => g.panda.hearts = o.number(0).max(0.0).to_u32(),
             "hour" => g.day = g.day.floor() + (o.number(0) / 24.0).to_f64(),
-            "reel" => g.begin_reel(match o.words[0] { "woken" => .Woken, "met" => .Met, "fainted" => .Fainted, _ => {
+            "reel" => g.begin_reel(match o.words[0] { "woken" => .Woken, "fainted" => .Fainted, _ => {
                 g.emperor.act = .Gone
                 .Eaten
             } }),
@@ -365,7 +364,7 @@ impl bve.app.Game for Adventure {
             return
         }
         // Now and then it can only watch.
-        let is_led = g.is_title || g.is_engaged() || g.fishing.is_busy() || g.reel is .Met | .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_led = g.is_title || g.is_engaged() || g.fishing.is_busy() || g.reel is .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
         let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
         // In a race it only gives up.
         let to_start = again && g.races.now is .None
