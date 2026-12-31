@@ -111,34 +111,56 @@ test "fishing begins and ends with a button at the dock, and neither is for the 
     }
 }
 
-test "the dock calls whoever comes near and has nothing else to do, until they have caught something" {
+/// The panda is there, and looks at the dock, or so far to the side of it.
+priv fn come_to(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, aside: f32 = 0.0) {
+    g.panda = Panda.new(at, 0.0)
+    g.eye.jump_to(bve.motion.yaw_of(g.fishing.dock.at.sub(at)) + aside)
+    for _ in 0..3 { step_with(mut g, mut e, []) }
+}
+test "the dock calls whoever comes near and has nothing else to do, once for each time that they come" {
     provide { std.sys.Host } {
         let (g, e) = pondside()?
-        let near = g.fishing.dock.at.add(v(9.0, 0.0, 0.0))
-        // Right at it there is the button, also after a hop.
-        assert !g.fishing.remark.is_said()
+        let dock = g.fishing.dock.at
+        let (near, away) = (dock.add(v(9.0, 0.0, 0.0)), dock.add(v(16.0, 0.0, 16.0)))
+        // Right at it there is the button, also after a hop, and whoever goes from there knows it.
         step_with(mut g, mut e, ["jump"])
         for _ in 0..10 { step_with(mut g, mut e, []) }
         assert !g.is_at_dock() && !g.fishing.remark.is_said()
-        g.panda = Panda.new(near, 0.0)
-        step_with(mut g, mut e, [])
-        assert g.fishing.remark.is_said()
-        // Nobody who talks to somebody is called, nor anybody far away, nor to a dock without a pond.
-        g.teller.doing = .Talks
-        assert wait_for(mut g, mut e, 1.0, { g => !g.fishing.remark.is_said() })
-        g.teller.leave()
-        g.panda = Panda.new(near.add(v(5.0, 0.0, 10.0)), 0.0)
-        for _ in 0..10 { step_with(mut g, mut e, []) }
+        come_to(mut g, mut e, near)
         assert !g.fishing.remark.is_said()
-        g.panda = Panda.new(near, 0.0)
-        g.pond.is_there = false
+        // It does not matter what they have caught before. It is over by itself, and with whatever else comes up.
+        g.angler.caught = 9
+        come_to(mut g, mut e, away)
+        come_to(mut g, mut e, near)
+        assert g.fishing.remark.is_said() && !wait_for(mut g, mut e, 3.0, { g => !g.fishing.remark.is_said() }) && wait_for(mut g, mut e, 3.0, { g => !g.fishing.remark.is_said() })
+        for _ in 0..60 { step_with(mut g, mut e, []) }
+        assert !g.fishing.remark.is_said()
+        come_to(mut g, mut e, away)
+        come_to(mut g, mut e, near)
+        assert g.fishing.remark.is_said()
+        g.teller.doing = .Talks
         step_with(mut g, mut e, [])
+        assert !g.fishing.remark.is_said()
+        g.teller.leave()
+        // Nor is anybody called back who just has fished.
+        come_to(mut g, mut e, away)
+        come_to(mut g, mut e, dock)
+        assert wait_for(mut g, mut e, 1.0, { g => g.is_at_dock() })
+        step_with(mut g, mut e, ["surf"])
+        assert g.fishing.is_on()
+        g.stop_fishing(mut e)
+        come_to(mut g, mut e, near)
+        assert !g.fishing.remark.is_said()
+        // Whoever does not see it is not called until they turn around, and a dock without a pond never calls.
+        come_to(mut g, mut e, away, std.f32.PI)
+        come_to(mut g, mut e, near, std.f32.PI)
+        assert !g.fishing.remark.is_said()
+        g.pond.is_there = false
+        come_to(mut g, mut e, near)
         assert !g.fishing.remark.is_said()
         g.pond.is_there = true
-        step_with(mut g, mut e, [])
+        come_to(mut g, mut e, near)
         assert g.fishing.remark.is_said()
-        g.angler.caught = 1
-        assert wait_for(mut g, mut e, 1.0, { g => !g.fishing.remark.is_said() })
     }
 }
 
