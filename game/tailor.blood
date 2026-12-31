@@ -256,14 +256,16 @@ priv fn Adventure.browse(mut g: Adventure, mut e: bve.app.Engine) {
         if g.goods().is_empty() { g.tailor.leave() }
         return
     }
-    match g.tailor.goods.step(n, 1, e.actions, DT) {
+    match g.tailor.goods.step(n, 1, e.actions, DT, g.handles(e.actions, e.aspect * e.high, e.high)) {
         .Moved => g.fit(mut e),
         .Stopped => g.sounds.play(mut e.sound, "hook", 0.5, 0.8),
         .Left => {
             g.tailor.leave()
+            e.actions.let_go()
             g.sounds.play(mut e.sound, "pick", 0.7, 0.8)
         }
-        .Chosen => if g.good() is .Some(i) { g.buy(mut e, i) },
+        // Whoever still presses on from what she said has not seen yet what is there.
+        .Chosen => if g.good() is .Some(i) && g.tailor.focus > 0.9 && g.tailor.close < 0.1 { g.buy(mut e, i) },
         _ => (),
     }
 }
@@ -293,7 +295,7 @@ fn Adventure.buy(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
 
 priv fn Adventure.dress(mut g: Adventure, mut e: bve.app.Engine) {
     let all = g.own(SLOTS[g.tailor.own.row])
-    match g.tailor.own.step(all.len(), SLOTS.len(), e.actions, DT) {
+    match g.tailor.own.step(all.len(), SLOTS.len(), e.actions, DT, g.handles(e.actions, e.aspect * e.high, e.high)) {
         .Moved => if g.is_wrapped(all[g.tailor.own.at]) { g.sounds.play(mut e.sound, "pick", 0.7, 1.2) } else {
             let id = if all[g.tailor.own.at] is .Some(i) { g.models.wear[i].id.clone() } else { "" }
             g.wardrobe.worn = g.wardrobe.worn.with(SLOTS[g.tailor.own.row], id)
@@ -306,6 +308,7 @@ priv fn Adventure.dress(mut g: Adventure, mut e: bve.app.Engine) {
         .Stopped => g.sounds.play(mut e.sound, "hook", 0.5, 0.8),
         .Chosen | .Left => {
             g.tailor.leave()
+            e.actions.let_go()
             g.sounds.play(mut e.sound, "whoosh", 0.7, 1.2)
             e.save(g.save())
         }
@@ -456,20 +459,70 @@ priv fn show_card(mut ui: bve.render.Ui, name: str, says: str, since: f32, keys:
         ui.label(b.x + 14.0 * k, b.y + (13.0 + i.to_f32() * 13.0) * k, 1.5 * k, WHITE, lines[i][0..lines[i].floor_char_boundary(std.num.min(left, lines[i].len()))])
         left = left.saturating_sub(lines[i].len())
     }
-    let x = b.x + b.wide - 14.0 * k
-    for (button, what) in keys {
-        let wide = bve.render.text_width(k, button) + bve.render.text_width(k, what) + 15.0 * k
-        bve.ui.keycap(mut ui, x - wide * 0.5, b.y + b.high - 14.0 * k, k, button, what)
-        x -= wide + 10.0 * k
-    }
+    let spots = keys_in(b, keys, k)
+    for i in 0..keys.len() { bve.ui.keycap(mut ui, spots[i].x + spots[i].wide * 0.5, spots[i].y + spots[i].high * 0.5, k, keys[i].0, keys[i].1) }
     b
 }
 
-/// The two ways along a line, beside what is meant on it.
-priv fn show_ways(mut ui: bve.render.Ui, at: u64, count: u64, since: f32, w: f32, h: f32, k: f32, middle: f32) {
-    let nod = (1.0 - (since * 6.0).min(1.0)) * 3.0 * k
-    for (is_there, side) in [(at > 0, -1.0f32), (at + 1 < count, 1.0)] {
-        if is_there { for (more, ink) in [(k, INK), (0.0f32, GOLD)] { ui.tail(middle + side * (58.0 * k + nod), h * 0.42, math.Vec2 { x: side, y: 0.0 }, 11.0 * k, 6.0 * k, ink, more) } }
+/// The two ways along a line, beside what is meant on it. One that the mouse is on is larger.
+priv fn show_ways(mut ui: bve.render.Ui, at: u64, count: u64, since: f32, w: f32, h: f32, middle: f32, under: Option<bve.ui.Hand>) {
+    let nod = (1.0 - (since * 6.0).min(1.0)) * 0.008 * h
+    for (is_there, side, hand) in [(at > 0, -1.0f32, bve.ui.Hand.Back), (at + 1 < count, 1.0, bve.ui.Hand.On)] {
+        let size = h * if under == .Some(hand) { 0.056 } else { 0.044 }
+        if is_there { for (more, ink) in [(h * 0.003, INK), (0.0f32, GOLD)] { ui.tail(way_at(middle, side, w, h) + side * nod, h * WAYS, math.Vec2 { x: side, y: 0.0 }, size, size * 0.55, ink, more) } }
+    }
+}
+
+// ---- Where the mouse can press it ----
+
+/// How far down the ways are, how far from the middle of the panda, and how near to that the mouse means nothing, in heights of the picture.
+const WAYS: f32 = 0.42
+priv const WAYS_OFF: f32 = 0.145
+priv const PANDA_WIDE: f32 = 0.075
+
+/// The panda stands in the middle in the cocoon, and a little to the left of that at the line.
+fn Adventure.panda_in(g: Adventure, w: f32, h: f32) -> f32 { w * 0.5 - if g.tailor.errand is .Shops { h * 0.17 } else { 0.0 } }
+/// Where a way begins. In a narrow picture it stays inside.
+fn way_at(middle: f32, side: f32, w: f32, h: f32) -> f32 { (middle + side * WAYS_OFF * h).clamp(0.065 * h, w - 0.065 * h) }
+
+/// The buttons on the card, from the right.
+fn Adventure.keys(g: Adventure, a: bve.input.Actions) -> Vec<(str, str)> {
+    if g.tailor.errand is .Dresses { return [(a.button("menu.choose"), "done")] }
+    if g.tailor.eats is .Some(_) { return [] }
+    let leave = (a.button("menu.back"), "leave")
+    if g.good() is .Some(i) && g.models.wear[i].deed is .Pay(n) && g.leaves >= n { [leave, (a.button("menu.choose"), "buy")] } else { [leave] }
+}
+fn keys_in(b: Box, keys: [(str, str)], k: f32) -> Vec<bve.ui.Spot> {
+    let (out, x): (Vec<bve.ui.Spot>, f32) = ([], b.x + b.wide - 14.0 * k)
+    for (button, what) in keys {
+        let wide = bve.render.text_width(k, button) + bve.render.text_width(k, what) + 15.0 * k
+        out.push(bve.ui.Spot { x: x - wide, y: b.y + b.high - 21.0 * k, wide, high: 14.0 * k })
+        x -= wide + 10.0 * k
+    }
+    out
+}
+/// The places that something can be worn in, one over the other as they are on a panda.
+fn slots_in(b: Box, k: f32) -> Vec<bve.ui.Spot> { [bve.ui.Spot { x: b.x, y: b.y - (SLOTS.len() - i).to_f32() * 20.0 * k - 12.0 * k, wide: 58.0 * k, high: 17.0 * k } for i in 0..SLOTS.len()] }
+
+/// What the mouse is on, if it is a mouse that is played with.
+priv fn Adventure.under(g: Adventure, a: bve.input.Actions, w: f32, h: f32) -> Option<bve.ui.Hand> { if a.is_pad { .None } else { g.handles(a, w, h).under() } }
+/// All that the mouse can press in a picture of this size, just as it is drawn there. Whatever hangs beside the panda is on the way to that side.
+/// Only the button buys.
+fn Adventure.handles(g: Adventure, a: bve.input.Actions, w: f32, h: f32) -> bve.ui.Handles {
+    let k = point(w, h)
+    let (b, middle) = (box_in(w, h, k), g.panda_in(w, h))
+    let is_shop = g.tailor.errand is .Shops
+    let slots = if is_shop { [] } else { slots_in(b, k) }
+    // They go down to what is written there, but no less far than all around the arrows.
+    let low = (h * (WAYS + 0.05)).max(if is_shop { b.y - 14.0 * k } else { slots[0].y - 2.0 * k })
+    let (left, right) = ((middle - PANDA_WIDE * h).max(way_at(middle, -1.0, w, h) + 0.02 * h), (middle + PANDA_WIDE * h).min(way_at(middle, 1.0, w, h) - 0.02 * h))
+    let keys = [x.grown(5.0 * k) for x in keys_in(b, g.keys(a), k)]
+    bve.ui.Handles {
+        mouse: bve.ui.pointed_at(a, w, h),
+        back: bve.ui.Spot { wide: left, high: low }, on: bve.ui.Spot { x: right, wide: w - right, high: low },
+        rows: [x.grown(1.5 * k) for x in slots],
+        // The last one chooses, unless there is only the one to leave with.
+        leave: if is_shop && !keys.is_empty() { keys[0] } else { bve.ui.Spot {} }, choose: if keys.len() > if is_shop { 1 } else { 0 } { keys[keys.len() - 1] } else { bve.ui.Spot {} },
     }
 }
 
@@ -480,9 +533,7 @@ priv fn Adventure.show_good(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Ac
     let is_secret = x.deed.is_earned()
     let is_eating = g.tailor.eats is .Some(_)
     let has_enough = x.deed is .Pay(n) && g.leaves >= n
-    let leave = (a.button("menu.back"), "leave")
-    let keys: Vec<(str, str)> = if is_eating { [] } else if is_secret || !has_enough { [leave] } else { [leave, (a.button("menu.choose"), "buy")] }
-    let b = show_card(mut ui, if is_secret { WRAPPED } else { x.name }, if is_secret { KEPT_WARM } else { x.says }, shelf.since, keys, w, h, k)
+    let b = show_card(mut ui, if is_secret { WRAPPED } else { x.name }, if is_secret { KEPT_WARM } else { x.says }, shelf.since, g.keys(a), w, h, k)
     let low = b.y + b.high - 18.0 * k
     match x.deed {
         .Pay(n) => {
@@ -492,8 +543,7 @@ priv fn Adventure.show_good(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Ac
         }
         _ => ui.label(b.x + 14.0 * k, low, 1.5 * k, GOLD, g.deed_text(x)),
     }
-    // The panda is a little to the left of the middle there.
-    if !is_eating { show_ways(mut ui, shelf.at, g.goods().len(), shelf.since, w, h, k, w * 0.5 - h * 0.17) }
+    if !is_eating { show_ways(mut ui, shelf.at, g.goods().len(), shelf.since, w, h, g.panda_in(w, h), g.under(a, w, h)) }
 }
 /// What has to be done for it, and how much of that is.
 fn Adventure.deed_text(g: Adventure, x: Garment) -> str {
@@ -514,15 +564,15 @@ priv fn Adventure.show_own(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Act
     let meant: Option<u64> = if shelf.at < all.len() { all[shelf.at] } else { .None }
     let is_wrapped = g.is_wrapped(meant)
     let (name, says): (str, str) = if is_wrapped { (WRAPPED, KEPT_WARM) } else if meant is .Some(i) { (g.models.wear[i].name.clone(), g.models.wear[i].says.clone()) } else { (slot.bare(), "As it came into the world.") }
-    let b = show_card(mut ui, name, says, shelf.since, [(a.button("menu.choose"), "done")], w, h, k)
-    // The places that something can be worn in, one over the other as they are on a panda.
-    for i in 0..SLOTS.len() {
-        let (is_meant, high) = (i == shelf.row, 17.0 * k)
-        let (x, y) = (b.x + if is_meant { 6.0 * k } else { 0.0 }, b.y - (SLOTS.len() - i).to_f32() * (high + 3.0 * k) - 12.0 * k)
-        ui.rect(x, y, 58.0 * k, high, if is_meant { bve.render.fainter(GOLD, 0.95) } else { math.Vec4 { w: 0.7, ..DARK } }, 5.0 * k)
+    let b = show_card(mut ui, name, says, shelf.since, g.keys(a), w, h, k)
+    let (slots, under) = (slots_in(b, k), g.under(a, w, h))
+    for i in 0..slots.len() {
+        let is_meant = i == shelf.row
+        let (x, y) = (slots[i].x + if is_meant { 6.0 * k } else if under == .Some(.Row(i)) { 3.0 * k } else { 0.0 }, slots[i].y)
+        ui.rect(x, y, slots[i].wide, slots[i].high, if is_meant { bve.render.fainter(GOLD, 0.95) } else { math.Vec4 { w: 0.7, ..DARK } }, 5.0 * k)
         ui.text(x + 9.0 * k, y + 3.0 * k, 1.5 * k, if is_meant { math.Vec4 { w: 1.0, ..DARK } } else { WHITE }, SLOTS[i].title())
     }
     let low = b.y + b.high - 18.0 * k
     if is_wrapped && meant is .Some(i) { ui.label(b.x + 14.0 * k, low, 1.5 * k, GOLD, g.deed_text(g.models.wear[i])) } else { ui.label(b.x + 14.0 * k, low + 2.0 * k, k, bve.render.fainter(WHITE, 0.8), "${shelf.at + 1} of ${all.len()}") }
-    show_ways(mut ui, shelf.at, all.len(), shelf.since, w, h, k, w * 0.5)
+    show_ways(mut ui, shelf.at, all.len(), shelf.since, w, h, g.panda_in(w, h), under)
 }

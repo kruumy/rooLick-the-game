@@ -65,7 +65,10 @@ test "whatever is in the middle of the line is tried on, and is the panda's once
         g.tailor.is_known = true
         g.leaves = 1000
         g.call_on(e)
-        assert g.tailor.errand is .Shops
+        // Nothing is bought before it is seen.
+        tap(mut g, mut e, "menu.choose")
+        assert g.tailor.errand is .Shops && g.leaves == 1000 && g.wardrobe.owned.is_empty()
+        wait(mut g, mut e, 1.0)
         let first = id_at(g, g.goods(), g.tailor.goods.at)
         tap(mut g, mut e, "menu.x")
         let id = id_at(g, g.goods(), g.tailor.goods.at)
@@ -93,6 +96,7 @@ test "nothing is sold for too few leaves, and what is to be earned not for any" 
         let (g, e) = village()?
         g.tailor.is_known = true
         g.call_on(e)
+        wait(mut g, mut e, 1.0)
         let cheap = g.models.garment(id_at(g, g.goods(), g.tailor.goods.at)) ?? 0
         let .Pay(price) = g.models.wear[cheap].deed else { assert false }
         g.leaves = price - 1
@@ -203,5 +207,89 @@ test "whoever faints at the tailor is not with her any more" {
         assert g.is_engaged() && g.tailor.talk.is_open
         g.come_to()
         assert !g.is_engaged() && !g.tailor.talk.is_open && g.outfit() == Outfit {}
+    }
+}
+
+/// A click there, in pixels of a picture of this size.
+priv fn click(mut g: Adventure, mut e: bve.app.Engine, x: f32, y: f32, w: f32, h: f32) {
+    e.aspect = w / h
+    e.high = h
+    for down in [1.0f32, 0.0] {
+        e.actions.step_to([match n { "menu.at.x" => (x - w * 0.5) / h, "menu.at.y" => (y - h * 0.5) / h, "menu.press" => down, _ => 0.0 } for n in e.actions.names])
+        g.sew(mut e)
+    }
+}
+/// Pictures of many shapes: a wide window, a small one, a phone on its side, one that is held upright, and a very wide one.
+priv const SHAPES: [(f32, f32); 7] = [(1280.0, 720.0), (1920.0, 1080.0), (960.0, 600.0), (640.0, 300.0), (420.0, 640.0), (800.0, 800.0), (3440.0, 1000.0)]
+
+test "a click on an arrow or near it goes on, and only the button buys" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        g.tailor.is_known = true
+        g.leaves = 99999
+        g.call_on(e)
+        wait(mut g, mut e, 1.0)
+        for (w, h) in SHAPES {
+            let (middle, k) = (g.panda_in(w, h), point(w, h))
+            // All over what is drawn, with the most that it swings and grows, and as far again to the outside.
+            for (x, y) in [(0.0f32, 0.0f32), (0.0, -0.035), (0.0, 0.035), (0.03, 0.0), (0.06, 0.0), (0.12, 0.03)] {
+                let was = g.tailor.goods.at
+                let (on, back) = ((way_at(middle, 1.0, w, h) + x * h).min(w - 1.0), (way_at(middle, -1.0, w, h) - x * h).max(1.0))
+                click(mut g, mut e, on, (WAYS + y) * h, w, h)
+                assert g.tailor.goods.at == was + 1 && g.leaves == 99999
+                click(mut g, mut e, back, (WAYS + y) * h, w, h)
+                assert g.tailor.goods.at == was && g.leaves == 99999
+            }
+            // Nowhere but on the button is anything paid, wherever that is.
+            let b = keys_in(box_in(w, h, k), g.keys(e.actions), k)
+            assert b.len() == 2
+            for i in 0..24u64 { for j in 0..24u64 {
+                let (x, y) = (w * (i.to_f32() + 0.5) / 24.0, h * (j.to_f32() + 0.5) / 24.0)
+                let p = math.Vec2 { x, y }
+                if b[0].grown(6.0 * k).has(p) || b[1].grown(6.0 * k).has(p) { continue }
+                click(mut g, mut e, x, y, w, h)
+                assert g.leaves == 99999 && g.wardrobe.owned.is_empty() && g.tailor.errand is .Shops
+            } }
+            g.tailor.goods.show(2)
+        }
+        let (w, h) = SHAPES[0]
+        let b = keys_in(box_in(w, h, point(w, h)), g.keys(e.actions), point(w, h))
+        click(mut g, mut e, b[1].x + 3.0, b[1].y + 3.0, w, h)
+        assert g.leaves < 99999 && g.wardrobe.owned.len() == 1
+        wait(mut g, mut e, EATS + 0.1)
+        let b = keys_in(box_in(w, h, point(w, h)), g.keys(e.actions), point(w, h))
+        click(mut g, mut e, b[0].x + 3.0, b[0].y + 3.0, w, h)
+        assert !g.is_engaged() && g.wardrobe.owned.len() == 1
+    }
+}
+
+test "in the cocoon the mouse goes on, turns to another place, and is done only at the button" {
+    provide { std.sys.Host } {
+        let (g, e) = village()?
+        for x in ["steamer", "koi", "oar"] { g.earn(x) }
+        g.open_cocoon(e)
+        for (w, h) in SHAPES {
+            let (middle, k) = (g.panda_in(w, h), point(w, h))
+            let (b, y) = (box_in(w, h, k), WAYS * h)
+            for i in [3u64, 1, 2, 0] {
+                let s = slots_in(b, k)[i]
+                click(mut g, mut e, s.x + s.wide * 0.5, s.y + s.high * 0.5, w, h)
+                assert g.tailor.own.row == i && g.tailor.errand is .Dresses
+            }
+            g.tailor.own.show(0)
+            click(mut g, mut e, way_at(middle, 1.0, w, h), y, w, h)
+            assert g.tailor.own.at == 1 && g.tailor.errand is .Dresses
+            click(mut g, mut e, way_at(middle, -1.0, w, h), y, w, h)
+            assert g.tailor.own.at == 0 && g.tailor.errand is .Dresses
+            // On the panda, and on the card.
+            for (x, y) in [(middle, y), (b.x + b.wide * 0.4, b.y + b.high * 0.5)] {
+                click(mut g, mut e, x, y, w, h)
+                assert g.tailor.own.at == 0 && g.tailor.errand is .Dresses
+            }
+            let done = keys_in(b, g.keys(e.actions), k)[0]
+            click(mut g, mut e, done.x + done.wide * 0.5, done.y + done.high * 0.5, w, h)
+            assert !g.is_engaged()
+            g.open_cocoon(e)
+        }
     }
 }

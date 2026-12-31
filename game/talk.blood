@@ -20,11 +20,15 @@ fn said(who: str, move pages: Vec<str>, move answers: Vec<bve.ui.Row> = []) -> b
 
 /// Where a box is, inside its rim.
 @derive(Copy) struct Box { x: f32, y: f32, wide: f32, high: f32 }
+fn box_in(w: f32, h: f32, k: f32) -> Box {
+    let (wide, high) = ((w * 0.92).min(400.0 * k), BOX_TALL * h)
+    Box { x: (w - wide) * 0.5, y: h * (1.0 - BOX_LOW) - high, wide, high }
+}
 /// The box alone with a name on it, which comes up from below as `much` of it is there.
 fn show_box(mut ui: bve.render.Ui, who: str, much: f32, w: f32, h: f32, k: f32) -> Box {
     let dot = 1.5 * k
-    let (wide, high) = ((w * 0.92).min(400.0 * k), BOX_TALL * h)
-    let (x, y) = ((w - wide) * 0.5, h * (1.0 - BOX_LOW) - high + (1.0 - much) * 24.0 * k)
+    let at = box_in(w, h, k)
+    let (x, y, wide, high) = (at.x, at.y + (1.0 - much) * 24.0 * k, at.wide, at.high)
     ui.rect(x, y, wide, high, BOX, 7.0 * k)
     ui.rim(x, y, wide, high, GOLD, 7.0 * k, k)
     ui.rect(x + 12.0 * k, y - 10.0 * k, bve.render.text_width(dot, who) + 14.0 * k, 18.0 * k, GOLD, 5.0 * k)
