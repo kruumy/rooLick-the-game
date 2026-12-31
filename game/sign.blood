@@ -384,16 +384,8 @@ priv fn Sign.size(s: Sign, aspect: f32, drop: f32) -> (f32, f32) {
 }
 /// Where it hangs before this camera, from blocks on the sign to the world. Without the panda it is nearer, so that nothing of the world is before it.
 priv fn Sign.place(s: Sign, scene: bve.render.Scene, drop: f32) -> math.Transform {
-    let c = scene.camera
-    let far: f32 = if s.has_panda { 8.0 } else { 1.6 }
-    let (tall, usual) = (2.0 * far * (c.angle * 0.5).tan(), 2.0 * far * (bve.render.Camera.USUAL * 0.5).tan())
     let (voxel, down) = s.size(scene.aspect(), drop)
-    let right = c.way.cross(c.up).normalize_or_zero()
-    let up = right.cross(c.way)
-    let size = voxel * tall / SMALL
-    let at = c.eye.add(c.way.scale(far)).add(up.scale((0.5 - down) * tall))
-    // Only its sides go with what the camera sees, so that it looks the same to any.
-    math.Transform.from_cols(right.scale(size), up.scale(size), c.way.scale(-voxel * usual / SMALL), at)
+    math.Transform.mul(scene.camera.before(if s.has_panda { 8.0 } else { 1.6 }), math.Transform.from_scale_rotation_translation(math.Vec3.splat(voxel / SMALL), math.Quat.IDENTITY, v(0.0, 0.5 - down, 0.0)))
 }
 /// How it swings from there.
 priv fn Sign.swing(s: Sign) -> math.Transform {
