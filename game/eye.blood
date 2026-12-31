@@ -59,7 +59,8 @@ priv fn trail(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, tur
     // It never leans farther while the player looks around.
     e.lean = bve.motion.ease(e.lean, if e.since_look < 1.0 { lean.min(e.lean) } else { lean }, 3.5, DT)
     let head = p.middle().add(v(0.0, 0.55, 0.0))
-    let to = head.add(bve.motion.flat(p.speed).scale(0.07)).add(v(0.0, if p.mode is .Ledge { 1.1 } else { 0.0 }, 0.0))
+    // It goes along with a trick by half, so that this is a jump and yet all in the picture.
+    let to = head.add(bve.motion.flat(p.speed).scale(0.07)).add(v(0.0, if p.mode is .Ledge { 1.1 } else { p.trick_off().y.max(0.0) * 0.6 }, 0.0))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
     let rate: f32 = if p.is_down || p.mode is .Leap | .Rail | .Ledge { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 + (p.speed.y - 20.0).max(0.0) * 0.4 } else { 1.6 }
