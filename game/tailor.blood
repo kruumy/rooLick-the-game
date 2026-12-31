@@ -16,10 +16,9 @@ priv fn Rack.camera(r: Rack, aside: f32, back: f32, up: f32) -> bve.render.Camer
     bve.render.Camera.looking_at(at.add(r.ahead.scale(back)).add(v(0.0, 1.9, 0.0)), at.add(v(0.0, up, 0.0)), 0.85)
 }
 
-/// How near one has to be, and from where on she calls.
+/// How near one has to be.
 priv const NEAR_LINE: f32 = 3.4
 priv const NEAR_ROOM: f32 = 2.6
-priv const GREETS_FROM: f32 = 13.0
 /// How long her thread is, and how large a voxel of her.
 priv const THREAD: f32 = 4.6
 priv const WORM: f32 = 0.06
@@ -154,7 +153,7 @@ fn Adventure.sew(mut g: Adventure, mut e: bve.app.Engine) {
     g.tailor.spin.step((g.tailor.clock * 0.31).sin() * 0.15, 0.4, 0.2, DT)
     let to = g.panda.at.sub(g.tailor.at)
     let far = bve.motion.flat_length(to)
-    g.tailor.head = bve.motion.ease(g.tailor.head, if far < GREETS_FROM { bve.motion.turn_toward(0.0, bve.motion.yaw_of(to) - bve.motion.yaw_of(g.tailor.shop.ahead), 1.1) } else { 0.0 }, 6.0, DT)
+    g.tailor.head = bve.motion.ease(g.tailor.head, if far < CALLS_FROM { bve.motion.turn_toward(0.0, bve.motion.yaw_of(to) - bve.motion.yaw_of(g.tailor.shop.ahead), 1.1) } else { 0.0 }, 6.0, DT)
     g.tailor.mouth = bve.motion.ease(g.tailor.mouth, 0.0, 12.0, DT)
     g.tailor.focus = bve.motion.ease(g.tailor.focus, if g.tailor.is_busy() { 1.0 } else { 0.0 }, 4.5, DT)
     if g.tailor.is_busy() {
@@ -192,7 +191,7 @@ priv fn Adventure.hail(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
         g.sounds.play_at(mut e.sound, g.tailor.at, "worm", 1.2, 1.5)
         g.sounds.play_at(mut e.sound, g.tailor.at, "puff", 0.7, 1.5)
         g.bits.spray(16, g.tailor.hangs().sub(v(0.0, 1.2, 0.0)), v(0.0, 2.5, 0.0), 3.5, SILK)
-    } else if far < GREETS_FROM && !g.tailor.is_known && !g.tailor.remark.is_said() { g.tailor.remark.say("That scarf ...", 0.3) }
+    } else if far < CALLS_FROM && !g.tailor.is_known { g.tailor.remark.call("That scarf ...") }
 }
 /// What comes off when something is sewn or put on.
 priv const SILK: bve.motion.Bit = bve.motion.Bit { color: math.Vec3 { x: 0.96, y: 0.92, z: 0.82 }, size: 0.08, left: 1.1, weight: 0.1, drag: 2.4, long: 0.02 }

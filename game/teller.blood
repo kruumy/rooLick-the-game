@@ -1,10 +1,10 @@
 /// The hen in the meadow, who tells fortunes: for so many leaves she shows where a shard is that is still to be found.
 namespace rooLickthegame
 
-/// What she takes, how near one has to come to talk to her, and from where on she calls.
+/// What she takes, how near one has to come to talk to her, and from where on she calls, as do all others.
 const PRICE: u64 = 200
 priv const NEAR_HER: f32 = 3.6
-priv const CALLS_FROM: f32 = 13.0
+const CALLS_FROM: f32 = 13.0
 /// How long the leaves fly, how long it takes to look into the egg after that, and how long she hides from whoever hits her.
 priv const PAYS: f32 = 1.8
 priv const GAZES: f32 = 1.1
@@ -154,7 +154,7 @@ priv fn Adventure.attract(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
         g.teller.hop.speed = 3.0
         g.panda.speed = math.Vec3.ZERO
         g.sounds.play_at(mut e.sound, g.teller.at, "cluck")
-    } else if !g.teller.remark.is_said() && far < CALLS_FROM && !g.teller.is_known { g.teller.remark.say("Psst! Panda!", 0.3) }
+    } else if far < CALLS_FROM && !g.teller.is_known { g.teller.remark.call("Psst! Panda!") }
 }
 /// Begins to talk to her.
 fn Adventure.address(mut g: Adventure) {
