@@ -216,7 +216,6 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     g.tend_line(e.terrain)
     g.fishing.focus = bve.motion.ease(g.fishing.focus, 1.0, 4.0, DT)
     g.film()
-    if g.count % 4 == 0 { g.sing(mut e) }
     // The flow is held by what goes on here, and fades while nothing does.
     if g.fishing.doing is .Aims | .Bends | .Casts | .Waits { g.panda.flow = (g.panda.flow - DT * 0.022).max(0.0) }
 }
@@ -255,7 +254,6 @@ fn Adventure.stop_fishing(mut g: Adventure, mut e: bve.app.Engine) {
         if was_out { g.panda.return_to(g.fishing.dock.at.add(v(0.0, 0.3, 0.0))) } else { g.panda.enter(.Run) }
         g.panda.is_down = !was_out
     }
-    g.sing(mut e)
     g.eye.jump_to(bve.motion.yaw_of(g.fishing.dock.ahead))
 }
 /// It is one of the others again, and wants to be far away.

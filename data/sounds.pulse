@@ -78,6 +78,8 @@ sound fling 1.1 takes=3 loud=-12db tuned=C4
   whip = band(noise, 600 + 1700 * soft(t / 0.13) - 1300 * soft((t - 0.16) / 0.6), 1.2) * soft(t / 0.04) * fade(4.5)
   out = tube(touch(2400) * 1.2, 261.63, 0.34) * 0.3 * (0.4 + 0.6 * shakes) + body(104, 20) * 0.3 + whip * 1.1 + blown(261.63 * (1 + soft(t / 0.2)), 0.2) * soft(t / 0.05) * fade(3.4) * 0.44
 sound flap 0.7 takes=2 loud=-17db = low(noise, 1400) * swell(0.44) * (0.45 + 0.55 * max(sine(14), 0)) * 0.42 + slap(24) * 0.1 + (low(noise, 520) * 0.9 + sine(70) * 0.5) * fade(19, 0.42) * 0.7
+// Bamboo grips bamboo.
+sound hook 0.34 takes=3 loud=-18db tuned=C4..G4 = tube(touch(2800) + touch(2200, 0.034) * 0.8 + slips(70) * fade(14, 0.034) * 0.12, 261.63, 0.16) * 0.34
 // Bamboo takes hold of something in the air, and that tells what it is. The whole panda comes after it, and bends it.
 def taken(x) = x + blown(261.63 * (0.75 + 0.25 * soft(t / 0.14)), 0.5) * swell(0.4) ^ 1.4 * 0.16 + body(96, 24) * 0.3
 sound hook_bamboo 0.44 takes=4 loud=-14db tuned=C4..G4 = taken(tube(touch(2800) + touch(2200, 0.034) * 0.8, 261.63, 0.22) * 0.3 + hush(2700 * about(3), 0.03, 0.32) * 0.09)

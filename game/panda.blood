@@ -76,8 +76,8 @@ fn Wish.lock(w: Wish, land: Land, t: Tuning, from: math.Vec3, q: Prey, far: f32,
 
 /// Something to hook in the air: a post, or an enemy. `wide` is how many blocks.
 @derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub wide: f32 = 1.0, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
-/// Where the stick holds on to it, for whoever is at this height.
-priv fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high), q.at.z) }
+/// Where the stick holds on to it, for whoever is at this height. That is below its top, where there is nothing of it any more.
+fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high - 0.1), q.at.z) }
 
 @derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub is_high: bool = false, pub is_stride: bool = false, pub has_glowed: bool = false }
 @derive(Copy) pub struct Hold {

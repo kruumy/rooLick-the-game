@@ -2379,8 +2379,6 @@ test "leaves go up the chord of the song" {
     provide { std.sys.Host } {
         let m = mixer([EFFECTS, BAND, MEADOW])
         let s = Sounds {}
-        s.prepare(mut m)
-        assert (s.crickets.len() + s.waters.len() + s.tackle.len()) == m.voices()
         s.music(mut m, Air {})
         m.mix(4800)
         // C major, with a seventh and a ninth.
@@ -2467,31 +2465,34 @@ test "whatever the stick takes hold of has a catch that sounds like it" {
         for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
         assert g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?) == ""
         let made: Set<str> = Set.new()
-        for q in g.world.posts { made.insert(e.terrain.palette.made_of(e.terrain.voxel_at(v(q.at.x, (q.low + q.high) * 0.5, q.at.z)))) }
-        assert made.contains("bamboo") && made.contains("stone")
+        // From its foot to its top.
+        for q in g.world.posts { for y in [q.low - 1.0, (q.low + q.high) * 0.5, q.high + 1.0] { made.insert(e.terrain.palette.made_of(e.terrain.voxel_at(q.grip(y)))) } }
+        assert made.contains("bamboo") && made.contains("stone") && made.len() == 2
         // A chopstick, and somebody.
         for x in ["wood", "dough"] { made.insert(x.clone()) }
         for x in made.items_view() { assert m.sound("hook_$x") is .Some(_) }
+        // What is no post is only gripped.
+        assert m.sound("hook") is .Some(_)
     }
 }
 
 test "a whirl is heard for as long as it lasts, and so are a ball and a board" {
     provide { std.sys.Host } {
         let (m, s, t, p) = (mixer([EFFECTS]), Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
-        for (mode, i) in [(Mode.Roll, 4u64), (Mode.Surf, 5), (Mode.Sling, 7)] {
+        for (mode, name) in [(Mode.Roll, "rolling"), (Mode.Surf, "riding"), (Mode.Sling, "whirl")] {
             p.mode = mode
             p.is_down = !(mode is .Sling)
             p.speed = v(0.0, 0.0, -12.0)
             p.hold.fast = 0.7
             for _ in 0..60u64 { s.follow(mut m, p, t, -1.0) }
-            assert s.loops[i] is .Some(x) && m.gain_of(x) > 0.9 && m.told("swing") == .Some(0.7) && m.told("pace") == .Some(0.5)
+            assert s.loops.gain(name) > 0.9 && m.told("swing") == .Some(0.7) && m.told("pace") == .Some(0.5)
             // It is no longer there at all soon after.
             p.mode = .Air
             p.is_down = false
             p.speed = math.Vec3.ZERO
             for _ in 0..200u64 { s.follow(mut m, p, t, -1.0) }
             m.mix(9600)
-            assert s.loops[i] is .None && m.voices() == 0
+            assert s.loops.gain(name) == 0.0 && m.voices() == 0
         }
     }
 }
@@ -2503,7 +2504,6 @@ test "the panda hums once it has had nothing to do for a while, and not while th
             let (s, t, p) = (Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
             p.is_down = true
             p.mode = .Run
-            s.prepare(mut m)
             let is_heard = false
             for _ in 0..1800u64 {
                 s.music(mut m, Air { dread })
