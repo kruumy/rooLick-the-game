@@ -3,16 +3,16 @@
 namespace rooLickthegame
 
 /// Something to dive onto: where its middle is, how large it is around that, and from how far away a dive hits it.
-@derive(Copy) pub struct Prey { pub at: math.Vec3, pub size: f32 = SMALL, pub touch: f32 = 1.65, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
+@derive(Copy) pub struct Prey { pub at: math.Vec3, pub size: f32 = DUMPLING, pub touch: f32 = 1.65, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE }
 /// How large a dumpling is.
-priv const SMALL: f32 = 0.5
+priv const DUMPLING: f32 = 0.5
 /// A pounce on its way: onto whom, how fast the panda was before, how long it may still take, and how far it was and has come, which is 1 at the blow.
 @derive(Copy) pub struct Pounce { pub prey: Prey, pub pace: f32, pub left: f32, pub far: f32 = 1.0, pub come: f32 = 0.0 }
 
 /// How far it still is to the blow.
 priv fn Prey.far(q: Prey, from: math.Vec3) -> f32 { (q.at.distance(from) - q.touch).max(0.0) }
 /// How big it is, from 0 for a dumpling to 1 for the Emperor.
-fn Prey.might(q: Prey) -> f32 { ((q.size - SMALL) / (ROUND - SMALL)).clamp(0.0, 1.0) }
+fn Prey.might(q: Prey) -> f32 { ((q.size - DUMPLING) / (ROUND - DUMPLING)).clamp(0.0, 1.0) }
 
 // ---- Who can be prey ----
 
