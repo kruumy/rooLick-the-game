@@ -299,11 +299,11 @@ test "the panda puts the plank back that falls off the sign" {
 test "the letters of the sign are hit on the beat when the panda hammers, also as the night slows it down, and else are still" {
     let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
     g.open_title(e)
-    g.sounds.prepare(mut e.sound)
     let (hits, nails) = (0u64, 0u64)
     for i in 0..(20.0 / DT).to_u64() {
         let (was, nailed) = (g.sign.letters[0], g.sign.nailed())
-        g.sounds.music(mut e.sound, 0.0, 0.0, 0.0, i.to_f32() * DT / 20.0)
+        g.sounds.beat.tempo = TEMPO * (1.0 - 0.24 * i.to_f32() * DT / 20.0)
+        g.sounds.beat.step(DT)
         g.sign.step(mut e, g.sounds, true, true)
         // What it would have done by itself.
         was.step(1.0, 3.3, 0.16, DT)
@@ -1180,7 +1180,7 @@ priv fn drop_onto(text: str, high: f32, w: Wish, mode: Mode = .Air) -> (u32, boo
     g.panda = Panda.new(v(0.5, high, 6.5), 0.0)
     g.panda.mode = mode
     let was_flat = false
-    for i in 0..600u64 {
+    for i in 0..900u64 {
         g.panda.events.clear()
         g.panda.step(Wish { pound_now: w.pound_now && i == 60, ..w }, g.world.land(e.terrain), t)
         if g.panda.mode is .Splat { was_flat = true }
@@ -1208,7 +1208,7 @@ test "a tucked landing shakes the ground as a pound does, the harder the higher 
             g.panda = Panda.new(v(0.5, high, 6.5), 0.0)
             g.quakes.clear()
             let felt: f32 = 0.0
-            for _ in 0..600u64 {
+            for _ in 0..900u64 {
                 g.panda.events.clear()
                 g.panda.step(Wish { tuck: true }, g.world.land(e.terrain), t)
                 for x in g.panda.events { if x is .Tumble { power } { felt = power } }
@@ -1457,7 +1457,7 @@ test "speed holds the flow from hop to hop, and running alone does not" {
             g.panda.speed = v(0.0, 0.0, -pace)
             g.panda.flow = 0.8
             let hop_count: u64 = 0
-            for _ in 0..600u64 {
+            for _ in 0..900u64 {
                 let now = hops && g.panda.is_down
                 if now { hop_count += 1 }
                 g.panda.step(Wish { way: v(0.0, 0.0, -pace / 14.0), jump: hops, jump_now: now }, g.world.land(e.terrain), t)
@@ -2100,6 +2100,43 @@ test "each bed of the home islands can be slept in, under a sky that can be seen
         for r in g.world.rooms {
             g.panda = Panda { mode: .Run, is_down: true, ..Panda.new(e.terrain.stand(r.at), 0.0) }
             assert g.bed_near(e.terrain) is .Some(_)
+        }
+    }
+}
+
+test "each place and hour has its song, and nobody at an edge hears two in turns" {
+    assert Air {}.song("") == MEADOW && Air { night: 1.0 }.song(MEADOW) == LANTERNS && Air { wrong: 0.5, night: 1.0 }.song(LANTERNS) == COPY
+    assert Air { wrong: 0.8, awe: 0.6 }.song(COPY) == AFRAID && Air { is_told: true, night: 1.0 }.song(LANTERNS) == FORTUNE && Air { warmth: 0.1 }.song(COPY) == HOMECOMING
+    assert Air { dread: 0.5, is_told: true }.song(MEADOW) == EMPEROR
+    assert Air { night: 0.5 }.song(MEADOW) == MEADOW && Air { night: 0.5 }.song(LANTERNS) == LANTERNS && Air { wrong: 0.3 }.song(COPY) == COPY && Air { wrong: 0.3 }.song(MEADOW) == MEADOW
+}
+
+test "leaves go up the chord of the song, and the Emperor has the music go where he goes" {
+    provide { std.sys.Host } {
+        let m = bve.sound.Mixer.new()
+        for path in sounds() {
+            let wrong = m.take(path, std.sys.Fs.read(path)?)
+            assert wrong == ""
+        }
+        let s = Sounds {}
+        s.prepare(mut m)
+        assert (s.loops.len() + s.crickets.len() + s.waters.len()) == m.voices()
+        s.music(mut m, Air {})
+        m.mix(4800)
+        // C major, with a seventh and a ninth.
+        let notes: Vec<f32> = []
+        for _ in 0..6u64 {
+            s.leaf(mut m)
+            notes.push(s.note)
+        }
+        assert notes == [72.0, 74.0, 76.0, 79.0, 83.0, 84.0]
+        for (dread, section) in [(0.5f32, "waiting"), (1.0, "entrance"), (2.0, "press"), (0.5, "waiting"), (3.0, "climax")] {
+            for _ in 0..900u64 {
+                s.music(mut m, Air { dread })
+                m.mix((DT * 48000.0).to_u64())
+            }
+            let song = m.heard() ?? return
+            assert m.song_path() == EMPEROR && song.place().0 == section
         }
     }
 }

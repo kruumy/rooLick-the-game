@@ -1,0 +1,187 @@
+// The band that plays all music of rooLick: each instrument once, about as loud as the others, and where it sits.
+// A song says `use data/songs/band.pulse`, plays them, and writes anew only the lines of the mix that it wants otherwise.
+
+// One overtone: which, how much of it, and how fast it fades.
+def part(n, much, rate) = sine(hz * n) * much * fade(rate)
+// How a bow or a breath goes through a note: from quiet to full and back, over all of its length.
+def breath(quiet) = quiet + (1 - quiet) * sin(clamp(t / max(long, 0.4), 0.04, 0.96) * pi) ^ 0.7
+def vibrato(rate, much, after=0.3) = half(sine(rate, luck) * much * soft((t - after) * 2))
+def struck(out=0.25) = adsr(1ms, 1, 1, out) * vel
+// Two of the same, each a little off, one for each ear.
+def pair(hz, cents) = stereo(saw(hz * half(cents / 100)), saw(hz * half(cents / -100)))
+
+// ---- Keys
+voice piano most=24 loose=0.012
+  rate = 1.5 * half((note - 60) * 0.7)
+  // High notes have few overtones, and quiet ones too.
+  open = clamp(1.3 - (note - 50) / 38, 0.08, 1) * (0.45 + vel)
+  tone = part(1, 1, rate) + part(1.0012, 0.35, rate * 0.6) + part(2.002, 0.75 * open, rate * 1.4) + part(3.005, 0.42 * open, rate * 1.7) + part(4.012, 0.24 * open, rate * 2) + part(5.02, 0.14 * open, rate * 2.6) + part(6.04, 0.1 * open, rate * 3)
+  felt = low(noise, 700) * fade(60) * 0.3
+  out = (tone + felt) * struck(0.28) * 0.17
+voice rhodes most=16 loose=0.012
+  tine = fm(hz, 1, 0.16 * vel * fade(1.6)) + sine(hz * 7.02) * fade(14) * 0.08 * vel
+  out = pan(tine * fade(0.6), sine(2.8, luck) * 0.3) * struck(0.2) * 0.26
+voice epiano most=20 loose=0.012
+  tine = sine(hz) + part(2, 0.6, 0.9) + part(3, 0.5 * vel, 1.4) + part(4, 0.12, 2)
+  out = pan(tine * fade(0.6), sine(1.5, luck) * 0.35) * struck(0.3) * 0.17
+voice keys most=8 loose=0.012
+  tine = sine(hz * vibrato(4.2, 0.06)) + part(2, 0.4, 1.2) + part(3, 0.22, 2.2)
+  out = chorus(tine * fade(0.8), 0.42, 3.6ms, 0.4) * struck(0.4) * 0.2
+voice celesta most=12 loose=0.012
+  out = (part(1, 1, 1.7) + part(3.01, 0.22, 4) + part(8.1, 0.12, 12)) * struck(0.6) * 0.3
+voice box most=10 loose=0.012
+  out = (part(1, 0.8, 1.4) + part(2.003, 0.5, 1.6) + part(4.02, 0.2, 3) + part(6.3, 0.1, 9)) * struck(0.8) * 0.26
+voice organ most=8
+  out = (sine(hz) * 0.35 + sine(hz * 2) * 0.8 + sine(hz * 4.01) * 0.1 + sine(hz * 6) * 0.1 + sine(hz * 8.02) * 0.16) * adsr(0.18, 1, 1, 0.5) * vel * 0.25
+
+// ---- Plucked and struck
+voice guitar most=16 loose=0.012
+  pick = low(noise, 1800 + vel * 2600) * fade(260)
+  tone = string(pick, hz, 2.2, 0.55) * 1.1 + part(1, 0.3, 1.2) + part(2, 0.14, 1.6)
+  out = tone * struck(0.12) * 0.3
+voice koto most=12 loose=0.012
+  pick = high(noise, 500) * fade(420)
+  // The string is pressed down behind the bridge, and lets go.
+  tone = string(pick, hz * half(0.35 * fade(18)), 1.8, 0.22) * 1.3 + part(1, 0.1, 2) + part(3, 0.12, 2.6)
+  out = tone * struck(0.5) * 0.3
+voice harp most=16 loose=0.012
+  out = (part(1, 1, 1.7) + part(2, 0.18, 2.4) + part(3, 0.1, 3) + part(6, 0.05, 6) + low(noise, 2400) * fade(120) * 0.12) * struck(0.7) * 0.26
+voice pizz most=10 loose=0.004
+  out = string(low(noise, 1600) * fade(200), hz * half(0.2 * fade(30)), 0.4, 0.6) * struck(0.2) + part(1, 0.5, 9) * vel * 0.4
+voice marimba most=10 loose=0.012
+  out = (part(1, 1, 4.6) + part(3.93, 0.2, 12) + part(9.2, 0.08, 30) + low(noise, 900) * fade(140) * 0.3) * struck(0.5) * 0.34
+voice vibes most=8 loose=0.004
+  out = pan((part(1, 1, 1.4) + part(4, 0.12, 3.4)) * (0.85 + 0.15 * sine(3.4)), sine(3.4, 0.25) * 0.2) * struck(0.7) * 0.3
+voice drops most=8 loose=0.012
+  tone = fm(hz, 2, 0.12 * fade(4)) + sine(hz * 1.004) * 0.6
+  out = low(tone, 1200 + 3600 * fade(5)) * adsr(12ms, 1.1, 0.12, 0.7) * vel * 0.26
+voice bells most=6 loose=0.012
+  out = (part(1, 0.25, 2.6) + part(2.69, 1, 2.8) + part(5.2, 0.2, 5) + part(8.1, 0.06, 9)) * struck(1.2) * 0.22
+voice bell most=4 loose=0.012
+  out = (part(0.5, 0.2, 0.7) + part(1, 0.3, 0.9) + part(2, 0.3, 1) + part(3.01, 0.55, 1.4) + part(4.17, 0.7, 2) + part(5.43, 0.3, 3.4)) * struck(2.2) * 0.17
+voice crystal most=8 loose=0.02
+  out = pan((part(1, 1, 1.5) + part(2.998, 0.5, 2) + part(6.02, 0.1, 4)) * soft(t / 30ms), sine(0.36, luck) * 0.5) * struck(1.2) * 0.22
+
+// ---- Bowed, blown and sung
+voice cello most=5 slide=0.09 loose=0.012
+  bow = saw(hz * vibrato(5.2, 0.16)) + noise * 0.05
+  // The body of it: two hollows of wood.
+  tone = low(peak(peak(bow, 240, 6, 1.2), 900, 3, 1.5), 1100 + 1500 * vel * breath(0.4), 0.6)
+  out = tone * breath(0.45) * adsr(70ms, 1, 1, 0.22) * vel * 0.2
+voice strings most=12
+  out = (pair(hz * vibrato(4.7, 0.05), 7) + pair(hz * 1.0005, -13) * 0.7) * breath(0.35) * adsr(0.38, 1, 1, 0.6) * vel * 0.13
+voice ocarina most=3 slide=0.07 loose=0.012
+  air = band(noise, hz * 2, 3) * 0.06 + noise * fade(40) * 0.05
+  out = (sine(hz * vibrato(5, 0.12, 0.38)) + sine(hz * 3) * 0.03 + air) * breath(0.4) * adsr(50ms, 1, 1, 0.16) * vel * 0.34
+voice choir most=9
+  // An open `aah`: a rough voice through the hollows of a mouth.
+  throat = pair(hz * vibrato(4.9, 0.12, 0.2), 9) + noise * 0.08
+  out = (band(throat, 700, 2.2) + band(throat, 1150, 3) * 0.6 + band(throat, 2700, 4) * 0.22 + low(throat, 420) * 0.35) * breath(0.5) * adsr(0.5, 1, 1, 0.9) * vel * 0.3
+voice oohs most=9
+  throat = tri(hz * vibrato(4.6, 0.1, 0.2)) + noise * 0.04
+  out = chorus(low(throat, 900, 1.2), 0.3, 4.4ms, 0.5) * breath(0.5) * adsr(0.35, 1, 1, 0.8) * vel * 0.3
+voice glass most=8
+  out = pan(sine(hz * vibrato(0.27, 0.12, 0)) + part(4, 0.4, 1.6) + sine(hz * 2.003) * 0.2 + sine(hz * 3.002) * 0.1, luck - 0.5) * breath(0.4) * adsr(0.3, 1, 1, 1) * vel * 0.26
+voice whale most=2 slide=0.4
+  way = half(-0.4 * fade(3) - 0.6 * soft((t - long + 1.2) / 1.6))
+  out = low(sine(hz * way) + sine(hz * way * 2) * 0.8 + saw(hz * way) * 0.5, 420) * breath(0.1) * adsr(0.3, 1, 1, 0.8) * vel * 0.4
+
+// ---- Made of electricity
+voice juno most=10
+  out = (pair(hz, 11) * 0.45 + saw(hz) * 0.35 + tri(hz) * 0.3) * adsr(0.7, 1, 1, 1) * vel * 0.2
+voice pad most=8
+  out = (pair(hz, 8) + tri(hz) * 0.8) * breath(0.4) * adsr(0.5, 1, 1, 1) * vel * 0.15
+voice halo most=8
+  out = pan(tri(hz * 1.002) + sine(hz * 2.01) * 0.3 + band(noise, hz * 4, 12) * 0.5, luck - 0.5) * breath(0.3) * adsr(0.6, 1, 1, 1.2) * vel * 0.22
+voice lead most=2 slide=0.09 loose=0.012
+  way = hz * vibrato(5.2, 0.1, 0.24)
+  out = chorus(low(tanh(sine(way) * 0.8 + tri(way) * 0.24 + sine(way * 2) * 0.09 + sine(way / 2) * 0.14), 2600), 0.48, 3ms, 0.36) * adsr(26ms, 1, 1, 0.12) * vel * 0.2
+voice ghost most=2 slide=0.16
+  way = hz * vibrato(5, 0.13, 0.4) * half(0.1 * sine(0.24))
+  out = (sine(way) + tri(way) * 0.2) * breath(0.3) * adsr(0.3, 1, 1, 0.5) * vel * 0.24
+
+// ---- Low
+voice bass most=3 slide=0.05 loose=0.004
+  tone = tanh((sine(hz) + part(2, 0.45, 2) + part(3, 0.25, 4)) * 1.3) + low(noise, 600) * fade(70) * 0.25
+  out = tone * adsr(6ms, 1.4, 0.35, 0.1) * vel * 0.4
+voice sub most=2 slide=0.06
+  out = low(tanh((sine(hz) + sine(hz * 2) * 0.24 + sine(hz * 3) * 0.06) * 1.3), 300) * (0.7 + 0.3 * fade(0.3)) * adsr(16ms, 1, 1, 90ms) * vel * 0.42
+voice taiko most=4
+  skin = sine(hz * (0.7 + 0.35 * fade(24))) * fade(3.4) + sine(hz * 1.51) * fade(7) * 0.35
+  out = tanh((skin + low(noise, 1100) * fade(45) * 0.5) * 1.3) * struck(0.8) * 0.5
+voice timpani most=4
+  out = (part(1, 1, 2.6) + part(1.5, 0.35, 3) + part(1.99, 0.3, 3.4) + part(2.44, 0.14, 4) + low(noise, 700) * fade(50) * 0.4) * struck(0.9) * 0.42
+
+// ---- Drums: of a small kit with brushes, and what hands play
+def hit(rate) = min(t * 3000, 1) * fade(rate) * vel
+def skin(from, to, rate) = sine(to + (from - to) * fade(30)) * hit(rate)
+voice kick most=2 = tanh(skin(120, 58, 17) * 1.6 + low(noise, 1500) * hit(160) * 0.3) * 0.62
+voice stick most=2 loose=0.006 = pan(sine(1484) * hit(70) * 0.5 + sine(3270) * hit(110) * 0.4 + band(noise, 4400, 1) * hit(80) * 0.5, 0.1) * 0.5
+voice snare most=3 loose=0.006 = (sine(190 + 40 * fade(50)) * hit(38) * 0.45 + band(noise, 1900, 0.5) * hit(26) * 0.9 + high(noise(1), 5000) * hit(20) * 0.25) * 0.5
+voice hat most=2 loose=0.006 = pan(high(noise, 7200) * hit(36), 0.3) * 0.3
+voice hat_open most=1 = pan(high(noise, 6000) * hit(7), 0.3) * 0.26
+voice ride most=3 loose=0.006 = pan(band(noise, 7400, 2.5) * hit(20) * 0.8 + (sine(5130) + sine(6090) + sine(8170)) * hit(5) * 0.05, -0.32) * 0.34
+voice shaker most=2 loose=0.006 = pan(high(noise, 6400) * soft(t / 12ms) * hit(42), 0.4) * 0.6
+voice cabasa most=2 loose=0.006 = pan(band(noise, 6200, 1.2) * soft(t / 8ms) * hit(36), -0.5) * 0.5
+voice block_high most=2 loose=0.006 = pan(sine(848) * hit(48) + sine(2306) * hit(80) * 0.25, 0.4) * 0.5
+voice block_low most=2 loose=0.006 = pan(sine(636) * hit(46) + sine(1728) * hit(80) * 0.25, 0.4) * 0.5
+voice bongo_high most=2 loose=0.006 = pan(sine(727 + 60 * fade(60)) * hit(30) * 0.5 + sine(1129) * hit(34) * 0.6 + band(noise, 1900, 1) * hit(110) * 0.5, 0.35) * 0.42
+voice bongo_low most=2 loose=0.006 = pan(sine(374 + 50 * fade(60)) * hit(40) + sine(538) * hit(50) * 0.5 + band(noise, 900, 1) * hit(110) * 0.5, 0.35) * 0.5
+voice conga_high most=2 loose=0.006 = pan(sine(346 + 30 * fade(60)) * hit(24) + sine(538) * hit(40) * 0.3 + band(noise, 900, 1) * hit(130) * 0.6, -0.36) * 0.5
+voice conga_low most=2 loose=0.006 = pan(sine(207 + 24 * fade(50)) * hit(22) + sine(330) * hit(40) * 0.2 + band(noise, 700, 1) * hit(130) * 0.6, -0.36) * 0.56
+def tom(hz, side) = pan(sine(hz * (1 + 0.25 * fade(26))) * hit(9) + sine(hz * 1.5) * hit(16) * 0.3 + low(noise, 1600) * hit(70) * 0.3, side) * 0.56
+voice tom_high most=2 = tom(165, 0.5)
+voice tom_middle most=2 = tom(148, 0.3)
+voice tom_low most=2 = tom(112, -0.15)
+voice tom_floor most=2 = tom(98, -0.35)
+voice tom_deep most=2 = tom(88, -0.45)
+voice crash most=1 = stereo(high(noise, 2600), high(noise(1), 2600)) * soft(t / 6ms) * hit(3.2) * 0.3 + pan(band(noise(2), 4400, 1), 0.2) * hit(6) * 0.3
+voice chimes most=1 = sum(n, 1, 9, pan(sine(3100 * half(n * 1.9)) * fade(5, n * 0.09), n / 9 - 0.4)) * vel * 0.09
+// The same kit, but off an old tape: soft, low and dusty.
+voice dust_kick most=2 = tanh(sine(46 + 86 * fade(28)) * (1 - fade(320)) * fade(13.5) * 1.3 + low(noise, 1200) * fade(180) * 0.1) * vel * 0.62
+def brushed(rate) = (sine(152 + 56 * fade(48)) * fade(rate * 1.3) * 0.42 + sine(242 + 38 * fade(40)) * fade(rate * 1.3) * 0.16 + low(high(noise, 700), 3000) * fade(rate) * 0.8) * soft(t / 3ms) * vel
+voice dust_snare most=2 = pan(tanh(brushed(20) * 1.3), 0.04) * 0.5
+voice dust_ghost most=2 = pan(brushed(34), -0.1) * 0.6
+voice dust_hat most=2 = pan(low(high(noise, 2600), 5200) * hit(68), -0.28) * 0.5
+voice dust_open most=1 = pan(low(high(noise, 2600), 5200) * hit(15), -0.28) * 0.4
+voice dust_ride most=2 = pan(low(high(noise, 2400), 4800) * hit(19) * 0.8 + sine(1920) * hit(14) * 0.05, 0.34) * 0.4
+voice dust_crash most=1 = stereo(low(high(noise, 1500), 4500), low(high(noise(1), 1500), 4500)) * soft(t / 8ms) * hit(3.2) * 0.4
+voice dust_wood most=2 = pan(sine(560) * hit(78), 0.18) * 0.5
+
+mix
+  piano = pan(piano, -0.18)
+  rhodes = pan(rhodes, 0.3)
+  epiano = pan(epiano, -0.2)
+  keys = pan(keys, 0.12)
+  guitar = pan(guitar, -0.42)
+  koto = pan(koto, 0.45)
+  harp = pan(harp, 0.38)
+  pizz = pan(pizz, 0.5)
+  marimba = pan(marimba, 0.45)
+  vibes = pan(vibes, 0.5)
+  box = pan(box, -0.38)
+  celesta = pan(celesta, -0.44)
+  crystal = pan(crystal, -0.1)
+  drops = pan(drops, -0.28)
+  bells = pan(bells, 0.4)
+  bell = pan(bell, -0.4)
+  cello = pan(cello, 0.22)
+  ocarina = pan(ocarina, -0.06)
+  // What all notes of these go through together.
+  strings = low(strings, 2100 + 300 * sine(0.09))
+  juno = ladder(juno, 1000 * (1 + 0.12 * sine(0.07)), 0.1)
+  pad = low(pad, 900)
+  struck = piano + rhodes + epiano + keys + guitar + koto + harp + pizz + marimba + vibes
+  sparks = box + celesta + crystal + drops + bells + bell
+  tunes = cello + ocarina + lead + ghost
+  air = strings + choir + oohs + organ + glass + halo + pad + juno
+  ground = bass + sub + whale
+  drums = kick + stick + snare + hat + hat_open + ride + shaker + cabasa + block_high + block_low + bongo_high + bongo_low + conga_high + conga_low + tom_high + tom_middle + tom_low + tom_floor + tom_deep + crash + chimes
+  dust = dust_kick + dust_snare + dust_ghost + dust_hat + dust_open + dust_ride + dust_crash + dust_wood
+  skins = taiko + timpani
+  // How much of each goes into the room, which has nothing low in it.
+  room = reverb(high(struck * 0.4 + sparks * 0.6 + tunes * 0.55 + air * 0.6 + ground * 0.08 + drums * 0.22 + dust * 0.35 + skins * 0.4, 160), 3.2, 1.2, 0.4) * 0.8
+  // What is echoed comes again after three quarters of a beat.
+  echoes = echo(sparks * 0.4 + tunes * 0.25 + (koto + harp + marimba) * 0.2, 45 / tempo, 0.34, 0.45)
+  loud = 1
+  out = squash((struck + sparks + tunes + air + ground + drums + dust + skins + room + echoes) * loud, -14db, 2, 20ms, 190ms)

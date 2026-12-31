@@ -298,7 +298,7 @@ impl bve.app.Game for Adventure {
             // The one of the title may still be on its way up.
             if g.sign.has_panda { g.sign = Sign {} }
         }
-        g.sounds.music(mut e.sound, g.panda.flow, g.wrong, g.fear(), g.things.night)
+        g.sounds.music(mut e.sound, g.air())
         g.sign.step(mut e, g.sounds, g.menu.is_open(), g.is_title_page())
         if is_still && !g.is_title {
             g.sounds.hush(mut e.sound)

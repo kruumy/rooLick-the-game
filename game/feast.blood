@@ -185,6 +185,21 @@ fn Adventure.rouse(mut g: Adventure, mut e: bve.app.Engine, stage: u32) {
     g.panda.safe = g.panda.at
 }
 
+/// How things are, for the music.
+fn Adventure.air(g: Adventure) -> Air {
+    let at = g.panda.at
+    // The great ones count from as far as they are heard.
+    let awe: f32 = 0.0
+    for b in g.things.beasts.items { awe = awe.max(1.0 - b.place.at.distance(at) / (45.0 + 25.0 * b.size)) }
+    for x in g.world.sky.sites { if x.isle.shape is .Head { awe = awe.max(1.6 - x.isle.middle().distance(at) / 120.0) } }
+    Air {
+        flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(),
+        // Those that are near home are only strange.
+        awe: awe.clamp(0.0, 1.0) * bve.motion.part_of(g.wrong, 0.1, 0.3),
+        warmth: (1.15 - vec_of(END).distance(at) / 120.0).clamp(0.0, 1.0),
+        is_told: g.teller.is_busy() || (g.teller.is_there && g.teller.at.distance(at) < 9.0), is_fated: g.teller.doing is .Gazes,
+    }
+}
 /// How much there is to fear, for the music.
 fn Adventure.fear(g: Adventure) -> f32 {
     if g.reel is .Eaten { return 0.5 }

@@ -1,0 +1,111 @@
+// All that is heard of what happens. The game plays each by its name, higher or lower, and from where it is.
+// What has a tone is made for C, so that the game can have it in tune with the music.
+
+def dull(x, much) = pole(x, much)
+def thin(x, much) = x - pole(x, much)
+// Harsh where it is loud.
+def cut(x, at) = clamp(x, -at, at)
+def note(hz, rate, after) = sine(hz) * fade(rate, after)
+def chime(hz, after) = (note(hz, 4, after) * 0.6 + note(hz * 2.76, 8.8, after) * 0.25 + note(hz * 5.4, 20, after) * 0.12) * 0.4
+// From 0 up to 1 and back, from one second to another.
+def arc(from, long) = if(t > from, if(t < from + long, sin((t - from) / long * pi), 0), 0)
+def glide(from, to, after, long) = sine(from + (to - from) * clamp((t - after) / long, 0, 1))
+
+// ---- The panda ----
+
+def step(hz) = dull(sine(hz) * fade(55) * 0.8 + noise * fade(90) * 0.7, 0.35)
+sound step_0 0.09 = step(118)
+sound step_1 0.09 = step(104)
+sound step_2 0.09 = step(131)
+sound jump 0.17 = slide(300, 720, 0.17) * fade(13) * 0.55 + noise * fade(60) * 0.12
+sound land 0.24 = dull(slide(120, 55, 0.24) * fade(16) * 0.9 + noise * fade(30) * 0.55, 0.3)
+sound plant 0.2 = knock(420) + noise * fade(160) * 0.4
+sound stride 0.35 = knock(520) + bell(784, 9) * 0.7 + noise * fade(160) * 0.3
+sound snap 0.4 = bell(1568, 11) * 0.6 + bell(2349, 14) * 0.4
+// The spring of the bamboo.
+sound launch 0.5 = sine(190 + 680 * t, sine(17) * fade(5) * 0.54) * fade(6.5) * 0.6 + noise * fade(26) * 0.16
+sound whoosh 0.36 = dull(noise * swell(0.36) ^ 2 * 0.8, 0.16)
+// Heavy cloth that falls, and slaps against more of it.
+sound flap 0.62 = dull(noise * sin(min(t / 0.42, 1) * pi) * (0.55 + 0.45 * sine(13)) * 0.7 + (noise * 0.9 + sine(74) * 0.6) * fade(17, 0.38), 0.22)
+sound hook 0.22 = knock(640) * 0.8 + slide(400, 900, 0.22) * fade(18) * 0.3
+sound spear 0.35 = slide(210, 90, 0.3) * fade(15) * 0.8 + noise * fade(55) * 0.6 + sine(61) * sine(24) * fade(8) * 0.4
+sound tuck 0.16 = slide(620, 260, 0.16) * fade(14) * 0.45
+sound board 0.28 = knock(300) + noise * fade(18) * 0.25 + slide(260, 520, 0.28) * fade(12) * 0.3
+sound skid 0.24 = dull(noise * fade(9) * (0.6 + 0.4 * sine(46)) * 0.6, 0.4)
+sound lost 0.7 = sine(900 - 960 * t, sine(9) * 0.32) * fade(2.5) * 0.35
+sound splash 0.5 = thin(noise * fade(8) * 0.6, 0.12)
+// A small one, with a drop that rings, and the hollow sound of a big one.
+sound plash 0.22 = noise * fade(26) * 0.35 + slide(520, 1150, 0.16) * fade(24) * 0.28
+sound plunge 0.8 = dull(slide(190, 62, 0.35) * fade(7) * 0.8 + noise * fade(5) * 0.5, 0.25)
+sound heart 0.3 = slide(74, 42, 0.3) * fade(14)
+// In through the nose, and out through whatever is open.
+sound snore 2 = dull(noise * (0.35 + 0.65 * max(sine(27), 0)) * arc(0, 0.95) * 0.8 + (noise * 0.35 + sine(105) * 0.12) * arc(0.95, 1.05), 0.25)
+
+// ---- What it finds ----
+
+sound leaf 0.7 = bell(523.25, 7) * 0.75 + noise * fade(220) * 0.12
+sound gate 0.6 = bell(987.77, 8) * 0.5 + (note(1318.5, 7, 0.07) * 0.6 + note(3639, 15, 0.07) * 0.25 + note(7120, 35, 0.07) * 0.12) * 0.6
+sound shard 2 = chime(523.25, 0) + chime(659.25, 0.095) + chime(783.99, 0.19) + chime(1046.5, 0.285) + chime(1318.5, 0.38) + chime(1568, 0.475)
+sound finish 1.8 = chime(783.99, 0) + chime(784.4, 0.12) + chime(1046.5, 0.24) + chime(1318.5, 0.36) + chime(1046.9, 0.48) + chime(1568, 0.6)
+sound off 0.9 = chime(392, 0) + chime(329.63, 0.14) + chime(261.63, 0.28)
+sound clink 0.22 = sine(2140) * fade(24) * 0.4 + sine(3390) * fade(34) * 0.25 + noise * fade(240) * 0.3
+
+// ---- Beasts and clouds ----
+
+sound burst 0.45 = slide(460, 60, 0.2) * fade(17) * 0.9 + noise * fade(32) * 0.7 + dull(noise * fade(7), 0.5) * 0.35
+sound squeal 0.3 = sine(880 + 2200 * t, sine(19) * 0.64) * swell(0.3) * 0.4
+sound charge 0.6 = cut(slide(130, 240, 0.6) * 2.2, 0.6) * swell(0.6) * 0.6
+// Something crisp that is torn off in one go.
+sound peel 0.34 = thin(noise * (0.35 + 0.65 * max(sine(70 + 320 * t), 0)) * swell(0.34) * 0.9 + noise * exp(-90 * abs(t - 0.27)) * 0.6, 0.3)
+sound puff 0.4 = dull(noise * fade(8), 0.45)
+sound boom 0.9 = sine(62 + 90 * fade(18)) * fade(4.6) * 0.95 + noise * fade(70) * 0.4
+sound cloud 0.4 = slide(160, 420, 0.4) * swell(0.4) * 0.45 + noise * fade(14) * 0.08
+// A cloud that is about to let go, and what goes about where nobody should be.
+sound swelling 1 = dull((slide(90, 300, 1) * 0.5 * (0.7 + 0.3 * sine(8 + 32 * t)) + noise * 0.35 * t) * min(t * 6, 1) * min((1 - t) * 14, 1), 0.3)
+sound zap 0.7 = noise * fade(9) * (0.5 + 0.5 * sine(97)) + slide(1900, 60, 0.12) * fade(20) * 0.7
+sound whisper 1.6 = thin(noise * (0.2 + 0.8 * max(sine(3.1) * sine(7.7), 0)) * swell(1.6) * 0.8, 0.35)
+// Voices that are a little off, and a bell that breaks.
+sound choir 1.5 = dull((sine(220) + sine(223.7) + sine(311.1) * 0.8 + sine(440.9 + 48 * t) * 0.6 + sine(622) * 0.35 + noise * 0.1) * 0.26 * min(t * 3, 1) * min((1.5 - t) * 6, 1), 0.6)
+sound broken 1.1
+  held = floor(t * 38) / 38
+  out = (sine(880 + sin(held * 71) * 420) * 0.4 + sine(1318.5) * 0.25 + noise * 0.25 * max(sin(held * 173), 0)) * fade(3.6) * if(sin(held * 91) > -0.4, 1, 0)
+sound moan 3.2 = dull((sine(74 + 14.4 * cos(t * 1.6)) * 0.7 + sine(111 + 15.4 * cos(t * 1.1)) * 0.35 + noise * 0.12) * swell(3.2), 0.4)
+sound cluck 0.13 = cut(slide(760, 430, 0.07) * 2, 0.7) * fade(34) * min(t * 220, 1) * 0.7 + noise * fade(90) * 0.12
+
+// ---- The Emperor ----
+
+sound roar 2.1 = dull(cut(sine(62 - 14 * t, sine(23) * 0.8 + sine(41) * 0.4) * 2.4 + noise * 0.9 * (0.5 + 0.5 * sine(31)), 1) * min(t * 6, 1) * min((2.1 - t) * 1.1, 1), 0.22)
+sound growl 1.3 = dull(cut(sine(44, sine(13) * 0.64) * 2, 0.8) * swell(1.3), 0.2)
+sound breath 3.4 = (noise * 0.5 + slide(90, 260, 3.4) * 0.35 * (0.6 + 0.4 * sine(15))) * min(t * 0.8, 1) * min((3.4 - t) * 5, 1)
+sound bite 0.4 = noise * fade(70) * 0.8 + knock(210) + slide(110, 38, 0.4) * fade(9) * 0.9
+sound stab 0.5 = knock(240) + noise * fade(45) * 0.6 + sine(330) * sine(27) * fade(9) * 0.4
+sound crack 0.8 = noise * (fade(60) + fade(40, 0.07) + fade(14, 0.18) * 0.6) * 0.8 + knock(150)
+sound creak 1.1 = cut(sine(170 + 120 * t) * 3, 0.5) * max(sine(19 + 60 * t), 0) * swell(1.1) + noise * 0.03
+sound spat 0.35 = slide(240, 90, 0.35) * (0.6 + 0.4 * sine(38)) * fade(9) * 0.8 + noise * fade(40) * 0.3
+sound doom 2.6 = (sine(41.2 + 27 * fade(9)) * 0.8 + sine(43.7) * 0.4 + sine(87.3) * 0.2) * fade(1.5) + noise * fade(40) * 0.4
+// A plate that breaks: all of its pieces, each a little later.
+sound plate 0.9
+  pieces = note(2310, 26, 0) + note(3120, 26, 0.03) + note(1870, 26, 0.07) + note(2760, 26, 0.12) + note(3530, 26, 0.19) + note(2480, 26, 0.28) + note(3050, 26, 0.41)
+  out = noise * fade(42) * 0.6 + knock(260) * 0.5 + pieces * 0.26
+// Wood that is turned against its will, one tooth of the ratchet after the other.
+sound ratchet 0.12 = knock(330) * 0.9 + sine(990) * fade(50) * 0.3 + noise * fade(190) * 0.5
+
+// ---- Who is heard by day, and who by night ----
+
+sound chirp 0.34 = (glide(3300, 2500, 0, 0.08) * arc(0, 0.08) + glide(2700, 3500, 0.11, 0.08) * arc(0.11, 0.08) + glide(3500, 2900, 0.21, 0.08) * arc(0.21, 0.08)) * 0.5
+sound hoot 1.1 = (glide(400, 360, 0, 0.22) * 0.6 + noise * 0.03) * arc(0, 0.22) + (glide(400, 360, 0.38, 0.6) * 0.6 + noise * 0.03) * arc(0.38, 0.6)
+sound cricket 4 loop
+  each = t - floor(t / 0.93) * 0.93
+  out = sine(4150) * max(sin(each * 22 * 2 * pi), 0) * if(each < 0.36, sin(each / 0.36 * pi), 0) * 0.3
+
+// ---- What goes on all the time, and is only louder or quieter ----
+
+sound wind 2 loop = dull(noise, 0.05)
+sound copter 1 loop = dull(noise * (0.35 + 0.65 * max(sine(16), 0)), 0.18)
+sound rail 1 loop = (sine(622) + sine(934) * 0.6 + sine(1390) * 0.3) * 0.16 * (0.8 + 0.2 * sine(28)) + noise * 0.08
+sound sliding 1.5 loop = dull(noise * (0.7 + 0.3 * sine(12)), 0.11)
+sound winding 1 loop = dull(cut((sine(110) + sine(166) * 0.7 + sine(221) * 0.4) * 1.5, 0.7) * (0.55 + 0.45 * sine(14)) + noise * 0.18, 0.3)
+sound fall 2.6 loop = dull(noise * (0.85 + 0.15 * sine(5)), 0.22)
+// Bubbles of all sizes, one after the other.
+def bubble(every, hz, off) = sine(hz * (1 + (t + off - floor((t + off) / every) * every) * 10 + 0.25 * sin(floor((t + off) / every)))) * exp(-32 * (t + off - floor((t + off) / every) * every)) * 0.16
+sound stream 3 loop = noise * 0.05 + bubble(0.11, 640, 0) + bubble(0.17, 880, 0.05) + bubble(0.23, 520, 0.11) + bubble(0.31, 1180, 0.02)
