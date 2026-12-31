@@ -58,7 +58,7 @@ priv const INSIDE: f32 = 0.05
 priv const KEEPS: f32 = 1.3
 
 /// How much the player would rather have this than another, or none if it cannot be had: it has to be around the middle of the
-/// picture, see [[Tuning.focus_wide]], with no ground in front of it, and in reach. `far` is how far it is from the panda, at `from`, and 1 is as far as that reaches.
+/// picture, see [[Tuning.focus_wide]], with no ground and nobody large in front of it, and in reach. `far` is how far it is from the panda, at `from`, and 1 is as far as that reaches.
 /// All that is marked to pounce on, hook or leap onto goes by this alone, and only what is marked can be had.
 fn Wish.lock(w: Wish, land: Land, t: Tuning, from: math.Vec3, q: Prey, far: f32, is_last: bool) -> Option<f32> {
     let .Some(camera) = w.camera else { return .None }
@@ -68,6 +68,7 @@ fn Wish.lock(w: Wish, land: Land, t: Tuning, from: math.Vec3, q: Prey, far: f32,
     // Whoever looks over an edge is seen.
     let sight = q.at.add(v(0.0, q.size, 0.0)).sub(camera.eye)
     if land.terrain.cast(camera.eye, sight.normalize_or_zero(), (sight.length() - q.size).max(0.0)) is .Some(_) { return .None }
+    if land.is_hidden(camera.eye, q) || land.is_hidden(from, q) { return .None }
     // Whoever is nearest to the middle and to the panda. The stick only helps to pick, and has to mean it to take another than the last.
     let aim = bve.motion.flat(q.at.sub(from)).normalize_or_zero().dot(w.look.add(w.way).normalize_or_zero())
     .Some((aim - far) * 0.5 - off + if is_last { 0.3 } else { 0.0 })
@@ -213,7 +214,11 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
     pub rails: [bve.motion.Path]
     /// What each voxel of mist does: see [[clouds_of]].
     pub clouds: [Cloud] = []
+    /// Those who are so large that others can be behind them.
+    pub bodies: [bve.motion.Egg] = []
 }
+/// Whether somebody large is between a place and this one, or around it. Whoever is as large as that cannot hide there.
+fn Land.is_hidden(l: Land, from: math.Vec3, q: Prey) -> bool { l.bodies.any { b => q.size < b.wide.min(b.high) && b.hides(from, q.at) } }
 
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
 
