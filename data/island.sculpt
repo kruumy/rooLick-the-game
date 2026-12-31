@@ -1318,7 +1318,7 @@ mark bun 70.5 13 113.5 kind=gyoza
 // Spring rolls need level ground around them, for whoever is to whirl there.
 mark bun -5.5 1 -28.5 kind=spring
 mark bun 151.5 5 38.5 kind=spring
-mark bun 178.5 5 20.5 kind=spring
+mark bun 178.5 5 26.5 kind=spring
 mark bun 120.5 15 -103.5 kind=spring
 mark bun 87.5 15 -130.5 kind=spring
 mark bun -131.5 31 -101.5 kind=spring
