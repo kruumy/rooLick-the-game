@@ -2,14 +2,10 @@
 // What has a tone is made for C, so that the game can have it in tune with the music.
 
 def dull(x, much) = pole(x, much)
-def thin(x, much) = x - pole(x, much)
 // Harsh where it is loud.
 def cut(x, at) = clamp(x, -at, at)
 def note(hz, rate, after) = sine(hz) * fade(rate, after)
 def chime(hz, after) = (note(hz, 4, after) * 0.6 + note(hz * 2.76, 8.8, after) * 0.25 + note(hz * 5.4, 20, after) * 0.12) * 0.4
-// From 0 up to 1 and back, from one second to another.
-def arc(from, long) = if(t > from, if(t < from + long, sin((t - from) / long * pi), 0), 0)
-def glide(from, to, after, long) = sine(from + (to - from) * clamp((t - after) / long, 0, 1))
 
 // ---- The panda ----
 
