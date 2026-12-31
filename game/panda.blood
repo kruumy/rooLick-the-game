@@ -46,23 +46,25 @@ const DT: f32 = bve.app.DT
     pub surf_now: bool = false
 }
 
-/// By this part of the picture, and of its reach, something has to be inside to be marked. Once it is, it may go to the very edge.
+/// By this part of its reach something has to be inside to be marked. Once it is, it may go to the very end.
 priv const INSIDE: f32 = 0.05
+/// So much farther from the middle of the picture may go what is marked already, so that it does not flicker.
+priv const KEEPS: f32 = 1.3
 
-/// How much the player would rather have this than another, or none if it cannot be had: it has to be in the picture, with no
-/// ground in front of it, and in reach. `far` is how far it is from the panda, at `from`, and 1 is as far as that reaches.
+/// How much the player would rather have this than another, or none if it cannot be had: it has to be around the middle of the
+/// picture, see [[Tuning.focus_wide]], with no ground in front of it, and in reach. `far` is how far it is from the panda, at `from`, and 1 is as far as that reaches.
 /// All that is marked to pounce on, hook or leap onto goes by this alone, and only what is marked can be had.
-fn Wish.lock(w: Wish, land: Land, from: math.Vec3, q: Prey, far: f32, is_last: bool) -> Option<f32> {
-    let edge = if is_last { 0.0 } else { INSIDE }
+fn Wish.lock(w: Wish, land: Land, t: Tuning, from: math.Vec3, q: Prey, far: f32, is_last: bool) -> Option<f32> {
     let .Some(camera) = w.camera else { return .None }
-    let .Some(p) = camera.project(q.at, w.aspect, 1.0) else { return .None }
-    if far > 1.0 - edge || p.x < edge || p.x > w.aspect - edge || p.y < edge || p.y > 1.0 - edge { return .None }
+    let .Some(off) = camera.off_middle(q.at, q.size, t.focus_wide, t.focus_high) else { return .None }
+    // A narrow picture may end before that.
+    if far > (if is_last { 1.0 } else { 1.0 - INSIDE }) || off > (if is_last { KEEPS } else { 1.0 }) || !camera.sees(q.at, w.aspect, 0.0) { return .None }
     // Whoever looks over an edge is seen.
     let sight = q.at.add(v(0.0, q.size, 0.0)).sub(camera.eye)
     if land.terrain.cast(camera.eye, sight.normalize_or_zero(), (sight.length() - q.size).max(0.0)) is .Some(_) { return .None }
-    // The stick only picks among those that are there, and has to mean it to take another than the last.
+    // Whoever is nearest to the middle and to the panda. The stick only helps to pick, and has to mean it to take another than the last.
     let aim = bve.motion.flat(q.at.sub(from)).normalize_or_zero().dot(w.look.add(w.way).normalize_or_zero())
-    .Some(aim - far + if is_last { 0.3 } else { 0.0 })
+    .Some((aim - far) * 0.5 - off + if is_last { 0.3 } else { 0.0 })
 }
 
 /// Something to hook in the air: a post, or an enemy.
@@ -656,7 +658,7 @@ priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post
         let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
         // The post itself is in the way to its middle.
         let grip = Prey { at: q.grip(from.y), size: 0.8 }
-        let .Some(score) = w.lock(land, from, grip, bve.motion.flat_length(q.at.sub(p.at)) / t.sling_reach, is_last) else { continue }
+        let .Some(score) = w.lock(land, t, from, grip, bve.motion.flat_length(q.at.sub(p.at)) / t.sling_reach, is_last) else { continue }
         // Rather one that bites.
         if q.who != bve.ecs.Entity.NONE { score += 0.2 }
         if score > best {

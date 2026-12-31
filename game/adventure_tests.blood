@@ -761,14 +761,16 @@ test "a dive goes between where the panda went and where it wants to, nearer to 
     }
 }
 
-test "all that is in the picture and in reach is marked, wherever the stick points, and nothing else" {
+test "all that is around the middle of the picture and in reach is marked, wherever the stick points, and nothing else" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
         let terrain = bve.terrain.Terrain.new()
         let (ahead, back, left) = (v(0.0, 0.0, -1.0), v(0.0, 0.0, 1.0), v(-1.0, 0.0, 0.0))
         // Each time there is something to pounce on, to hook and to leap onto at the same place.
         for (at, way, look, is_there) in [
-            (ahead.scale(5.0), ahead, ahead, true), (ahead.scale(5.0), left, ahead, true), (left.scale(5.0), left, ahead, true),
+            (ahead.scale(5.0), ahead, ahead, true), (ahead.scale(5.0), left, ahead, true), (left.scale(5.0), left, ahead, false),
+            // In the picture, but far to the side, and nearer to the middle.
+            (v(-5.5, 0.0, -3.0), ahead, ahead, false), (v(-5.5, 0.0, -3.0), left, ahead, false), (v(-2.0, 0.0, -5.0), ahead, ahead, true),
             // Beside the picture, wherever the panda goes, and however near.
             (v(-5.0, 0.0, -4.0), ahead, back, false), (v(-5.0, 0.0, -4.0), back, back, false),
             // The stick does not matter, nor does it if there is none.
@@ -795,19 +797,30 @@ test "all that is in the picture and in reach is marked, wherever the stick poin
             assert p.mark.is_some() == is_there
         }
         // Whoever stands still and looks at the camera can leap onto a pole beside it all the same.
-        let beside = Land { terrain, posts: [], prey: [], rails: [bve.motion.Path { points: [v(4.0, 6.0, 20.0), v(4.0, 6.0, -20.0)] }] }
+        let beside = Land { terrain, posts: [], prey: [], rails: [bve.motion.Path { points: [v(2.0, 6.0, 20.0), v(2.0, 6.0, -20.0)] }] }
         let still = Panda.new(v(0.0, 6.0, 0.0), bve.motion.yaw_of(back))
         still.step(seen(still, Wish {}), beside, t)
         assert still.perch is .Some(q) && q.at.z < 0.0
         // Of two that are as near, the stick picks one.
-        for (way, x) in [(left, -4.0f32), (left.neg(), 4.0)] {
-            let land = Land { terrain, posts: [], prey: [Prey { at: v(-4.0, 6.0, -4.0) }, Prey { at: v(4.0, 6.0, -4.0) }], rails: [] }
+        for (way, x) in [(left, -2.0f32), (left.neg(), 2.0)] {
+            let land = Land { terrain, posts: [], prey: [Prey { at: v(-2.0, 6.0, -4.0) }, Prey { at: v(2.0, 6.0, -4.0) }], rails: [] }
             let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
             p.step(seen(p, Wish { way }), land, t)
             assert p.mark is .Some(q) && q.at.x == x
             // It stays with that one when the stick is let go.
             p.step(seen(p, Wish {}), land, t)
             assert p.mark is .Some(q) && q.at.x == x
+        }
+        // Of two that nothing else tells apart, it is the one that the camera looks at, even if the other is nearer.
+        let two = Land { terrain, posts: [], prey: [Prey { at: v(-2.5, 6.0, -4.0) }, Prey { at: v(0.0, 6.0, -6.0) }], rails: [] }
+        let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+        p.step(seen(p, Wish {}), two, t)
+        assert p.mark is .Some(q) && q.at.x == 0.0
+        // What is marked is kept a little farther out than where it could be picked, and then let go.
+        let last = Panda.new(v(0.0, 6.0, 0.0), 0.0)
+        for (x, is_there) in [(-3.6f32, false), (-2.0, true), (-3.6, true), (-6.0, false)] {
+            last.step(seen(last, Wish {}), Land { terrain, posts: [], prey: [Prey { at: last.middle().add(v(x, 0.0, -3.0)) }], rails: [] }, t)
+            assert last.mark.is_some() == is_there
         }
     }
 }
@@ -826,10 +839,10 @@ test "the Emperor is only prey while it can be struck" {
 test "what the hoop is around is what the stick takes, and what is out of the picture is neither" {
     provide { std.sys.Host } {
         let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
-        let (terrain, posts) = (bve.terrain.Terrain.new(), [Post { at: v(0.0, 0.0, 9.0), low: 0.0, high: 15.0 }, Post { at: v(5.0, 0.0, -4.0), low: 0.0, high: 15.0 }])
+        let (terrain, posts) = (bve.terrain.Terrain.new(), [Post { at: v(0.0, 0.0, 9.0), low: 0.0, high: 15.0 }, Post { at: v(3.0, 0.0, -5.0), low: 0.0, high: 15.0 }])
         let land = Land { terrain, posts, prey: [], rails: [] }
         let (ahead, aside) = (v(0.0, 0.0, -1.0), v(-1.0, 0.0, 0.0))
-        for (way, look, is_there) in [(ahead, ahead, true), (aside, ahead, true), (aside, aside, false)] {
+        for (way, look, is_there) in [(ahead, ahead, true), (aside, ahead, true), (aside, aside, false), (ahead, aside, false)] {
             let p = Panda.new(v(0.0, 6.0, 0.0), 0.0)
             p.speed = way.scale(10.0)
             p.step(seen(p, Wish { way, look }), land, t)

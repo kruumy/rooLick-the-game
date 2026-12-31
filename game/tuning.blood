@@ -56,6 +56,10 @@ namespace rooLickthegame
     pub roll_turn: f32
     pub dive: f32
     pub dive_keep: f32
+    // How far from the middle of the picture something may be to pounce on, hook or leap onto, to the sides and up or down, as parts
+    // of the height of the picture. It is upright: what is ahead is above or below the middle, and what is passed is beside it.
+    pub focus_wide: f32
+    pub focus_high: f32
     // The pounce, which is a dive onto somebody: how fast, how hard it bends there, and from how far away.
     pub pounce: f32
     pub pounce_turn: f32

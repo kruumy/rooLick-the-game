@@ -30,10 +30,13 @@ priv fn Panda.find_perch(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Per
         // The faster it goes along the pole, the farther ahead it lands.
         let far = (near + side * (1.5 + p.pace() * 0.2 * along.abs())).clamp(0.0, long)
         let at = land.rails[i].at(far).0.add(v(0.0, ON_POLE, 0.0))
-        let .Some(score) = w.lock(land, from, Prey { at: at.add(v(0.0, 0.4, 0.0)), size: 0.0 }, away / t.leap_reach, last != 0.0) else { continue }
-        if score <= best { continue }
-        best = score
-        found = .Some(Perch { rail: i, far, side, at })
+        // Whoever is fast lands far to the side of the place that is looked at, so either will do.
+        for spot in [at, land.rails[i].at(near).0] {
+            let .Some(score) = w.lock(land, t, from, Prey { at: spot.add(v(0.0, 0.4, 0.0)), size: 0.0 }, away / t.leap_reach, last != 0.0) else { continue }
+            if score <= best { continue }
+            best = score
+            found = .Some(Perch { rail: i, far, side, at })
+        }
     }
     found
 }

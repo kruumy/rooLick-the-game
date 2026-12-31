@@ -34,7 +34,7 @@ priv fn Panda.pick(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Prey> {
         // Nobody dives up, or not much.
         if d.y > 1.0 + bve.motion.flat_length(d) * 0.3 { continue }
         let is_last = if p.mark is .Some(m) { m.who == q.who } else { false }
-        let .Some(score) = w.lock(land, from, q, (d.length() - q.size) / t.pounce_reach, is_last) else { continue }
+        let .Some(score) = w.lock(land, t, from, q, (d.length() - q.size) / t.pounce_reach, is_last) else { continue }
         if score <= best { continue }
         best = score
         found = .Some(q)
