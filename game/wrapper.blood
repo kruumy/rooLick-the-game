@@ -5,7 +5,8 @@ namespace rooLickthegame
 priv const PLEATS: u64 = 48
 priv const PIECES: u64 = 9
 priv const REACH: f32 = 44.0
-priv const THIRD: f32 = 2.0943952
+/// How far around it is from one side to the next.
+const THIRD: f32 = 2.0943952
 
 /// Which of the three sides is there. The stick of each is in front of its middle.
 fn side_of(around: f32) -> u64 { ((((around + THIRD * 0.5) / std.f32.TAU) % 1.0 + 1.0) % 1.0 * 3.0).to_u64() % 3 }
@@ -40,7 +41,7 @@ pub fn strays() -> Vec<Feature> {
 
 fn Emperor.draw_wrapper(e: Emperor, mut s: bve.render.Scene, m: Lord, panda: math.Vec3) {
     let eye = s.camera.eye
-    let pull = if e.act is .Strain { 0.5 + 0.5 * (s.time * 8.0).sin() } else { 0.0 }
+    let pull = e.calls()
     let is_there = e.flat > 0.05 || e.rise > 0.0 || e.act is .Fall | .Dazed | .Swell | .Gone
     if is_there {
         let (fold, dip) = (s.new_outline(), s.new_outline())
