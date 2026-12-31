@@ -161,7 +161,7 @@ fn Adventure.is_at_dock(g: Adventure) -> bool {
     g.fishing.dock.is_there && g.pond.is_there && g.is_at_leisure() && g.fishing.doing is .Off && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.fishing.dock.at) < NEAR_DOCK
 }
 /// Whether the dock calls: whoever comes near, has never caught anything and has nothing else to do.
-priv fn Adventure.is_lured(g: Adventure) -> bool {
+priv fn Adventure.is_dock_calling(g: Adventure) -> bool {
     let far = g.panda.at.distance(g.fishing.dock.at)
     g.angler.caught == 0 && g.pond.is_there && g.is_at_leisure() && !g.is_engaged() && far >= NEAR_DOCK && far < CALLS_FROM
 }
@@ -180,7 +180,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
         g.fishing.is_leaving = g.fishing.is_leaving && e.actions.is_down(TUCK)
         if g.is_at_dock() {
             if g.tempo.is_pressed(SURF) { g.step_up(mut e) }
-        } else if g.is_lured() { g.fishing.remark.call("The fish are biting ...") }
+        } else if g.is_dock_calling() { g.fishing.remark.call("The fish are biting ...") }
         return
     }
     // Whatever threw it out, or whoever wants to be elsewhere.
