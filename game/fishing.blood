@@ -106,8 +106,8 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     doing: Angling = .Off, time: f32 = 0.0
     /// The button that the panda left with is still down, and is not for a roll into the pond.
     is_leaving: bool = false
-    /// Nobody stands there who could say what it is for, so this does, once for each time that the panda comes by.
-    remark: bve.ui.Remark = bve.ui.Remark {}, has_called: bool = false
+    /// Nobody stands there who could say what it is for, so this does each time that the panda comes by.
+    remark: bve.ui.Remark = bve.ui.Remark {}
     /// What is left of the incense, what was caught in this round, and what that is worth.
     pub left: f32 = 0.0, pub caught: u32 = 0, pub points: u64 = 0
     /// Whether the old one has come up in this round, whether this one is the best, and whether it has won the hat.
@@ -164,15 +164,12 @@ fn Adventure.is_at_dock(g: Adventure) -> bool {
     g.fishing.dock.is_there && g.pond.is_there && g.is_at_leisure() && g.fishing.doing is .Off && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.fishing.dock.at) < NEAR_DOCK
 }
 /// The dock calls whoever comes near and has nothing else to do, as soon as they can see it. Whoever stands on it has found it.
-priv fn Adventure.call_to_dock(mut g: Adventure) {
+priv fn Adventure.call_to_dock(mut g: Adventure, aspect: f32) {
     let far = g.panda.at.distance(g.fishing.dock.at)
-    if far > GONE_FROM { g.fishing.has_called = false } else if far < NEAR_DOCK { g.fishing.has_called = true }
-    if far > GONE_FROM || far < NEAR_DOCK || !g.pond.is_there || !g.is_at_leisure() || g.is_engaged() {
-        g.fishing.remark.hush()
-    } else if !g.fishing.has_called && far < CALLS_FROM && g.eye.now.sees(g.fishing.dock.at, 1.0) {
-        g.fishing.has_called = true
-        g.fishing.remark.say("The fish are biting ...", CALLS_FOR)
-    }
+    let is_free = g.pond.is_there && g.is_at_leisure() && !g.is_engaged()
+    if far < NEAR_DOCK { g.fishing.remark.is_known = true }
+    if far < NEAR_DOCK || !is_free { g.fishing.remark.hush() }
+    g.fishing.remark.greet("The fish are biting ...", CALLS_FOR, is_free && far < CALLS_FROM && g.eye.now.sees(g.fishing.dock.at, aspect, 0.0), far > GONE_FROM)
 }
 /// The one that the line is about.
 fn Adventure.hooked_fish(g: Adventure) -> Option<Fish> { if g.fishing.who is .Some(i) && i < g.pond.fish.len() { .Some(g.pond.fish[i]) } else { .None } }
@@ -187,7 +184,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     if g.fishing.doing is .Off {
         g.fishing.focus = bve.motion.ease(g.fishing.focus, 0.0, 5.0, DT)
         g.fishing.is_leaving = g.fishing.is_leaving && e.actions.is_down(TUCK)
-        g.call_to_dock()
+        g.call_to_dock(e.aspect)
         if g.is_at_dock() && g.tempo.is_pressed(SURF) { g.step_up(mut e) }
         return
     }
@@ -232,7 +229,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, has_called: true, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, remark: was.remark.clone(), left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()

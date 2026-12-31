@@ -142,6 +142,8 @@ test "the dock calls whoever comes near and has nothing else to do, once for eac
         step_with(mut g, mut e, [])
         assert !g.fishing.remark.is_said()
         g.teller.leave()
+        step_with(mut g, mut e, [])
+        assert g.fishing.remark.is_said()
         // Nor is anybody called back who just has fished.
         come_to(mut g, mut e, away)
         come_to(mut g, mut e, dock)
@@ -151,6 +153,15 @@ test "the dock calls whoever comes near and has nothing else to do, once for eac
         g.stop_fishing(mut e)
         come_to(mut g, mut e, near)
         assert !g.fishing.remark.is_said()
+        // What is at the side of a wide picture is not in that of a phone held upright.
+        let wide = e.aspect
+        e.aspect = 0.5
+        come_to(mut g, mut e, away, 1.1)
+        come_to(mut g, mut e, near, 1.1)
+        assert !g.fishing.remark.is_said()
+        e.aspect = wide
+        step_with(mut g, mut e, [])
+        assert g.fishing.remark.is_said()
         // Whoever does not see it is not called until they turn around, and a dock without a pond never calls.
         come_to(mut g, mut e, away, std.f32.PI)
         come_to(mut g, mut e, near, std.f32.PI)
