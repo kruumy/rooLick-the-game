@@ -37,11 +37,11 @@ fn Panda.drift(mut p: Panda, land: Land, t: Tuning) {
     let _ = land.terrain.move_body(BODY, mut p.at, bve.motion.flat(p.current).scale(t.swim_drift * DT))
 }
 
-/// Floats on the board. Answers whether there is water to float on.
+/// Floats on the board. Answers whether there is water to float on, or a treetop.
 fn Panda.float(mut p: Panda, land: Land) -> bool {
     // One that came down from a bank is under water at first.
     let from = if p.wet is .Some(_) { p.at } else { p.at.sub(v(0.0, KEEL, 0.0)) }
-    let .Some(q) = land.terrain.pool(from) else { return false }
+    let .Some(q) = land.terrain.pool(from) else { return p.ride(land) }
     let top = from.y + q.deep
     if q.is_fall || p.pace() < 5.0 || p.speed.y > 0.0 || p.at.y > top + 0.12 - p.speed.y * DT { return false }
     // A bank that is higher is ground.

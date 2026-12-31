@@ -9,11 +9,11 @@ priv const LINED: f32 = 3.0
 
 /// `at` is where the panda is seen.
 fn Panda.shadow(p: Panda, at: math.Vec3, ground: bve.terrain.Terrain, t: Tuning) -> Option<bve.render.DropShadow> {
-    if p.mode is .Swim | .Cloud { return .None }
+    if p.mode is .Swim | .Cloud | .Leaves { return .None }
     let .Some(g) = ground.below(at, SHADOW_REACH) else { return .None }
     let (is_wet, high) = (ground.palette.is_liquid(g.voxel), (at.y - g.y).max(0.0))
     // Red where it would hurt to land as it falls now.
-    let is_safe = is_wet || ground.palette.is_mist(g.voxel) || p.is_tucked || p.mode is .Pound
+    let is_safe = is_wet || ground.palette.is_mist(g.voxel) || ground.palette.is_soft(g.voxel) && are_thick(ground, v(at.x, g.y, at.z)) || p.is_tucked || p.mode is .Pound
     let color = if !is_safe && p.harm(g.y, t) > 0 { v(1.6, 0.10, 0.05) } else { v(1.0, 0.95, 0.80) }
     let up = (high / LINED).min(1.0)
     // It grows with the height, or it would be too small to see from far up.

@@ -1,0 +1,260 @@
+/// How the panda gets into leaves, on in them, and out of them.
+namespace rooLickthegame
+
+/// A treetop of 9 by 9, 8 high, over a field: from 6 up to 14. It has a trunk in it up to 8, and a branch of three to the east at 10.
+priv const TREE: str = "color grass 00FF00\ncolor bark 5F4029\ncolor leaf 4F9139 leaf solid=off made=leaf\nbox -30 0 -30 60 1 60 grass\nbox -4 6 -4 9 8 9 leaf\nbox 0 1 0 1 7 1 bark\nbox 1 10 -1 3 1 3 bark\nmark start 0 1 20"
+priv const TOP: f32 = 14.0
+priv fn Panda.goes(mut p: Panda, steps: u64, w: Wish, land: Land, t: Tuning) {
+    for i in 0..steps { p.step(if i == 0 { w } else { Wish { jump_now: false, pound_now: false, surf_now: false, stick_now: false, tuck_now: false, ..w } }, land, t) }
+}
+/// Falls onto a place from so high over it, until leaves hold it.
+priv fn fallen(at: math.Vec3, high: f32, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(at.add(v(0.0, high, 0.0)), 0.0)
+    for _ in 0..400u64 { if !(p.mode is .Leaves) { p.step(Wish {}, land, t) } }
+    p
+}
+/// How high a jump gets it, and how many steps that takes.
+priv fn Panda.jumps(p: Panda, w: Wish, land: Land, t: Tuning) -> (f32, u64) {
+    let (q, most, n) = (p.clone(), p.at.y, 0u64)
+    q.step(Wish { jump: true, jump_now: true, ..w }, land, t)
+    while q.speed.y > 0.0 && n < 300 {
+        q.step(Wish { jump: true, ..w }, land, t)
+        most = most.max(q.at.y)
+        n += 1
+    }
+    (most, n)
+}
+
+test "whoever falls on a treetop is held softly, the deeper the harder it fell, sinks on slowly, and drops out below" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(TREE)?
+        let land = g.world.land(e.terrain)
+        let deep: f32 = 0.0
+        for high in [2.0f32, 6.0, 13.0] {
+            let p = fallen(v(-2.5, TOP, -2.5), high, land, t)
+            p.goes(90, Wish {}, land, t)
+            assert p.mode is .Leaves && TOP - p.at.y > deep + 0.3 && p.speed.y > -1.5 && p.hearts == HEARTS
+            deep = TOP - p.at.y
+        }
+        // From however high.
+        let far = fallen(v(-2.5, TOP, -2.5), 60.0, land, t)
+        far.goes(90, Wish {}, land, t)
+        assert far.mode is .Leaves && far.hearts == HEARTS
+        // It never hangs there, and does not fall hard.
+        let p = fallen(v(-2.5, TOP, -2.5), 2.0, land, t)
+        let was = p.at.y
+        for _ in 0..1600u64 {
+            p.step(Wish {}, land, t)
+            assert p.at.y <= was
+            was = p.at.y
+        }
+        assert p.mode is .Run && p.at.y == 1.0 && p.hearts == HEARTS
+        // A ball sinks faster.
+        let ball = fallen(v(-2.5, TOP, -2.5), 2.0, land, t)
+        ball.goes(200, Wish { tuck: true }, land, t)
+        assert ball.is_tucked && ball.at.y < 9.0
+    }
+}
+
+test "a jump gets it out of leaves from any depth at once, always as high as any jump, also from under a branch and off the trunk" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(TREE)?
+        let land = g.world.land(e.terrain)
+        let usual = t.jump * t.jump / 2.0 / t.rise
+        for much in [0.0f32, 1.0] { for at in [v(-2.5, TOP, -2.5), v(2.4, TOP, 0.6), v(0.5, TOP, 0.5), v(3.4, TOP, -0.6)] {
+            // Straight up, or on across the tree.
+            let w = Wish { way: v(0.5 - at.x, 0.0, 0.5 - at.z).normalize_or_zero().scale(much) }
+            let p = fallen(at, 3.0, land, t)
+            let steps: u64 = 0
+            // All the way down, and from where it stands on the trunk or on the branch.
+            while p.at.y > 6.6 && steps < 1500 {
+                let (high, long) = p.jumps(w, land, t)
+                assert high > TOP + usual * 0.95 && high < TOP + usual * 1.05 && long < 180
+                p.goes(40, Wish {}, land, t)
+                steps += 40
+            }
+        } }
+        // One that wades there under the branch is not held up by it.
+        let p = Panda.new(v(-2.5, 7.6, 0.6), 0.0)
+        for _ in 0..300u64 { if p.at.x < 2.4 && p.at.y > 6.2 { p.step(Wish { way: math.Vec3.X }, land, t) } }
+        p.at = v(2.4, 7.5, 0.6)
+        p.goes(1, Wish {}, land, t)
+        assert p.mode is .Leaves && p.jumps(Wish {}, land, t).0 > TOP + usual * 0.9
+        // Let go of at once it gets out as well, only not as high.
+        let tap = fallen(v(-2.5, TOP, -2.5), 3.0, land, t)
+        tap.step(Wish { jump: true, jump_now: true }, land, t)
+        let most = tap.at.y
+        for _ in 0..200u64 {
+            tap.step(Wish {}, land, t)
+            most = most.max(tap.at.y)
+        }
+        assert most > TOP + 0.8 && most < TOP + usual * 0.7
+        // Pressed a moment too early it counts too.
+        let early = Panda.new(v(-2.5, TOP + 0.9, -2.5), 0.0)
+        early.speed.y = -9.0
+        early.goes(40, Wish { jump: true, jump_now: true }, land, t)
+        assert early.at.y > TOP + 1.0 && early.speed.y > 0.0
+    }
+}
+
+test "it is slow in leaves, and slower the more of it is in them, but goes over them as long as it is fast" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox -30 4 10 60 5 9 leaf\nbox -30 1 -20 60 1 9 leaf")?
+        let land = g.world.land(e.terrain)
+        let east = Wish { way: math.Vec3.X }
+        let slow = Panda.new(v(-10.0, 6.0, 14.5), 0.0)
+        slow.goes(120, east, land, t)
+        assert slow.mode is .Leaves && slow.pace() > 2.0 && slow.pace() < t.leaf_wade * 1.6
+        // From a run it is still on top after eight blocks, and then goes in.
+        let fast = Panda.new(v(-10.0, 9.2, 14.5), 0.0)
+        fast.speed = v(t.run, -2.0, 0.0)
+        while fast.at.x < -2.0 { fast.step(east, land, t) }
+        assert fast.at.y > 8.3 && fast.pace() < t.run
+        fast.goes(400, east, land, t)
+        assert fast.at.y < 8.0 && fast.pace() < t.leaf_wade * 1.6
+        // The board gets farther.
+        let board = Panda.new(v(-10.0, 9.2, 14.5), 0.0)
+        board.speed = v(t.surf_start, -2.0, 0.0)
+        board.enter(.Surf)
+        while board.at.x < 0.0 { board.step(east, land, t) }
+        assert board.mode is .Surf && board.at.y > 8.5
+        board.goes(500, Wish {}, land, t)
+        assert !(board.mode is .Surf) && board.at.y < 8.5
+        // Low ones on the ground only make a run slower.
+        let run = Panda.new(v(-10.0, 1.0, -15.5), 0.0)
+        run.goes(200, east, land, t)
+        assert run.mode is .Run && run.pace() > t.leaf_wade && run.pace() < t.run * 0.95
+    }
+}
+
+test "a pound goes through leaves to the ground, whoever flies up through them is not held, and a vine holds nobody" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 10 1 0 1 12 1 leaf")?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(-2.5, TOP + 6.0, -2.5), 0.0)
+        p.goes(120, Wish { pound_now: true }, land, t)
+        assert p.at.y == 1.0
+        let up = Panda.new(v(-2.5, 3.0, -2.5), 0.0)
+        up.speed.y = 24.0
+        up.goes(18, Wish { jump: true }, land, t)
+        assert up.leafy > 0.5 && up.mode is .Air && up.speed.y > 15.0
+        let beside = Panda.new(v(10.5, 12.0, 0.5), 0.0)
+        for _ in 0..200u64 {
+            beside.step(Wish {}, land, t)
+            assert !(beside.mode is .Leaves)
+        }
+        assert beside.at.y == 1.0
+    }
+}
+
+test "the board and a ball come down on leaves as softly as feet do" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(TREE)?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(-2.5, TOP + 60.0, 3.5), 0.0)
+        p.enter(.Surf)
+        for _ in 0..500u64 { if p.at.y > TOP {
+            p.speed = v(0.0, p.speed.y, -t.surf_start)
+            p.at = v(-2.5, p.at.y, 3.5)
+            p.step(Wish {}, land, t)
+        } }
+        p.goes(90, Wish {}, land, t)
+        assert !(p.mode is .Splat) && p.hearts == HEARTS
+        // Whoever comes down on the trunk is no ball any more once the button is let go.
+        let ball = Panda.new(v(0.5, 9.5, 0.5), 0.0)
+        for _ in 0..200u64 { if !(ball.mode is .Run) { ball.step(Wish { tuck: true }, land, t) } }
+        assert ball.mode is .Run
+        ball.goes(2, Wish {}, land, t)
+        assert !ball.is_tucked
+    }
+}
+
+test "the board gets out of leaves over their top, but not through a branch" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 1 13 -1 3 1 3 bark")?
+        let land = g.world.land(e.terrain)
+        for (x, is_free) in [(-2.5f32, true), (2.4, false)] {
+            let p = Panda.new(v(x, 11.43, 0.5), 0.0)
+            p.goes(1, Wish {}, land, t)
+            assert p.mode is .Leaves
+            p.goes(1, Wish { surf_now: true }, land, t)
+            assert (p.mode is .Surf) == is_free && (p.at.y >= TOP) == is_free
+        }
+    }
+}
+
+test "a jump right before it lands waits for the ground also in thin leaves, and for thick ones also beside a wall" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 10 1 0 1 12 1 leaf\nbox -4 14 -4 1 8 9 bark")?
+        let land = g.world.land(e.terrain)
+        assert land.has_hold(v(10.5, 1.6, 0.5), 0.8) && !land.has_hold(v(10.5, 13.5, 0.5), 0.8) && land.has_hold(v(-1.5, TOP + 0.5, 0.5), 0.8)
+        let p = Panda.new(v(-2.5, TOP + 0.5, 0.5), 0.0)
+        p.speed.y = -9.0
+        p.meet(math.Vec3.X, 9.0)
+        p.since_jump = 0.0
+        assert !p.try_kick(Wish {}, land, t)
+        p.at.y += 4.0
+        assert p.try_kick(Wish {}, land, t)
+    }
+}
+
+test "what is under it is red where the fall would hurt, also on a vine, which does not hold it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("$TREE\nbox 10 1 0 1 12 1 leaf")?
+        for (x, is_red) in [(10.5f32, true), (-2.5, false)] {
+            let p = Panda.new(v(x, 70.0, 0.5), 0.0)
+            p.fall_from = p.at.y
+            p.at.y = 30.0
+            assert p.shadow(p.at, e.terrain, t) is .Some(s) && (s.rim.y < 0.5) == is_red
+        }
+    }
+}
+
+/// Whether a panda there would mark somebody there, as seen from the eye.
+priv fn is_marked(land: Land, t: Tuning, feet: math.Vec3, eye: math.Vec3, at: math.Vec3) -> bool {
+    let p = Panda.new(feet, 0.0)
+    p.feel_leaves(land, t)
+    let w = Wish { camera: .Some(bve.render.Camera { eye, way: at.sub(eye).normalize_or_zero() }) }
+    w.lock(land, t, p, Prey { at }, 0.5, false) is .Some(_)
+}
+test "nobody is marked that leaves hide, but whoever is seen through the room that they make for the panda" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(TREE)?
+        let land = g.world.land(e.terrain)
+        // From behind the tree, and from below it.
+        assert !is_marked(land, t, v(-2.5, 1.0, 9.0), v(-2.5, 9.0, 12.0), v(-2.5, 7.0, -7.0)) && is_marked(land, t, v(-2.5, 1.0, 9.0), v(-2.5, 3.0, 12.0), v(-2.5, 3.0, -7.0))
+        // Over the tree it opens no more than what is seen to be open.
+        assert !is_marked(land, t, v(-2.5, TOP + 0.5, 0.5), v(-2.5, TOP + 5.0, 7.0), v(-2.5, 7.0, -7.0))
+        // The eye behind a panda that is about to come out on the other side.
+        assert is_marked(land, t, v(-2.5, 8.2, -3.6), v(-2.5, 10.0, 5.0), v(-2.5, 9.6, -7.0))
+    }
+}
+
+test "every treetop of the home islands lets go of whoever falls on it, below or by a jump" {
+    provide { std.sys.Host } {
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
+        assert g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?) == ""
+        let (t, land) = (std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?, g.world.land(e.terrain))
+        let (tops, stuck): (u64, Vec<math.Vec3>) = (0, [])
+        let .Some(bounds) = e.terrain.grid.bounds() else { assert false }
+        let (low, high) = bounds
+        for z in low[2] / 5..high[2] / 5 { for x in low[0] / 5..high[0] / 5 {
+            // From above, through everything that is there.
+            let y = high[1].to_f32() + 2.0
+            while y > low[1].to_f32() {
+                let at = v(x.to_f32() * 5.0 + 0.5, y, z.to_f32() * 5.0 + 0.5)
+                y -= 2.0
+                if e.terrain.buried(ROOMY, at) < 0.95 || e.terrain.buried(ROOMY, at.add(v(0.0, 2.0, 0.0))) >= 0.95 { continue }
+                tops += 1
+                let p = Panda.new(at, 0.0)
+                p.step(Wish {}, land, t)
+                let (high, _) = p.jumps(Wish {}, land, t)
+                for _ in 0..1500u64 { if p.is_in_leaves() && !p.is_down { p.step(Wish {}, land, t) } }
+                if high < at.y + 3.0 || p.is_in_leaves() && !p.is_down { stuck.push(at) }
+            }
+        } }
+        for at in stuck { dbg("${at.x} ${at.y} ${at.z}") }
+        assert tops > 50 && stuck.is_empty()
+    }
+}
