@@ -50,14 +50,14 @@ fn Panda.look_for_prey(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// How high it aims over its prey, for each block that this is away.
 priv const BOW: f32 = 0.22
 
-/// Bends the way to the prey, wherever that runs. Answers whether there is still any.
+/// Bends the way to the prey, wherever that runs, unless somebody large comes in between. Answers whether there is still any.
 fn Panda.chase(mut p: Panda, land: Land, t: Tuning) -> bool {
     let .Some(h) = p.pounce else { return false }
     h.left -= DT
     let is_there = false
     for q in land.prey { if q.who == h.prey.who {
         h.prey = q
-        is_there = true
+        is_there = !land.is_hidden(p.middle(), q)
     } }
     if !is_there || h.left <= 0.0 {
         p.end_pounce()

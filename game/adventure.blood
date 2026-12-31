@@ -386,6 +386,7 @@ impl bve.app.Game for Adventure {
         g.world.gather(g.things, middle)
         for q in g.emperor.posts() { g.world.near.push(q) }
         if g.emperor.prey(g.panda.at) is .Some(q) { g.world.prey.push(q) }
+        if g.emperor.body() is .Some(b) { g.world.bodies.push(b) }
         g.panda.events.clear()
         g.panda.is_known = g.is_known
         g.panda.step(w, g.world.land(e.terrain), t)

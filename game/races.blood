@@ -77,10 +77,7 @@ fn Races.step(mut r: Races, p: Panda, gives_up: bool) -> RaceEvent {
     }
     // Through the ring, however fast.
     let ring = r.all[i].gates[r.next]
-    let was = p.before.add(v(0.0, 0.8, 0.0))
-    let way = at.sub(was)
-    let u = if way.length_sq() > 0.00001 { (ring.sub(was).dot(way) / way.length_sq()).clamp(0.0, 1.0) } else { 0.0 }
-    if was.add(way.scale(u)).distance(ring) > RING { return .None }
+    if bve.motion.nearest_between(middle_of(p.before), at, ring).distance(ring) > RING { return .None }
     r.next += 1
     if r.next < r.all[i].gates.len() { return .Gate }
     let (time, best) = (r.time, r.all[i].best)

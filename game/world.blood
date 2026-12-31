@@ -26,9 +26,10 @@ pub struct World {
     pub beds: Vec<Bed> = []
     /// Those that blow from one cloud to another.
     pub winds: Vec<bve.motion.Path> = []
-    /// What there is to hook on and to dive onto near the panda.
+    /// What there is to hook on and to dive onto near the panda, and who is large enough to hide it.
     near: Vec<Post> = []
     prey: Vec<Prey> = []
+    bodies: Vec<bve.motion.Egg> = []
     priv stuff: Option<Stuff> = .None
     priv clouds: Vec<Cloud> = []
     /// What there is beyond home, once there is a home.
@@ -39,7 +40,7 @@ pub struct World {
 }
 
 /// What the panda moves in.
-fn World.land(w: World, terrain: bve.terrain.Terrain) -> Land from { w, terrain } { Land { terrain, posts: w.near, prey: w.prey, rails: w.rails, clouds: w.clouds } }
+fn World.land(w: World, terrain: bve.terrain.Terrain) -> Land from { w, terrain } { Land { terrain, posts: w.near, prey: w.prey, rails: w.rails, clouds: w.clouds, bodies: w.bodies } }
 
 /// Takes the ground of a sculpture for its home.
 pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel.Sculpture, move p: bve.voxel.Palette, models: [bve.voxel.Model]) {
@@ -114,6 +115,7 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
 pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {
     w.near = t.posts(at)
     w.prey = t.prey(at, 24.0)
+    w.bodies.clear()
     for p in w.posts { if (p.at.x - at.x).abs() < 14.0 && (p.at.z - at.z).abs() < 14.0 { w.near.push(p) } }
 }
 
