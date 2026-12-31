@@ -71,11 +71,8 @@ fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
 /// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
 priv const FIRST_NOTE: f32 = 71.0
 priv const TOP_NOTE: f32 = 104.0
-/// The next note up that is in the chord of the music, whichever that is now.
-priv fn above(m: bve.sound.Mixer, note: f32) -> f32 {
-    if note >= TOP_NOTE { return note }
-    if m.heard() is .Some(song) { song.above(note) ?? note + 2.0 } else { note + 2.0 }
-}
+/// The next note up that is in tune with the music.
+priv fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
 
 /// The water around a place.
 pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
