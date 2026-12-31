@@ -123,6 +123,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     }
     g.show_sleep(mut s.ui, camera, a, w, h, k)
     g.show_teller(mut s.ui, camera, a, w, h, k)
+    g.show_fishing(mut s.ui, camera, a, w, h, k)
     g.show_tailor(mut s.ui, camera, a, w, h, k)
     g.show_news(mut s.ui, w, h, k)
     g.show_dark(mut s.ui, w, h, k)

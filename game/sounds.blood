@@ -2,7 +2,7 @@
 namespace rooLickthegame
 
 /// All with sound in it. What others use comes first.
-fn sounds() -> Vec<str> { ["data/sounds.pulse", BAND, MEADOW, LANTERNS, FORTUNE, COPY, AFRAID, EMPEROR, HOMECOMING, RACE] }
+fn sounds() -> Vec<str> { ["data/sounds.pulse", BAND, MEADOW, LANTERNS, FORTUNE, COPY, AFRAID, EMPEROR, HOMECOMING, RACE, DOCK] }
 priv const BAND: str = "data/songs/band.pulse"
 priv const MEADOW: str = "data/songs/meadow.pulse"
 priv const LANTERNS: str = "data/songs/lanterns.pulse"
@@ -12,6 +12,7 @@ priv const AFRAID: str = "data/songs/afraid.pulse"
 priv const EMPEROR: str = "data/songs/bao.pulse"
 priv const HOMECOMING: str = "data/songs/home.pulse"
 priv const RACE: str = "data/songs/race.pulse"
+priv const DOCK: str = "data/songs/pond.pulse"
 /// Beats a minute of the music by day, for as long as nobody flows.
 const TEMPO: f32 = 96.0
 
@@ -24,6 +25,8 @@ pub struct Air {
     pub dread: f32 = 0.0
     /// Whether it runs against the clock.
     pub is_racing: bool = false
+    /// Whether it fishes, what is on the line, with 1 for a fish and 2 for the old one, and how nearly the time is up.
+    pub is_fishing: bool = false, pub pull: f32 = 0.0, pub late: f32 = 0.0
     /// Whether it is at the stall, and she looks into the egg.
     pub is_told: bool = false, pub is_fated: bool = false
     /// Whether there is no music, for what is seen is to be heard alone.
@@ -31,7 +34,7 @@ pub struct Air {
 }
 /// Which song that is, or `""` for none. Who is about to leave a place has its song for a little longer, or it would go to and fro at the edge.
 fn Air.song(a: Air, now: str) -> str {
-    if a.is_hushed { "" } else if a.dread > 0.0 { EMPEROR } else if a.is_racing { RACE } else if a.warmth > 0.0 { HOMECOMING } else if a.is_told { FORTUNE } else if a.awe > (if now == AFRAID { 0.25f32 } else { 0.4 }) { AFRAID } else if a.wrong > (if now == COPY { 0.25f32 } else { 0.35 }) { COPY } else if a.night > (if now == LANTERNS { 0.4f32 } else { 0.6 }) { LANTERNS } else { MEADOW }
+    if a.is_hushed { "" } else if a.dread > 0.0 { EMPEROR } else if a.is_racing { RACE } else if a.is_fishing { DOCK } else if a.warmth > 0.0 { HOMECOMING } else if a.is_told { FORTUNE } else if a.awe > (if now == AFRAID { 0.25f32 } else { 0.4 }) { AFRAID } else if a.wrong > (if now == COPY { 0.25f32 } else { 0.35 }) { COPY } else if a.night > (if now == LANTERNS { 0.4f32 } else { 0.6 }) { LANTERNS } else { MEADOW }
 }
 
 pub struct Sounds {
@@ -47,6 +50,8 @@ pub struct Sounds {
     note: f32 = FIRST_NOTE, note_left: f32 = 0.0, count: u64 = 0
     /// A fall and a stream, wherever they are nearest.
     waters: Vec<bve.sound.Voice> = []
+    /// Bamboo that is bent while it is a rod, and the line that runs out.
+    tackle: Vec<bve.sound.Voice> = []
     /// How long until somebody sings.
     song_left: f32 = 2.0
     /// How long the panda has had nothing to do, and how far from home that is, and how much there is to fear.
@@ -62,6 +67,7 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.loops = [m.play_named(x, still) for x in ["wind", "wind", "copter", "rail", "sliding", "winding"]]
     s.crickets = [m.play_named("cricket", still) for _ in 0..3u64]
     s.waters = [m.play_named(x, still) for x in ["fall", "stream"]]
+    s.tackle = [m.play_named(x, still) for x in ["taut", "reel"]]
 }
 
 pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate }) }
@@ -72,7 +78,7 @@ pub fn Sounds.play_big(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: s
 
 /// Quiets what goes on all the time, until the panda is followed again.
 fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
-    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
+    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
 }
 
 /// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
@@ -80,6 +86,13 @@ priv const FIRST_NOTE: f32 = 71.0
 priv const TOP_NOTE: f32 = 104.0
 /// The next note up that is in tune with the music.
 priv fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
+
+/// One of so many strides in a row: each is a note higher than the last.
+fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32) {
+    let note = FIRST_NOTE
+    for _ in 0..std.num.min(count, 13) { note = above(m, note) }
+    s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
+}
 
 /// The water around a place.
 pub fn Sounds.waters(s: Sounds, mut m: bve.sound.Mixer, t: bve.terrain.Terrain, at: math.Vec3) {
@@ -150,11 +163,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.play(mut m, "plant")
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
-            .Stride => {
-                let note = FIRST_NOTE
-                for _ in 0..std.num.min(p.chain, 12) + 1 { note = above(m, note) }
-                s.play(mut m, "stride", 1.0, bve.sound.half_tones(note - 72.0))
-            }
+            .Stride => s.stride(mut m, p.chain + 1),
             .Snap => s.play(mut m, "snap"),
             .Launch { power } => {
                 s.play(mut m, "launch", 0.55 + power * 0.45, 0.85 + power * 0.35)
@@ -273,7 +282,7 @@ pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
     s.note_left -= DT
     s.wrong = a.wrong
     s.dread = a.dread
-    for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 })] { m.tell(name, x) }
+    for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 }), ("pull", a.pull), ("late", a.late)] { m.tell(name, x) }
     // It ends as it was, and not with the heart that it began with.
     if a.dread > 0.0 { m.tell("dread", a.dread) }
     m.song(a.song(m.song_path()))

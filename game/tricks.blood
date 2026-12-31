@@ -23,7 +23,7 @@ namespace rooLickthegame
 @derive(Copy, Eq) pub enum Next { None, Plain, Linked }
 
 /// From this part of it on it glows, and for so long after it landed.
-priv const GLOWS_FROM: f32 = 0.68
+priv const RIPE_FROM: f32 = 0.68
 priv const GLOWS_ON: f32 = 0.12
 /// How much more one is worth that was begun while the last one glowed.
 priv const LINKED: f32 = 1.4
@@ -39,7 +39,7 @@ fn Trick.word(x: Trick) -> str {
 }
 
 /// Whether what comes next is worth more now.
-pub fn Panda.is_ripe(p: Panda) -> bool { if p.stunt is .Some(s) { s.part > GLOWS_FROM } else { false } }
+pub fn Panda.is_ripe(p: Panda) -> bool { if p.stunt is .Some(s) { s.part > RIPE_FROM } else { false } }
 
 /// Which one the player means by the way they hold, seen from the panda that rides.
 priv fn Panda.trick_of(p: Panda, w: Wish) -> (Trick, f32) {

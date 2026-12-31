@@ -88,8 +88,8 @@ priv fn Tailor.hangs(t: Tailor) -> math.Vec3 {
 
 /// Whether somebody has the panda's ear, and all of its attention.
 fn Adventure.is_engaged(g: Adventure) -> bool { g.teller.is_busy() || g.tailor.is_busy() }
-/// Whether the button that is for the board is for one of them now, or for the cocoon.
-fn Adventure.is_by_somebody(g: Adventure) -> bool { g.is_at_teller() || g.is_at_line() || g.is_at_cocoon() }
+/// Whether the button that is for the board is for one of them now, or for the cocoon or the dock.
+fn Adventure.is_by_somebody(g: Adventure) -> bool { g.is_at_teller() || g.is_at_dock() || g.is_at_line() || g.is_at_cocoon() }
 /// The panda is somewhere else all at once: nobody has its ear any more, and the camera is not with them either.
 fn Adventure.break_off(mut g: Adventure) {
     g.teller.leave()

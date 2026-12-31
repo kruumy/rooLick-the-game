@@ -415,6 +415,48 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             stick = Stick { a: chest.sub(along.scale(1.1)), b: chest.add(along.scale(1.0)) }
             grips = [0.62, 0.42]
         }
+        .Fish => {
+            // Both paws on it, and it leans back as hard as that pulls.
+            let r = p.rod
+            let u = 0.9 - r.swing.at
+            let way = ahead.scale(u.cos()).add(v(0.0, u.sin(), 0.0)).add(r.lean.scale(0.6)).normalize_or_zero()
+            let hands = mid.add(v(0.0, 0.10, 0.0)).add(ahead.scale(0.40)).add(right.scale(0.08))
+            let tremble = v((a.clock * 97.0).sin(), (a.clock * 83.0).sin(), (a.clock * 71.0).sin()).scale(r.shake * 0.09)
+            stick = Stick { a: hands.sub(way.scale(0.55)), b: hands.add(way.scale(2.6)).add(r.pull.scale(r.load * 1.35)).add(tremble), bend: r.pull.scale(-0.40 * r.load) }
+            stick_rate = 45.0
+            grips = [0.30, 0.13]
+            limb_pace = 6.0
+            let step = (a.clock * 23.0).sin() * r.load * 0.25
+            lean = v(0.04 + r.load * 0.42 + if r.is_towed { 0.35 } else { 0.0 }, 0.0, -r.lean.dot(right) * 0.22)
+            to[LEG_L] = v(0.15 + r.load * 0.55 + step, 0.0, -0.28)
+            to[LEG_R] = v(0.15 + r.load * 0.35 - step, 0.0, 0.28)
+            to[HEAD] = v(-0.05 - r.load * 0.25, 0.0, (a.clock * 1.3).sin() * 0.06)
+            to[BODY_PART] = v(0.0, r.swing.at * 0.2, 0.0)
+            look.y = -0.35
+            squash = 1.0 - r.load * 0.08
+            mouth = 0.15 + r.load * 0.8
+            eye = 1.0 + r.load * 0.3
+            tongue = if r.load > 0.5 { 1.1 } else { 0.7 }
+            if r.is_towed {
+                mouth = 1.3
+                eye = 1.4
+                pupil = 0.6
+            }
+            if r.lifts > 0.02 {
+                // Up with it, for all to see.
+                to[ARM_L] = to[ARM_L].lerp(v(0.1, 0.0, -2.75), r.lifts)
+                to[ARM_R] = to[ARM_R].lerp(v(0.1, 0.0, 2.75), r.lifts)
+                to[HEAD] = v(0.12, 0.0, (a.clock * 5.0).sin() * 0.08)
+                look.y = 0.2
+                mouth = 1.2
+                tongue = 0.9
+                eye = 1.25
+                let foot = p.at.add(right.scale(0.75)).add(ahead.scale(-0.25))
+                stick = Stick { a: foot, b: foot.add(v(0.0, 2.2, 0.0)).add(right.scale(0.12)) }
+                stick_rate = 16.0
+                grips = [-1.0, -1.0]
+            }
+        }
         .Surf | .Leap => {
             // Sideways on the stick, as on a board, with the knees bent and the face where it goes.
             let carve = (a.shove.x / 40.0).clamp(-1.0, 1.0)
@@ -571,7 +613,9 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.stick = Stick { a: a.stick.a.add(moved).lerp(stick.a, near), b: a.stick.b.add(moved).lerp(stick.b, near), bend: a.stick.bend.lerp(stick.bend, near) }
     a.grips = grips
     for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
-    a.glow = bve.motion.ease(a.glow, if p.is_kipping(t) || p.is_ripe() || p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to { 1.0 } else { 0.0 }, 30.0, DT)
+    let is_snapping = p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to
+    let glows = is_snapping || p.is_kipping(t) || p.is_ripe() || p.mode is .Fish && p.rod.glows
+    a.glow = bve.motion.ease(a.glow, if glows { 1.0 } else { 0.0 }, 30.0, DT)
 }
 
 /// What it does while it sits somewhere: how its head and its body are turned, how much its legs swing and its arms wave, and what it
@@ -585,6 +629,11 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
 }
 /// It is startled, or glad.
 fn Pose.start(mut a: Pose) { a.squash.speed += 6.0 }
+/// Something fell on its head.
+fn Pose.stagger(mut a: Pose) {
+    a.squash.speed -= 14.0
+    a.lean.speed.z += 9.0
+}
 
 /// Goes a step on for a panda that sits, which nothing pushes about.
 fn Pose.lounge(mut a: Pose, x: Seated) {

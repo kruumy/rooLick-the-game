@@ -194,6 +194,7 @@ fn Adventure.air(g: Adventure) -> Air {
     for x in g.world.sky.sites { if x.isle.shape is .Head { awe = awe.max(1.6 - x.isle.middle().distance(at) / 120.0) } }
     Air {
         flow: g.panda.flow, night: g.things.night, wrong: g.wrong, dread: g.fear(), is_racing: g.races.now is .Some(_),
+        is_fishing: g.fishing.is_on(), pull: g.fishing.pull(g.panda.rod.is_towed), late: g.fishing.lateness(),
         // Those that are near home are only strange.
         awe: awe.clamp(0.0, 1.0) * bve.motion.part_of(g.wrong, 0.1, 0.3),
         warmth: (1.15 - vec_of(END).distance(at) / 120.0).clamp(0.0, 1.0),
@@ -451,6 +452,7 @@ fn Adventure.stage_camera(g: Adventure, between: f32) -> Option<bve.render.Camer
             if g.teller_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
             if g.tailor_camera(g.eye.camera(between)) is .Some(c) { return .Some(c) }
             if g.sleep.rest.is_outside() { return .Some(g.sleep_camera(between)) }
+            if g.fishing_camera(between, g.eye.camera(between)) is .Some(c) { return .Some(c) }
             // The first thing to see is where it leads: over the meadow, to a hill that is a little too round.
             if g.title <= 0.0 || !g.hill.is_there() || g.panda.at.distance(g.start) > 12.0 { return .None }
             let (own, u) = (g.eye.camera(between), bve.motion.smooth(g.title))
