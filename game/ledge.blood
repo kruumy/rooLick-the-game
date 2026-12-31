@@ -24,9 +24,13 @@ priv const SETTLES: f32 = 20.0
 
 fn Tuning.arms(t: Tuning, more: f32 = 0.0) -> bve.voxel.Arms { bve.voxel.Arms { low: STEPPED, high: t.ledge_high, reach: t.ledge_reach + more, hang: t.ledge_hang } }
 
-/// Takes hold of an edge, if it falls past one. Answers whether it did.
+/// Takes hold of an edge, if it falls past one, or is over it at once with a jump that is wanted now, also on the way up. Answers whether it
+/// did.
 fn Panda.catch(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
-    if p.speed.y > 0.0 || p.is_tucked || p.ledge_wait > 0.0 || p.since_stick == 0.0 { return false }
+    let is_kip = p.since_jump < t.buffer && p.since_down > t.coyote
+    if p.speed.y > 0.0 && !is_kip || p.is_tucked || p.ledge_wait > 0.0 { return false }
+    // Whoever asks for something else gets that.
+    if p.since_stick == 0.0 || w.tuck_now || w.surf_now { return false }
     // Whoever does not steer goes on as they went.
     let way = if w.way.length() > 0.3 { w.way.normalize_or_zero() } else if p.since_wall < 0.1 { p.wall.neg() } else if p.pace() > 2.0 { bve.motion.flat(p.speed).normalize_or_zero() } else { return false }
     let .Some(l) = land.terrain.ledge(BODY, t.arms(p.pace() * DT), p.at, way) else { return false }
@@ -46,6 +50,10 @@ fn Panda.catch(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     p.speed = math.Vec3.ZERO
     p.stepped = 0.0
     p.ground = l.voxel
+    if is_kip {
+        p.kip(l, w, pace, t)
+        return true
+    }
     p.events.push(.Catch { power: (pace / 20.0).min(1.0) })
     p.enter(.Ledge)
     true
@@ -100,15 +108,19 @@ fn Panda.dangle(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.brought = speed
         p.kick(l.normal, w, t)
         p.ledge_wait = SPURNED
-    } else if p.is_kipping(t) {
-        p.earn(.Ledge, 0.16)
-        p.events.push(.Kip)
-        p.heave_up(l, w, speed.max(t.run) + t.snap_speed, t.kip_up)
-    } else {
+    } else if p.is_kipping(t) { p.kip(l, w, speed, t) } else {
         p.earn(.Ledge, 0.05)
         p.events.push(.Heave)
         p.heave_up(l, w, speed, 0.0)
     }
+}
+
+/// Over the edge with all of the speed, and more.
+priv fn Panda.kip(mut p: Panda, l: bve.voxel.Ledge, w: Wish, speed: f32, t: Tuning) {
+    p.since_jump = 9.0
+    p.earn(.Ledge, 0.16)
+    p.events.push(.Kip)
+    p.heave_up(l, w, speed.max(t.run) + t.snap_speed, t.kip_up)
 }
 
 /// Which way along the edge the player wants, from -1 to 1. Around a corner it goes on for as long as they keep the stick as it was.

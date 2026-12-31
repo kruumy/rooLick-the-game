@@ -603,7 +603,8 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.set_flat(bve.motion.pushed(p.speed, w.way.scale(t.air_push * much * DT), t.run))
         if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
     }
-    if p.try_kick(w, land, t) { return }
+    // An edge that is in reach goes before the wall under it.
+    if p.catch(w, land, t) || p.try_kick(w, land, t) { return }
     if p.since_jump < DT * 0.5 && p.since_down > t.coyote && p.copter_left > 0.0 && !p.is_tucked {
         let is_near = land.terrain.ground(p.at, 0.3, (-p.speed.y * t.buffer).max(0.3)) is .Some(_)
         if !is_near || p.speed.y > 0.0 {
@@ -651,7 +652,6 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.board(w, t)
         return
     }
-    if p.catch(w, land, t) { return }
     let fell = -p.speed.y
     let wall = p.go(land)
     if p.feel(land, t) {

@@ -64,6 +64,11 @@ test "an edge is taken hold of by whoever falls past it and wants to go there, a
         ball.is_tucked = true
         for _ in 0..40u64 { ball.step(Wish { way: north(), tuck: true }, land, t) }
         assert !(ball.mode is .Ledge)
+        // Or who just then asks for something else.
+        let diver = falling(12.0)
+        while diver.at.z > 0.7 { diver.step(Wish { way: north() }, land, t) }
+        diver.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert diver.is_tucked && !(diver.mode is .Ledge)
         let (g, e, t) = place(walled(2))?
         let low = Panda.new(v(0.5, 1.9, 0.6), 0.0)
         for _ in 0..60u64 {
@@ -89,6 +94,21 @@ test "a jump right at the catch gets the panda over the edge with more speed tha
             paces[i] = p.pace()
         }
         assert paces[0] > 18.0 && paces[1] < 14.0 && paces[1] > 8.0
+    }
+}
+
+test "a jump that is pressed too early for the catch still gets the panda over the edge, and not off the wall" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        // Falling just above where it would hold on, and on its way up.
+        for (y, up) in [(8.6f32, -3.0f32), (8.1, 9.0)] {
+            let p = Panda.new(v(0.5, y, 1.0), 0.0)
+            p.speed = v(0.0, up, -14.0)
+            for _ in 0..6u64 { p.step(Wish { way: north() }, land, t) }
+            for i in 0..45u64 { p.step(Wish { way: north(), jump: true, jump_now: i == 0 }, land, t) }
+            assert p.at.y > 10.0 && p.at.z < -2.0 && p.pace() > 14.0
+        }
     }
 }
 
