@@ -18,7 +18,7 @@ fn Adventure.pass(mut g: Adventure, mut e: bve.app.Engine) {
     g.tempo.is_held = g.eye.passage.holds()
     if g.tempo.is_held { g.sounds.hush(mut e.sound) }
     // Far away, in a tent and behind cloth it all sounds dull.
-    e.sound.dull = (g.wrong * 0.55).max(g.focus * 0.35).max(if g.eye.room is .Some(_) { 0.3 } else { 0.0 }).max(g.eye.passage.cover() * 0.8)
+    e.sound.dull = (g.wrong * 0.55).max(g.focus * 0.35).max(if g.eye.room is .Some(_) { 0.3 } else { 0.0 }).max(g.eye.passage.cover() * 0.8).max(if g.sleep.rest.is_asleep() { 0.35 } else { 0.0 })
 }
 /// The flaps, which meet where the panda is.
 fn Adventure.show_flaps(g: Adventure, mut s: bve.render.Scene, whom: math.Vec3, much: f32) {

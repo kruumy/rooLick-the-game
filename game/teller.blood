@@ -131,7 +131,7 @@ fn Adventure.consult(mut g: Adventure, mut e: bve.app.Engine) {
         },
         .Talks => g.converse(mut e),
         .Pays => {
-            if g.teller.time >= PAYS { g.gaze(mut e) } else if (g.teller.time / 0.075).to_u64() > ((g.teller.time - DT) / 0.075).to_u64() { g.sounds.leaf(mut e.sound) }
+            if g.teller.time >= PAYS { g.gaze(mut e) } else if bve.motion.beats(g.teller.time, 1.0 / 0.075, DT) { g.sounds.leaf(mut e.sound) }
         }
         .Gazes => if g.teller.time >= GAZES {
             g.teller.begin(.Waits)

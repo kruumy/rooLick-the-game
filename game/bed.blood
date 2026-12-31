@@ -1,0 +1,199 @@
+/// Beds, in which the panda sleeps while the day goes by many times as fast. It hops in, dozes off, and what is seen then is the sky
+/// over where it lies. The deeper it sleeps the faster that turns, until it is morning or evening, something hurts, or a button wakes it.
+namespace rooLickthegame
+
+/// Where the back of whoever sleeps in it lies, and where the feet point.
+@derive(Copy, Eq, bve.inspect.Inspect) pub struct Bed { pub at: math.Vec3, pub yaw: f32, pub cloth: math.Vec3 }
+/// What the marks of a sculpture tell of. `dx` and `dz` lead to the pillow, and `cloth` is the color of the quilt.
+fn Bed.all(marks: [bve.voxel.Mark]) -> Vec<Bed> {
+    [Bed { at: m.at, yaw: bve.motion.yaw_of(m.offset().neg()), cloth: bve.render.dyed(m, "cloth", bve.render.hex(0xC8452F)) } for m in marks if m.name == "bed"]
+}
+
+/// The bed that the panda is in, and when it began to get up. It still stands where it got in, and only its body is in the bed.
+@derive(Copy) pub struct Nap { pub bed: Bed = Bed { at: math.Vec3.ZERO, yaw: 0.0, cloth: math.Vec3.ONE }, pub up: Option<f32> = .None }
+/// How long the hop into it takes, and out of it.
+priv const INTO_BED: f32 = 0.5
+/// How far the panda is in it, from 0 to 1.
+fn Nap.lies(n: Nap, time: f32) -> f32 { bve.motion.part_of(time, 0.0, INTO_BED) * if n.up is .Some(at) { 1.0 - bve.motion.part_of(time, at, at + INTO_BED) } else { 1.0 } }
+/// Where its body is, between the last two steps, and where that looks.
+fn Panda.body(p: Panda, between: f32) -> (math.Vec3, f32) {
+    let at = p.before.lerp(p.at, between)
+    if !(p.mode is .Sleep) { return (at, p.yaw) }
+    let (bed, u) = (p.nap.bed, p.nap.lies(p.time + (between - 1.0) * DT))
+    (at.lerp(bed.at, u).add(v(0.0, (u * std.f32.PI).sin() * 0.9, 0.0)), p.yaw + bve.motion.wrapped(bed.yaw - p.yaw) * u)
+}
+
+/// How near one has to be to get in.
+priv const NEAR_BED: f32 = 2.3
+/// When it dozes off, when the picture changes, and how long it takes until a button can wake it.
+priv const DOZES: f32 = 1.1
+priv const DREAMS: f32 = 2.3
+priv const LEAST: f32 = 0.6
+/// How many times as fast time goes by when it has just dozed off, and in its deepest sleep, and how much deeper it sleeps in a second.
+const LIGHT_SLEEP: f32 = 10.0
+const DEEP_SLEEP: f32 = 60.0
+priv const DEEPER: f32 = 0.3
+/// The hours at which it has slept enough, and how many it sleeps at least.
+const WAKES: [f32; 2] = [6.4, 20.6]
+priv const SHORTEST: f32 = 2.0
+/// In how many hours of sleep a heart grows again.
+const HEART_GROWS: f32 = 2.0
+/// How fast it breathes in its sleep, in radians a second.
+const BREATH: f32 = 2.2
+priv const LIDS: bve.motion.Passage = bve.motion.Passage { shuts: 0.7, dark: 0.2, opens: 0.8 }
+
+/// How deep it sleeps. In a dream it is the sky that is seen, and still when it stirs, until that is covered. Then it rises.
+@derive(Copy, Eq, Show) pub enum Rest { Awake, Lies, Dozes, Dreams, Stirs, Rises }
+fn Rest.word(r: Rest) -> str { match r { .Awake => "awake", .Lies => "lies", .Dozes => "dozes", .Dreams => "dreams", .Stirs => "stirs", .Rises => "rises" } }
+fn Rest.is_asleep(r: Rest) -> bool { r is .Dozes | .Dreams }
+fn Rest.is_outside(r: Rest) -> bool { r is .Dreams | .Stirs }
+
+@derive(bve.inspect.Inspect) pub struct Sleep {
+    /// The bed that the button is for now.
+    near: Option<Bed> = .None
+    rest: Rest = .Awake
+    /// How many times as fast time goes by.
+    pub haste: f32 = 1.0
+    /// When it wakes up by itself, in days, and when the next heart has grown.
+    until: f64 = 0.0, heart: f64 = 0.0
+    /// The way between the bed and the sky, how that is seen, and where the roof ends under it.
+    lids: bve.motion.Passage = LIDS
+    view: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }, roof: math.Vec3 = math.Vec3.ZERO
+}
+
+fn Panda.lie_down(mut p: Panda, b: Bed) {
+    p.nap = Nap { bed: b }
+    p.speed = math.Vec3.ZERO
+    p.mark = .None
+    p.perch = .None
+    p.post = .None
+    p.enter(.Sleep)
+}
+/// In bed, on the way there, or on the way out.
+fn Panda.doze(mut p: Panda) { if p.nap.up is .Some(at) && p.time >= at + INTO_BED { p.enter(.Run) } }
+
+/// The bed that the panda can get into from where it stands, and not through a wall.
+fn Adventure.bed_near(g: Adventure, t: bve.terrain.Terrain) -> Option<Bed> {
+    let p = g.panda
+    if !(p.mode is .Run) || !p.is_down || !g.is_at_leisure() || g.is_at_teller() || g.panda.hearts == 0 { return .None }
+    let (best, least): (Option<Bed>, f32) = (.None, NEAR_BED)
+    for b in g.world.beds {
+        let d = b.at.sub(p.at)
+        let far = bve.motion.flat_length(d)
+        if far >= least || d.y < -1.2 || d.y > 1.8 { continue }
+        // From its eyes, and over all of the bed, which is solid.
+        let eyes = p.at.add(v(0.0, 1.4, 0.0))
+        if t.between(eyes, b.at.add(v(0.0, 1.1, 0.0))) is .None {
+            best = .Some(b)
+            least = far
+        }
+    }
+    best
+}
+
+/// Goes one step on with getting into bed, sleeping and waking up.
+fn Adventure.slumber(mut g: Adventure, mut e: bve.app.Engine) {
+    let is_turned = g.sleep.lids.step(DT)
+    if !(g.panda.mode is .Sleep) {
+        // Whatever threw it out, there is nothing more to get dark for, and where the sky was it is dark for a moment.
+        if !(g.sleep.rest is .Awake) { g.sleep.lids.open(if g.sleep.rest.is_outside() { 1.0 } else { g.sleep.lids.cover() }) }
+        g.sleep = Sleep { near: g.bed_near(e.terrain), lids: g.sleep.lids }
+        if g.tempo.is_pressed(SURF) && g.sleep.near is .Some(b) {
+            g.panda.lie_down(b)
+            g.sleep = Sleep { rest: .Lies, until: SKY.next(g.day, WAKES, SHORTEST), heart: g.day + SKY.days_of(HEART_GROWS), lids: g.sleep.lids }
+            g.sounds.play(mut e.sound, "jump", 0.4, 0.8)
+        }
+        return
+    }
+    let time = g.panda.time
+    if bve.motion.comes_to(time, INTO_BED, DT) {
+        g.sounds.play(mut e.sound, "flap", 0.4, 1.2)
+        g.pose.start()
+    }
+    match g.sleep.rest {
+        .Lies => if time >= DOZES { g.sleep.rest = .Dozes },
+        .Dozes => {
+            if bve.motion.comes_to(time, DREAMS, DT) { g.sleep.lids.begin() }
+            if is_turned {
+                let (view, roof) = bve.motion.under_sky(e.terrain, g.panda.nap.bed.at.add(v(0.0, 1.0, 0.0)), SKY.sun_at(0.5))
+                g.sleep.view = view
+                g.sleep.roof = roof
+                g.sleep.rest = .Dreams
+            }
+        }
+        .Stirs => if is_turned { g.rise(mut e) },
+        .Awake | .Dreams | .Rises => (),
+    }
+    g.sleep.haste = match g.sleep.rest {
+        .Dozes => bve.motion.ease(g.sleep.haste, LIGHT_SLEEP, 3.0, DT),
+        .Dreams => (g.sleep.haste * (DEEPER * DT).exp()).min(DEEP_SLEEP),
+        _ => bve.motion.ease(g.sleep.haste, 1.0, 5.0, DT),
+    }
+    if g.sleep.rest.is_asleep() {
+        if bve.motion.beats(time, BREATH / std.f32.TAU, DT) { g.sounds.play(mut e.sound, "snore", 0.4, 0.95 + g.bits.dice() * 0.08) }
+        if g.day >= g.sleep.heart {
+            g.sleep.heart += SKY.days_of(HEART_GROWS)
+            g.panda.heal(1)
+        }
+    }
+    if g.sleep.rest is .Stirs | .Rises { return }
+    let is_moved = [MOVE_X, MOVE_Y].any({ x => e.actions.value(x).abs() > 0.5 })
+    let is_bored = time > LEAST && (is_moved || [JUMP, STICK, TUCK, POUND, SURF].any({ x => g.tempo.is_pressed(x) }))
+    let is_over = g.day >= g.sleep.until
+    if is_over {
+        g.told = if night_at(g.day) > 0.5 { "Good evening." } else { "Good morning." }
+        g.told_more = g.time_text()
+        g.told_left = 3.5
+        g.sounds.play(mut e.sound, "gate", 0.5, 0.8)
+    }
+    if !is_bored && !is_over { return }
+    if g.sleep.rest is .Dreams {
+        g.sleep.rest = .Stirs
+        g.sleep.lids.begin()
+    } else {
+        // It has not seen the sky yet, and need not.
+        g.sleep.lids.open(g.sleep.lids.cover())
+        g.rise(mut e)
+    }
+}
+priv fn Adventure.rise(mut g: Adventure, mut e: bve.app.Engine) {
+    g.sleep.rest = .Rises
+    g.panda.nap.up = .Some(g.panda.time)
+    g.sounds.play(mut e.sound, "jump", 0.4)
+    e.save(g.save())
+}
+
+/// The sky over the bed, which it slowly goes toward.
+fn Adventure.sleep_camera(g: Adventure, between: f32) -> bve.render.Camera {
+    let (c, t) = (g.sleep.view, g.clock + between * DT)
+    bve.render.Camera { eye: c.eye.add(v((t * 0.21).sin() * 0.35, (t * 0.17).sin() * 0.2, (t * 0.13).sin() * 0.35)), ..c }
+}
+
+/// The quilt over whoever is in it, and what comes out of its mouth: letters, as in a comic. Outside they are as big as the tent.
+fn Adventure.draw_sleep(g: Adventure, mut s: bve.render.Scene, at: math.Vec3) {
+    if !(g.panda.mode is .Sleep) { return }
+    let (n, time) = (g.panda.nap, g.panda.time)
+    let lies = n.lies(time)
+    let feet = bve.motion.way_of(n.bed.yaw)
+    if lies > 0.9 {
+        let turn = math.Quat.from_rotation_y(n.bed.yaw)
+        let breath = (time * BREATH).sin() * 0.03
+        let paint = bve.render.Paint { outline: s.new_outline(), tint: n.bed.cloth.extend(1.0) }
+        for (wide, high) in [(0.62f32, 0.24f32), (0.48, 0.35)] { s.block(at.add(feet.scale(0.62)).add(v(0.0, 0.08 + high + breath, 0.0)), v(wide, high + breath, wide), paint, turn) }
+        s.block(at.add(feet.scale(0.06)).add(v(0.0, 0.34 + breath, 0.0)), v(0.64, 0.27 + breath, 0.10), bve.render.Paint { tint: WHITE, ..paint }, turn)
+    }
+    if !g.sleep.rest.is_asleep() { return }
+    let paint = bve.render.Paint { outline: s.new_outline(), ..bve.motion.SNORE }
+    let (from, size) = if g.sleep.rest.is_outside() { (g.sleep.roof.add(v(0.0, 0.8, 0.0)), 3.2f32) } else { (at.sub(feet.scale(0.7)).add(v(0.0, 0.9, 0.0)), 1.0f32) }
+    bve.motion.draw_snore(mut s, from, time * 0.28, size, paint)
+}
+
+/// The button for it, the clock that runs, and the lids over all of that.
+fn Adventure.show_sleep(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    if g.sleep.near is .Some(b) && g.panda.mode is .Run && c.project(b.at.add(v(0.0, 1.1, 0.0)), w, h) is .Some(p) { bve.ui.keycap(mut ui, p.x, p.y, k, a.button("surf"), "sleep") }
+    ui.iris(w, h, g.sleep.lids.cover())
+    if !g.sleep.rest.is_asleep() { return }
+    let much = bve.motion.part_of(g.panda.time, DOZES, DOZES + 0.5)
+    ui.centered(w * 0.5, 12.0 * k, k * 2.0, bve.render.fainter(WHITE, much), g.time_text())
+    ui.centered(w * 0.5, 32.0 * k, k, bve.render.fainter(WHITE, much * 0.7), "${a.button("jump")}  wake up")
+}

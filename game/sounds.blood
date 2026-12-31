@@ -102,6 +102,10 @@ pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
         all
     }))
     s.keep(mut m, "cluck", bve.sound.make(0.13, |t: f32, n: f32| -> f32 { (bve.sound.slide(t, 760.0, 430.0, 0.07) * 2.0).clamp(-0.7, 0.7) * bve.sound.fade(t, 34.0) * (t * 220.0).min(1.0) * 0.7 + n * bve.sound.fade(t, 90.0) * 0.12 }))
+    // In through the nose, and out through whatever is open.
+    s.keep(mut m, "snore", bve.sound.dull(bve.sound.make(2.0, |t: f32, n: f32| -> f32 {
+        if t < 0.95 { n * (0.35 + 0.65 * bve.sound.sine(t, 27.0).max(0.0)) * (t / 0.95 * std.f32.PI).sin() * 0.8 } else { (n * 0.35 + bve.sound.sine(t, 105.0) * 0.12) * ((t - 0.95) / 1.05 * std.f32.PI).sin() }
+    }), 0.25))
     s.keep(mut m, "heart", bve.sound.make(0.3, |t: f32, _n: f32| -> f32 { bve.sound.slide(t, 74.0, 42.0, 0.3) * bve.sound.fade(t, 14.0) }))
     // Instruments, all on C.
     s.keep(mut m, "marimba", bve.sound.make(0.8, |t: f32, n: f32| -> f32 { bve.sound.sine(t, 261.63) * bve.sound.fade(t, 7.5) * 0.7 + bve.sound.sine(t, 1046.5) * bve.sound.fade(t, 26.0) * 0.25 + n * bve.sound.fade(t, 300.0) * 0.1 }))

@@ -58,8 +58,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
         }
     }
     // What it leaves behind while it slides.
-    let is_beat = (clock * 60.0).floor() != ((clock - DT) * 60.0).floor()
-    if !is_beat { return }
+    if !bve.motion.beats(clock, 60.0, DT) { return }
     if p.is_down && p.pace() > 6.0 {
         if is_dry && p.mode is .Roll | .Surf { b.spray(2, feet, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 1.6, dust) }
     }

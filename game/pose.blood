@@ -78,7 +78,8 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     for e in p.events { a.react(e) }
 
     // What pushes it about, as it feels it: forward, up and to the right.
-    let ahead = bve.motion.way_of(p.yaw)
+    let (body, yaw) = p.body(1.0)
+    let ahead = bve.motion.way_of(yaw)
     let right = v(-ahead.z, 0.0, ahead.x)
     let push = p.speed.sub(a.speed_before).scale(1.0 / DT)
     a.speed_before = p.speed
@@ -95,7 +96,8 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     let stick = Stick {}
     let grips: [f32; 2] = [0.5, -1.0]
     let stick_rate: f32 = 24.0
-    let mid = p.at.add(v(0.0, 0.75, 0.0))
+    let drowse: f32 = 0.0
+    let mid = body.add(v(0.0, 0.75, 0.0))
 
     a.kick(p)
     match p.mode {
@@ -317,6 +319,26 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             stick = Stick { a: foot.sub(ahead.scale(1.1)), b: foot.add(ahead.scale(1.1)) }
             grips = [-1.0, -1.0]
         }
+        .Sleep => {
+            // On its back, with the stick in its arms, and its feet to where it looks. It breathes slowly, and kicks at something in its dream.
+            let (lies, breath) = (p.nap.lies(p.time), (p.time * BREATH).sin())
+            let kick = bve.motion.part_of((p.time * 0.13).sin(), 0.9, 1.0) * (a.clock * 15.0).sin() * 0.35
+            lean = v(1.45 * lies, 0.0, 0.0)
+            offset.y = -0.42 * lies
+            to[ARM_L] = v(0.5, 0.0, -0.5)
+            to[ARM_R] = v(0.5, 0.0, 0.5)
+            to[LEG_L] = v(0.12 + kick, 0.0, -0.28)
+            to[LEG_R] = v(0.12 - kick, 0.0, 0.28)
+            to[HEAD] = v(0.1, 0.0, 0.18 * lies)
+            squash = 1.0 + breath * 0.045
+            mouth = 0.35 + breath.max(0.0) * 0.5
+            tongue = 0.9
+            drowse = lies
+            let chest = body.add(v(0.0, (0.75f32).lerp(0.86 + breath * 0.03, lies), 0.0)).add(ahead.scale(0.3 * (1.0 - lies)))
+            let along = v(0.0, 1.0, 0.0).lerp(ahead.scale(-1.0).add(right.scale(0.35)), lies).normalize_or_zero()
+            stick = Stick { a: chest.sub(along.scale(1.1)), b: chest.add(along.scale(1.0)) }
+            grips = [0.62, 0.42]
+        }
         .Surf | .Leap => {
             // Sideways on the stick, as on a board, with the knees bent and the face where it goes.
             let carve = (a.shove.x / 40.0).clamp(-1.0, 1.0)
@@ -403,13 +425,14 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.turns[TONGUE + 1].step(v((-0.5f32).lerp(0.2, wind), (a.clock * 11.0 - 1.2).sin() * 0.7 * wind + wind * 0.5, 0.0), 3.5, 0.2, DT)
 
     a.wink()
+    a.drowse = bve.motion.ease(a.drowse, drowse, 5.0, DT)
     a.eye.step(eye, 4.0, 0.35, DT)
     a.pupil_size = bve.motion.ease(a.pupil_size, pupil, 12.0, DT)
     a.pupil.step(look.add(v((a.shove.x * 0.02).clamp(-0.8, 0.8), (p.speed.y * 0.03).clamp(-0.7, 0.7), 0.0)), 5.0, 0.6, DT)
 
     a.stick_before = a.stick
     // It comes along with the panda, and only what is left has to catch up.
-    let moved = p.at.sub(p.before)
+    let moved = body.sub(p.body(0.0).0)
     let near = 1.0 - (-stick_rate * DT).exp()
     a.stick = Stick { a: a.stick.a.add(moved).lerp(stick.a, near), b: a.stick.b.add(moved).lerp(stick.b, near), bend: a.stick.bend.lerp(stick.bend, near) }
     a.grips = grips

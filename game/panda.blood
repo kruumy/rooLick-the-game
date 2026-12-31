@@ -21,7 +21,7 @@ namespace rooLickthegame
 /// How long a step takes. All of the game counts on it.
 const DT: f32 = bve.app.DT
 
-@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Cloud, Splat }
+@derive(Copy, Eq, Show) pub enum Mode { Run, Air, Vault, Spear, Sling, Roll, Surf, Leap, Rail, Pound, Swim, Cloud, Splat, Sleep }
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
@@ -127,6 +127,7 @@ pub struct Panda {
     /// How fast it came into that, and how long ago it was in one.
     pub entry: math.Vec3 = math.Vec3.ZERO
     pub since_cloud: f32 = 9.0
+    pub nap: Nap = Nap {}
     /// Where somebody holds it.
     pub grip: Option<math.Vec3> = .None
     /// The sky knows it: every cloud does its best at once, and none of them harms it.
@@ -182,7 +183,7 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
 
 pub fn Panda.pace(p: Panda) -> f32 { bve.motion.flat_length(p.speed) }
-pub fn Panda.middle(p: Panda) -> math.Vec3 { middle_of(p.at) }
+pub fn Panda.middle(p: Panda) -> math.Vec3 { middle_of(p.body(1.0).0) }
 /// The middle of a panda whose feet are there.
 fn middle_of(feet: math.Vec3) -> math.Vec3 { feet.add(math.Vec3.new(0.0, 0.8, 0.0)) }
 
@@ -226,6 +227,10 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         let _ = p.go(land)
         return
     }
+    if p.mode is .Sleep {
+        p.doze()
+        return
+    }
     p.get_wet(land, t)
     p.sink_in(land)
     p.look_for_perch(w, land, t)
@@ -246,6 +251,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         .Swim => p.swim(w, land, t),
         .Cloud => p.float_in(w, land, t),
         .Splat => p.lie(land, t),
+        .Sleep => (),
     }
     p.drift(land, t)
     p.step_flow(t)

@@ -45,7 +45,7 @@ fn Adventure.mind(mut g: Adventure, mut e: bve.app.Engine) {
         g.pops.show_up(at.add(v(0.0, 0.8, 0.0)), .Heart, 1.5)
     }
     // The last one is heard.
-    let is_beat = (g.clock * 1.4) % 1.0 < DT * 1.4
+    let is_beat = bve.motion.beats(g.clock, 1.4, DT)
     if is == 1 && is_beat { g.sounds.play(mut e.sound, "heart", 0.7, 1.2) }
     if is == 0 && !g.emperor.is_decided() {
         if g.emperor.is_fighting() { g.emperor.feed() } else if g.reel is .None { g.begin_reel(.Fainted) }
@@ -80,7 +80,7 @@ fn Adventure.glean(mut g: Adventure, mut e: bve.app.Engine) {
             g.bits.star(light, 14, 12.0, bve.render.hex(0xFFD98A))
             g.bits.ripples.push(bve.motion.Ripple { at: v(at.x, g.panda.at.y + 0.1, at.z), most: 6.5, pace: 13.0, high: 0.3, tint: bve.render.hex(0xFFC24A).extend(1.0), glow: 1.0 })
         }
-    } else if (g.clock * 4.0) % 1.0 < DT * 4.0 { g.camp = g.panda.at }
+    } else if bve.motion.beats(g.clock, 4.0, DT) { g.camp = g.panda.at }
 }
 
 /// Back to the light, as good as new.

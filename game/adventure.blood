@@ -73,6 +73,7 @@ fn actions() -> Vec<bve.input.Action> {
     quakes: Vec<bve.motion.Ripple> = []
     leaves: u64 = 0
     teller: Teller = Teller {}
+    sleep: Sleep = Sleep {}
     /// The shard that was foretold last, by its name.
     hunted: str = ""
     farthest: f32 = 0.0
@@ -307,7 +308,8 @@ impl bve.app.Game for Adventure {
         let goes_on = g.tempo.step(e.actions, DT)
         if g.tempo.is_held { return }
         g.clock += DT
-        g.day += DT.to_f64() / DAY
+        g.day += (DT * g.sleep.haste).to_f64() / DAY
+        g.things.haste = g.sleep.haste
         g.things.night = night_at(g.day)
         // It cannot be read while the hill wakes up.
         if !(g.reel is .Woken) { g.told_left = (g.told_left - DT).max(0.0) }
@@ -346,7 +348,7 @@ impl bve.app.Game for Adventure {
         let camera = g.settings.widened(g.stage_camera(1.0) ?? g.eye.now)
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
-            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_at_teller(),
+            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_at_teller() && g.sleep.near is .None,
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
@@ -370,6 +372,7 @@ impl bve.app.Game for Adventure {
         g.step_halos()
         g.dine(mut e, t)
         g.consult(mut e)
+        g.slumber(mut e)
         g.mind(mut e)
         g.glean(mut e)
         g.pose.step(g.panda, t)
@@ -460,7 +463,7 @@ impl bve.app.Game for Adventure {
         let passage = g.eye.passage.drawn(later, DT)
         let part = g.part(between)
         s.camera = if g.eye.fixed is .None { g.settings.widened(g.stage_camera(part) ?? g.eye.camera(part)) } else { g.eye.camera(part) }
-        let at = g.panda.before.lerp(g.panda.at, part)
+        let (at, yaw) = g.panda.body(part)
         let middle = middle_of(at)
         if g.eye.fixed is .None { s.camera = passage.camera(s.camera, middle) }
         s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
@@ -486,7 +489,7 @@ impl bve.app.Game for Adventure {
         let is_hidden = g.is_title || !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
         s.has_outlines = true
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
-        if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, g.panda.yaw, stick), panda) }
+        if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, yaw, stick), panda) }
         if !g.is_title { draw_stick(g.models, mut s, stick, bar) }
         s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
@@ -499,6 +502,7 @@ impl bve.app.Game for Adventure {
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)
+        g.draw_sleep(mut s, at)
         g.things.draw_pearls(mut s, s.time, g.is_known)
         g.draw_code(mut s)
         g.draw_ports(mut s)
@@ -558,6 +562,8 @@ impl bve.app.Game for Adventure {
         f.number("emperor.far", bve.motion.flat_length(p.at.sub(g.emperor.place.at)))
         f.number("emperor.pin", if g.emperor.nearest_pin(p.at) is .Some(i) { bve.motion.flat_length(p.at.sub(g.emperor.pins[i].at)) } else { 999.0 })
         f.number("hour", SKY.hour_of(g.day))
+        f.number("haste", g.sleep.haste)
+        f.word("sleep", g.sleep.rest.word())
         f.whether("dough", g.hill.is_dough())
         f.number("sign.broken", g.sign.broken ?? -1.0)
         f.number("sign.whirl", g.sign.whirl ?? -1.0)

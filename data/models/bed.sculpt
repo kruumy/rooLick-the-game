@@ -1,4 +1,6 @@
 // The bed of a panda: two blocks wide, and four long to +z. It is still as it was left.
+// Whoever sleeps in it lies here, with the head to -z.
+mark bed 8 11 21 dz=-1 cloth=C8452F
 color bamboo 9CBF55
 color node   6F9A3C
 color straw  D8B565

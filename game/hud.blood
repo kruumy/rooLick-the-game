@@ -117,6 +117,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
         s.ui.centered(w * 0.5, h * 0.72 + 6.0 * k, k, bve.render.fainter(WHITE, much), one)
         s.ui.centered(w * 0.5, h * 0.72 + 18.0 * k, k, bve.render.fainter(WHITE, much), two)
     }
+    g.show_sleep(mut s.ui, camera, a, w, h, k)
     g.show_teller(mut s.ui, camera, a, w, h, k)
     g.show_dark(mut s.ui, w, h, k)
 }

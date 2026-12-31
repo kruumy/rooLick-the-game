@@ -55,6 +55,7 @@ fn Adventure.mien(g: Adventure) -> Mien {
     let p = g.panda
     let h = g.hud
     if p.hearts == 0 || g.heart_lost > 0.1 || p.mode is .Splat { return .Hurt }
+    if p.mode is .Sleep { return if g.sleep.rest.is_asleep() { .Asleep } else { .Yawning } }
     if h.awe > 0.0 { return .Awed }
     if h.chew > 0.0 { return .Chewing }
     if g.tuning is .Some(t) { if p.is_plunging(t) { return .Scared } }
@@ -91,7 +92,7 @@ fn Adventure.step_hud(mut g: Adventure) {
     g.hud.sway.speed -= push.dot(right) * 5.0
     g.hud.hop.speed += push.y * 3.0
 
-    let is_still = g.title == 0.0 && g.panda.is_down && g.panda.pace() < 0.5 && g.reel is .None && !g.emperor.is_fighting() && g.heart_lost == 0.0
+    let is_still = g.title == 0.0 && !(g.panda.mode is .Sleep) && g.panda.is_down && g.panda.pace() < 0.5 && g.reel is .None && !g.emperor.is_fighting() && g.heart_lost == 0.0
     g.hud.still = if is_still { g.hud.still + DT } else { 0.0 }
     g.hud.chew = (g.hud.chew - DT).max(0.0)
     g.hud.awe = (g.hud.awe - DT).max(0.0)

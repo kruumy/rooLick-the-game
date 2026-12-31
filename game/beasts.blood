@@ -298,7 +298,7 @@ priv fn Beast.creep(mut b: Beast, mut p: Panda, tune: Tuning, is_safe: bool, cam
         if b.time > BORED { b.turn_to(.Gone) }
     } else if !is_safe && far < 95.0 {
         let step = to.normalize_or_zero().scale((far * 0.5).clamp(5.5, 19.0) * DT)
-        if (b.time * 0.6).floor() != ((b.time - DT) * 0.6).floor() { out.push(.Whisper(b.place.at)) }
+        if bve.motion.beats(b.time, 0.6, DT) { out.push(.Whisper(b.place.at)) }
         b.place.at = b.place.at.add(step)
         // Nobody sees it glide.
         b.place.before = b.place.at
