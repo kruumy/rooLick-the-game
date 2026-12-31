@@ -1,0 +1,18 @@
+// The shirt from the line in the village. It is a panda's size, for it was a panda's.
+mark wear 0 13 0 slot=body name="Somebody's shirt" price=160 says="Washed it nine times. Nobody came for it."
+color blue   3F7F86
+color blue2  4F9399
+color white  F4EEDF
+
+part body - 0 0 0
+ball 0 5.8 0.2  7.4 6.6 6.4 blue|blue2
+carve box -8 -2 -8  16 4 16
+paint box -8 2 -8  16 1 16 white
+paint box -1 2 -8  2 12 6 white
+carve ball 0 12.5 -5  3.4 4 3 
+part arm_l - -5.6 9.4 0
+box -3 -4 -3  5 6 6 blue|blue2
+paint box -3 -4 -3  5 1 6 white
+part arm_r - 5.6 9.4 0
+box -2 -4 -3  5 6 6 blue|blue2
+paint box -2 -4 -3  5 1 6 white

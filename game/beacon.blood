@@ -6,7 +6,7 @@ priv const OVER: f32 = 13.0
 priv const NEAR: f32 = 30.0
 
 /// Whether the hill calls: it is awake, was never beaten, and there is nothing else to do.
-pub fn Adventure.is_called(g: Adventure) -> bool { g.hill.is_there() && g.is_awake() && g.fastest <= 0.0 && g.emperor.act is .Asleep && g.is_at_leisure() && g.title <= 0.0 }
+pub fn Adventure.is_called(g: Adventure) -> bool { g.hill.is_there() && g.is_awake() && g.fastest <= 0.0 && g.emperor.act is .Asleep && g.is_at_leisure() && !g.is_engaged() && g.title <= 0.0 }
 
 /// An eye of dough, and what it looks at. The boss bar has some of these too.
 fn draw_eye(mut ui: bve.render.Ui, x: f32, y: f32, size: f32, open: f32, look: math.Vec3, k: f32) {

@@ -30,6 +30,8 @@ priv const LEG_R: u64 = number_of("leg_r")
 /// How large a voxel of the panda is.
 pub const SMALL: f32 = 0.07
 
+/// What a stick is drawn as: a piece of it, which lies along y and is 4 voxels long, and its end.
+@derive(bve.inspect.Inspect) pub struct Shaft { pub piece: bve.motion.Part = .{}, pub tip: bve.motion.Part = .{} }
 /// The stick: from one end to the other, and how far its middle is bent away.
 @derive(Copy) pub struct Stick { pub a: math.Vec3 = math.Vec3.ZERO, pub b: math.Vec3 = math.Vec3.Y, pub bend: math.Vec3 = math.Vec3.ZERO }
 pub fn Stick.point(s: Stick, u: f32) -> math.Vec3 { s.a.lerp(s.b, u).add(s.bend.scale(4.0 * u * (1.0 - u))) }
@@ -641,7 +643,7 @@ pub fn Pose.places(a: Pose, rig: bve.motion.Rig, at: math.Vec3, yaw: f32, stick:
 }
 
 /// Draws the stick in pieces, each a little turned from the last.
-pub fn draw_stick(m: Models, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
+pub fn draw_stick(x: Shaft, mut s: bve.render.Scene, stick: Stick, paint: bve.render.Paint, wide: f32 = SMALL) {
     let n: u64 = if stick.bend == math.Vec3.ZERO { 3 } else { 9 }
     let from = stick.a
     for i in 0..n {
@@ -651,7 +653,7 @@ pub fn draw_stick(m: Models, mut s: bve.render.Scene, stick: Stick, paint: bve.r
         if far > 0.001 {
             let turn = math.Quat.from_rotation_arc(math.Vec3.Y, way.scale(1.0 / far))
             let place = math.Transform.from_scale_rotation_translation(v(wide, far / 4.0, wide), turn, from)
-            (if i == n - 1 { m.tip } else { m.piece }).draw(mut s, place, paint)
+            (if i == n - 1 { x.tip } else { x.piece }).draw(mut s, place, paint)
         }
         from = to
     }

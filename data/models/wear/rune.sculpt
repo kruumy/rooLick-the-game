@@ -1,0 +1,15 @@
+// Stone from the tower, with what glows there where feet have been.
+mark wear 0 4 0 slot=stick name="Tower splinter" shards=10 says="It hums. I hummed back. We are friends now."
+color stone  8C8475
+color dark   5E5850
+color rune   6FF2D0 glow
+part piece - 0 0 0
+box -1 0 -1  2 4 2 stone|dark
+box -1 1 -1  1 2 1 rune
+box 0 2 0  1 1 1 rune
+part tip - 0 0 0
+box -1 0 -1  2 3 2 stone|dark
+box -1 3 -1  1 1 1 stone
+box 0 0 -1  1 2 1 rune
+box -1 1 0  1 2 1 rune
+light 0 2 0 rune reach=26 power=0.5 shadows=off

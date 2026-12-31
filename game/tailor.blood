@@ -1,0 +1,598 @@
+/// The silkworm in the village, who eats leaves and makes clothes of them. What she sells hangs on her line, and the panda tries on whatever is
+/// in the middle of it. What it owns hangs in the cocoon beside her, where it gets dressed.
+namespace rooLickthegame
+
+/// What the panda is there for. It is over with [[Tailor.leave]].
+@derive(Copy, Eq, Show) pub enum Errand { None, Talks, Shops, Dresses }
+fn Errand.word(x: Errand) -> str { match x { .None => "none", .Talks => "talks", .Shops => "shops", .Dresses => "dresses" } }
+
+/// A line with clothes on it: its middle, so far to both sides of that, the side that it is looked at from, and where the panda stands before it.
+@derive(Copy, bve.inspect.Inspect) pub struct Rack { pub at: math.Vec3 = math.Vec3.ZERO, pub ahead: math.Vec3 = math.Vec3.Z, pub wide: f32 = 0.0, pub stand: math.Vec3 = math.Vec3.ZERO }
+/// To the right as whoever looks at it sees that.
+priv fn Rack.right(r: Rack) -> math.Vec3 { v(r.ahead.z, 0.0, -r.ahead.x) }
+/// Whoever looks at it, from so far away and so far to the right.
+priv fn Rack.camera(r: Rack, aside: f32, back: f32, up: f32) -> bve.render.Camera {
+    let at = r.stand.add(r.right().scale(aside))
+    bve.render.Camera.looking_at(at.add(r.ahead.scale(back)).add(v(0.0, 1.9, 0.0)), at.add(v(0.0, up, 0.0)), 0.85)
+}
+
+/// How near one has to be, and from where on she calls.
+priv const NEAR_LINE: f32 = 3.4
+priv const NEAR_ROOM: f32 = 2.6
+priv const GREETS_FROM: f32 = 13.0
+/// How long her thread is, and how large a voxel of her.
+priv const THREAD: f32 = 4.6
+priv const WORM: f32 = 0.06
+/// How long she eats, and how far it is from one thing on a line to the next.
+const EATS: f32 = 1.5
+priv const PEG_TO_PEG: f32 = 1.2
+
+/// Where she, her two lines and the wheels of one of them are is in the marks of the models.
+@derive(bve.inspect.Inspect) pub struct Tailor {
+    /// What her thread hangs from.
+    pub at: math.Vec3 = math.Vec3.ZERO, is_there: bool = false
+    pub shop: Rack = Rack {}, pub room: Rack = Rack {}
+    /// The wheels that the line runs over, and how large they are around it.
+    @bve.inspect.Inspect(skip) wheels: Vec<math.Vec3> = [], round: f32 = 1.0
+    errand: Errand = .None
+    talk: bve.ui.Talk = bve.ui.Talk.none()
+    /// What is meant on either line.
+    goods: bve.ui.Shelf = bve.ui.Shelf.new(2), own: bve.ui.Shelf = bve.ui.Shelf.new(0)
+    /// How far the camera has gone there, and to the cocoon rather than to the line or to her.
+    focus: f32 = 0.0, inside: f32 = 0.0, close: f32 = 0.0
+    /// How far she swings to each side, how she turns around her thread, where her head has turned, and how far her mouth is open.
+    sway: bve.motion.Spring3 = bve.motion.Spring3 {}, spin: bve.motion.Spring = bve.motion.Spring {}, head: f32 = 0.0, mouth: f32 = 0.0
+    /// What she sold last, what she was given for it, how long she has been eating it, and how often she was hit, and paid.
+    sells: str = "", price: u64 = 0, eats: Option<f32> = .None, hits: u64 = 0, sold: u64 = 0
+    /// How much she chews, and what she says by the way.
+    chews: f32 = 0.0, remark: bve.ui.Remark = bve.ui.Remark {}
+    is_known: bool = false
+    clock: f32 = 0.0
+}
+
+/// Takes a mark in, if it is one of hers.
+fn Tailor.take(mut t: Tailor, m: bve.voxel.Mark) {
+    match (m.name, m.word("name", "")) {
+        ("tailor", _) => {
+            t.at = m.at
+            t.is_there = true
+        }
+        ("rack", "shop") => t.shop = Rack { at: m.at, ahead: m.offset(), wide: m.number("wide", 2.0), ..t.shop },
+        ("rack", "room") => t.room = Rack { at: m.at, ahead: m.offset(), wide: m.number("wide", 2.0), ..t.room },
+        ("stand", "shop") => t.shop.stand = m.at,
+        ("stand", "room") => t.room.stand = m.at,
+        ("wheel", _) => {
+            t.wheels.push(m.at)
+            t.round = m.number("round", 1.0)
+        }
+        _ => (),
+    }
+}
+fn Tailor.is_busy(t: Tailor) -> bool { !(t.errand is .None) }
+/// Leaves that are gone already, but that she has not eaten yet.
+fn Tailor.owed(t: Tailor) -> u64 { if t.eats is .Some(time) { (t.price.to_f32() * (1.0 - time / EATS).max(0.0)).ceil().to_u64() } else { 0 } }
+/// Whoever was with her is gone. The camera goes back by itself.
+fn Tailor.leave(mut t: Tailor) {
+    t.errand = .None
+    t.talk = bve.ui.Talk.none()
+    t.goods.close()
+    t.own.close()
+    t.eats = .None
+}
+/// The end of her thread.
+priv fn Tailor.hangs(t: Tailor) -> math.Vec3 {
+    let far = bve.motion.flat(t.sway.at)
+    far = far.scale((THREAD * 0.8 / far.length().max(0.01)).min(1.0))
+    t.at.add(v(far.x, -(THREAD * THREAD - far.dot(far)).sqrt(), far.z))
+}
+
+/// Whether somebody has the panda's ear, and all of its attention.
+fn Adventure.is_engaged(g: Adventure) -> bool { g.teller.is_busy() || g.tailor.is_busy() }
+/// Whether the button that is for the board is for one of them now, or for the cocoon.
+fn Adventure.is_by_somebody(g: Adventure) -> bool { g.is_at_teller() || g.is_at_line() || g.is_at_cocoon() }
+/// The panda is somewhere else all at once: nobody has its ear any more, and the camera is not with them either.
+fn Adventure.break_off(mut g: Adventure) {
+    g.teller.leave()
+    g.tailor.leave()
+    g.tailor.focus = 0.0
+}
+
+// ---- What hangs there ----
+
+/// What is on her line: all that is for sale, and then what has to be earned.
+fn Adventure.goods(g: Adventure) -> Vec<Option<u64>> {
+    let out: Vec<Option<u64>> = []
+    for is_earned in [false, true] { for i in 0..g.models.wear.len() { if g.models.wear[i].deed.is_earned() == is_earned && (!g.owns(g.models.wear[i]) || g.is_paying_for(g.models.wear[i])) { out.push(.Some(i)) } } }
+    out
+}
+/// It stays where it was until all of it is paid.
+priv fn Adventure.is_paying_for(g: Adventure, x: Garment) -> bool { g.tailor.eats is .Some(_) && g.tailor.sells == x.id }
+/// What the panda owns for one place, after nothing if it can go without, and then what it could still earn for there.
+fn Adventure.own(g: Adventure, slot: Slot) -> Vec<Option<u64>> {
+    let out: Vec<Option<u64>> = if slot is .Stick { [] } else { [.None] }
+    for is_owned in [true, false] { for i in 0..g.models.wear.len() {
+        let x = g.models.wear[i]
+        if x.slot == slot && g.owns(x) == is_owned && (is_owned || x.deed.is_earned()) { out.push(.Some(i)) }
+    } }
+    out
+}
+/// Whether it is still in its cocoon.
+fn Adventure.is_wrapped(g: Adventure, i: Option<u64>) -> bool { i is .Some(k) && g.models.wear[k].deed.is_earned() && !g.owns(g.models.wear[k]) }
+priv fn Adventure.good(g: Adventure) -> Option<u64> {
+    let all = g.goods()
+    if g.tailor.goods.at < all.len() { all[g.tailor.goods.at] } else { .None }
+}
+/// What it has on, and tries on.
+fn Adventure.outfit(g: Adventure) -> Outfit {
+    if !(g.tailor.errand is .Shops) || g.tailor.eats is .Some(_) { return g.wardrobe.worn.clone() }
+    let .Some(i) = g.good() else { return g.wardrobe.worn.clone() }
+    let x = g.models.wear[i]
+    if x.deed.is_earned() { g.wardrobe.worn.clone() } else { g.wardrobe.worn.with(x.slot, x.id) }
+}
+
+// ---- What goes on there ----
+
+/// Whether the button that is for the board is for her now, and whether it is for the cocoon.
+fn Adventure.is_at_line(g: Adventure) -> bool { g.tailor.is_there && g.can_stop() && (g.panda.at.distance(g.tailor.shop.stand) < NEAR_LINE || bve.motion.flat_length(g.panda.at.sub(g.tailor.at)) < 2.2) && !g.is_at_cocoon() }
+fn Adventure.is_at_cocoon(g: Adventure) -> bool { g.tailor.is_there && g.can_stop() && g.panda.at.distance(g.tailor.room.stand) < NEAR_ROOM }
+priv fn Adventure.can_stop(g: Adventure) -> bool { g.is_at_leisure() && !g.is_engaged() && g.panda.mode is .Run && g.panda.is_down && g.panda.hearts > 0 }
+
+priv const OUCHES: [str; 4] = ["I am silk, not a drum!", "Do that again and I measure you wrong.", "Whee. I mean: how dare you.", "That was a whole sleeve you made me drop."]
+priv const THANKS: [str; 6] = ["Crunchy. It suits you.", "Mmh. A good year for leaves.", "Do not wash it. Ever.", "I weep silk.", "Turn around. Again. Yes.", "The scarf always was too modest."]
+priv const POOR: [str; 3] = ["I cannot eat promises.", "Come back with your arms full.", "Look, but do not chew."]
+/// What is written of a thing that nobody has seen yet.
+priv const WRAPPED: str = "Still in its cocoon"
+const KEPT_WARM: str = "It hatches for whoever has done it. I only keep it warm."
+priv const COCO: str = "Coco Chenille"
+
+fn Adventure.sew(mut g: Adventure, mut e: bve.app.Engine) {
+    if !g.tailor.is_there { return }
+    g.tailor.clock += DT
+    g.tailor.remark.step(DT)
+    g.tailor.chews = bve.motion.ease(g.tailor.chews, if g.tailor.eats is .Some(_) { 1.0 } else { 0.0 }, 9.0, DT)
+    g.tailor.sway.step(v((g.tailor.clock * 0.7).sin() * 0.10, 0.0, (g.tailor.clock * 0.53).sin() * 0.07), 0.42, 0.08, DT)
+    g.tailor.spin.step((g.tailor.clock * 0.31).sin() * 0.15, 0.4, 0.2, DT)
+    let to = g.panda.at.sub(g.tailor.at)
+    let far = bve.motion.flat_length(to)
+    g.tailor.head = bve.motion.ease(g.tailor.head, if far < GREETS_FROM { bve.motion.turn_toward(0.0, bve.motion.yaw_of(to) - bve.motion.yaw_of(g.tailor.shop.ahead), 1.1) } else { 0.0 }, 6.0, DT)
+    g.tailor.mouth = bve.motion.ease(g.tailor.mouth, 0.0, 12.0, DT)
+    g.tailor.focus = bve.motion.ease(g.tailor.focus, if g.tailor.is_busy() { 1.0 } else { 0.0 }, 4.5, DT)
+    if g.tailor.is_busy() {
+        g.tailor.inside = bve.motion.ease(g.tailor.inside, if g.tailor.errand is .Dresses { 1.0 } else { 0.0 }, if g.tailor.focus < 0.1 { 60.0 } else { 5.0 }, DT)
+        g.tailor.close = bve.motion.ease(g.tailor.close, if g.tailor.errand is .Talks { 1.0 } else { 0.0 }, if g.tailor.focus < 0.1 { 60.0 } else { 5.0 }, DT)
+    }
+    // Whatever still rolls along comes to rest, also once nobody looks through it any more.
+    if !g.tailor.goods.is_open { g.tailor.goods.coast(g.goods().len(), DT) }
+    if !g.tailor.own.is_open { g.tailor.own.coast(g.own(SLOTS[g.tailor.own.row]).len(), DT) }
+    match g.tailor.errand {
+        .None => g.hail(mut e, far),
+        .Talks => g.introduce(mut e),
+        .Shops => g.browse(mut e),
+        .Dresses => g.dress(mut e),
+    }
+    if g.tailor.is_busy() { g.stand_there() }
+}
+
+/// While nobody is with her she calls whoever does not know her, and can be hit.
+priv fn Adventure.hail(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
+    if g.is_at_line() || g.is_at_cocoon() {
+        if !g.tempo.is_pressed(SURF) { return }
+        g.panda.speed = math.Vec3.ZERO
+        if g.is_at_cocoon() { g.open_cocoon(e) } else { g.call_on(e) }
+        g.sounds.play_at(mut e.sound, g.tailor.at, "worm")
+        return
+    }
+    if !g.is_at_leisure() || g.is_engaged() { return }
+    if far < 2.6 && (g.panda.at.y - g.tailor.hangs().y).abs() < 4.0 && g.panda.is_striking() && bve.motion.flat_length(g.tailor.sway.speed) < 3.0 {
+        g.tailor.hits += 1
+        let away = bve.motion.flat(g.tailor.at.sub(g.panda.at)).normalize_or_zero()
+        g.tailor.sway.speed = g.tailor.sway.speed.add(away.scale(7.0))
+        g.tailor.spin.speed += 26.0
+        g.tailor.remark.say(OUCHES[(g.tailor.hits - 1) % OUCHES.len()], 2.6)
+        g.sounds.play_at(mut e.sound, g.tailor.at, "worm", 1.2, 1.5)
+        g.sounds.play_at(mut e.sound, g.tailor.at, "puff", 0.7, 1.5)
+        g.bits.spray(16, g.tailor.hangs().sub(v(0.0, 1.2, 0.0)), v(0.0, 2.5, 0.0), 3.5, SILK)
+    } else if far < GREETS_FROM && !g.tailor.is_known && !g.tailor.remark.is_said() { g.tailor.remark.say("That scarf ...", 0.3) }
+}
+/// What comes off when something is sewn or put on.
+priv const SILK: bve.motion.Bit = bve.motion.Bit { color: math.Vec3 { x: 0.96, y: 0.92, z: 0.82 }, size: 0.08, left: 1.1, weight: 0.1, drag: 2.4, long: 0.02 }
+
+/// Goes to her: to talk at first, or if there is nothing left to sell, and else at once to what she has.
+fn Adventure.call_on(mut g: Adventure, e: bve.app.Engine) {
+    g.tailor.remark.hush()
+    let has_goods = !g.goods().is_empty()
+    if g.tailor.is_known && has_goods {
+        g.tailor.errand = .Shops
+        let roll = g.tailor.goods.roll
+        g.tailor.goods = bve.ui.Shelf.open(e.actions, g.tailor.goods.at)
+        g.tailor.goods.roll = roll
+        return
+    }
+    let pages: Vec<str> = if has_goods {
+        ["Oh! That scarf. That is my stitch. So it is you who has it.", "Coco Chenille. I eat leaves, I spin, I sew. You bring the leaves.", "Whatever hangs here you may try on. What is still in its cocoon has to be earned. By you, not by me."]
+    } else { ["The line is empty, and I am full. You wear all that I ever made.", "Go and be seen in it."] }
+    g.tailor.errand = .Talks
+    g.tailor.is_known = true
+    g.tailor.talk = said(COCO, move pages)
+}
+fn Adventure.open_cocoon(mut g: Adventure, e: bve.app.Engine) {
+    g.tailor.remark.hush()
+    g.tailor.errand = .Dresses
+    g.tailor.own = bve.ui.Shelf.open(e.actions, g.worn_in(g.tailor.own.row), g.tailor.own.row)
+}
+/// Which of what it owns for a place it has on there.
+priv fn Adventure.worn_in(g: Adventure, row: u64) -> u64 {
+    let worn = g.models.garment(g.wardrobe.worn.ids[row])
+    g.own(SLOTS[row]).find_index({ x => x == worn }) ?? 0
+}
+
+priv fn Adventure.introduce(mut g: Adventure, mut e: bve.app.Engine) {
+    let heard = g.tailor.talk.step(mut e.actions, DT)
+    match heard {
+        .Letter => if g.tailor.mouth < 0.3 {
+            g.tailor.mouth = 1.0
+            g.sounds.play_at(mut e.sound, g.tailor.at, "worm", 0.45, 1.0 + g.bits.dice() * 0.14)
+        },
+        .Turned => g.sounds.play(mut e.sound, "pick"),
+        _ => (),
+    }
+    if g.tailor.talk.is_open { return }
+    g.tailor.leave()
+    if !g.goods().is_empty() { g.call_on(e) }
+}
+
+/// What changes on the panda is felt, heard and seen.
+priv fn Adventure.fit(mut g: Adventure, mut e: bve.app.Engine) {
+    g.pose.start()
+    g.sounds.play(mut e.sound, "pick", 0.7, 1.2)
+    g.sounds.play(mut e.sound, "flap", 0.32, 1.7)
+    g.bits.spray(9, g.panda.at.add(v(0.0, 1.0, 0.0)), v(0.0, 1.4, 0.0), 2.4, SILK)
+}
+
+priv fn Adventure.browse(mut g: Adventure, mut e: bve.app.Engine) {
+    let (n, was_on) = (g.goods().len(), g.outfit())
+    if g.tailor.eats is .Some(was) {
+        // Nothing else goes on until she has eaten.
+        g.tailor.goods.coast(n, DT)
+        g.tailor.eats = if was + DT < EATS { .Some(was + DT) } else { .None }
+        if bve.motion.beats(was + DT, 9.0, DT) {
+            g.tailor.mouth = 1.0
+            g.sounds.play_at(mut e.sound, g.tailor.at, "nibble", 1.0, 0.9 + g.bits.dice() * 0.2)
+            g.bits.spray(2, g.tailor.hangs().add(g.tailor.shop.ahead.scale(0.5)).sub(v(0.0, 1.0, 0.0)), v(0.0, 1.0, 0.0), 1.4, bve.motion.Bit { color: bve.render.hex(0x7DE08A), size: 0.07, left: 0.6, weight: 0.5 })
+        }
+        if g.tailor.eats is .Some(_) { return }
+        g.tailor.remark.say(THANKS[(g.tailor.sold - 1) % THANKS.len()], 2.6)
+        g.sounds.play_at(mut e.sound, g.tailor.at, "worm", 1.0, 0.7)
+        // It is gone from the line, and the one after it is in the middle.
+        g.tailor.goods.show(std.num.min(g.tailor.goods.at, g.goods().len().saturating_sub(1)))
+        if g.goods().is_empty() { g.tailor.leave() }
+        return
+    }
+    match g.tailor.goods.step(n, 1, e.actions, DT, g.handles(e.actions, e.aspect * e.high, e.high)) {
+        // What is still in its cocoon is only looked at.
+        .Moved => if g.outfit() == was_on { g.sounds.play(mut e.sound, "pick", 0.7, 1.2) } else { g.fit(mut e) },
+        .Stopped => g.sounds.play(mut e.sound, "hook", 0.5, 0.8),
+        .Left => {
+            g.tailor.leave()
+            e.actions.let_go()
+            g.sounds.play(mut e.sound, "pick", 0.7, 0.8)
+        }
+        // Whoever still presses on from what she said has not seen yet what is there.
+        .Chosen => if g.good() is .Some(i) && g.tailor.focus > 0.9 && g.tailor.close < 0.1 { g.buy(mut e, i) },
+        _ => (),
+    }
+}
+
+/// Pays for one of them and puts it on, or hears why not.
+fn Adventure.buy(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let x = g.models.wear[i]
+    let price = match x.deed { .Pay(n) if g.leaves >= n => n, _ => {
+        g.tailor.remark.say(if x.deed.is_earned() { "Not for leaves. Not even for yours." } else { POOR[g.tailor.sold % POOR.len()] }, 2.0)
+        g.tailor.sway.speed.x += 1.2
+        g.sounds.play(mut e.sound, "off", 0.6)
+        g.sounds.play_at(mut e.sound, g.tailor.at, "worm", 0.9, 0.75)
+        return
+    } }
+    g.leaves -= price
+    g.wardrobe.owned.push(x.id.clone())
+    g.wardrobe.worn = g.wardrobe.worn.with(x.slot, x.id)
+    g.tailor.price = price
+    g.tailor.sells = x.id.clone()
+    g.tailor.eats = .Some(0.0)
+    g.tailor.sold += 1
+    g.fit(mut e)
+    g.sounds.play(mut e.sound, "hatch")
+    g.bits.star(g.panda.at.add(v(0.0, 1.2, 0.0)), 22, 12.0, bve.render.hex(0xFFE27A))
+    e.save(g.save())
+}
+
+priv fn Adventure.dress(mut g: Adventure, mut e: bve.app.Engine) {
+    let all = g.own(SLOTS[g.tailor.own.row])
+    match g.tailor.own.step(all.len(), SLOTS.len(), e.actions, DT, g.handles(e.actions, e.aspect * e.high, e.high)) {
+        .Moved => if g.is_wrapped(all[g.tailor.own.at]) { g.sounds.play(mut e.sound, "pick", 0.7, 1.2) } else {
+            let id = if all[g.tailor.own.at] is .Some(i) { g.models.wear[i].id.clone() } else { "" }
+            g.wardrobe.worn = g.wardrobe.worn.with(SLOTS[g.tailor.own.row], id)
+            g.fit(mut e)
+        }
+        .Turned => {
+            g.tailor.own.show(g.worn_in(g.tailor.own.row))
+            g.sounds.play(mut e.sound, "pick")
+        }
+        .Stopped => g.sounds.play(mut e.sound, "hook", 0.5, 0.8),
+        .Chosen | .Left => {
+            g.tailor.leave()
+            e.actions.let_go()
+            g.sounds.play(mut e.sound, "whoosh", 0.7, 1.2)
+            e.save(g.save())
+        }
+        .Nothing => (),
+    }
+}
+
+/// The panda goes to its place before the line, and lets itself be seen from all sides, with the back first if that is where something is.
+priv fn Adventure.stand_there(mut g: Adventure) {
+    let t = g.tailor
+    if t.errand is .Talks {
+        g.panda.yaw = bve.motion.ease_angle(g.panda.yaw, bve.motion.yaw_of(t.at.sub(g.panda.at)), 8.0, DT)
+        return
+    }
+    let (rack, shelf) = if t.errand is .Dresses { (t.room, t.own) } else { (t.shop, t.goods) }
+    let round = bve.motion.part_of(shelf.since % 7.0, 1.4, 5.4)
+    g.panda.at = bve.motion.ease3(g.panda.at, rack.stand, 9.0, DT)
+    g.panda.speed = math.Vec3.ZERO
+    g.panda.yaw = bve.motion.ease_angle(g.panda.yaw, bve.motion.yaw_of(rack.ahead) - 0.35 + round * std.f32.TAU, 14.0, DT)
+}
+
+// ---- How it looks ----
+
+/// The camera before the line, in the cocoon, or with her.
+fn Adventure.tailor_camera(g: Adventure, own: bve.render.Camera) -> Option<bve.render.Camera> {
+    let t = g.tailor
+    if t.focus < 0.01 { return .None }
+    let her = t.at.sub(v(0.0, THREAD + 1.0, 0.0))
+    let talk = bve.render.Camera.looking_at(her.add(t.shop.ahead.scale(3.8)).sub(t.shop.right().scale(1.7)).add(v(0.0, 0.5, 0.0)), her.sub(v(0.0, 0.75, 0.0)), 0.85)
+    .Some(own.toward(t.shop.camera(1.0, 6.5, 1.45).toward(t.room.camera(0.0, 6.7, 1.45), t.inside).toward(talk, t.close), bve.motion.smooth(t.focus)))
+}
+
+/// One thing on a line: a stick by its end, and whatever is still to be earned in its cocoon.
+priv fn Adventure.draw_hung(g: Adventure, mut s: bve.render.Scene, at: math.Vec3, turn: math.Quat, size: f32, i: Option<u64>, glow: f32) {
+    let wood = bve.render.Paint { outline: s.new_outline(), tint: bve.render.hex(0x8A5E3D).extend(1.0) }
+    for side in [-0.13f32, 0.13] { s.block(at.add(turn.mul_vec3(v(side * size, 0.0, 0.0))), v(0.028, 0.08, 0.045).scale(size), wood, turn) }
+    let .Some(k) = i else { return }
+    let x = g.models.wear[k]
+    let paint = bve.render.Paint { outline: s.new_outline(), glow }
+    if g.is_wrapped(i) {
+        g.models.pupa.draw(mut s, math.Transform.from_scale_rotation_translation(math.Vec3.splat(SMALL * size * 1.15), turn, at), paint)
+        return
+    }
+    if x.shaft is .Some(shaft) {
+        let down = turn.mul_vec3(v(0.05, -1.5 * size, 0.0))
+        draw_stick(shaft, mut s, Stick { a: at.add(down), b: at.add(down.scale(0.02)) }, paint, SMALL * size * 0.9)
+        return
+    }
+    let bends = x.rig.bends(s.time)
+    if x.falls is .Some(n) { bends[n].turn = math.Quat.from_rotation_x(1.35) }
+    let root = math.Transform.from_scale_rotation_translation(math.Vec3.splat(SMALL * size), turn, at.sub(turn.mul_vec3(x.hung.scale(SMALL * size))))
+    x.rig.draw(mut s, x.rig.pose(root, bends), paint)
+}
+
+priv fn Adventure.draw_rack(g: Adventure, mut s: bve.render.Scene, r: Rack, shelf: bve.ui.Shelf, all: [Option<u64>]) {
+    let yaw = math.Quat.from_rotation_y(bve.motion.yaw_of(r.ahead))
+    for i in 0..all.len() {
+        let off = shelf.off(i) * PEG_TO_PEG
+        // They come out of nothing at one end of it, and go there at the other.
+        let seen = bve.motion.part_of(r.wide - off.abs(), 0.0, 0.45)
+        if seen < 0.02 { continue }
+        let meant = if shelf.is_open { (1.0 - shelf.off(i).abs()).max(0.0) } else { 0.0 }
+        let wind = (s.time * 1.7 - i.to_f32() * 0.8).sin() * 0.07
+        let turn = math.Quat.from_rotation_z((shelf.roll.speed * -0.07).clamp(-0.6, 0.6)).mul(math.Quat.from_rotation_x(wind))
+        g.draw_hung(mut s, r.at.add(r.right().scale(off)), yaw.mul(turn), seen * (0.85 + 0.25 * meant), all[i], 0.12 * meant)
+    }
+}
+
+/// Her rings, from the top down.
+const RINGS: [str; 4] = ["ring1", "ring2", "ring3", "ring4"]
+
+fn Adventure.draw_tailor(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3) {
+    let t = g.tailor
+    if !t.is_there || t.at.distance_sq(s.camera.eye) > 14400.0 { return }
+    g.draw_rack(mut s, t.shop, t.goods, g.goods())
+    // A place where there is nothing to choose from has nothing to show, but the rest of the time all of them hang there.
+    g.draw_rack(mut s, t.room, t.own, g.own(SLOTS[t.own.row]))
+    let turn = math.Quat.from_rotation_y(bve.motion.yaw_of(t.shop.ahead)).mul(math.Quat.from_rotation_z(t.goods.roll.at * PEG_TO_PEG / t.round))
+    for at in t.wheels {
+        g.models.wheel.draw(mut s, math.Transform.mul(math.Transform.from_scale_rotation_translation(math.Vec3.splat(SMALL), turn, at), math.Transform.from_translation(v(-0.5, -0.5, -0.5))))
+    }
+    // Her thread, and she on it, in rings that follow each other.
+    let worm = g.models.worm
+    let end = t.hangs()
+    s.line(t.at, end, 0.014, bve.render.Paint { tint: bve.render.hex(0xFBF7EC).extend(1.0), glow: 0.2 })
+    let way = end.sub(t.at).normalize_or_zero()
+    let turn = math.Quat.from_rotation_arc(math.Vec3.NEG_Y, way).mul(math.Quat.from_rotation_y(bve.motion.yaw_of(t.shop.ahead) + t.spin.at))
+    let root = math.Transform.from_scale_rotation_translation(math.Vec3.splat(WORM), turn, end)
+    // What she does while she eats comes on top of how she moves by herself.
+    let bends = worm.bends(s.time)
+    for i in 0..worm.parts.len() {
+        let name = worm.parts[i].name
+        let turn = match name {
+            "head" => math.Quat.from_rotation_y((t.head - t.spin.at).clamp(-1.3, 1.3)).mul(math.Quat.from_rotation_x(t.mouth * 0.10)),
+            "left" => math.Quat.from_rotation_z(t.chews * (s.time * 19.0).sin() * 0.4),
+            "right" => math.Quat.from_rotation_z(t.chews * (s.time * 19.0).sin() * -0.4),
+            "jaw" => {
+                bends[i].size = v(1.0 + t.mouth * 0.8, 1.0 + t.mouth * 2.5, 1.0)
+                continue
+            }
+            _ => {
+                let .Some(k) = RINGS.to_vec().find_index({ x => x == name }) else { continue }
+                bends[i].size = math.Vec3.splat(1.0 + t.chews * 0.02 * (s.time * 14.0 - k.to_f32()).sin())
+                math.Quat.from_rotation_x(t.chews * (s.time * 11.0 - k.to_f32() * 0.9).sin() * 0.1)
+            }
+        }
+        bends[i].turn = turn.mul(bends[i].turn)
+    }
+    let paint = bve.render.Paint { outline: s.new_outline() }
+    worm.draw(mut s, worm.pose(root, bends), paint)
+    if t.eats is .Some(time) { g.draw_payment(mut s, panda, end.sub(v(0.0, 18.0 * WORM, 0.0)).add(t.shop.ahead.scale(0.4)), time) }
+}
+
+/// Leaves that fly from the panda to whoever is paid.
+fn Adventure.draw_payment(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3, to: math.Vec3, time: f32) {
+    let from = panda.add(v(0.0, 0.9, 0.0))
+    let paint = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
+    for i in 0..24u64 {
+        let u = (time - i.to_f32() * 0.05) / 0.6
+        if u <= 0.0 || u >= 1.0 { continue }
+        let a = i.to_f32() * 2.4
+        let at = from.lerp(to, bve.motion.smooth(u)).add(v(a.cos() * 0.5, 1.6 + a.sin() * 0.5, a.sin() * 0.5).scale((u * std.f32.PI).sin()))
+        g.models.leaf.draw(mut s, bve.motion.placed(at, a + s.time * 6.0, 0.09 * (1.0 - u * 0.5)), paint, .Some(0.0))
+    }
+}
+
+// ---- What is written ----
+
+fn Adventure.show_tailor(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let t = g.tailor
+    if !t.is_there { return }
+    if c.project(t.hangs(), w, h) is .Some(p) {
+        t.remark.draw(mut ui, p.x, p.y, k, w, if g.is_at_line() { .Some((a.button("surf"), if t.is_known { "shop" } else { "talk" })) } else { .None })
+    }
+    if g.is_at_cocoon() && c.project(t.room.stand.add(v(0.0, 2.9, 0.0)), w, h) is .Some(p) { bve.ui.keycap(mut ui, p.x, p.y, k, a.button("surf"), "get dressed") }
+    show_talk(mut ui, t.talk, w, h, k)
+    match t.errand {
+        .Shops => g.show_good(mut ui, a, w, h, k),
+        .Dresses => g.show_own(mut ui, a, w, h, k),
+        _ => (),
+    }
+}
+
+/// What is said of one thing, with what the buttons do.
+priv fn show_card(mut ui: bve.render.Ui, name: str, says: str, since: f32, keys: [Key], w: f32, h: f32, k: f32) -> Box {
+    let b = show_box(mut ui, name, 1.0, w, h, k)
+    // It comes as fast as it is read, and does not have to be waited for.
+    let lines = bve.ui.written(says, (since * 90.0).to_u64(), 1.5 * k, b.wide - 28.0 * k)
+    for i in 0..lines.len() { ui.label(b.x + 14.0 * k, b.y + (13.0 + i.to_f32() * 13.0) * k, 1.5 * k, WHITE, lines[i]) }
+    let spots = keys_in(b, keys, k)
+    for i in 0..keys.len() { bve.ui.keycap(mut ui, spots[i].x + spots[i].wide * 0.5, spots[i].y + spots[i].high * 0.5, k, keys[i].button, keys[i].what) }
+    b
+}
+
+/// The two ways along a line, beside what is meant on it. One that the mouse is on is larger.
+priv fn show_ways(mut ui: bve.render.Ui, at: u64, count: u64, since: f32, w: f32, h: f32, middle: f32, under: Option<bve.ui.Hand>) {
+    let nod = (1.0 - (since * 6.0).min(1.0)) * 0.008 * h
+    for (is_there, side, hand) in [(at > 0, -1.0f32, bve.ui.Hand.Back), (at + 1 < count, 1.0, bve.ui.Hand.On)] {
+        let size = h * if under == .Some(hand) { 0.056 } else { 0.044 }
+        if is_there { for (more, ink) in [(h * 0.003, INK), (0.0f32, GOLD)] { ui.tail(way_at(middle, side, w, h) + side * nod, h * WAYS, math.Vec2 { x: side, y: 0.0 }, size, size * 0.55, ink, more) } }
+    }
+}
+
+// ---- Where the mouse can press it ----
+
+/// How far down the ways are, how far from the middle of the panda, and how near to that the mouse means nothing, in heights of the picture.
+const WAYS: f32 = 0.42
+priv const WAYS_OFF: f32 = 0.145
+priv const PANDA_WIDE: f32 = 0.075
+
+/// The panda stands in the middle in the cocoon, and a little to the left of that at the line.
+fn Adventure.panda_in(g: Adventure, w: f32, h: f32) -> f32 { w * 0.5 - if g.tailor.errand is .Shops { h * 0.17 } else { 0.0 } }
+/// Where a way begins. In a narrow picture it stays inside.
+fn way_at(middle: f32, side: f32, w: f32, h: f32) -> f32 { (middle + side * WAYS_OFF * h).clamp(0.065 * h, w - 0.065 * h) }
+
+/// A button on the card: what it is for, how it is called, and what it says that it does.
+struct Key { hand: bve.ui.Hand, button: str, what: str }
+/// Those that are there now, from the right.
+fn Adventure.keys(g: Adventure, a: bve.input.Actions) -> Vec<Key> {
+    if g.tailor.errand is .Dresses { return [Key { hand: .Choose, button: a.button("menu.choose"), what: "done" }] }
+    if g.tailor.eats is .Some(_) { return [] }
+    let out = [Key { hand: .Leave, button: a.button("menu.back"), what: "leave" }]
+    if g.good() is .Some(i) && g.models.wear[i].deed is .Pay(n) && g.leaves >= n { out.push(Key { hand: .Choose, button: a.button("menu.choose"), what: "buy" }) }
+    out
+}
+fn keys_in(b: Box, keys: [Key], k: f32) -> Vec<bve.ui.Spot> {
+    let (out, x): (Vec<bve.ui.Spot>, f32) = ([], b.x + b.wide - 14.0 * k)
+    for key in keys {
+        let size = bve.ui.keycap_size(k, key.button, key.what)
+        x -= size.x
+        out.push(bve.ui.Spot { x, y: b.y + b.high - 7.0 * k - size.y, wide: size.x, high: size.y })
+        x -= 10.0 * k
+    }
+    out
+}
+/// The places that something can be worn in, one over the other as they are on a panda.
+fn slots_in(b: Box, k: f32) -> Vec<bve.ui.Spot> { [bve.ui.Spot { x: b.x, y: b.y - (SLOTS.len() - i).to_f32() * 20.0 * k - 12.0 * k, wide: 58.0 * k, high: 17.0 * k } for i in 0..SLOTS.len()] }
+
+/// What the mouse is on, if it is a mouse that is played with.
+priv fn Adventure.under(g: Adventure, a: bve.input.Actions, w: f32, h: f32) -> Option<bve.ui.Hand> { if a.is_pad { .None } else { g.handles(a, w, h).under() } }
+/// All that the mouse can press in a picture of this size, just as it is drawn there. Whatever hangs beside the panda is on the way to that side.
+/// Only the button buys.
+fn Adventure.handles(g: Adventure, a: bve.input.Actions, w: f32, h: f32) -> bve.ui.Handles {
+    let k = point(w, h)
+    let (b, middle) = (box_in(w, h, k), g.panda_in(w, h))
+    let is_shop = g.tailor.errand is .Shops
+    let slots = if is_shop { [] } else { slots_in(b, k) }
+    // They go down to what is written there, but no less far than all around the arrows.
+    let low = (h * (WAYS + 0.05)).max(if is_shop { b.y - 14.0 * k } else { slots[0].y - 2.0 * k })
+    let (left, right) = ((middle - PANDA_WIDE * h).max(way_at(middle, -1.0, w, h) + 0.02 * h), (middle + PANDA_WIDE * h).min(way_at(middle, 1.0, w, h) - 0.02 * h))
+    let out = bve.ui.Handles {
+        mouse: bve.ui.pointed_at(a, w, h),
+        back: bve.ui.Spot { wide: left, high: low }, on: bve.ui.Spot { x: right, wide: w - right, high: low },
+        rows: [x.grown(1.5 * k) for x in slots],
+    }
+    let keys = g.keys(a)
+    let spots = keys_in(b, keys, k)
+    for i in 0..keys.len() {
+        let spot = spots[i].grown(5.0 * k)
+        if keys[i].hand is .Leave { out.leave = spot } else { out.choose = spot }
+    }
+    out
+}
+
+priv fn Adventure.show_good(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let .Some(i) = g.good() else { return }
+    let x = g.models.wear[i]
+    let shelf = g.tailor.goods
+    let is_secret = x.deed.is_earned()
+    let is_eating = g.tailor.eats is .Some(_)
+    let has_enough = x.deed is .Pay(n) && g.leaves >= n
+    let b = show_card(mut ui, if is_secret { WRAPPED } else { x.name }, if is_secret { KEPT_WARM } else { x.says }, shelf.since, g.keys(a), w, h, k)
+    let low = b.y + b.high - 18.0 * k
+    match x.deed {
+        .Pay(n) => {
+            draw_picture(mut ui, LEAF, bve.render.Easel.square(b.x + 15.0 * k, low - 2.0 * k, 1.5 * k), k) { _, _, c => ink_of(c) }
+            ui.label(b.x + 31.0 * k, low, 1.5 * k, if has_enough || is_eating { GREEN } else { math.Vec4 { x: 0.95, y: 0.35, z: 0.3, w: 1.0 } }, "$n")
+            if !has_enough && !is_eating { ui.label(b.x + 62.0 * k, low + 3.0 * k, k, bve.render.fainter(WHITE, 0.8), "${n - g.leaves} more to go") }
+        }
+        _ => ui.label(b.x + 14.0 * k, low, 1.5 * k, GOLD, g.deed_text(x)),
+    }
+    if !is_eating { show_ways(mut ui, shelf.at, g.goods().len(), shelf.since, w, h, g.panda_in(w, h), g.under(a, w, h)) }
+}
+/// What has to be done for it, and how much of that is.
+fn Adventure.deed_text(g: Adventure, x: Garment) -> str {
+    match x.deed {
+        .Shards(n) => "Find $n shards: ${g.shards_found()} of $n",
+        .AllShards => "Find every shard: ${g.shards_found()} of ${g.things.shards.len()}",
+        .Feasts(1) => "Eat the Emperor",
+        .Feasts(n) => "Eat the Emperor $n times: ${g.wardrobe.feasts} of $n",
+        .Other => x.earn.clone(),
+        .Own | .Pay(_) => "",
+    }
+}
+
+priv fn Adventure.show_own(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let shelf = g.tailor.own
+    let slot = SLOTS[shelf.row]
+    let all = g.own(slot)
+    let meant: Option<u64> = if shelf.at < all.len() { all[shelf.at] } else { .None }
+    let is_wrapped = g.is_wrapped(meant)
+    let (name, says): (str, str) = if is_wrapped { (WRAPPED, KEPT_WARM) } else if meant is .Some(i) { (g.models.wear[i].name.clone(), g.models.wear[i].says.clone()) } else { (slot.bare(), "As it came into the world.") }
+    let b = show_card(mut ui, name, says, shelf.since, g.keys(a), w, h, k)
+    let (slots, under) = (slots_in(b, k), g.under(a, w, h))
+    for i in 0..slots.len() {
+        let is_meant = i == shelf.row
+        let (x, y) = (slots[i].x + if is_meant { 6.0 * k } else if under == .Some(.Row(i)) { 3.0 * k } else { 0.0 }, slots[i].y)
+        ui.rect(x, y, slots[i].wide, slots[i].high, if is_meant { bve.render.fainter(GOLD, 0.95) } else { math.Vec4 { w: 0.7, ..DARK } }, 5.0 * k)
+        ui.text(x + 9.0 * k, y + 3.0 * k, 1.5 * k, if is_meant { math.Vec4 { w: 1.0, ..DARK } } else { WHITE }, SLOTS[i].title())
+    }
+    let low = b.y + b.high - 18.0 * k
+    if is_wrapped && meant is .Some(i) { ui.label(b.x + 14.0 * k, low, 1.5 * k, GOLD, g.deed_text(g.models.wear[i])) } else { ui.label(b.x + 14.0 * k, low + 2.0 * k, k, bve.render.fainter(WHITE, 0.8), "${shelf.at + 1} of ${all.len()}") }
+    show_ways(mut ui, shelf.at, all.len(), shelf.since, w, h, g.panda_in(w, h), under)
+}
