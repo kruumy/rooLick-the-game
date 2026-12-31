@@ -134,8 +134,8 @@ const BREAKS: f32 = 1.1
 priv const HATCHES: str = "Something hatches ..."
 priv const WAITS: str = "It waits in the cocoon."
 fn Adventure.step_news(mut g: Adventure, mut e: bve.app.Engine) {
-    // One thing after the other, and neither over what is told already nor while there is something to see to.
-    if g.wardrobe.news.is_empty() || (g.wardrobe.news_time == 0.0 && (g.told_left > 0.0 || !g.is_at_leisure() || g.is_engaged())) { return }
+    // One thing after the other, and neither over what is told already nor while there is something to see to. It waits while the panda is at a shop.
+    if g.wardrobe.news.is_empty() || g.is_engaged() || (g.wardrobe.news_time == 0.0 && (g.told_left > 0.0 || !g.is_at_leisure())) { return }
     if g.wardrobe.news_time == 0.0 { g.sounds.play(mut e.sound, "spin") }
     if bve.motion.comes_to(g.wardrobe.news_time, BREAKS, DT) { g.sounds.play(mut e.sound, "hatch") }
     g.wardrobe.news_time += DT
@@ -157,7 +157,7 @@ fn Garment.show(x: Garment, mut ui: bve.render.Ui, at: math.Vec2, room: f32, k: 
 /// The cocoon that shakes and breaks, and what was in it.
 fn Adventure.show_news(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
     let t = g.wardrobe.news_time
-    if t <= 0.0 || g.wardrobe.news.is_empty() { return }
+    if t <= 0.0 || g.wardrobe.news.is_empty() || g.is_engaged() { return }
     let .Some(i) = g.models.garment(g.wardrobe.news[0]) else { return }
     let x = g.models.wear[i]
     let much = (t * 5.0).min(1.0) * ((NEWS - t) * 4.0).clamp(0.0, 1.0)
