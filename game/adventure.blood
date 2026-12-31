@@ -245,6 +245,7 @@ impl bve.app.Game for Adventure {
         match o.name {
             "title" => g.open_title(e),
             "go" => {
+                g.end_race()
                 g.break_off()
                 g.panda = Panda.new(o.vector(0), o.number(3))
                 g.eye.jump_to(o.number(3))
