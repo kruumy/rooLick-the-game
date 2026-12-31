@@ -1,9 +1,8 @@
-// A cloth around the head, as whoever means it ties one. Its ends fly behind.
+// A cloth around the head, as whoever means it ties one. Its ends fly behind whoever is fast enough.
 mark wear 0 26 -2 slot=head name="Runner's headband" earn="Win gold in the Meadow dash." says="It does not make you faster. It makes you look as if."
 color white  F7F3E8
 color red    D9382C
 color red2   B52C22
-loop 24 12
 
 part head - 0 11.2 -0.4
 // Only its rim shows: the head is in it.
@@ -11,17 +10,10 @@ ball 0 8.4 0  8.9 2 7.7 red|red2
 paint ball 0 8.4 -7.4  1.9 1.7 1.6 white
 // The knot, and the two ends.
 box -2 7 7  4 3 2 red2
-define end1
-line 0 0 0  1 -1 4  1.1 red
-line 1 -1 4  1 -2 8  1.1 red2
-end
 part _long head -1 8 8.4
-move 0  -1 8 8.4  1 0 0 8
-move 12  -1 8 8.4  1 0 0 -12
-move 24  -1 8 8.4  1 0 0 8
-stamp end1 0 0 0
+hang
+line 0 0 0  -1 -5 1  1.1 red
+line -1 -5 1  -1 -10 1  1.1 red2
 part _short head 1 8 8.4
-move 0  1 8 8.4  1 0 0 -22
-move 8  1 8 8.4  1 0 0 0
-move 24  1 8 8.4  1 0 0 -22
-line 0 0 0  1 -2 5  1.1 red
+hang
+line 0 0 0  1 -7 1  1.1 red

@@ -110,7 +110,7 @@ fn Heat.strokes(h: Heat) -> u64 { (h.wait / h.count).max(0.0).ceil().to_u64() }
 fn Heat.beat(h: Heat) -> bve.sound.Beat { bve.sound.Beat { tempo: SONG, at: (h.time * SONG / 60.0).to_f64(), was: ((h.time - DT) * SONG / 60.0).to_f64() } }
 
 /// How one went, for a while after it.
-pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Medal, pub has_won: bool, pub ago: f32 = 0.0 }
+pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Medal, pub ago: f32 = 0.0 }
 /// For how long that is told, and how long the gong at its end still hangs there.
 const TELLS: f32 = 8.0
 const RINGS_ON: f32 = 3.2
@@ -254,8 +254,8 @@ fn Adventure.line_up(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
     g.hint_left = 0.0
     let r = g.races.all[race]
     let ghosts: Vec<Ghost> = []
-    if !r.best.film.is_empty() { ghosts.push(Ghost.new(r.best.film, false)) }
-    if !(r.medal(r.best.time) is .Gold) && !r.master.film.is_empty() { ghosts.push(Ghost.new(r.master.film, true)) }
+    if !r.best.film.is_empty() { ghosts.push(Ghost.new(r.best.film, false, g.outfit())) }
+    if !(r.medal(r.best.time) is .Gold) && !r.master.film.is_empty() { ghosts.push(Ghost.new(r.master.film, true, Outfit {})) }
     g.races.heat = .Some(Heat { race, wait: count * 3.0, count, ghosts, island, hearts })
     g.stand_on_line(e, race)
     g.count_down(mut e, 3)
@@ -299,21 +299,21 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
         if now < was { g.count_down(mut e, now) }
         if !g.races.is_waiting() {
             g.stand_on_line(e, race)
-            g.races.film(g.panda, t)
+            g.film_race(e.terrain, t)
         }
         return
     }
     h.time += DT
     g.races.heat = .Some(h)
-    g.races.film(g.panda, t)
+    g.film_race(e.terrain, t)
 }
 /// Writes down where the panda is now, and has the ghosts be where they were then.
-priv fn Races.film(mut r: Races, p: Panda, t: Tuning) {
-    let .Some(h) = std.mem.replace(mut r.heat, .None) else { return }
-    h.recorder.take(p, h.has_moved)
+priv fn Adventure.film_race(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
+    let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
+    h.recorder.take(g.panda, h.has_moved)
     h.has_moved = false
-    for x in mut h.ghosts { x.follow(t) }
-    r.heat = .Some(h)
+    for x in mut h.ghosts { x.follow(t, g.models, ground) }
+    g.races.heat = .Some(h)
 }
 
 /// Sees what the panda did in its last step, for the race that is on.
@@ -426,14 +426,14 @@ fn Adventure.leave_race(mut g: Adventure, mut e: bve.app.Engine) {
 priv fn Adventure.finish(mut g: Adventure, mut e: bve.app.Engine, time: f32) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     let i = h.race
-    let (was, medal, best) = (g.races.all[i].best.time, g.races.all[i].medal(time), g.races.all[i].medal(g.races.all[i].best.time))
+    let (was, medal, is_whole) = (g.races.all[i].best.time, g.races.all[i].medal(time), h.is_whole)
     let at = g.races.all[i].hoops[h.next - 1].at
-    let is_best = h.is_whole && (was <= 0.0 || time < was)
+    let is_best = is_whole && (was <= 0.0 || time < was)
     if is_best { g.races.all[i].best = Lap { time, splits: h.splits.clone(), film: h.recorder.film.clone() } }
     g.races.heat = .Some(h)
     g.end_race()
-    g.races.outcome = .Some(Outcome { race: i, time, was, medal, has_won: h.is_whole && medal.count() > best.count() })
-    if h.is_whole && medal is .Gold { g.earn(g.races.all[i].prize) }
+    g.races.outcome = .Some(Outcome { race: i, time, was, medal })
+    if is_whole && medal is .Gold { g.earn(g.races.all[i].prize) }
     // It flew into the gong, and comes down under it, whatever it was about to do.
     g.panda.leave_ground()
     g.panda.enter(.Air)

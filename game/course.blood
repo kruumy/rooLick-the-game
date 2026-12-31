@@ -82,7 +82,7 @@ fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3,
         m.ring.draw(mut s, bve.motion.turned(hoop.at, hoop.turn(), hoop.wide / RING_WIDE * beat), paint)
         if is_next { s.light(bve.render.Light { at: hoop.at, color: v(1.0, 0.72, 0.3).scale(1.1), reach: hoop.wide * 2.4 }) }
     }
-    for x in h.ghosts { x.draw(mut s, m, if x.is_gold { Outfit {} } else { g.outfit() }, panda, between) }
+    for x in h.ghosts { x.draw(mut s, m, panda, between) }
     g.draw_count(mut s, h, r)
 }
 priv fn ring_paint(mut s: bve.render.Scene, is_next: bool) -> bve.render.Paint {

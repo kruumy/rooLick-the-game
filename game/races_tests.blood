@@ -40,7 +40,7 @@ test "a race begins with the gong, counts down, and ends in the last ring" {
         }
         assert (waited.to_f32() * DT - COUNT_SLOW * 3.0).abs() < 0.02
         for _ in 0..steps(5.0) { if g.races.is_on() { step_with(mut g, mut e, ["move.y"]) } }
-        assert g.races.outcome is .Some(o) && o.medal is .Gold && o.was == 0.0 && o.has_won
+        assert g.races.outcome is .Some(o) && o.medal is .Gold && o.was == 0.0
         assert g.races.all[0].best.splits.len() == 2 && g.races.all[0].best.splits[1] == g.races.all[0].best.time && e.unsaved is .Some(_)
         // The same button that respawns elsewhere has it try again, once it has come down from the gong.
         for _ in 0..steps(2.0) { step_with(mut g, mut e, []) }
@@ -179,16 +179,16 @@ test "the ghost does what the panda did, where it did that" {
         assert was.any({ p => p.mode is .Vault }) && was.any({ p => p.mode is .Air })
         let .Some(t) = g.tuning else { return () }
         // Also if it was a text in between.
-        let ghost = Ghost.new(bve.motion.Film.read(r.film.text(), SEEN)?, false)
+        let ghost = Ghost.new(bve.motion.Film.read(r.film.text(), SEEN)?, false, Outfit {})
         let (worst, wrong): (f32, u64) = (0.0, 0)
         for i in 0..230u64 {
-            ghost.follow(t)
+            ghost.follow(t, g.models, e.terrain)
             worst = worst.max(ghost.panda.at.distance(was[i].at))
             if ghost.panda.mode != was[i].mode { wrong += 1 }
         }
         // It learns of each move with the next picture.
         assert ghost.is_there() && worst < 0.2 && wrong < 24
-        for _ in 0..20u64 { ghost.follow(t) }
+        for _ in 0..20u64 { ghost.follow(t, g.models, e.terrain) }
         assert !ghost.is_there()
     }
 }

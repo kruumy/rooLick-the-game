@@ -82,10 +82,38 @@ fn Models.hang_up(mut m: Models, x: Garment) {
 }
 fn Models.garment(m: Models, id: str) -> Option<u64> { if id.is_empty() { .None } else { m.wear.find_index({ x => x.id == id }) } }
 
-/// The panda, with all that it has on but the stick.
-fn Models.draw_panda(m: Models, mut s: bve.render.Scene, o: Outfit, places: [math.Transform], paint: bve.render.Paint) {
+/// What hangs on all that it has on, by [[Slot]].
+pub struct Sways { priv all: [bve.motion.Sway; 4] = [.{}, .{}, .{}, .{}] }
+fn Sways.hung(w: Sways, slot: Slot, part: f32 = 1.0) -> Vec<bve.render.Hung> { w.all[slot.number()].hung(part) }
+
+/// Whether anything hangs on what it has on.
+fn Models.has_ties(m: Models, o: Outfit) -> bool { SLOTS.any({ slot => m.garment(o.ids[slot.number()]) is .Some(i) && m.wear[i].rig.has_ties() }) }
+/// What hangs on what it has on in one of these, with the panda and the stick in these places. `hung` is how that hangs now.
+fn Models.hooks(m: Models, o: Outfit, slot: Slot, places: [math.Transform], stick: Stick, seconds: f32, hung: [bve.render.Hung] = []) -> Vec<bve.render.Hook> {
+    let .Some(i) = m.garment(o.ids[slot.number()]) else { return [] }
+    let x = m.wear[i]
+    if x.shaft is .Some(b) { b.tip.figure.hooks(stick.tip(), seconds, hung) } else { x.rig.hooks([places[k] for k in x.on], seconds, hung) }
+}
+/// How all of that hangs still where down is another way than in the world, with the panda in a place that has a down of its own.
+fn Models.hung_within(m: Models, o: Outfit, slot: Slot, places: [math.Transform], stick: Stick, on: math.Transform) -> Vec<bve.render.Hung> { [h.still().within(on) for h in m.hooks(o, slot, places, stick, 0.0)] }
+/// Has it all swing, for as much as the panda moves about. That is for the eye only: it changes nothing else.
+fn Sways.step(mut w: Sways, m: Models, o: Outfit, pose: Pose, p: Panda, seconds: f32, t: bve.terrain.Terrain) {
+    if !m.has_ties(o) { return }
+    let (stick, (at, yaw)) = (pose.stick, p.body(1.0))
+    let places = pose.places(m.panda, at, yaw, stick)
+    let (low, high) = (at.add(v(0.0, 0.5, 0.0)), at.add(v(0.0, 1.3, 0.0)))
+    for slot in SLOTS {
+        let hooks = m.hooks(o, slot, places, stick, seconds, w.hung(slot))
+        // It goes around the panda and the stick.
+        w.all[slot.number()].step(hooks, DT) { p, half => bve.motion.on_ground(t, bve.motion.beside(stick.a, stick.b, SMALL + half, bve.motion.beside(low, high, 0.5 + half, p)), half, DT) }
+    }
+}
+fn Adventure.sway(mut g: Adventure, t: bve.terrain.Terrain) { g.sways.step(g.models, g.outfit(), g.pose, g.panda, g.clock, t) }
+
+/// The panda, with all that it has on but the stick. What hangs on that does so as `hung` says.
+fn Models.draw_panda(m: Models, mut s: bve.render.Scene, o: Outfit, places: [math.Transform], paint: bve.render.Paint, hung: (Slot) -> Vec<bve.render.Hung>) {
     m.panda.draw(mut s, places, paint)
-    for id in o.ids { if m.garment(id) is .Some(i) && m.wear[i].shaft is .None { m.wear[i].rig.draw_worn(mut s, m.wear[i].on, places, paint) } }
+    for slot in SLOTS { if m.garment(o.ids[slot.number()]) is .Some(i) && m.wear[i].shaft is .None { m.wear[i].rig.draw_worn(mut s, m.wear[i].on, places, paint, hung(slot)) } }
 }
 /// What its stick is drawn as.
 fn Models.shaft(m: Models, o: Outfit) -> Shaft {

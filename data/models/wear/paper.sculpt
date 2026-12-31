@@ -9,7 +9,6 @@ color ink2   77737A
 color seal   C92A21
 color white  FFFFFF
 color string EDE6D6
-loop 40 12
 
 part head - 0 11.2 -0.4
 // The hull, which is wide in its middle and goes up to a point at both ends.
@@ -50,10 +49,7 @@ paint box -4 11 -6  2 1 12 ink
 paint box 4 11 -6  1 1 12 ink
 paint box -2 17 -2  4 3 4 seal
 
-part _line head 12 17 0
-move 0  12 17 0  0 0 1 -16
-move 20  12 17 0  0 0 1 16
-move 40  12 17 0  0 0 1 -16
-line 0 0 0  0 -5 0  0.4 string
-ball 0 -7 0  1.7 1.7 1.7 seal
-paint box -2 -7 -2  4 1 4 white
+part _float head 12 16 0
+hang 5 string
+ball 0 -2 0  1.7 1.7 1.7 seal
+paint box -2 -2 -2  4 1 4 white

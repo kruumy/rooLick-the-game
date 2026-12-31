@@ -80,9 +80,11 @@ pub struct Ghost {
     pub is_gold: bool = false
     pub panda: Panda = Panda.new(math.Vec3.ZERO, 0.0)
     pub pose: Pose = Pose {}
+    /// What it has on, and how that swings.
+    pub outfit: Outfit = Outfit {}, priv sways: Sways = Sways {}
     priv steps: u64 = 0
 }
-fn Ghost.new(film: bve.motion.Film, is_gold: bool) -> Ghost { Ghost { film: film.clone(), is_gold } }
+fn Ghost.new(film: bve.motion.Film, is_gold: bool, outfit: Outfit) -> Ghost { Ghost { film: film.clone(), is_gold, outfit: outfit.clone() } }
 /// Whether there is still something of it to see.
 pub fn Ghost.is_there(g: Ghost) -> bool { g.steps > 0 && (g.steps - 1) / PICTURE + 1 < g.film.len() }
 
@@ -130,9 +132,10 @@ fn Ghost.step(mut g: Ghost, t: Tuning) {
     if g.panda.events.any({ e => e is .Twirl }) { g.panda.twirl = 1.0 }
 }
 /// Lets its body go after it.
-fn Ghost.follow(mut g: Ghost, t: Tuning) {
+fn Ghost.follow(mut g: Ghost, t: Tuning, m: Models, ground: bve.terrain.Terrain) {
     g.step(t)
     g.pose.step(g.panda, t)
+    g.sways.step(m, g.outfit, g.pose, g.panda, g.steps.to_f32() * DT, ground)
 }
 
 /// How near one may be to the panda or to the camera, and still be seen: nobody should lose themselves behind it.
@@ -142,12 +145,12 @@ priv const IN_THE_WAY: f32 = 3.5
 const PAST: math.Vec4 = math.Vec4 { x: 0.22, y: 0.62, z: 1.0, w: 0.58 }
 const GOLDEN_ONE: math.Vec4 = math.Vec4 { x: 1.0, y: 0.66, z: 0.08, w: 0.66 }
 
-fn Ghost.draw(g: Ghost, mut s: bve.render.Scene, m: Models, o: Outfit, panda: math.Vec3, between: f32) {
+fn Ghost.draw(g: Ghost, mut s: bve.render.Scene, m: Models, panda: math.Vec3, between: f32) {
     if !g.is_there() { return }
     let (at, yaw) = g.panda.body(between)
     if at.distance(panda) < TOO_NEAR || middle_of(at).distance(s.camera.eye) < IN_THE_WAY { return }
     let paint = bve.render.Paint { tint: if g.is_gold { GOLDEN_ONE } else { PAST }, glow: 0.28, outline: s.new_outline(), casts: false }
     let stick = g.pose.stick_before.between(g.pose.stick, between)
-    m.draw_panda(mut s, o, g.pose.places(m.panda, at, yaw, stick), paint)
-    draw_stick(m.shaft(o), mut s, stick, paint)
+    m.draw_panda(mut s, g.outfit, g.pose.places(m.panda, at, yaw, stick), paint) { slot => g.sways.hung(slot, between) }
+    draw_stick(m.shaft(g.outfit), mut s, stick, paint, SMALL, g.sways.hung(.Stick, between))
 }
