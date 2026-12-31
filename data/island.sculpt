@@ -468,7 +468,7 @@ stamp logs5 -45 1 -10
 stamp logs7 -57 1 -12
 // A landing at the pond.
 stamp pier -21 1 -21
-stamp boat -26 1 -18 1
+stamp boat -26 1 -17 1
 stamp koi -24 1 -13
 
 // Trees keep together: oaks behind the village, cherries on the hill in the west, willows at the water, pines in the north.
@@ -481,8 +481,9 @@ strew cherry 5 -52 34 13 11 17 grass|lush|bright
 strew willow 2 -10 38 4 5 24 grass|lush|bright
 stamp willow -34 1 48
 stamp willow -34 1 -26  // may sink
-strew pine 6 -62 -26 10 9 19 grass|lush|bright
+strew sapling 6 -4.5 -26 46 17 -1 grass|lush|bright
 strew pine 3 -22 -58 6 5 20 grass|lush|bright
+strew willow 3 -75 -12 6 5 20 grass|lush|bright
 strew tree 4 52 50 10 6 21 grass|lush|bright
 strew bush 10 -52 32 18 15 5 grass|lush|bright
 strew bush 10 50 -34 20 14 6 grass|lush|bright
@@ -498,8 +499,7 @@ box -43 0 -53  10 1 8 tile|worn|sand
 stamp lantern -36 1 -51
 stamp bed -41 1 -50
 stamp tea -38 1 -51
-stamp watcher -8 1 -45 3
-stamp watcher 30 1 56 2
+stamp watcher 30 1 55 2
 
 stamp drum 64 4 -25 up=30
 stamp drum -81 1 2 up=30
@@ -523,7 +523,6 @@ stamp lantern -8 1 137
 stamp lantern 8 1 137
 stamp cherry -17 -1 124
 stamp cherry -14 -1 134
-stamp camp 14 -1 136
 mark start 0.5 -1 132
 
 // ---- The grove ----
@@ -544,13 +543,13 @@ stamp stalk 166 7 -3
 stamp stalk 168 6 19
 stamp stalk 158 5 30
 stamp stalk 145 5 32
-stamp stalk 176 5 8
+stamp stalk 176 5 5
 stamp short 129 5 26
 stamp short 153 9 1
 stamp short 172 5 -8
 stamp short 134 5 35
 stamp short 163 5 37
-stamp camp 171 5 30
+stamp camp 177 5 13 1
 strew bush 12 150 8 30 20 302 grass|lush
 strew boulder 5 150 8 28 18 23 grass|lush
 stamp lantern 128 5 15
@@ -845,7 +844,7 @@ box -134 26 -125  3 1 5 pale
 box -130 26 -124  1 2 3 rune
 stamp lantern -145 25 -117
 stamp lantern -132 25 -117
-stamp watcher -166 31 -119 3
+stamp watcher -163 31 -119 3
 stamp torii -138 31 -96
 stamp lantern -144 31 -98
 stamp lantern -132 31 -98
@@ -859,14 +858,9 @@ stamp cherry -160 31 -106
 island -162 10 30 30 34 44 grass|lush dirt|loam rock|slate|pale
 hill -168 11 22 24 24 26 bright|grass|lush dirt rock|slate
 box -170 34 18  5 2 5 stone|worn
-box -174 34 12  1 4 1 bark
-box -168 34 12  1 4 1 bark
-box -174 34 17  1 4 1 bark
-box -175 38 11  9 1 8 clay|old
-box -173 39 13  5 1 4 old
 stamp lantern -167 36 19
 stamp tree -182 11 42
-stamp camp -166 11 53 3
+stamp camp -166 11 54 3
 strew cherry 3 -140 18 6 8 65 grass|lush
 strew bush 9 -162 30 30 30 302 grass|lush
 strew boulder 6 -162 30 34 18 300 grass|lush
@@ -927,11 +921,10 @@ island -92 18 -80  9 8 18  grass|bright  dirt  rock|pale
 bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
 bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
 bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
-stamp tent -78 15 -65 3
-ramp -128 31 -92  -108 27 -66  6 tile|worn|tile
-ramp -108 27 -66  -92 21 -44  6 tile|worn|tile
-ramp -92 21 -44  -72 13 -30  6 tile|worn|tile
-ramp -72 13 -30  -50 9 -30  6 tile|worn|tile
+fill ramp -137 29 -94.5  -123.5 27 -51.5  6 tile|worn|tile
+fill ramp -124.5 26 -53.5  -98 21 -33.5  6 tile|worn|tile
+fill ramp -97.5 21 -33  -72 13 -30  6 tile|worn|tile
+fill ramp -72 13 -30  -50 5 -30  6 tile|worn|tile
 // Steps between the slide and the temple.
 island -134 20 -32  9 9 18  bright|grass  dirt  rock|pale
 stamp ruin -136 21 -33
@@ -973,7 +966,6 @@ box -94 12 151  8 1 11 tile|worn
 box -92 12 162  4 1 2 stone
 box -92 11 164  4 1 2 stone
 box -91 18 149  2 2 1 rune
-stamp watcher -90 9 172
 stamp column -108 9 140
 stamp broken -72 9 141
 stamp column -112 9 158
@@ -1136,6 +1128,7 @@ stamp heap -214 -52 14 1
 stamp puffs -112 -22 -14
 stamp heap 104 -30 -46
 stamp heap -40 -34 96 1
+stamp heap 45 -24 96 0 flip
 stamp step 122 -14 60
 stamp puffs -190 -26 -70 1
 stamp heap 206 -24 -96
@@ -1161,6 +1154,10 @@ stamp heap 150 92 -190
 stamp heap -200 86 -90
 stamp puffs -70 90 100 1
 stamp puffs 84 82 -30
+stamp puffs 93 9 78
+stamp puffs 53 -5 84 1 flip
+stamp step 71 -5 84 1 flip
+stamp step 71 2 68 0
 
 // From the temple to the crown, up and down.
 stamp puffs -108 39 -150 1
@@ -1265,7 +1262,7 @@ mark leaves 60 6 -52 dx=36 dy=11 dz=-50 n=9 arc=2
 mark leaves -4 2 -72 dz=-16 n=5
 mark leaves -4 8 -102 dy=34 n=11
 mark leaves -126 34 -92 dx=18 dy=-4 dz=26 n=6
-mark leaves -106 29 -64 dx=16 dy=-6 dz=22 n=6
+mark leaves -115 29 -59 dx=16 dy=-6 dz=22 n=6
 mark leaves -88 23 -42 dx=18 dy=-7 dz=11 n=5
 mark leaves -140 33 -100 dz=-10 n=5
 mark leaves -164 36 26 dx=12 dy=-7 dz=8 n=6
