@@ -1,0 +1,160 @@
+/// Tricks on a pole. The button for the board begins one, and the way that the player holds says which. Each is a hop that lands on the beat of
+/// the song, back on the pole, and makes the panda faster there: other tricks more than the same again.
+///
+/// It glows as it comes down. Whoever goes on with the next one then gets more out of that. A jump gets out of a trick at any time, and
+/// leaves with what that has wound up: far, high, floating, or on the board. When it glows, with more of it. One that the pole is too short
+/// for is only not done.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Trick {
+    /// The stick goes round under the feet. Out of it the panda is on the board.
+    Whisk,
+    /// Forward, over the stick and once around. Out of it the panda goes far.
+    Dumpling,
+    /// Down beside the pole, under it, and up again. Out of it the panda goes high.
+    Swing,
+    /// Around itself, with the stick over the head, to the left or to the right. Out of it the panda floats.
+    Noodle,
+}
+/// One on its way: how much of it is done from 0 to 1, how long it takes, which
+/// way it turns, how much more it is worth, and the way that the player held for it.
+@derive(Copy) pub struct Stunt { pub trick: Trick, pub part: f32 = 0.0, pub long: f32 = 0.6, pub side: f32 = 1.0, pub worth: f32 = 1.0, pub way: math.Vec3 = math.Vec3.ZERO }
+/// Whether the player already wants the next one, and whether they said so while the last one glowed.
+@derive(Copy, Eq) pub enum Next { None, Plain, Linked }
+
+/// From this part of it on it glows, and for so long after it landed.
+priv const RIPE_FROM: f32 = 0.68
+priv const GLOWS_ON: f32 = 0.12
+/// How much more one is worth that was begun while the last one glowed.
+priv const LINKED: f32 = 1.4
+/// How much of a trick counts that was the last one, or the one before that.
+priv const STALE_TRICK: [f32; 2] = [0.45, 0.75]
+/// How much one counts that is jumped out of before it glows: less than any that glows.
+priv const UNRIPE: f32 = 0.4
+/// The shortest that one may take.
+priv const QUICKEST: f32 = 0.42
+
+fn Trick.word(x: Trick) -> str {
+    match x { .Whisk => "whisk", .Dumpling => "dumpling", .Swing => "big swing", .Noodle => "noodle" }
+}
+
+/// Whether what comes next is worth more now.
+pub fn Panda.is_ripe(p: Panda) -> bool { if p.stunt is .Some(s) { s.part > RIPE_FROM } else { false } }
+
+/// Which one the player means by the way they hold, seen from the panda that rides.
+priv fn Panda.trick_of(p: Panda, w: Wish) -> (Trick, f32) {
+    let ahead = bve.motion.flat(p.speed).normalize_or_zero()
+    let (on, right) = (w.way.dot(ahead), w.way.dot(bve.motion.right_of(ahead)))
+    if w.way.length() < 0.4 { (.Whisk, 1.0) } else if right.abs() > on.abs() { (.Noodle, if right > 0.0 { 1.0 } else { -1.0 }) } else if on > 0.0 { (.Dumpling, 1.0) } else { (.Swing, p.slide.side) }
+}
+
+/// Goes on with tricks, once the panda is on its place on the pole.
+fn Panda.perform(mut p: Panda, w: Wish, t: Tuning) {
+    if p.stunt is .Some(x) {
+        let s = Stunt { part: x.part + DT / x.long, ..x }
+        if x.part < 1.0 && s.part >= 1.0 {
+            // It is on the pole again, and faster.
+            let much = p.pay(s, t)
+            p.hold.speed += much * t.trick_speed
+            p.events.push(.Landed { power: (much / LINKED).min(1.0) })
+        }
+        p.stunt = if s.part < 1.0 || p.since_trick < GLOWS_ON { .Some(s) } else { .None }
+    }
+    // Whoever is too early gets the next one all the same, only not for more.
+    if w.surf_now { p.next = if p.is_ripe() { .Linked } else { .Plain } }
+    if p.next is .None || p.stunt is .Some(s) && s.part < 1.0 { return }
+    let (trick, side) = p.trick_of(w)
+    // It lands on a beat, or halfway between two.
+    p.stunt = .Some(Stunt { trick, long: w.beat.until(2, QUICKEST), side, way: w.way, worth: if p.next is .Linked { LINKED } else { 1.0 } })
+    p.next = .None
+    p.events.push(.Trick)
+}
+
+/// What a trick is worth now. It is the last one from then on.
+priv fn Panda.pay(mut p: Panda, s: Stunt, t: Tuning) -> f32 {
+    let much = s.worth
+    for i in 0..STALE_TRICK.len() { if p.tricks.len() > i && p.tricks[p.tricks.len() - 1 - i] == s.trick {
+        much *= STALE_TRICK[i]
+        break
+    } }
+    p.tricks.push(s.trick)
+    p.rush = (p.rush + much * t.trick_speed).min(t.trick_most)
+    p.gain(0.09 * much)
+    p.add_to_chain()
+    p.since_trick = 0.0
+    much
+}
+
+/// Off its place on the pole, to where it is seen in the middle of a trick.
+fn Panda.leave_trick(mut p: Panda, land: Land) {
+    if p.stunt is .None { return }
+    let was = p.at
+    let _ = land.terrain.move_body(BODY, mut p.at, p.trick_off())
+    // It was there before, too.
+    p.before = p.before.add(p.at.sub(was))
+    p.stunt = .None
+}
+
+/// Out of a trick by a jump, with what it has wound up. Answers whether there was one.
+fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
+    let .Some(s) = p.stunt else { return false }
+    let is_ripe = p.is_ripe()
+    p.leave_trick(land)
+    let much = if s.part >= 1.0 { 1.0 } else if is_ripe { p.pay(s, t) } else { UNRIPE }
+    let ahead = bve.motion.flat(p.speed).normalize_or_zero()
+    let up = t.jump + p.speed.y.max(0.0) * 0.3
+    let (more, higher): (f32, f32) = match s.trick { .Whisk => (1.0, 1.0), .Dumpling => (4.0, 0.0), .Swing => (0.0, 5.5), .Noodle => (0.0, 0.0) }
+    let k = 0.6 + 0.6 * much
+    p.set_flat(ahead.scale(p.pace() + more * k))
+    // What is still held for the trick is not meant for the way.
+    p.unmeant = if s.trick is .Swing | .Noodle { s.way } else { math.Vec3.ZERO }
+    if w.way.length() > 0.3 && p.steering(w, t) > 0.0 { p.set_flat(bve.motion.steered(p.speed, w.way, 0.7)) }
+    p.speed.y = up + higher * k
+    p.refresh(t)
+    if s.trick is .Noodle {
+        // Not as high, but it floats for longer.
+        p.speed.y -= 2.0
+        p.copter_left *= k.max(1.0)
+    }
+    p.earn(.Air, if is_ripe { 0.16 } else { 0.08 })
+    p.events.push(.Flourish { trick: s.trick, power: if is_ripe { 1.0 } else { 0.5 } })
+    p.enter(if s.trick is .Whisk { .Surf } else { .Air })
+    p.is_copter = s.trick is .Noodle && w.jump
+    // The trick flings it, however long the button is held.
+    p.is_short = false
+    true
+}
+
+/// How far around it is, from 0 to 1: it winds up, whips around, and comes to rest.
+fn Stunt.turn(s: Stunt) -> f32 { bve.motion.smooth(s.part.clamp(0.0, 1.0)) }
+/// Where the panda is, seen from its place on the pole.
+fn Panda.trick_off(p: Panda) -> math.Vec3 {
+    let .Some(s) = p.stunt else { return math.Vec3.ZERO }
+    let hop = (s.part.clamp(0.0, 1.0) * std.f32.PI).sin()
+    match s.trick {
+        .Whisk => v(0.0, 0.95 * hop, 0.0),
+        .Dumpling => v(0.0, 1.5 * hop, 0.0),
+        .Noodle => v(0.0, 1.15 * hop, 0.0),
+        .Swing => {
+            // Around the pole, with the hands on the stick that lies across it.
+            let (a, ahead) = (s.turn() * std.f32.TAU, bve.motion.flat(p.speed).normalize_or_zero())
+            bve.motion.right_of(ahead).scale(a.sin() * 1.15 * s.side).add(v(0.0, (a.cos() - 1.0) * 1.08, 0.0))
+        }
+    }
+}
+
+/// What the panda just did, over its head, and how many of them there were on this pole and since.
+fn Adventure.show_tricks(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    let p = g.panda
+    let n = p.tricks.len()
+    if n == 0 || p.since_trick > 1.1 { return }
+    let .Some(q) = c.project(p.middle().add(v(0.0, 2.5 + p.since_trick * 0.5, 0.0)), w, h) else { return }
+    let jump = 1.0 + 0.5 * bve.motion.settling(p.since_trick)
+    let color = bve.render.fainter(if p.is_flowing_tricks() { GOLD } else { WHITE }, ((1.1 - p.since_trick) * 4.0).min(1.0))
+    ui.centered(q.x, q.y, k * 1.5 * jump, color, if n > 1 { "${p.tricks[n - 1].word()} x$n" } else { p.tricks[n - 1].word() })
+}
+/// Whether the last three were all different.
+priv fn Panda.is_flowing_tricks(p: Panda) -> bool {
+    let n = p.tricks.len()
+    n > 2 && p.tricks[n - 1] != p.tricks[n - 2] && p.tricks[n - 1] != p.tricks[n - 3] && p.tricks[n - 2] != p.tricks[n - 3]
+}
