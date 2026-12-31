@@ -1,0 +1,231 @@
+/// The panda in leaves, which are thick and heavy, and hold it as long as it likes.
+///
+/// Whoever comes down on a treetop goes in, the deeper the harder it fell, and sinks on slowly until it drops out below. In there it pushes its
+/// way through, slowly. A jump gets it out from wherever it is: it goes up as fast as any jump until it is over the top, and only then is that
+/// a jump like any other, no higher and no lower. Who comes fast goes over the top for as long as the speed lasts, and the board does so
+/// for longer. A ball sinks faster, and a pound goes right through.
+///
+/// What it stands on in there, such as a trunk or the ground under a bush, is ground, on which leaves only make it slower.
+namespace rooLickthegame
+
+/// What has to be in leaves for them to be thick: more than the panda itself, or a vine would hold it.
+priv const ROOMY: bve.voxel.Body = bve.voxel.Body { radius: 1.0, ..BODY }
+/// With so much of that in them they hold it.
+priv const IN_LEAVES: f32 = 0.3
+/// And from here on it is heard and seen to touch them, if it is as fast as that.
+priv const TOUCHED: f32 = 0.04
+priv const BRISK: f32 = 3.0
+/// How deep the feet are when it is fast, and how deep they are when that does not help any more.
+priv const SKIMS: f32 = 0.35
+priv const TOO_DEEP: f32 = 2.6
+/// From one treetop to another that is no farther up than that, a jump goes on.
+priv const LEAP_ON: f32 = 2.0
+/// How much faster a ball sinks.
+priv const HEAVY: f32 = 4.0
+/// How far to the side it looks for a way up when there is wood over it, and how long it tries.
+priv const ASIDE: i32 = 3
+priv const AT_MOST: f32 = 1.2
+/// What anything smaller loses in them in a second.
+priv const THICK_FOR_SMALL: f32 = 5.0
+/// How much the board loses on them in a second, and how fast it has to be.
+priv const SCRAPES: f32 = 5.0
+priv const RIDES: f32 = 7.0
+
+/// Whether they are thick enough around it to hold it.
+fn Panda.is_in_leaves(p: Panda) -> bool { p.leafy >= IN_LEAVES }
+/// Feels them, before anything else is done in a step.
+fn Panda.feel_leaves(mut p: Panda, land: Land, t: Tuning) {
+    let (was, pace) = (p.leafy, p.speed.length())
+    p.leafy = land.terrain.buried(ROOMY, p.at)
+    for high in [1.5f32, 0.8, 0.1] {
+        let voxel = land.terrain.voxel_at(p.at.add(v(0.0, high, 0.0)))
+        if land.terrain.palette.is_soft(voxel) { p.leaf = voxel }
+    }
+    if (was < TOUCHED) != (p.leafy < TOUCHED) && pace > BRISK { p.events.push(.Rustle { power: (pace / t.fall_most).min(1.0) }) }
+    if p.leafy == 0.0 { return }
+    // Whoever flies or slides through only loses some speed.
+    if p.mode is .Air | .Surf | .Roll { p.set_flat(bve.motion.flat(p.speed).scale(1.0 - t.leaf_brush * p.leafy * DT)) }
+    if !p.is_in_leaves() || p.is_down || p.speed.y > 0.0 || !(p.mode is .Air | .Surf) || p.pounce is .Some(_) { return }
+    p.enter(.Leaves)
+}
+
+/// In them, with nothing to stand on.
+fn Panda.wade(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.refresh(t)
+    p.fall_from = p.at.y
+    // What it kicks up is of them.
+    if p.leaf != bve.voxel.AIR { p.ground = p.leaf }
+    p.is_tucked = w.tuck && !p.is_rising
+    if p.is_rising {
+        p.rise(w, land, t)
+        return
+    }
+    if p.leafy < IN_LEAVES * 0.5 {
+        p.enter(.Air)
+        return
+    }
+    if p.since_jump < t.buffer {
+        p.leap_out(w, land, t)
+        return
+    }
+    if w.pound_now {
+        p.begin_pound()
+        return
+    }
+    if p.since_stick == 0.0 && p.post is .Some(_) {
+        p.reach_out(w, land, t, .None)
+        return
+    }
+    let (pace, want) = (p.pace(), w.way.length())
+    let top = land.terrain.surface(p.at, TOO_DEEP, SKIMS)
+    let deep = if top is .Some(g) { (g.y - p.at.y).max(0.0) } else { TOO_DEEP }
+    // Nothing gets it out through a branch.
+    if w.surf_now && top is .Some(g) && land.terrain.palette.is_soft(g.voxel) {
+        p.at.y += deep
+        p.speed.y = 0.0
+        p.board(w, t)
+        return
+    }
+    // How much its speed bears it.
+    let borne = if p.is_tucked { 0.0 } else { bve.motion.part_of(pace, t.leaf_wade * 1.2, t.run * 0.8) * (1.0 - bve.motion.part_of(deep, SKIMS, TOO_DEEP)) }
+    let sink = t.leaf_sink * if p.is_tucked { HEAVY } else { 1.0 }
+    let to = (-sink).lerp((deep - SKIMS) * 9.0, borne)
+    p.speed.y = bve.motion.ease(p.speed.y, to, if p.speed.y < -sink { t.leaf_soak * p.leafy.max(0.4) } else { 4.0 } + borne * 9.0, DT)
+    // It goes on by strides, each of them a push.
+    p.stepped += DT * (1.1 + pace * 0.16) * if want > 0.1 { 1.0 } else { 0.0 }
+    if p.stepped > 1.0 {
+        p.stepped = 0.0
+        p.events.push(.Step)
+    }
+    let stride = 0.55 + 0.9 * (1.0 - p.stepped.max(0.0)) * (1.0 - borne)
+    let ahead = bve.motion.flat(bve.motion.steered(p.speed, w.way, t.turn_fast * DT))
+    p.set_flat(bve.motion.ease3(ahead, w.way.scale(t.leaf_wade * stride), if pace > t.leaf_wade { t.leaf_slow.lerp(t.leaf_slow * 0.16, borne) } else { t.leaf_push }, DT))
+    if want > 0.1 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 7.0 * DT) }
+    let _ = p.go(land)
+    if p.speed.y <= 0.0 && p.feel(land, t) {
+        p.is_tucked = false
+        p.enter(.Run)
+    }
+}
+
+/// A jump out of leaves, whether it stands in there or not.
+fn Panda.leap_out(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.since_jump = 9.0
+    p.since_down = 9.0
+    p.leave_ground()
+    p.speed.y = t.jump
+    p.outlet = land.outlet(p.at, w.way)
+    p.events.push(.Jump)
+    p.enter(.Leaves)
+    p.is_rising = true
+}
+/// Up, at one speed, until there are no more leaves over its feet.
+priv fn Panda.rise(mut p: Panda, w: Wish, land: Land, t: Tuning) {
+    p.speed.y = t.jump
+    let to = p.outlet.sub(p.at)
+    let is_aside = bve.motion.flat_length(to) > 0.05 && !land.is_open(p.at)
+    p.set_flat(if is_aside { bve.motion.flat(to).scale((1.0 / DT).min(t.run / bve.motion.flat_length(to))) } else { bve.motion.ease3(bve.motion.flat(p.speed), w.way.scale(t.run * 0.7), 6.0, DT) })
+    if w.way.length() > 0.1 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 7.0 * DT) }
+    let _ = p.go(land)
+    if land.has_leaves_over(p.at) && p.time < AT_MOST { return }
+    p.enter(.Air)
+    p.is_short = true
+}
+
+/// Goes over them on the board, as over water. Answers whether there are any to go over.
+fn Panda.ride(mut p: Panda, land: Land) -> bool {
+    if p.pace() < RIDES || p.speed.y > 0.0 { return false }
+    let .Some(g) = land.terrain.surface(p.at, TOO_DEEP, if p.is_down { 1.0 } else { 0.05 - p.speed.y * DT }) else { return false }
+    if !land.terrain.palette.is_soft(g.voxel) { return false }
+    if !p.is_down { p.events.push(.Rustle { power: (-p.speed.y / 34.0).clamp(0.2, 1.0) }) }
+    p.at.y = bve.motion.ease(p.at.y, g.y - SKIMS * 0.5, 16.0, DT)
+    // They take all of a fall.
+    p.fall_from = p.at.y
+    p.set_flat(bve.motion.flat(p.speed).scale(1.0 - SCRAPES * DT / p.pace()))
+    p.normal = g.normal
+    p.slope = math.Vec2.ZERO
+    p.ground = g.voxel
+    p.leaf = g.voxel
+    p.is_down = true
+    p.since_down = 0.0
+    p.lift = 0.0
+    true
+}
+
+// ---- Around leaves ----
+
+/// Whether there is ground, or leaves that hold it, no farther than `down` under somebody.
+fn Land.has_hold(l: Land, at: math.Vec3, down: f32) -> bool {
+    if l.terrain.ground(at, 0.3, down) is .Some(_) { return true }
+    l.terrain.surface(at, 0.3, down) is .Some(g) && are_thick(l.terrain, v(at.x, g.y, at.z))
+}
+/// Whether leaves whose top is there hold whoever comes down on them.
+fn are_thick(t: bve.terrain.Terrain, top: math.Vec3) -> bool { t.buried(ROOMY, top.sub(v(0.0, 1.0, 0.0))) >= IN_LEAVES }
+/// Whether there are leaves around somebody, or not far over that.
+fn Land.has_leaves_over(l: Land, at: math.Vec3) -> bool { l.terrain.buried(bve.voxel.Body { height: BODY.height + LEAP_ON, ..BODY }, at) > 0.0 }
+/// Whether nothing solid is over somebody up to the end of the leaves there.
+priv fn Land.is_open(l: Land, at: math.Vec3) -> bool {
+    let (body, gap) = (BODY, 0.0f32)
+    let y = at.y
+    while gap <= LEAP_ON {
+        let head = v(at.x, y + BODY.height, at.z)
+        for (dx, dz) in [(0.0f32, 0.0f32), (-BODY.radius, 0.0), (BODY.radius, 0.0), (0.0, -BODY.radius), (0.0, BODY.radius)] { if l.terrain.palette.is_solid(l.terrain.voxel_at(head.add(v(dx, 0.0, dz)))) { return false } }
+        gap = if l.terrain.palette.is_soft(l.terrain.voxel_at(head)) { 0.0 } else { gap + 1.0 }
+        y += 1.0
+    }
+    true
+}
+/// The nearest place to go straight up from, and rather one that lies where somebody wants to go.
+priv fn Land.outlet(l: Land, at: math.Vec3, way: math.Vec3) -> math.Vec3 {
+    if l.is_open(at) { return at }
+    let (best, out) = (99.0f32, at)
+    for dz in -ASIDE..ASIDE + 1 { for dx in -ASIDE..ASIDE + 1 {
+        let to = v(at.x.floor() + 0.5 + dx.to_f32(), at.y, at.z.floor() + 0.5 + dz.to_f32())
+        let off = to.sub(at)
+        let far = off.length() - off.dot(way) * 0.4
+        if far < best && l.is_open(to) {
+            best = far
+            out = to
+        }
+    } }
+    out
+}
+
+/// The room that leaves make for the panda, for the camera to see it in there. Its lower half stays in them.
+fn hollow_of(middle: math.Vec3, leafy: f32) -> bve.render.Hollow { bve.render.Hollow { at: middle.add(v(0.0, 0.2 + leafy * 0.65, 0.0)), wide: 1.2 - leafy * 0.35, flare: leafy * 0.42 } }
+
+/// How much slower something small gets in leaves that it goes through.
+fn slowed_by_leaves(speed: math.Vec3, body: bve.voxel.Body, at: math.Vec3, t: bve.terrain.Terrain) -> math.Vec3 { speed.scale(1.0 - THICK_FOR_SMALL * t.buried(body, at) * DT) }
+
+/// How leaves move around the panda.
+pub struct Foliage { shake: f32 = 0.0, give: f32 = 0.0 }
+/// What falls out of them, and how they shake.
+fn Adventure.rustle(mut g: Adventure, t: bve.terrain.Terrain) {
+    let p = g.panda
+    g.foliage.give = bve.motion.ease(g.foliage.give, p.leafy, 9.0, DT)
+    g.foliage.shake = (g.foliage.shake - DT * 1.5).max(0.0)
+    if p.leaf == bve.voxel.AIR { return }
+    let one = shed(t.palette.material(p.leaf).color)
+    let at = p.middle()
+    for e in p.events {
+        match e {
+            .Rustle { power } => {
+                g.foliage.shake = g.foliage.shake.max(0.25 + power * 0.75)
+                g.bits.spray(8 + (power * 34.0).to_u64(), at.sub(v(0.0, 0.4, 0.0)), p.speed.scale(-0.12).add(v(0.0, 2.5 + power * 4.0, 0.0)), 2.5 + power * 4.0, one)
+                if power > 0.45 { g.eye.jolt(power * 0.25) }
+            }
+            .Step | .Jump => if p.leafy > TOUCHED {
+                g.foliage.shake = g.foliage.shake.max(if e is .Jump { 0.6 } else { 0.35 })
+                g.bits.spray(if e is .Jump { 16 } else { 4 }, at, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 2.6, one)
+            },
+            _ => (),
+        }
+    }
+    if p.mode is .Leaves && g.hint != "leaves" {
+        g.hint = "leaves"
+        g.hint_left = 1.6
+    }
+}
+fn Adventure.hollow(g: Adventure, middle: math.Vec3) -> bve.render.Hollow {
+    bve.render.Hollow { push: 0.3 * g.foliage.give, shake: g.foliage.shake * g.foliage.shake * 0.16, reach: 7.0, ..hollow_of(middle, g.foliage.give) }
+}

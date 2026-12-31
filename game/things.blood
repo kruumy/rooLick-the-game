@@ -319,7 +319,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
         .Spring | .Kite => return,
     }
     // On its feet.
-    b.speed.y -= 32.0 * DT
+    b.speed = slowed_by_leaves(b.speed.add(v(0.0, -32.0 * DT, 0.0)), SMALL_BODY, b.place.at, ground)
     let touch = ground.move_body(SMALL_BODY, mut b.place.at, b.speed.scale(DT))
     if touch.wall is .Some(n) {
         if b.mood is .Charge { b.turn_to(.Dizzy) }

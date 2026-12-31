@@ -33,13 +33,13 @@ color wood   7A5233 grows=nothing made=wood
 color bark   5F4029 grows=nothing made=wood
 color plank  A9743F grows=nothing made=wood
 color rope   D2B57C made=cloth
-color leaf   4F9139 leaf made=leaf
-color crown  62A644 leaf made=leaf
-color blossom F2A7BE leaf made=leaf
-color petal  FFC9D8 leaf made=leaf
+color leaf   4F9139 leaf solid=off made=leaf
+color crown  62A644 leaf solid=off made=leaf
+color blossom F2A7BE leaf solid=off made=leaf
+color petal  FFC9D8 leaf solid=off made=leaf
 color bamboo 86BE4B made=bamboo
 color node   5F9A3A made=bamboo
-color sprig  6DB548 leaf made=leaf
+color sprig  6DB548 leaf solid=off made=leaf
 color water  3E9FDB water
 // All clouds take in whoever touches them: these are small, and throw them on at once.
 color cloud  FBFCFF mist
@@ -61,7 +61,7 @@ color null   F800F8 glow made=wrong
 color word   FF7AD9 glow made=wrong
 color remark 4F8F72 glow made=wrong
 color nil    101014 made=wrong
-color vine   4C8A3A leaf made=leaf
+color vine   4C8A3A leaf solid=off made=leaf
 color clay   B4573F grows=nothing made=clay
 color old    96493A grows=nothing made=clay
 seed 11
@@ -447,6 +447,7 @@ trail -4 -66  -4 -126  3.4 tile|tile|worn
 trail 10 10  78 8  2.4 tile|worn|grass
 trail 4 44  -48 10  2 sand|grass|sand
 trail -48 10  -80 12  2 sand|sand|grass
+trail 44 8  66 38  2 sand|grass|sand
 // A bridge of stone over the stream, high enough to float through below.
 box -9 1 11  2 1 5 stone|worn
 box -8 2 11  1 1 5 stone|worn
@@ -1465,7 +1466,6 @@ mark gate 6 71 -196 name=clouds
 island 172 2 92  37 37 46  grass|lush|bright  dirt|loam  rock|slate|pale
 bridge 67 1 38.5  138 2 78  1 7 plank|plank|wood rope wood
 bridge 152 4 42  162 2 62  1 5 plank|wood rope wood
-trail 44 8  66 38  2 sand|grass|sand
 trail 138 78  158 86  2 sand|grass|sand
 stamp torii 141 3 80 1
 stamp lantern 144 3 73
