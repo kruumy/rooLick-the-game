@@ -36,7 +36,7 @@ def hummed(x) = low(x, 420, 1.2) + band(x, 1050, 5) * 0.12
 def paw(much=1) = body(88 * about(1.4), 42) * 0.5 * much
 sound step_earth 0.13 takes=5 loud=-26db = paw() + low(noise, 620 * about(3)) * soft(t / 6ms) * fade(48) * 0.4
 // Blades that fold under a soft foot, and come up again behind it: a hush, and nothing that snaps.
-def hush(hz, from, to) = low(high(noise, 260), hz) * arc(from, to) ^ 1.5
+def hush(hz, from, long) = low(high(noise, 260), hz) * arc(from, long) ^ 1.5
 sound step_grass 0.2 takes=6 loud=-29db = paw(1.1) + hush(1300 * about(3), 0, 0.1) * 0.42 + hush(2300 * about(4), 0.05 + luck * 0.02, 0.19) * 0.16
 sound step_leaf 0.24 takes=6 loud=-29db = paw(0.8) + hush(1900 * about(3), 0, 0.08) * 0.36 + hush(3000 * about(4), 0.05 + luck * 0.02, 0.15) * 0.24 + hush(2400 * about(4), 0.12, 0.23) * 0.12
 sound step_sand 0.2 takes=5 loud=-27db = low(high(noise, 700), 2600 * about(3)) * soft(t / 24ms) * fade(30) * 0.6 + paw(0.5)
@@ -194,8 +194,10 @@ sound cricket 4 loop
 // ---- What goes on all the time, and is only louder or quieter ----
 
 sound wind 3 loop loud=-34db = pole(noise, 0.035) + band(noise(1), 262, 5) * 0.08 * (0.6 + 0.4 * sine(1 / 3))
-// Both ends of the stick flick the air as they go by: light, dry, and with nothing in between.
-sound copter 1 loop loud=-31db = high(band(noise, 1050, 1.1) * max(sine(8), 0) ^ 5 + band(noise(1), 1500, 1.1) * max(sine(8, 0.5), 0) ^ 5 * 0.7, 420)
+// The stick goes round as a toy of bamboo does, as often as is seen: each end pushes soft air ahead of it, and ticks as it goes by the hand.
+def wing(hz, off) = low(noise, hz * (0.35 + max(sine(5, off), 0) ^ 2)) * max(sine(5, off), 0) ^ 2
+def tick(hz, off) = ring(high(low(noise, 800), 60) * max(sine(5, off), 0) ^ 24, hz, 0.05)
+sound copter 1 loop loud=-27db tuned=C4 = wing(620, 0) * 0.8 + wing(480, 0.5) * 0.7 + tick(261.63, 0) * 0.1 + tick(392, 0.5) * 0.07
 sound rail 1 loop loud=-20db tuned=C4 = tube(slips(52) * (0.7 + 0.3 * sine(7)) + dust(300) * 1.2, 261.63, 0.12) * 0.3 + blown(523.25, 0.2) * 0.07
 sound sliding 1.5 loop loud=-18db = crackle(5200, 1700, 0.6) * 0.34 + low(noise, 520) * (0.75 + 0.25 * sine(10)) * 0.3
 sound winding 1 loop loud=-18db = tube(slips(14) + slips(23) * 0.4, 196, 0.07) * 0.5 + low(noise, 360) * 0.14
