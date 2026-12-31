@@ -23,8 +23,9 @@ priv const STIRS: u32 = 3
 /// What a round has to be worth for the hat, which is this file of those that can be worn.
 const HAT_FOR: u64 = 2500
 const HAT: str = "paper"
-/// From how near the dock can be used, and how long the panda takes to its place.
+/// From how near the dock can be used, from where on it calls, and how long the panda takes to its place.
 priv const NEAR_DOCK: f32 = 3.0
+priv const LURES_FROM: f32 = 13.0
 priv const STEPS_UP: f32 = 0.45
 /// How long the bamboo takes to bend all the way for a throw, how long the line flies, and how far it misses if it was let go badly.
 const DRAWN: f32 = 0.7
@@ -103,6 +104,8 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     doing: Angling = .Off, time: f32 = 0.0
     /// The button that the panda left with is still down, and is not for a roll into the pond.
     is_leaving: bool = false
+    /// Nobody stands there who could say what it is for, so this does, until the panda has been at it.
+    remark: bve.ui.Remark = bve.ui.Remark {}, is_known: bool = false
     /// What is left of the incense, what was caught in this round, and what that is worth.
     pub left: f32 = 0.0, pub caught: u32 = 0, pub points: u64 = 0
     /// Whether the old one has come up in this round, whether this one is the best, and whether it has won the hat.
@@ -167,10 +170,13 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     let luck = (g.fishing.caught.to_f32() / 8.0).min(1.0)
     let hooked = if g.fishing.doing is .Waits | .Bites | .Fights | .Flies | .Shows | .Frees { g.fishing.who } else { Option<u64>.None }
     g.pond.step(e.terrain, g.panda, g.things.night, luck, hooked)
+    g.fishing.remark.step(DT)
     if g.fishing.doing is .Off {
         g.fishing.focus = bve.motion.ease(g.fishing.focus, 0.0, 5.0, DT)
         g.fishing.is_leaving = g.fishing.is_leaving && e.actions.is_down(TUCK)
-        if g.is_at_dock() && g.tempo.is_pressed(SURF) { g.step_up(mut e) }
+        if g.is_at_dock() {
+            if g.tempo.is_pressed(SURF) { g.step_up(mut e) }
+        } else if !g.fishing.is_known && !g.fishing.remark.is_said() && g.is_at_leisure() && !g.is_engaged() && g.panda.at.distance(g.fishing.dock.at) < LURES_FROM { g.fishing.remark.say("The fish are biting ...", 0.3) }
         return
     }
     // Whatever threw it out, or whoever wants to be elsewhere.
@@ -214,7 +220,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, is_known: true, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()
