@@ -30,7 +30,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Release { power: f32 }, Spear, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Trick, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Fling, Spear, Release, Twirl, Tuck, Dive, Pounce, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Long, Trick, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -76,10 +76,10 @@ fn Wish.lock(w: Wish, land: Land, t: Tuning, p: Panda, q: Prey, far: f32, is_las
     .Some((aim - far) * 0.5 - off + if is_last { 0.3 } else { 0.0 })
 }
 
-/// Something to hook in the air: a post, or an enemy.
-@derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
-/// Where the stick holds on to it, for whoever is at this height.
-priv fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high), q.at.z) }
+/// Something to hook in the air: a post, or an enemy. `wide` is how many blocks.
+@derive(Copy) pub struct Post { pub at: math.Vec3, pub low: f32, pub high: f32, pub wide: f32 = 1.0, pub who: bve.ecs.Entity = bve.ecs.Entity.NONE, pub is_far: bool = false }
+/// Where the stick holds on to it, for whoever is at this height. That is below its top, where there is nothing of it any more.
+fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high - 0.1), q.at.z) }
 
 @derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub is_high: bool = false, pub is_stride: bool = false, pub has_glowed: bool = false }
 @derive(Copy) pub struct Hold {
@@ -88,6 +88,9 @@ priv fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(
     pub speed: f32 = 0.0
     pub radius: f32 = 0.0
     pub side: f32 = 1.0
+    /// How fast it whirls, from 0 to 1, and how nearly letting go now would send it where the player wants to go, from -1 to 1.
+    pub fast: f32 = 0.0
+    pub aim: f32 = 0.0
     pub who: bve.ecs.Entity = bve.ecs.Entity.NONE
 }
 @derive(Copy) pub struct Slide { pub rail: u64 = 0, pub far: f32 = 0.0, pub side: f32 = 1.0 }
@@ -735,7 +738,7 @@ priv fn Panda.find_post(p: Panda, w: Wish, land: Land, t: Tuning) -> Option<Post
         if from.y < q.low - 1.6 || from.y > q.high + 1.6 { continue }
         let is_last = if p.post is .Some(m) { bve.motion.flat_length(m.at.sub(q.at)) < 0.5 } else { false }
         // The post itself is in the way to its middle.
-        let grip = Prey { at: q.grip(from.y), size: 0.8 }
+        let grip = Prey { at: q.grip(from.y), size: q.wide * 0.8 }
         let .Some(score) = w.lock(land, t, p, grip, bve.motion.flat_length(q.at.sub(p.at)) / t.sling_reach, is_last) else { continue }
         // Rather one that bites.
         if q.who != bve.ecs.Entity.NONE { score += 0.2 }
@@ -765,7 +768,8 @@ fn Panda.reach_out(mut p: Panda, w: Wish, land: Land, t: Tuning, wall: Option<ma
     let (from, ahead) = (p.middle(), p.ahead(w))
     if p.post is .Some(q) {
         let far = bve.motion.flat_length(p.at.sub(q.at))
-        p.hold = Hold { at: q.grip(from.y), speed: p.pace().max(t.sling_least), radius: far.max(0.8), side: p.side_of(q.at), who: q.who }
+        let speed = p.pace().max(t.sling_least)
+        p.hold = Hold { at: q.grip(from.y), speed, radius: far.max(0.8), side: p.side_of(q.at), fast: t.sling_part(speed), who: q.who }
         p.since_stick = 9.0
         p.is_tucked = false
         p.refresh(t)
@@ -823,7 +827,7 @@ priv fn Panda.hang(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.yaw = bve.motion.yaw_of(way)
     }
     p.since_jump = 9.0
-    p.events.push(.Release { power: 0.6 })
+    p.events.push(.Release)
     p.enter(.Air)
 }
 
@@ -831,7 +835,7 @@ priv fn Panda.hang(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let h = p.hold
     for q in land.posts { if q.who != bve.ecs.Entity.NONE && q.who == h.who { p.hold.at = math.Vec3.new(q.at.x, h.at.y, q.at.z) } }
-    p.hold.speed = (h.speed + t.sling_gain * DT).min(t.most * 0.8)
+    p.hold.speed = (h.speed + t.sling_gain * DT).min(t.sling_most())
     p.hold.radius = bve.motion.ease(h.radius, t.sling_radius, 13.0, DT)
     let out = bve.motion.flat(p.at.sub(p.hold.at))
     let way = if bve.motion.flat_length(out) > 0.05 { out.normalize_or_zero() } else { math.Vec3.X }
@@ -842,6 +846,8 @@ priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let along = math.Vec3.new(-s * h.side, 0.0, c * h.side)
     p.speed = along.scale(p.hold.speed)
     p.yaw = bve.motion.yaw_of(along)
+    p.hold.fast = t.sling_part(p.hold.speed)
+    p.hold.aim = along.dot(if w.way.length() > 0.3 { w.way.normalize_or_zero() } else { w.look })
     let is_held = w.stick && !w.jump_now
     if (is_held && touch.wall is .None && p.time < 2.6) || p.time < 0.07 { return }
     if is_held { p.slip_up(SLIP_POST) }
@@ -850,7 +856,7 @@ priv fn Panda.whirl(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.speed.y = t.sling_up
     p.since_jump = 9.0
     p.since_stick = 9.0
-    p.events.push(.Release { power: 1.0 })
+    p.events.push(.Fling)
     p.enter(.Air)
 }
 

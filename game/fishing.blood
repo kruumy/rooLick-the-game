@@ -118,9 +118,10 @@ fn Dock.take(mut d: Dock, m: bve.voxel.Mark) {
     load: f32 = 0.0, strain: f32 = 0.0, is_bent: bool = false
     /// How long ago the button went down.
     since: f32 = 9.0
-    /// What floats on the line, and the line.
-    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, dip: bve.motion.Spring = bve.motion.Spring {}
+    /// What floats on the line and how it is turned, the line, and how much of that is out.
+    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, tilt: math.Quat = math.Quat.IDENTITY, tilt_before: math.Quat = math.Quat.IDENTITY, dip: bve.motion.Spring = bve.motion.Spring {}
     @bve.inspect.Inspect(skip) line: bve.motion.Cord = bve.motion.Cord {}
+    out: f32 = 0.0
     @bve.inspect.Inspect(skip) bow: Option<bve.motion.Bow> = .None
     /// The number of the fish that is after it or on it, how often it will only nibble, and for how long nothing happens.
     who: Option<u64> = .None, nibbles: u32 = 0, wait: f32 = 0.0, is_lured: f32 = 0.0
@@ -197,6 +198,7 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     g.fishing.says_left = (g.fishing.says_left - DT).max(0.0)
     g.fishing.since = if g.tempo.is_pressed(STICK) { 0.0 } else { g.fishing.since + DT }
     g.fishing.float_before = g.fishing.float
+    g.fishing.tilt_before = g.fishing.tilt
     g.fishing.dip.step(0.0, 2.2, 0.25, DT)
     g.steer_rod(e)
     if g.fishing.doing is .Aims | .Bends | .Casts | .Waits | .Bites | .Fights { g.burn(mut e) }
@@ -221,7 +223,6 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
     g.tend_line(e.terrain)
     g.fishing.focus = bve.motion.ease(g.fishing.focus, 1.0, 4.0, DT)
     g.film()
-    if g.count % 4 == 0 { g.sing(mut e) }
     // The flow is held by what goes on here, and fades while nothing does.
     if g.fishing.doing is .Aims | .Bends | .Casts | .Waits { g.panda.flow = (g.panda.flow - DT * 0.022).max(0.0) }
 }
@@ -229,7 +230,8 @@ fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
 /// Onto the dock, with a new stick of incense.
 fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
     let was = g.fishing
-    g.fishing = Fishing { dock: was.dock, focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, remark: was.remark.clone(), left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    // The line begins at the tip of its bamboo.
+    g.fishing = Fishing { dock: was.dock, focus: was.focus, remark: was.remark.clone(), left: INCENSE, aim: g.pond.at, float: g.pose.stick.b, float_before: g.pose.stick.b }
     g.fishing.begin(.Steps)
     g.fishing.bow = .Some(bve.motion.Bow { from: g.panda.at, to: g.fishing.dock.at, high: 0.5, long: STEPS_UP })
     g.panda.take_rod()
@@ -260,7 +262,6 @@ fn Adventure.stop_fishing(mut g: Adventure, mut e: bve.app.Engine) {
         if was_out { g.panda.return_to(g.fishing.dock.at.add(v(0.0, 0.3, 0.0))) } else { g.panda.enter(.Run) }
         g.panda.is_down = !was_out
     }
-    g.sing(mut e)
     g.eye.jump_to(bve.motion.yaw_of(g.fishing.dock.ahead))
 }
 /// It is one of the others again, and wants to be far away.
@@ -365,7 +366,7 @@ priv fn Adventure.draw_back(mut g: Adventure, mut e: bve.app.Engine) {
     }
     g.fishing.begin(.Casts)
     g.fishing.is_lured = if is_good { 1.0 } else { 0.0 }
-    g.fishing.bow = .Some(bve.motion.Bow { from: g.pose.stick.b, to: v(to.x, g.pond.at.y, to.z), high: 2.2, long: OUT_THERE })
+    g.fishing.bow = .Some(bve.motion.Bow { from: g.fishing.float, to: v(to.x, g.pond.at.y, to.z), high: 2.2, long: OUT_THERE })
     g.panda.rod.swing.speed = if is_good { 26.0 } else { 17.0 }
     g.fishing.load = 0.0
     g.sounds.play(mut e.sound, "whoosh", 1.0, 1.25)
