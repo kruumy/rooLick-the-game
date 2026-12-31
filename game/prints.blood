@@ -199,7 +199,7 @@ fn Adventure.show_fishing(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Cam
     if !f.is_on() {
         if c.project(f.dock.at.add(v(0.0, 2.9, 0.0)), w, h) is .Some(p) {
             f.remark.draw(mut ui, p.x, p.y, k, w, if g.is_at_dock() { .Some((a.button("surf"), "fish")) } else { .None })
-            if g.is_at_dock() && g.angler.best > 0 && g.wardrobe.news.is_empty() { ui.centered(p.x, p.y - 16.0 * k, k, bve.render.fainter(GOLD, 1.0 - f.remark.much), "best round  ${g.angler.best}") }
+            if g.is_at_dock() && g.angler.best > 0 && g.wardrobe.news.is_empty() { ui.centered(p.x, p.y - 16.0 * k, k, GOLD, "best round  ${g.angler.best}") }
         }
         return
     }
