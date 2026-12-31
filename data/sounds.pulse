@@ -34,7 +34,6 @@ def hummed(x) = low(x, 420, 1.2) + band(x, 1050, 5) * 0.12
 // ---- What it walks on. The world says which that is ----
 
 def paw(much=1) = body(88 * about(1.4), 42) * 0.5 * much
-def heel(x, y) = x + y * 0.45
 sound step_earth 0.13 takes=5 loud=-25db = paw() + low(noise, 700 * about(3)) * fade(70) * 0.4 + crackle(420, 900) * fade(40) * 0.5
 sound step_grass 0.17 takes=6 loud=-26db = paw(0.6) + crackle(2600, 2600 * about(4), 0.8) * (fade(36) * soft(t / 9ms) + fade(60, 0.055 + luck * 0.02) * 0.6) * 0.5
 sound step_leaf 0.2 takes=5 loud=-26db = crackle(3200, 3300 * about(4), 0.7) * (fade(26) + fade(40, 0.06) * 0.8) * 0.7 + paw(0.25)

@@ -145,7 +145,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
             // The stick is heard, and what it stands on.
             .Plant => {
                 s.play(mut m, "plant")
-                s.ground(mut m, t, p.ground, 0.8, 0.8)
+                s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
             .Stride => {
                 let note = FIRST_NOTE

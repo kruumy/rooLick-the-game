@@ -10,7 +10,7 @@ color rope2  BFA262 made=wood
 color white  F7F3E8 made=wood
 color moss   7C9248 made=wood
 color stone  A89F8D made=stone
-color worn   8C8475 made=wood
+color worn   8C8475 made=stone
 loop 48 12
 
 mirror on
