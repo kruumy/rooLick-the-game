@@ -29,6 +29,8 @@ priv const GLOWS_ON: f32 = 0.12
 priv const LINKED: f32 = 1.4
 /// How much of a trick counts that was the last one, or the one before that.
 priv const STALE_TRICK: [f32; 2] = [0.45, 0.75]
+/// How much one counts that is jumped out of before it glows: less than any that glows.
+priv const UNRIPE: f32 = 0.4
 /// The shortest that one may take.
 priv const QUICKEST: f32 = 0.42
 
@@ -42,35 +44,28 @@ pub fn Panda.is_ripe(p: Panda) -> bool { if p.stunt is .Some(s) { s.part > GLOWS
 /// Which one the player means by the way they hold, seen from the panda that rides.
 priv fn Panda.trick_of(p: Panda, w: Wish) -> (Trick, f32) {
     let ahead = bve.motion.flat(p.speed).normalize_or_zero()
-    let (on, right) = (w.way.dot(ahead), w.way.dot(v(-ahead.z, 0.0, ahead.x)))
+    let (on, right) = (w.way.dot(ahead), w.way.dot(bve.motion.right_of(ahead)))
     if w.way.length() < 0.4 { (.Whisk, 1.0) } else if right.abs() > on.abs() { (.Noodle, if right > 0.0 { 1.0 } else { -1.0 }) } else if on > 0.0 { (.Dumpling, 1.0) } else { (.Swing, p.slide.side) }
 }
 
 /// Goes on with tricks, once the panda is on its place on the pole.
 fn Panda.perform(mut p: Panda, w: Wish, t: Tuning) {
-    let was = p.stunt
-    p.since_trick += DT
-    if was is .Some(x) {
+    if p.stunt is .Some(x) {
         let s = Stunt { part: x.part + DT / x.long, ..x }
-        p.stunt = if s.part < 1.0 || p.since_trick < GLOWS_ON { .Some(s) } else { .None }
         if x.part < 1.0 && s.part >= 1.0 {
             // It is on the pole again, and faster.
             let much = p.pay(s, t)
-            p.stunt = .Some(s)
-            p.since_trick = 0.0
             p.hold.speed += much * t.trick_speed
             p.events.push(.Landed { power: (much / LINKED).min(1.0) })
         }
+        p.stunt = if s.part < 1.0 || p.since_trick < GLOWS_ON { .Some(s) } else { .None }
     }
     // Whoever is too early gets the next one all the same, only not for more.
     if w.surf_now { p.next = if p.is_ripe() { .Linked } else { .Plain } }
     if p.next is .None || p.stunt is .Some(s) && s.part < 1.0 { return }
     let (trick, side) = p.trick_of(w)
     // It lands on a beat, or halfway between two.
-    let half = 30.0 / w.beat.tempo.max(30.0)
-    let long = half - (w.beat.part() * 2.0 % 1.0) * half
-    while long < QUICKEST { long += half }
-    p.stunt = .Some(Stunt { trick, long, side, way: w.way, worth: if p.next is .Linked { LINKED } else { 1.0 } })
+    p.stunt = .Some(Stunt { trick, long: w.beat.until(2, QUICKEST), side, way: w.way, worth: if p.next is .Linked { LINKED } else { 1.0 } })
     p.next = .None
     p.events.push(.Trick)
 }
@@ -85,23 +80,30 @@ priv fn Panda.pay(mut p: Panda, s: Stunt, t: Tuning) -> f32 {
     p.tricks.push(s.trick)
     p.rush = (p.rush + much * t.trick_speed).min(t.trick_most)
     p.gain(0.09 * much)
-    p.chain += 1
-    p.go_on()
+    p.add_to_chain()
+    p.since_trick = 0.0
     much
+}
+
+/// Off its place on the pole, to where it is seen in the middle of a trick.
+fn Panda.leave_trick(mut p: Panda, land: Land) {
+    if p.stunt is .None { return }
+    let was = p.at
+    let _ = land.terrain.move_body(BODY, mut p.at, p.trick_off())
+    // It was there before, too.
+    p.before = p.before.add(p.at.sub(was))
+    p.stunt = .None
 }
 
 /// Out of a trick by a jump, with what it has wound up. Answers whether there was one.
 fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     let .Some(s) = p.stunt else { return false }
     let is_ripe = p.is_ripe()
-    // From where it is seen.
-    let off = p.trick_off()
-    let _ = land.terrain.move_body(BODY, mut p.at, off)
-    let much = if s.part >= 1.0 { 1.0 } else if is_ripe { p.pay(s, t) } else { 0.5 }
-    p.stunt = .None
+    p.leave_trick(land)
+    let much = if s.part >= 1.0 { 1.0 } else if is_ripe { p.pay(s, t) } else { UNRIPE }
     let ahead = bve.motion.flat(p.speed).normalize_or_zero()
     let up = t.jump + p.speed.y.max(0.0) * 0.3
-    let (more, higher): (f32, f32) = match s.trick { .Whisk => (1.0, 1.0), .Dumpling => (4.0, 0.0), .Swing => (0.0, 5.5), .Noodle => (0.0, -2.0) }
+    let (more, higher): (f32, f32) = match s.trick { .Whisk => (1.0, 1.0), .Dumpling => (4.0, 0.0), .Swing => (0.0, 5.5), .Noodle => (0.0, 0.0) }
     let k = 0.6 + 0.6 * much
     p.set_flat(ahead.scale(p.pace() + more * k))
     // What is still held for the trick is not meant for the way.
@@ -109,10 +111,17 @@ fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     if w.way.length() > 0.3 && p.steering(w, t) > 0.0 { p.set_flat(bve.motion.steered(p.speed, w.way, 0.7)) }
     p.speed.y = up + higher * k
     p.refresh(t)
+    if s.trick is .Noodle {
+        // Not as high, but it floats for longer.
+        p.speed.y -= 2.0
+        p.copter_left *= k.max(1.0)
+    }
     p.earn(.Air, if is_ripe { 0.16 } else { 0.08 })
     p.events.push(.Flourish { trick: s.trick, power: if is_ripe { 1.0 } else { 0.5 } })
     p.enter(if s.trick is .Whisk { .Surf } else { .Air })
-    if s.trick is .Noodle && w.jump { p.is_copter = true }
+    p.is_copter = s.trick is .Noodle && w.jump
+    // The trick flings it, however long the button is held.
+    p.is_short = false
     true
 }
 
@@ -129,7 +138,7 @@ fn Panda.trick_off(p: Panda) -> math.Vec3 {
         .Swing => {
             // Around the pole, with the hands on the stick that lies across it.
             let (a, ahead) = (s.turn() * std.f32.TAU, bve.motion.flat(p.speed).normalize_or_zero())
-            v(-ahead.z, 0.0, ahead.x).scale(a.sin() * 1.15 * s.side).add(v(0.0, (a.cos() - 1.0) * 1.08, 0.0))
+            bve.motion.right_of(ahead).scale(a.sin() * 1.15 * s.side).add(v(0.0, (a.cos() - 1.0) * 1.08, 0.0))
         }
     }
 }
@@ -138,7 +147,7 @@ fn Panda.trick_off(p: Panda) -> math.Vec3 {
 fn Adventure.show_tricks(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
     let p = g.panda
     let n = p.tricks.len()
-    if n == 0 || p.since_trick > 1.1 || !(p.mode is .Rail | .Leap) { return }
+    if n == 0 || p.since_trick > 1.1 { return }
     let .Some(q) = c.project(p.middle().add(v(0.0, 2.5 + p.since_trick * 0.5, 0.0)), w, h) else { return }
     let jump = 1.0 + 0.5 * bve.motion.settling(p.since_trick)
     let color = bve.render.fainter(if p.is_flowing_tricks() { GOLD } else { WHITE }, ((1.1 - p.since_trick) * 4.0).min(1.0))

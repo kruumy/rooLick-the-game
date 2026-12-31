@@ -85,7 +85,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     // What pushes it about, as it feels it: forward, up and to the right.
     let (body, yaw) = p.body(1.0)
     let ahead = bve.motion.way_of(yaw)
-    let right = v(-ahead.z, 0.0, ahead.x)
+    let right = bve.motion.right_of(ahead)
     let push = p.speed.sub(a.speed_before).scale(1.0 / DT)
     a.speed_before = p.speed
     a.shove = bve.motion.ease3(a.shove, v(push.dot(right), push.y, push.dot(ahead)).clamp(math.Vec3.splat(-60.0), math.Vec3.splat(60.0)), 14.0, DT)
@@ -638,7 +638,7 @@ priv fn Pose.kick(mut a: Pose, p: Panda) {
 /// The way of the stick under its feet, turned so far to the right of where it goes. The body may still look elsewhere.
 priv fn turned_across(speed: math.Vec3, by: f32) -> math.Vec3 {
     let nose = speed.normalize_or_zero()
-    let right = v(-nose.z, 0.0, nose.x).normalize_or_zero()
+    let right = bve.motion.right_of(nose).normalize_or_zero()
     nose.scale(by.cos()).add(right.scale(by.sin())).normalize_or_zero()
 }
 

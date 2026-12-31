@@ -36,7 +36,8 @@ fn Panda.catch(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     let .Some(l) = land.terrain.ledge(BODY, t.arms(p.pace() * DT), p.at, way) else { return false }
     // Something else still takes it away from there.
     if p.speed.dot(l.normal) > 4.0 || land.terrain.ground(l.feet(BODY, t.arms()), 0.0, DANGLES) is .Some(_) { return false }
-    let pace = p.pace().max(p.brought)
+    // What a wall took counts only at that wall.
+    let pace = if p.since_wall < t.wall_time { p.pace().max(p.brought) } else { p.pace() }
     p.go_on()
     p.refresh(t)
     if l.at.y - p.at.y < SCRAMBLED {
@@ -45,6 +46,7 @@ fn Panda.catch(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     }
     // What goes along the edge goes on along it.
     p.shuffle = p.speed.dot(l.right())
+    p.along_side = 0.0
     p.ledge = l
     p.hold = Hold { at: l.at, normal: l.normal, speed: pace }
     p.speed = math.Vec3.ZERO

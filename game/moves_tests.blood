@@ -143,6 +143,38 @@ test "on an edge the panda goes sideways and around the corner for as long as th
     }
 }
 
+test "from one edge to the one across, the panda goes the way that is held, and not the way it went on the first" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 9 40 grass\nbox -30 1 4 60 9 30 grass\nmark start 0 1 38")?
+        let land = g.world.land(e.terrain)
+        let p = hanging(5.0, land, t)
+        let east = Wish { way: v(0.9, 0.0, 0.42) }
+        for _ in 0..60u64 { p.step(east, land, t) }
+        let far = p.at.x
+        assert p.mode is .Ledge && far > 1.0
+        // Let go of the one and hold on to the other, with the stick held as it was.
+        p.enter(.Air)
+        p.at = v(far, 8.6, 3.4)
+        p.speed = v(0.0, 0.0, 5.0)
+        for _ in 0..60u64 { if !(p.mode is .Ledge) { p.step(east, land, t) } }
+        assert p.mode is .Ledge && p.ledge.normal == math.Vec3.NEG_Z
+        let from = p.at.x
+        for _ in 0..60u64 { p.step(east, land, t) }
+        assert p.mode is .Ledge && p.at.x > from + 1.0
+    }
+}
+
+test "what a wall took is not had at an edge elsewhere" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(9))?
+        let land = g.world.land(e.terrain)
+        let p = falling(5.0)
+        p.brought = 25.0
+        p.since_wall = 0.5
+        assert p.until(.Ledge, 60, land, t, on) < 60 && p.hold.speed < 10.0
+    }
+}
+
 test "a ledge leads on into a vault, a roll and a pound without another stop" {
     provide { std.sys.Host } {
         let (g, e, t) = place(walled(9))?
@@ -290,6 +322,22 @@ test "whoever turns around on the spot goes back the way they came" {
     }
 }
 
+test "each turn on the spot is a slide of its own, also right after one that was broken off" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(walled(4))?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 1.0, 30.0), 0.0)
+        for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
+        for _ in 0..5u64 { p.step(Wish { way: math.Vec3.Z }, land, t) }
+        assert p.is_skidding
+        p.step(Wish {}, land, t)
+        assert !p.is_skidding
+        for _ in 0..5u64 { p.step(Wish { way: math.Vec3.Z }, land, t) }
+        p.step(Wish { way: math.Vec3.Z, jump: true, jump_now: true }, land, t)
+        assert p.mode is .Air && !p.is_skidding
+    }
+}
+
 // ---- Tricks ----
 
 priv fn pole() -> Vec<bve.motion.Path> { [bve.motion.Path { points: [v(0.0, 20.0, 60.0), v(0.0, 20.0, -240.0)] }] }
@@ -371,6 +419,64 @@ test "a jump out of a trick leaves with what that wound up: far, high, floating 
         for _ in 0..5u64 { high.step(Wish { jump: true }, land, t) }
         for _ in 0..20u64 { high.step(Wish { way: math.Vec3.Z, jump: true }, land, t) }
         assert high.speed.z > -14.0
+    }
+}
+
+test "one that glows is worth more than one that does not, whichever it is and however often it was done" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let (early, ripe) = (out_of(math.Vec3.X, 0.4, land, t), out_of(math.Vec3.X, 0.8, land, t))
+        assert ripe.speed.y >= early.speed.y - 0.01 && ripe.copter_left > early.copter_left + 0.1
+        // The same again.
+        let paces: [f32; 2] = [0.0; 2]
+        for (i, part) in [(0u64, 0.4f32), (1, 0.8)] {
+            let p = ride([north()], 0.9, land, t)
+            p.hold.speed = 18.0
+            p.step(Wish { way: north(), surf_now: true }, land, t)
+            while p.stunt is .Some(s) && s.part < part { p.step(Wish { way: north() }, land, t) }
+            p.hold.speed = 18.0
+            p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            paces[i] = p.pace()
+        }
+        assert paces[1] > paces[0]
+    }
+}
+
+test "tricks count for the best chain, and are told of only once" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        let p = ride([math.Vec3.ZERO, north(), math.Vec3.Z], 0.9, land, t)
+        assert p.chain > 1 && p.chain_best == p.chain
+        // In the air the time goes on, too.
+        p.step(Wish { jump: true, jump_now: true }, land, t)
+        let since = p.since_trick
+        for _ in 0..60u64 { p.step(Wish { way: math.Vec3.X, jump: true }, land, t) }
+        assert p.mode is .Air && (p.since_trick - since - 60.0 * DT).abs() < 0.01
+    }
+}
+
+test "whoever leaves a pole in the middle of a trick goes on from where they are seen, by any way out" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let (terrain, rails) = (bve.terrain.Terrain.new(), pole())
+        let land = Land { terrain, posts: [], prey: [], rails }
+        for k in 0..3u64 {
+            let p = Panda.new(v(0.0, 20.0, 50.0), 0.0)
+            p.mount(0, 10.0, 1.0, 18.0, t)
+            p.step(Wish { way: north(), surf_now: true }, land, t)
+            while p.stunt is .Some(s) && s.part < 0.5 { p.step(Wish { way: north() }, land, t) }
+            let was = p.at.add(p.trick_off())
+            assert was.y > p.at.y + 1.0
+            if k == 2 {
+                // As a leap to the next one does.
+                p.leave_trick(land)
+            } else { p.step(if k == 0 { Wish { jump: true, jump_now: true } } else { Wish { tuck: true, tuck_now: true } }, land, t) }
+            assert p.stunt is .None && (p.before.y - was.y).abs() < 0.05 && (p.at.y - was.y).abs() < 0.2
+        }
     }
 }
 

@@ -82,7 +82,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
     }
     if p.is_on_wall {
         // From both ends of the stick, and from under the feet.
-        let (at, side) = (p.middle().sub(p.wall.scale(0.45)), v(p.wall.z, 0.0, -p.wall.x))
+        let (at, side) = (p.middle().sub(p.wall.scale(0.45)), bve.motion.right_of(p.wall))
         for q in [at.add(side.scale(1.05)).add(v(0.0, 0.6, 0.0)), at.sub(side.scale(1.05)).add(v(0.0, 0.6, 0.0)), at.sub(v(0.0, 0.6, 0.0))] { if b.dice() > 0.2 { b.spray(1, q, p.wall.scale(0.8).add(v(0.0, 1.2, 0.0)), 0.7, bve.motion.Bit { size: 0.13, ..dust }) } }
     }
     if p.mode is .Rail { b.spray(2, feet, back.add(v(0.0, 2.0, 0.0)), 2.0, spark) }

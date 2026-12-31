@@ -12,8 +12,9 @@ fn Panda.meet(mut p: Panda, n: math.Vec3, pace: f32) {
     p.wall = n
 }
 
-/// Remembers walls for a while.
+/// Remembers walls for a while. Whether it slides down one is found out anew in each step.
 fn Panda.forget_wall(mut p: Panda) {
+    p.is_on_wall = false
     p.since_wall += DT
     p.since_kick += DT
     p.brought = bve.motion.ease(p.brought, 0.0, FORGETS, DT)

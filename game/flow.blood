@@ -55,8 +55,13 @@ pub fn Panda.earn(mut p: Panda, m: Mode, much: f32) {
         p.recent[k] = p.recent[k - 1]
     }
     p.recent[0] = m
+    p.add_to_chain()
+}
+
+/// One more in a row.
+fn Panda.add_to_chain(mut p: Panda) {
     p.chain += 1
-    if p.chain > p.chain_best { p.chain_best = p.chain }
+    p.chain_best = std.num.max(p.chain_best, p.chain)
     p.go_on()
 }
 
@@ -66,9 +71,9 @@ fn Panda.go_on(mut p: Panda) {
     p.slip = .None
 }
 
-/// Something went wrong. Of two slips at once only the worse one counts.
+/// Something went wrong. Of two slips at once only the worse one counts, and the longer time to save it.
 fn Panda.slip_up(mut p: Panda, much: f32, left: f32 = SAVED) {
-    p.slip = .Some(if p.slip is .Some(s) { Slip { much: s.much.max(much), left: s.left } } else { Slip { much, left } })
+    p.slip = .Some(if p.slip is .Some(s) { Slip { much: s.much.max(much), left: s.left.max(left) } } else { Slip { much, left } })
 }
 
 /// A wall took so much speed at once.

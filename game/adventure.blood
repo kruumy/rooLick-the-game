@@ -340,7 +340,7 @@ impl bve.app.Game for Adventure {
         let to_start = again && g.races.now is .None
         let t = plain.edited(g.edits).with(g.shards_found(), g.things.shards.len())
         let ahead = bve.motion.way_of(g.eye.heading(math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }))
-        let right = math.Vec3.new(-ahead.z, 0.0, ahead.x)
+        let right = bve.motion.right_of(ahead)
         let way = ahead.scale(e.actions.value(MOVE_Y)).add(right.scale(e.actions.value(MOVE_X)))
         let far = way.length()
         // A board would go on without end.
