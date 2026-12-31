@@ -218,7 +218,7 @@ model lantern data/models/lantern.sculpt 0.07 overgrown=0.7
 // A drum throws whoever lands on it. That is up to the game, so nobody is stopped by it.
 model drum data/models/drum.sculpt 0.13 solid=off
 // Where a race begins.
-model flag data/models/flag.sculpt 0.16 solid=off
+model gong data/models/gong.sculpt 0.1 solid=off
 // It lies along x, and the way through is along z.
 model torii data/models/torii.sculpt 0.125 overgrown=1.4
 // It looks to -z, at something.
@@ -1398,67 +1398,74 @@ mark hint 36.5 41 -148.5 name=copter
 mark hint 84.5 11 -87.5 name=copter
 mark hint -146.5 17 70.5 name=rail
 
-// Races: a flag to touch, and rings to go through.
-stamp flag 12 1 48 name=meadow gold=20 silver=26 bronze=38
-mark gate 26 5 32 name=meadow
-mark gate 52 4 14 name=meadow
-mark gate 46 11 -30 name=meadow
-mark gate 13 6 -21 name=meadow
-mark gate -24 6 -4 name=meadow
-mark gate -50 9 -8 name=meadow
-mark gate -50 10 26 name=meadow
-mark gate -20 4 38 name=meadow
-mark gate 1 5 60 name=meadow
+// ---- Races ----
+// Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else. After any change to one, its
+// medals and its run in `data/laps` are out of date.
+stamp gong 12 1 48 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
+mark ring 27 4.5 31 race=meadow
+mark ring 58 6.5 18 race=meadow
+mark ring 63 12 -21 race=meadow
+mark ring 43 14.5 -32 race=meadow
+mark ring 11 6 -34 race=meadow
+mark ring -28 14 -38 race=meadow
+mark ring -30.5 13.5 -12.5 race=meadow
+mark ring -8 9 -2 race=meadow
+mark ring -2 6 30 race=meadow
+mark ring -1 7 53 race=meadow
+mark bun 36.5 3 22.5 kind=bao race=meadow
+mark bun 22.5 1 -33.5 kind=bao race=meadow
+mark bun -12.5 2 -37.5 kind=bao race=meadow
 
-stamp flag -169 37 21 name=slide gold=18 silver=24 bronze=36
-mark gate -153 30 31 name=slide
-mark gate -146 23 44 name=slide
-mark gate -154 16 58 name=slide
-mark gate -139 18 82.5 name=slide
-mark gate -108 15 100 name=slide
-mark gate -66 15 112 name=slide
-mark gate -8 8 126 name=slide
+stamp gong -169 37 21 race=slide title="Long slide" prize=happi gold=14 silver=19 bronze=30
+mark ring -153 32.5 31 race=slide
+mark ring -146.5 25 44 race=slide
+mark ring -154 18.5 58 race=slide
+mark ring -139 18 82.5 race=slide
+mark ring -108 15 100 race=slide
+mark ring -66 15 112 race=slide
+mark ring -1 9 127 race=slide
+mark ring 30 7 120.5 race=slide
+mark ring 58 17 121.5 race=slide
+mark ring 92 23 124 race=slide
+mark bun -164.5 11 48.5 kind=bao race=slide
 
-stamp flag 122 5 14 name=grove gold=28 silver=36 bronze=60
-mark gate 140 10 11 name=grove
-mark gate 161 14 8 name=grove
-mark gate 168 12 -4 name=grove
-mark gate 146 11 -10 name=grove
-mark gate 124 10 6 name=grove
-mark gate 103 11 6.5 name=grove
-mark gate 78 6 6 name=grove
-mark gate 48 12 -32 name=grove
-mark gate 68 10 -62 name=grove
-mark gate 84 16 -84 name=grove
-mark gate 122 22 -112 name=grove
-mark gate 122 33 -128 name=grove
+stamp gong 122 5 14 race=grove title="Whirl of the grove" prize=medal gold=16 silver=22 bronze=34
+mark ring 137 12 11 race=grove
+mark ring 161 15.5 9 race=grove
+mark ring 166 13 -6 race=grove
+mark ring 147 12 -11 race=grove
+mark ring 124 12 5 race=grove
+mark ring 138 19 34 race=grove
+mark ring 136 19 66 race=grove
+mark ring 118 19 92 race=grove
+mark ring 75 23 128 race=grove
+mark bun 132.5 11 22.5 kind=kite race=grove
 
-stamp flag -119 31 -124 name=skyline gold=10.5 silver=14 bronze=22
-mark gate -108 46 -150 name=skyline
-mark gate -86 55 -168 name=skyline
-mark gate -64 56 -180 name=skyline
-mark gate -28 67 -197 name=skyline
-mark gate 6 71 -196 name=skyline
-
-stamp flag -2 1 -80 name=tower gold=34 silver=46 bronze=80
-mark gate -4 10 -96 name=tower
-mark gate -4 24 -106 name=tower
-mark gate -4 38 -100 name=tower
-mark gate -4 51 -106 name=tower
-mark gate 15 53 -128 name=tower
-mark gate 37.5 55 -141 name=tower
-mark gate 4 62 -160 name=tower
-mark gate -30 66 -163 name=tower
-mark gate 6 72 -196 name=tower
-
-stamp flag -66 57 -203 name=clouds gold=26 silver=36 bronze=64
-mark gate -79 60.5 -217 name=clouds
-mark gate -92 67 -222 name=clouds
-mark gate -71 73 -226 name=clouds
-mark gate -73 81 -214 name=clouds
-mark gate -58 74 -204 name=clouds
-mark gate -36 65 -200 name=clouds
-mark gate 6 71 -196 name=clouds
+stamp gong -2 1 -80 race=sky title="Up and all the way down" prize=pinwheel gold=42 silver=58 bronze=90
+mark ring -4 10 -96 race=sky wide=3.6
+mark ring -4 24 -106 race=sky wide=3.6
+mark ring -4 38 -100 race=sky wide=3.6
+mark ring -4 51 -106 race=sky
+mark ring 15 53 -128 race=sky
+mark ring 37.5 56 -141 race=sky
+mark ring 4 62 -160 race=sky
+mark ring -30 66 -163 race=sky
+mark ring -58 64 -206 race=sky
+mark ring -70 83 -212 race=sky
+mark ring -36 69 -200 race=sky
+mark ring 6 73 -196 race=sky
+mark ring -13 62 -174 race=sky
+mark ring -8 52.5 -146 race=sky
+mark ring 26 47.5 -114 race=sky
+mark ring 34 31.5 -74 race=sky
+mark ring 24 14 -30 race=sky
+mark bun 14.5 49 -128.5 kind=kite race=sky
+mark bun 25.5 49 -136.5 kind=soup race=sky
+mark bun 20.5 53 -154.5 kind=kite race=sky
+mark bun 4.5 57 -160.5 kind=soup race=sky
+mark bun -12.5 58 -164.5 kind=kite race=sky
+mark bun -20.5 64 -178.5 kind=kite race=sky
+mark bun -52.5 61 -214.5 kind=soup race=sky
 
 // ---- The hill, which is a little too round ----
 

@@ -1,9 +1,9 @@
 /// Pictures that jump out of what happens, and what flies from the world to the edge of the picture.
 namespace rooLickthegame
 
-/// A dumpling that is eaten, a panda with its mouth full of Emperor, a chopstick that comes out, a heart that is won, a gate that is passed, and
-/// one of the sky that fell.
-@derive(Copy) pub enum Sight { Eaten(Kind), Chomp, Plop, Heart, Gate, Fallen(Breed) }
+/// A dumpling that is eaten, a panda with its mouth full of Emperor, a chopstick that comes out, a heart that is won, and one of the sky that
+/// fell.
+@derive(Copy) pub enum Sight { Eaten(Kind), Chomp, Plop, Heart, Fallen(Breed) }
 @derive(Copy) pub struct Pop { pub at: math.Vec3, pub sight: Sight, pub size: f32, pub time: f32 = 0.0 }
 /// A leaf or a shard on its way to where it is counted.
 @derive(Copy) pub struct Flight { pub from: math.Vec3, pub time: f32 = 0.0, pub is_shard: bool = false }
@@ -67,7 +67,6 @@ priv fn Pop.draw(p: Pop, mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, rim: f
         .Chomp => if (p.time * 8.0) % 2.0 < 1.0 { PANDA_OPEN } else { PANDA_SHUT },
         .Plop => CHOPSTICK,
         .Heart => HEART,
-        .Gate => GATE,
         .Fallen(.Ophan) | .Fallen(.Throne) | .Fallen(.Eye) => OPHAN,
         .Fallen(.Seraph) => SERAPH,
         .Fallen(.Host) => HOST,

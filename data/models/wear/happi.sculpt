@@ -1,0 +1,37 @@
+// A coat for a day of drums and running, with a gong on its back.
+mark wear 0 13 0 slot=body name="Festival coat" earn="Win gold on the Long slide." says="Blue, for whoever comes down like water."
+color blue   2B4C8C
+color blue2  345A9F
+color white  F4EEDF
+color red    C8452F
+color gold   F2BE4A
+
+part body - 0 0 0
+ball 0 5.8 0.2  7.4 6.6 6.4 blue|blue2
+carve box -8 -2 -8  16 4 16
+// Waves along its hem.
+paint box -8 2 -8  16 1 16 white
+define waves
+paint box 0 3 -8  2 1 16 white
+paint box 0 3 -8  1 2 16 white
+end
+stamp waves -7 0 0
+stamp waves -3 0 0
+stamp waves 1 0 0
+stamp waves 5 0 0
+// It is open before the belly, with a collar of red down both sides.
+carve box -2 -2 -9  4 12 6
+mirror on
+paint box 2 2 -8  1 11 6 red
+mirror off
+carve ball 0 12.5 -5  3.4 4 3
+// What it is all about.
+paint ball 0 7 6.4  3.4 3.2 2 gold
+paint ball 0 7 6.6  2.2 2 2 red
+paint ball 0 7 6.8  1 1 2 gold
+part arm_l - -5.6 9.4 0
+box -3 -4 -3  5 6 6 blue|blue2
+paint box -3 -4 -3  5 1 6 white
+part arm_r - 5.6 9.4 0
+box -2 -4 -3  5 6 6 blue|blue2
+paint box -2 -4 -3  5 1 6 white

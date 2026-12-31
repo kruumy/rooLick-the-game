@@ -52,6 +52,8 @@ pub struct Models {
     /// The tailor, a wheel of her line, and what she wraps up what is not earned yet in.
     pub worm: bve.motion.Rig = .{}, pub wheel: bve.motion.Part = .{}, pub pupa: bve.motion.Part = .{}
     pub sign: SignParts = .{}
+    /// What races are made of.
+    pub gong: GongParts = .{}, pub ring: bve.render.Figure = bve.render.Figure.empty(), pub count: CountParts = .{}
     /// These move by themselves.
     pub leaf: bve.render.Figure = bve.render.Figure.empty(), pub shard: bve.render.Figure = bve.render.Figure.empty()
     /// All that is in the store, by file.
@@ -99,6 +101,9 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
         "data/models/cocoon.sculpt" => m.pupa = r.part("pupa")?,
         "data/models/sign.sculpt" => m.sign = SignParts.of(r)?,
         "data/models/fish.sculpt" => m.shoal = Shoal.of(r, model.shape, model.palette)?,
+        "data/models/gong.sculpt" => m.gong = GongParts.of(r)?,
+        "data/models/ring.sculpt" => m.ring = r.still.clone(),
+        "data/models/count.sculpt" => m.count = CountParts.of(r)?,
         "data/models/leaf.sculpt" => m.leaf = r.still.clone(),
         "data/models/shard.sculpt" => m.shard = r.still.clone(),
         _ => if model.file.starts_with(WEAR) { m.hang_up(Garment.of(model, r)?) },

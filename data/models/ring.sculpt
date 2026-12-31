@@ -1,0 +1,152 @@
+// A ring to go through in a race: a rope of straw, as on the red gates, as large as a house, with paper that the wind has. The way through it is along z, and
+// from its middle to the rope it is 50 voxels.
+color straw  E0BE72 made=wood
+color straw2 B98F46 made=wood
+color white  F7F3E8 made=wood
+color red    C8452F made=wood
+color red2   9E3324 made=wood
+color leafy  5FA845 made=wood
+color leafy2 86C45A made=wood
+loop 48 12
+
+// Two strands around each other, up both sides.
+mirror on
+line 0 -52 -2.7  4.7 -53.7 -1.9  3 straw
+line 4.7 -53.7 -1.9  9.5 -53.9 0  3 straw
+line 9.5 -53.9 0  14 -52.1 1.9  3 straw
+line 14 -52.1 1.9  17.8 -48.9 2.7  3 straw
+line 17.8 -48.9 2.7  21.2 -45.4 1.9  3 straw
+line 21.2 -45.4 1.9  24.7 -42.7 0  3 straw
+line 24.7 -42.7 0  28.7 -41 -1.9  3 straw
+line 28.7 -41 -1.9  33.4 -39.8 -2.7  3 straw
+line 33.4 -39.8 -2.7  38.1 -38.1 -1.9  3 straw
+line 38.1 -38.1 -1.9  41.9 -35.2 0  3 straw
+line 41.9 -35.2 0  44.2 -30.9 1.9  3 straw
+line 44.2 -30.9 1.9  45 -26 2.7  3 straw
+line 45 -26 2.7  45.4 -21.2 1.9  3 straw
+line 45.4 -21.2 1.9  46.3 -16.9 0  3 straw
+line 46.3 -16.9 0  48.4 -13 -1.9  3 straw
+line 48.4 -13 -1.9  51.2 -9 -2.7  3 straw
+line 51.2 -9 -2.7  53.7 -4.7 -1.9  3 straw
+line 53.7 -4.7 -1.9  54.7 0 0  3 straw
+line 54.7 0 0  53.7 4.7 1.9  3 straw
+line 53.7 4.7 1.9  51.2 9 2.7  3 straw
+line 51.2 9 2.7  48.4 13 1.9  3 straw
+line 48.4 13 1.9  46.3 16.9 0  3 straw
+line 46.3 16.9 0  45.4 21.2 -1.9  3 straw
+line 45.4 21.2 -1.9  45 26 -2.7  3 straw
+line 45 26 -2.7  44.2 30.9 -1.9  3 straw
+line 44.2 30.9 -1.9  41.9 35.2 0  3 straw
+line 41.9 35.2 0  38.1 38.1 1.9  3 straw
+line 38.1 38.1 1.9  33.4 39.8 2.7  3 straw
+line 33.4 39.8 2.7  28.7 41 1.9  3 straw
+line 28.7 41 1.9  24.7 42.7 0  3 straw
+line 24.7 42.7 0  21.2 45.4 -1.9  3 straw
+line 21.2 45.4 -1.9  17.8 48.9 -2.7  3 straw
+line 17.8 48.9 -2.7  14 52.1 -1.9  3 straw
+line 14 52.1 -1.9  9.5 53.9 0  3 straw
+line 9.5 53.9 0  4.7 53.7 1.9  3 straw
+line 4.7 53.7 1.9  0 52 2.7  3 straw
+line 0 -52 2.7  4.4 -49.9 1.9  3 straw2
+line 4.4 -49.9 1.9  8.6 -48.6 0  3 straw2
+line 8.6 -48.6 0  13 -48.4 -1.9  3 straw2
+line 13 -48.4 -1.9  17.8 -48.9 -2.7  3 straw2
+line 17.8 -48.9 -2.7  22.8 -48.9 -1.9  3 straw2
+line 22.8 -48.9 -1.9  27.4 -47.4 0  3 straw2
+line 27.4 -47.4 0  30.9 -44.2 1.9  3 straw2
+line 30.9 -44.2 1.9  33.4 -39.8 2.7  3 straw2
+line 33.4 -39.8 2.7  35.4 -35.4 1.9  3 straw2
+line 35.4 -35.4 1.9  37.8 -31.7 0  3 straw2
+line 37.8 -31.7 0  41 -28.7 -1.9  3 straw2
+line 41 -28.7 -1.9  45 -26 -2.7  3 straw2
+line 45 -26 -2.7  48.9 -22.8 -1.9  3 straw2
+line 48.9 -22.8 -1.9  51.4 -18.7 0  3 straw2
+line 51.4 -18.7 0  52.1 -14 1.9  3 straw2
+line 52.1 -14 1.9  51.2 -9 2.7  3 straw2
+line 51.2 -9 2.7  49.9 -4.4 1.9  3 straw2
+line 49.9 -4.4 1.9  49.3 0 0  3 straw2
+line 49.3 0 0  49.9 4.4 -1.9  3 straw2
+line 49.9 4.4 -1.9  51.2 9 -2.7  3 straw2
+line 51.2 9 -2.7  52.1 14 -1.9  3 straw2
+line 52.1 14 -1.9  51.4 18.7 0  3 straw2
+line 51.4 18.7 0  48.9 22.8 1.9  3 straw2
+line 48.9 22.8 1.9  45 26 2.7  3 straw2
+line 45 26 2.7  41 28.7 1.9  3 straw2
+line 41 28.7 1.9  37.8 31.7 0  3 straw2
+line 37.8 31.7 0  35.4 35.4 -1.9  3 straw2
+line 35.4 35.4 -1.9  33.4 39.8 -2.7  3 straw2
+line 33.4 39.8 -2.7  30.9 44.2 -1.9  3 straw2
+line 30.9 44.2 -1.9  27.4 47.4 0  3 straw2
+line 27.4 47.4 0  22.8 48.9 1.9  3 straw2
+line 22.8 48.9 1.9  17.8 48.9 2.7  3 straw2
+line 17.8 48.9 2.7  13 48.4 1.9  3 straw2
+line 13 48.4 1.9  8.6 48.6 0  3 straw2
+line 8.6 48.6 0  4.4 49.9 -1.9  3 straw2
+line 4.4 49.9 -1.9  0 52 -2.7  3 straw2
+// Bound where it hangs, and where the ends meet.
+ball 12.6 50.5 0  6.4 6.4 6.4 red|red2
+ball 45.9 24.4 0  6.4 6.4 6.4 red|red2
+ball 45.9 -24.4 0  6.4 6.4 6.4 red|red2
+line 0 -46 0  7 -62 3  1.8 straw
+line 0 -46 0  4 -66 -2  1.6 straw2
+// Fresh leaves at the top.
+line 2 56 0  14 72 3  1.7 leafy|leafy2
+line 2 56 0  20 66 -3  1.7 leafy|leafy2
+line 2 56 0  8 76 -2  1.7 leafy|leafy2
+line 2 56 0  24 60 2  1.7 leafy|leafy2
+mirror off
+ball 0 52 0  8 7 7 red|red2
+ball 0 -52 0  6.4 6.4 6.4 red|red2
+
+define paper
+box -3 -5 0  6 5 1 white
+box 0 -10 0  6 5 1 white
+box -3 -15 0  6 5 1 white
+box 0 -20 0  6 5 1 white
+end
+define tassel
+cone 0 -4 0  1.6 1.6 4 red2
+cone 0 -13 0  3.4 2 9 red
+end
+part _paper0 - 29.6 37.8 0
+move 0  29.6 37.8 0  1 0 0 0
+move 12  29.6 37.8 0  1 0 0 15
+move 24  29.6 37.8 0  1 0 0 0
+move 36  29.6 37.8 0  1 0 0 -15
+move 48  29.6 37.8 0  1 0 0 0
+stamp paper 0 0 0
+part _paper1 - 13.2 46.1 0
+move 0  13.2 46.1 0  1 0 0 14
+move 12  13.2 46.1 0  1 0 0 6
+move 24  13.2 46.1 0  1 0 0 -14
+move 36  13.2 46.1 0  1 0 0 -6
+move 48  13.2 46.1 0  1 0 0 14
+stamp paper 0 0 0
+part _paper2 - -13.2 46.1 0
+move 0  -13.2 46.1 0  1 0 0 11
+move 12  -13.2 46.1 0  1 0 0 -11
+move 24  -13.2 46.1 0  1 0 0 -11
+move 36  -13.2 46.1 0  1 0 0 11
+move 48  -13.2 46.1 0  1 0 0 11
+stamp paper 0 0 0
+part _paper3 - -29.6 37.8 0
+move 0  -29.6 37.8 0  1 0 0 -6
+move 12  -29.6 37.8 0  1 0 0 -14
+move 24  -29.6 37.8 0  1 0 0 6
+move 36  -29.6 37.8 0  1 0 0 14
+move 48  -29.6 37.8 0  1 0 0 -6
+stamp paper 0 0 0
+part _tassel4 - 42.4 22.5 0
+move 0  42.4 22.5 0  1 0 0 -15
+move 12  42.4 22.5 0  1 0 0 0
+move 24  42.4 22.5 0  1 0 0 15
+move 36  42.4 22.5 0  1 0 0 0
+move 48  42.4 22.5 0  1 0 0 -15
+stamp tassel 0 0 0
+part _tassel5 - -42.4 22.5 0
+move 0  -42.4 22.5 0  1 0 0 -6
+move 12  -42.4 22.5 0  1 0 0 14
+move 24  -42.4 22.5 0  1 0 0 6
+move 36  -42.4 22.5 0  1 0 0 -14
+move 48  -42.4 22.5 0  1 0 0 -6
+stamp tassel 0 0 0

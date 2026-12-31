@@ -73,7 +73,11 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
     pub night: f32 = 0.0
     /// How many times as fast as usual the day goes by, and all grows again with it.
     pub haste: f32 = 1.0
+    /// Whether they are those of a race: see `races.blood`. The shards of the island are not, and nobody sleeps in one.
+    pub is_course: bool = false
 }
+/// How drowsy the night makes whoever sleeps in it.
+priv fn Things.drowse(t: Things) -> f32 { if t.is_course { 0.0 } else { t.night } }
 
 /// What happened among them, for sounds and dust.
 @derive(Copy) pub enum Affair { Leaf(math.Vec3), Shard { at: math.Vec3, number: u64 }, Boom(math.Vec3), Burst { at: math.Vec3, kind: Kind }, Squeal(math.Vec3), Puff(math.Vec3), Charge(math.Vec3), Stash(math.Vec3), Boing(math.Vec3), Slam(math.Vec3), Chip(math.Vec3), Peel { at: math.Vec3, left: u32 }, Zap(math.Vec3), Growl(math.Vec3), Moan(math.Vec3), Whisper(math.Vec3), Hush(math.Vec3), Fall { at: math.Vec3, breed: Breed }, Choir(math.Vec3), Smite(math.Vec3), Hit { at: math.Vec3, breed: Breed, left: u32 }, Grace(math.Vec3), Grab(math.Vec3) }
@@ -163,7 +167,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
     }
     t.tidy()
     for x in mut t.shards.items {
-        if x.is_taken || x.at.distance(middle) >= SHARD_REACH { continue }
+        if x.is_taken || t.is_course || x.at.distance(middle) >= SHARD_REACH { continue }
         x.is_taken = true
         p.gain(0.5)
         p.refresh(tune)
@@ -187,7 +191,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
         let d = p.at.sub(w.at)
         if bve.motion.flat_length(d) < 2.6 && d.y > -1.0 && d.y < w.high { p.wind = w.up * (1.0 - (d.y / w.high) * 0.55) }
     }
-    let (night, haste) = (t.night, t.haste)
+    let (night, haste) = (t.drowse(), t.haste)
     for i in 0..t.buns.len() {
         // There is always more dough, wherever that is, and it rises as fast as the day goes by.
         if t.buns.items[i].mood is .Gone { t.buns.items[i].time += DT * haste }
@@ -387,7 +391,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         m.leaf.draw(mut s, bve.motion.placed(p.before.lerp(p.at, between), 0.0, 0.1), leaf, .Some(m.leaf.frame_at(clock + t.leaves.entity_at(i).slot.to_f32() * 0.37)))
     }
     for x in t.shards.items {
-        if x.is_taken { continue }
+        if x.is_taken || t.is_course { continue }
         let gold = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
         m.shard.draw(mut s, bve.motion.placed(x.at, 0.0, 0.11), gold)
     }
@@ -419,7 +423,7 @@ fn Things.draw(t: Things, mut s: bve.render.Scene, m: Models, wreath: Wreath, cl
         }
         // Whoever is marked knows it, and ducks.
         let fear = wreath.around(t.buns.entity_at(i))
-        let is_asleep = b.is_asleep(t.night)
+        let is_asleep = b.is_asleep(t.drowse())
         let q = (b.squash.at * (1.0 - 0.16 * fear) * if is_asleep { 0.84 + 0.05 * (clock * 1.6 + b.seed).sin() } else { 1.0 }).clamp(0.5, 1.6)
         // Those from far out are longer than they should be.
         q *= 1.0 + wrongness(b.home.x, b.home.z) * 0.5 * (b.seed % 1.0)

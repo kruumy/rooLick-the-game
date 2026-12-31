@@ -1,0 +1,71 @@
+// The gong that a race begins with. Whoever strikes it stands on its line a moment later. Three lanterns hang over it: they count, and later they tell what was
+// won here. It is looked at along z, and what hangs in it is moved by the game.
+color red    C8452F made=wood
+color red2   B63B28 made=wood
+color deep   8E2F22 made=wood
+color ink    3A2F33 made=wood
+color ink2   4A3D41 made=wood
+color gold   F2BE4A made=wood
+color stone  A89F8D made=stone
+color worn   8C8475 made=stone
+color bronze C98F3C made=wood
+color bright E8BC62 made=wood
+color dull   9A6A2C made=wood
+color rope   D9C07E made=wood
+color paper  D9C8A2 made=wood
+color rib    B9A47A made=wood
+// Each stamp says which race it is for, what that is called, how fast one has to be, and what gold is won with:
+// `race=meadow title="Meadow run" gold=20 silver=26 bronze=38 prize=band`.
+mark gong 0 0 0
+// Where whoever races begins, beside it.
+mark line 44 0 -12
+
+mirror on
+cone 18 0 0  4.6 4 3 stone|worn
+cone 18 3 0  3.2 3.2 4 ink
+cone 18 7 0  2.6 2.6 43 red|red|red2
+paint box 14 24 -4  9 1 9 gold
+// Feet, so that it does not fall over when it is struck.
+box 17 0 -9  3 3 18 ink|ink2
+line 18 3 -7  18 13 0  1 deep
+line 18 3 7  18 13 0  1 deep
+mirror off
+// The beam that the gong hangs from, and over the lanterns a roof with its ends bent up.
+box -23 32 -2  46 3 4 red|red2
+paint box -24 32 -3  3 3 6 ink
+paint box 21 32 -3  3 3 6 ink
+box -25 49 -3  50 3 6 red|red2
+box -28 52 -5  56 2 10 ink|ink2
+mirror on
+box 20 54 -5  9 1 10 ink|ink2
+box 24 55 -5  6 1 10 ink|ink2
+box 27 56 -4  4 1 8 gold
+mirror off
+
+part disc - 0 32 0
+line -5 -7 0  -5 0 0  0.6 rope
+line 5 -7 0  5 0 0  0.6 rope
+define plate
+ball 0 -17 0  12 12 1.6 dull
+ball 0 -17 0  10.6 10.6 2 bronze
+ball 0 -17 0  5.4 5.4 2.6 bright
+paint ball 0 -17 0  2 2 4 dull
+end
+stamp plate 0 0 0
+
+define lamp
+box 0 -2 0  1 2 1 rope
+box -2 -3 -2  5 1 5 ink
+ball 0.5 -7 0.5  4 4.2 4 paper
+paint box -4 -6 -4  9 1 9 rib
+paint box -4 -8 -4  9 1 9 rib
+paint box -4 -10 -4  9 1 9 rib
+box -2 -12 -2  5 1 5 ink
+box 0 -14 0  1 2 1 red
+end
+part lamp1 - -11 49 0
+stamp lamp 0 0 0
+part lamp2 - 0 49 0
+stamp lamp 0 0 0
+part lamp3 - 11 49 0
+stamp lamp 0 0 0

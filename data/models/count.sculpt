@@ -1,0 +1,88 @@
+// What is counted before a race, of the red poles that gates are made of. It is read by whoever looks along -z.
+color red    D9472E made=wood
+color gold   F6C64E made=wood
+
+part three - 0 0 0
+line -7 11 0  6 11 0  2.4 red
+ball -0.5 11 0  2.9 2.9 2.9 gold
+line 6 11 0  0 1 0  2.4 red
+ball 3 6 0  2.9 2.9 2.9 gold
+line 0 1 0  7 -4 0  2.4 red
+ball 3.5 -1.5 0  2.9 2.9 2.9 gold
+line 7 -4 0  5 -12 0  2.4 red
+ball 6 -8 0  2.9 2.9 2.9 gold
+line 5 -12 0  -7 -12 0  2.4 red
+ball -1 -12 0  2.9 2.9 2.9 gold
+ball 0 1 0  2.4 2.4 2.4 red
+ball 5 -12 0  2.4 2.4 2.4 red
+ball 6 11 0  2.4 2.4 2.4 red
+ball 7 -4 0  2.4 2.4 2.4 red
+part two - 0 0 0
+line -7 7 0  -3 12 0  2.4 red
+ball -5 9.5 0  2.9 2.9 2.9 gold
+line -3 12 0  5 11 0  2.4 red
+ball 1 11.5 0  2.9 2.9 2.9 gold
+line 5 11 0  7 4 0  2.4 red
+ball 6 7.5 0  2.9 2.9 2.9 gold
+line 7 4 0  -7 -12 0  2.4 red
+ball 2.3 -1.3 0  2.9 2.9 2.9 gold
+ball -2.3 -6.7 0  2.9 2.9 2.9 gold
+line -7 -12 0  8 -12 0  2.4 red
+ball 0.5 -12 0  2.9 2.9 2.9 gold
+ball -7 -12 0  2.4 2.4 2.4 red
+ball -3 12 0  2.4 2.4 2.4 red
+ball 5 11 0  2.4 2.4 2.4 red
+ball 7 4 0  2.4 2.4 2.4 red
+part one - 0 0 0
+line -5 7 0  1 12 0  2.4 red
+ball -2 9.5 0  2.9 2.9 2.9 gold
+line 1 12 0  1 -12 0  2.4 red
+ball 1 6 0  2.9 2.9 2.9 gold
+ball 1 0 0  2.9 2.9 2.9 gold
+ball 1 -6 0  2.9 2.9 2.9 gold
+line -5 -12 0  7 -12 0  2.4 red
+ball 1 -12 0  2.9 2.9 2.9 gold
+ball 1 -12 0  2.4 2.4 2.4 red
+ball 1 12 0  2.4 2.4 2.4 red
+part go - 0 0 0
+line -7 10 0  -15 11 0  2.4 red
+ball -11 10.5 0  2.9 2.9 2.9 gold
+line -15 11 0  -20 2 0  2.4 red
+ball -17.5 6.5 0  2.9 2.9 2.9 gold
+line -20 2 0  -18 -10 0  2.4 red
+ball -19 -4 0  2.9 2.9 2.9 gold
+line -18 -10 0  -9 -12 0  2.4 red
+ball -13.5 -11 0  2.9 2.9 2.9 gold
+line -9 -12 0  -7 -2 0  2.4 red
+ball -8 -7 0  2.9 2.9 2.9 gold
+line -7 -2 0  -13 -2 0  2.4 red
+ball -10 -2 0  2.9 2.9 2.9 gold
+line 6 11 0  15 11 0  2.4 red
+ball 10.5 11 0  2.9 2.9 2.9 gold
+line 15 11 0  18 0 0  2.4 red
+ball 16.5 5.5 0  2.9 2.9 2.9 gold
+line 18 0 0  15 -12 0  2.4 red
+ball 16.5 -6 0  2.9 2.9 2.9 gold
+line 15 -12 0  6 -12 0  2.4 red
+ball 10.5 -12 0  2.9 2.9 2.9 gold
+line 6 -12 0  3 0 0  2.4 red
+ball 4.5 -6 0  2.9 2.9 2.9 gold
+line 3 0 0  6 11 0  2.4 red
+ball 4.5 5.5 0  2.9 2.9 2.9 gold
+line 25 11 0  25 -4 0  2.4 red
+ball 25 3.5 0  2.9 2.9 2.9 gold
+line 25 -12 0  25 -11 0  2.4 red
+ball 25 -11.5 0  2.9 2.9 2.9 gold
+ball -20 2 0  2.4 2.4 2.4 red
+ball -18 -10 0  2.4 2.4 2.4 red
+ball -15 11 0  2.4 2.4 2.4 red
+ball -13 -2 0  2.4 2.4 2.4 red
+ball -9 -12 0  2.4 2.4 2.4 red
+ball -7 -2 0  2.4 2.4 2.4 red
+ball 3 0 0  2.4 2.4 2.4 red
+ball 6 -12 0  2.4 2.4 2.4 red
+ball 6 11 0  2.4 2.4 2.4 red
+ball 15 -12 0  2.4 2.4 2.4 red
+ball 15 11 0  2.4 2.4 2.4 red
+ball 18 0 0  2.4 2.4 2.4 red
+ball 25 -4 0  2.4 2.4 2.4 red

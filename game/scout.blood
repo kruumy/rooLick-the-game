@@ -1,0 +1,191 @@
+/// Somebody who finds a way through a race by trying many at once, with the same buttons as a player: to see that a course can be run, how fast that
+/// is, and how one looks that only just wins gold.
+///
+/// `blood build rooLickthegame.scout.main -o scout --release`, and `./scout` writes the runs of `data/laps` anew: do that after a change to a course, to
+/// its medals, or to how the panda moves. Each is there twice: as the ghost that the game shows, and as a script with the presses, for
+/// `races_tests.blood` and for `./dev watch data/laps/meadow.track`.
+namespace rooLickthegame
+
+/// What is held for a while.
+@derive(Copy, Eq) pub struct Held { pub x: f32 = 0.0, pub y: f32 = 0.0, pub jump: bool = false, pub stick: bool = false, pub tuck: bool = false, pub surf: bool = false }
+priv fn Held.values(h: Held, a: bve.input.Actions) -> Vec<f32> {
+    [match n { "move.x" => h.x, "move.y" => h.y, "jump" => if h.jump { 1.0 } else { 0.0 }, "stick" => if h.stick { 1.0 } else { 0.0 }, "tuck" => if h.tuck { 1.0 } else { 0.0 }, "surf" => if h.surf { 1.0 } else { 0.0 }, _ => 0.0 } for n in a.names]
+}
+
+/// All of the game that can change what comes of a race. If it needed more than this, no race would be fair.
+priv struct Moment { panda: Panda, things: Things, heat: Option<Heat>, quakes: Vec<bve.motion.Ripple>, tempo: bve.input.Tempo, eye: bve.motion.Follow, held: Held }
+priv fn Adventure.moment(g: Adventure, held: Held) -> Moment { Moment { panda: g.panda.clone(), things: g.things.clone(), heat: g.races.heat.clone(), quakes: g.quakes.clone(), tempo: g.tempo.clone(), eye: g.eye.clone(), held } }
+priv fn Adventure.back_to(mut g: Adventure, mut e: bve.app.Engine, m: Moment) {
+    g.panda = m.panda.clone()
+    g.hearts_were = g.panda.hearts
+    g.things = m.things.clone()
+    g.races.heat = m.heat.clone()
+    g.quakes = m.quakes.clone()
+    g.tempo = m.tempo.clone()
+    g.eye = m.eye.clone()
+    g.bits = bve.motion.Bits.new()
+    e.actions.step_to(m.held.values(e.actions))
+}
+/// Holds something for so many steps, or until the race is over.
+priv fn Adventure.hold(mut g: Adventure, mut e: bve.app.Engine, h: Held, steps: u64) {
+    for _ in 0..steps {
+        if !g.races.is_on() { return }
+        e.actions.step_to(h.values(e.actions))
+        g.step(mut e)
+    }
+}
+/// Goes to the line of a race, and waits for the third stroke.
+priv fn Adventure.await_go(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
+    if g.races.is_on() { g.end_race() }
+    g.line_up(mut e, race)
+    while g.races.is_waiting() { g.hold(mut e, Held {}, 1) }
+}
+/// Runs a race with these presses. Answers how long it took, if that was all the way.
+fn Adventure.follow(mut g: Adventure, mut e: bve.app.Engine, race: u64, way: [Held], long: u64) -> Option<f32> {
+    g.await_go(mut e, race)
+    for h in way { g.hold(mut e, h, long) }
+    let .Some(o) = g.races.outcome else { return .None }
+    .Some(o.time)
+}
+
+pub struct Scout {
+    /// How many ways it follows at once, how much it tries on each before it goes on, and for how many steps it holds something.
+    pub wide: u64 = 24, pub tries: u64 = 8, pub long: u64 = 16
+    /// Another one finds other ways.
+    pub seed: u32 = 1
+    priv dice: u32 = 0
+}
+/// Where one of the ways has come to.
+priv struct Way { now: Moment, step: u64, worth: f32 }
+
+priv fn Scout.roll(mut s: Scout) -> f32 {
+    s.dice += 1
+    bve.voxel.chance(s.dice, s.seed)
+}
+/// What a player might do next: go to the next ring, more or less, and press or let go of one button.
+priv fn Scout.choose(mut s: Scout, g: Adventure, h: Heat, was: Held) -> Held {
+    let hoops = g.races.all[h.race].hoops
+    let aim = hoops[h.next].at
+    if h.next + 1 < hoops.len() && g.panda.middle().distance(aim) < 9.0 { aim = aim.lerp(hoops[h.next + 1].at, 0.35) }
+    let off = [0.0f32, 0.0, 0.0, 0.0, 0.25, -0.25, 0.6, -0.6, 1.2, -1.2][(s.roll() * 9.99).to_u64()]
+    let (way, ahead) = (bve.motion.way_of(bve.motion.yaw_of(bve.motion.flat(aim.sub(g.panda.at))) + off), bve.motion.way_of(g.eye.yaw))
+    let out = Held { x: tidy(way.dot(bve.motion.right_of(ahead))), y: tidy(way.dot(ahead)), ..was }
+    let one = s.roll()
+    if one < 0.22 { out.jump = !out.jump } else if one < 0.40 { out.stick = !out.stick } else if one < 0.50 { out.tuck = !out.tuck } else if one < 0.62 { out.surf = !out.surf } else if one < 0.72 { out = Held { x: out.x, y: out.y } }
+    out
+}
+priv fn tidy(x: f32) -> f32 { (x * 100.0).round() / 100.0 }
+/// How good it is to be there: near the end, and fast.
+priv fn worth_of(p: Panda, hoops: [bve.motion.Hoop], next: u64) -> f32 {
+    let to = hoops[next].at.sub(p.middle())
+    let left = to.length()
+    for i in next + 1..hoops.len() { left += hoops[i].at.distance(hoops[i - 1].at) }
+    p.speed.dot(to.normalize_or_zero()).min(26.0) * 0.4 + p.flow * 4.0 - left
+}
+
+/// Looks for a way through a race. Answers what to hold, each for `long` steps, or nothing if it has found no way after so many seconds of the race.
+pub fn Scout.find(mut s: Scout, mut g: Adventure, mut e: bve.app.Engine, race: u64, seconds: f32) -> Vec<Held> {
+    g.await_go(mut e, race)
+    let hoops = g.races.all[race].hoops.clone()
+    // All that was ever held, and after which of these.
+    let steps: Vec<(u64, Held)> = [(0, Held {})]
+    let ways: Vec<Way> = [Way { now: g.moment(Held {}), step: 0, worth: 0.0 }]
+    let (last, least): (u64, f32) = (0, seconds)
+    for _ in 0..(seconds / (s.long.to_f32() * DT)).to_u64() {
+        let next: Vec<Way> = []
+        for w in ways {
+            let .Some(heat) = w.now.heat else { continue }
+            for k in 0..s.tries {
+                g.back_to(mut e, w.now)
+                // One of them always goes on as it did.
+                let h = if k == 0 { w.now.held } else { s.choose(g, heat, w.now.held) }
+                g.hold(mut e, h, s.long)
+                steps.push((w.step, h))
+                if g.races.outcome is .Some(o) && !g.races.is_on() && o.time < least {
+                    least = o.time
+                    last = steps.len() - 1
+                }
+                let .Some(now) = g.races.heat else { continue }
+                if g.panda.hearts < HEARTS || g.panda.spared > 0.0 || g.panda.mode is .Splat { continue }
+                next.push(Way { now: g.moment(h), step: steps.len() - 1, worth: worth_of(g.panda, hoops, now.next) })
+            }
+        }
+        if last > 0 || next.is_empty() { break }
+        next.sort_by { a, b => if a.worth > b.worth { .Less } else if a.worth < b.worth { .Greater } else { .Equal } }
+        ways = []
+        // Not all at one place, or they would all get stuck there.
+        let places: Map<str, u64> = Map.new()
+        for w in next {
+            let at = w.now.panda.at.scale(0.6)
+            let place = "${at.x.floor()} ${at.y.floor()} ${at.z.floor()}"
+            let there = places.lookup(place) ?? 0
+            if there >= 2 { continue }
+            places.insert(place, there + 1)
+            ways.push(w.clone())
+            if ways.len() >= s.wide { break }
+        }
+    }
+    let out: Vec<Held> = []
+    while last > 0 {
+        out.push(steps[last].1)
+        last = steps[last].0
+    }
+    out.reverse()
+    out
+}
+
+/// These presses as a script.
+priv fn script_of(r: Race, way: [Held], long: u64, a: bve.input.Actions) -> str {
+    let out = "0 !tell race ${r.name}\n+1 !until race.waits = 0\n"
+    let (last, since): (Vec<f32>, u64) = (Held {}.values(a), 1)
+    for h in way {
+        let now = h.values(a)
+        for i in 0..now.len() { if now[i] != last[i] {
+            out.push("+$since ${a.names[i]} ${now[i]}\n")
+            since = 0
+        } }
+        last = move now
+        since += long
+    }
+    out.push("+0 !until race = none 600\n+0 !expect race.medal = gold\n+1 !end\n")
+    out
+}
+
+/// The game with its island, and the panda in it.
+fn grounds() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+    for path in setup().models {
+        e.models.take(path, std.sys.Fs.read(path)?)?
+        if e.models.find(path) is .Some(m) { g.models.take(mut e.meshes, m)? }
+    }
+    let wrong = g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?)
+    if !wrong.is_empty() { fail bve.app.Trouble { message: wrong } }
+    g.skip_title()
+    (move g, move e)
+}
+
+/// Writes a run for each race that only just wins gold, and tells how fast it can be.
+pub fn scout_all(names: [str]) needs { std.sys.Fs, std.sys.Stdio } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } {
+    let (g, e) = grounds()?
+    for i in 0..g.races.all.len() {
+        let r = g.races.all[i].clone()
+        if !names.is_empty() && !names.any({ x => x == r.name }) { continue }
+        let (fastest, kept): (f32, bool) = (r.bronze, false)
+        for seed in 1..60u32 {
+            // The first ones do their best, and the others what a player can.
+            let s = if seed < 4 { Scout { seed } } else { Scout { wide: 5, tries: 6, long: 26, seed } }
+            let way = s.find(mut g, mut e, i, r.silver)
+            g.races.all[i].best = Lap {}
+            let .Some(t) = g.follow(mut e, i, way, s.long) else { continue }
+            fastest = fastest.min(t)
+            if t > r.gold * 0.98 || t < r.gold * 0.90 { continue }
+            std.sys.write_text("$LAPS${r.name}.json", std.json.encode(g.races.all[i].kept()))?
+            std.sys.write_text("$LAPS${r.name}.track", script_of(r, way, s.long, e.actions))?
+            std.sys.Stdio.eprintln("${r.name}: gold ${clock_text(r.gold)}, shown in ${clock_text(t)}, best ${clock_text(fastest)}")
+            kept = true
+            if seed >= 4 { break }
+        }
+        if !kept { std.sys.Stdio.eprintln("${r.name}: no run that only just wins gold; the best took ${clock_text(fastest)}") }
+    }
+}
