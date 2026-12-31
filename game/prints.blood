@@ -1,0 +1,353 @@
+/// What is seen and written of fishing: the line, what is on it, what it is worth, and the prints that are kept of the heaviest.
+///
+/// These are made as fishers have long made them: ink on the fish, paper on the ink. They hang by the dock, too.
+namespace rooLickthegame
+
+priv const PAPER: math.Vec4 = math.Vec4 { x: 0.955, y: 0.925, z: 0.855, w: 1.0 }
+priv const PAPER_EDGE: math.Vec4 = math.Vec4 { x: 0.82, y: 0.76, z: 0.66, w: 1.0 }
+priv const SUMI: math.Vec4 = math.Vec4 { x: 0.13, y: 0.12, z: 0.15, w: 1.0 }
+priv const SEAL: math.Vec4 = math.Vec4 { x: 0.79, y: 0.16, z: 0.13, w: 1.0 }
+priv const PINK: math.Vec3 = math.Vec3 { x: 1.0, y: 0.37, z: 0.7 }
+
+fn weight_text(w: f32) -> str {
+    let n = (w * 10.0).round().to_u64()
+    "${n / 10}.${n % 10} kg"
+}
+
+/// All of it that is in the world: those in the pond, the rod that somebody left there or what hangs from the panda's own, the incense, and
+/// the prints.
+fn Adventure.draw_fishing(g: Adventure, mut s: bve.render.Scene, part: f32) {
+    let f = g.fishing
+    let m = g.models.shoal
+    let hooked = if f.doing is .Fights | .Flies | .Shows | .Frees { f.who } else { Option<u64>.None }
+    g.pond.draw(mut s, m, part, hooked)
+    if !f.is_there || f.dock.distance_sq(s.camera.eye) > 4900.0 { return }
+    let string = bve.render.Paint { tint: math.Vec4 { x: 0.97, y: 0.94, z: 0.86, w: 1.0 }, casts: false }
+    g.draw_prints(mut s)
+    if !f.is_on() {
+        // As somebody left it.
+        let at = v(f.rod.x, g.pond.at.y + 0.02 + (s.time * 2.1).sin() * 0.05, f.rod.z)
+        s.line(f.rod, at.add(v(0.0, 0.2, 0.0)), 0.014, string)
+        m.float.draw(mut s, bve.motion.placed(at, 0.4, 0.07), bve.render.Paint {})
+        return
+    }
+    g.draw_incense(mut s)
+    if f.doing is .Aims | .Bends { g.draw_aim(mut s) }
+    if !(f.doing is .Shows | .Counts | .Frees) {
+        let taut = if f.doing is .Fights && f.glows() { bve.render.Paint { tint: GOLD, glow: 1.0, casts: false } } else if f.strain > 0.0 { bve.render.Paint { tint: RED, glow: 0.8, casts: false } } else { string }
+        f.line.draw(mut s, 0.014 + if f.doing is .Fights { 0.006 } else { 0.0 }, taut, part)
+    }
+    if f.doing is .Casts | .Waits | .Bites | .Steps | .Aims | .Bends | .Slips {
+        let at = f.float_before.lerp(f.float, part)
+        let paint = bve.render.Paint { outline: s.new_outline() }
+        m.float.draw(mut s, bve.motion.placed(at, g.clock * 0.3, 0.075), paint)
+    }
+    let .Some(x) = g.hooked_fish() else { return }
+    if hooked is .None { return }
+    let (at, yaw) = x.body.body(part)
+    let paint = bve.render.Paint { outline: s.new_outline() }
+    let time = s.time
+    let turn = match f.doing {
+        .Shows => math.Quat.from_rotation_y(bve.motion.yaw_of(f.right()) + (time * 1.3).sin() * 0.12).mul(math.Quat.from_rotation_z((time * 2.6).sin() * 0.06)),
+        // It thrashes, or goes over and over.
+        .Fights if f.bow is .Some(_) => math.Quat.from_rotation_y(yaw).mul(math.Quat.from_rotation_x(if f.leaps { 0.5 } else { 0.9 - f.tumble * 0.35 })).mul(math.Quat.from_rotation_z((f.tumble * 3.0).sin() * if f.leaps { 0.9 } else { 0.5 })),
+        .Flies | .Frees => math.Quat.from_rotation_y(yaw + f.tumble * 0.4).mul(math.Quat.from_rotation_x(f.tumble)),
+        _ => math.Quat.from_rotation_y(yaw),
+    }
+    let wild = match f.doing { .Shows => 0.35 + 0.5 * bve.motion.settling(time % 1.4).max(0.0), _ => 0.8 }
+    m.draw(mut s, x, at, turn, if f.doing is .Shows { time * 15.0 } else { x.body.stroke + f.tumble * 4.0 }, wild, paint)
+    match f.doing {
+        // Leaves close around it as the bamboo bends, and are on it when that glows.
+        .Fights => if f.load > 0.0 {
+            let u = f.load / ((GLOWS_FROM + GLOWS_TO) * 0.5)
+            g.draw_ring(mut s, at, (x.half() + 0.35) * (1.0 + (1.0 - u).max(0.0) * 1.7), if f.glows() { GOLD.truncate() } else if f.load > GLOWS_TO { RED.truncate() } else { PINK }, f.glows())
+        }
+        .Flies => if f.bow is .Some(b) && !f.has_reached {
+            let left = ((b.long - b.time) / 1.1).clamp(0.0, 1.0)
+            let to = b.to.add(v(0.0, 0.15, 0.0))
+            g.draw_ring(mut s, to, x.half() + 0.45, WHITE.truncate(), false)
+            g.draw_ring(mut s, to, (x.half() + 0.45) * (1.0 + left * 3.2), if b.long - b.time < 0.34 { GOLD.truncate() } else { PINK }, b.long - b.time < 0.34)
+        }
+        _ => (),
+    }
+}
+/// Leaves in a ring, that point at what is in it, as whoever plays sees that.
+priv fn Adventure.draw_ring(g: Adventure, mut s: bve.render.Scene, at: math.Vec3, far: f32, tint: math.Vec3, is_hot: bool) {
+    let to_whom = bve.motion.facing(at.sub(s.camera.eye).normalize_or_zero())
+    let paint = bve.render.Paint { outline: s.new_outline(), tint: tint.extend(0.95), glow: if is_hot { 1.1 } else { 0.35 }, casts: false }
+    let size = v(0.05, 0.085, 0.05).scale(if is_hot { 1.35 } else { 1.0 })
+    for i in 0..8u64 {
+        let turn = to_whom.mul(math.Quat.from_rotation_z(s.time * 0.8 + i.to_f32() / 8.0 * std.f32.TAU))
+        g.models.leaf.draw(mut s, math.Transform.from_scale_rotation_translation(size, turn, at.add(turn.mul_vec3(v(0.0, far, 0.0)))), paint, .Some(0.0))
+    }
+}
+/// Where the line would go: a ring on the water, and dots in a bow that lead there.
+priv fn Adventure.draw_aim(g: Adventure, mut s: bve.render.Scene) {
+    let f = g.fishing
+    let at = v(f.aim.x, g.pond.at.y + 0.08, f.aim.z)
+    let is_hot = f.doing is .Bends && f.glows()
+    let color = if is_hot { GOLD } else { WHITE }
+    let wide = 0.55 + if f.doing is .Bends { (1.0 - f.load) * 0.8 } else { (s.time * 3.0).sin() * 0.06 }
+    let paint = bve.render.Paint { tint: color, glow: if is_hot { 1.4 } else { 0.7 }, casts: false }
+    for i in 0..12u64 {
+        let a = i.to_f32() / 12.0 * std.f32.TAU + s.time * 0.6
+        s.block(at.add(v(a.cos() * wide, 0.0, a.sin() * wide)), v(0.05, 0.03, 0.12), paint, math.Quat.from_rotation_y(-a))
+    }
+    let from = g.pose.stick.b
+    for i in 1..12u64 {
+        let u = (i.to_f32() + (s.time * 2.5) % 1.0) / 12.0
+        s.cube(bve.motion.placed(from.lerp(at, u).add(v(0.0, 8.8 * u * (1.0 - u), 0.0)), s.time * 3.0, 0.05 * (u * std.f32.PI).sin()), paint)
+    }
+}
+/// Beside the panda, in a bowl of sand.
+priv fn Adventure.draw_incense(g: Adventure, mut s: bve.render.Scene) {
+    let f = g.fishing
+    let at = f.dock.add(f.right().scale(1.05)).add(f.ahead.scale(-0.35)).add(v(0.0, 0.02, 0.0))
+    s.block(at.add(v(0.0, 0.1, 0.0)), v(0.16, 0.1, 0.16), bve.render.Paint { tint: bve.render.hex(0x3F7F86).extend(1.0), outline: s.new_outline() })
+    s.block(at.add(v(0.0, 0.205, 0.0)), v(0.13, 0.01, 0.13), bve.render.Paint { tint: bve.render.hex(0xE8D9B0).extend(1.0) })
+    let high = 0.75 * f.left / INCENSE
+    s.block(at.add(v(0.0, 0.2 + high * 0.5, 0.0)), v(0.022, high * 0.5 + 0.01, 0.022), bve.render.Paint { tint: bve.render.hex(0x8A4B3A).extend(1.0) })
+    if f.left <= 0.0 { return }
+    let tip = at.add(v(0.0, 0.22 + high, 0.0))
+    s.block(tip, math.Vec3.splat(0.03), bve.render.Paint { tint: bve.render.hex(0xFF6A24).extend(1.0), glow: 2.0, casts: false })
+    for k in 0..6u64 {
+        let u = (s.time * 0.35 + k.to_f32() / 6.0) % 1.0
+        let size = 0.04 + u * 0.09
+        s.puff(tip.add(v((s.time * 1.1 + u * 5.0).sin() * 0.12 * u, u * 1.2, (s.time * 0.8 + u * 4.0).cos() * 0.10 * u)), v(size, size, size), math.Vec3.splat(0.94), (1.0 - u) * 0.5, 0.0, k.to_f32())
+    }
+}
+
+/// How many dots a print is wide and high.
+priv const SHEET: (u64, u64) = (32, 20)
+/// How dark the ink of a species is at a dot of its sheet, from 0 to 1, or nothing.
+priv fn Shoal.ink(m: Shoal, kind: u64, i: u64, j: u64) -> f32 {
+    if kind >= m.prints.len() { return 0.0 }
+    let p = m.prints[kind]
+    if p.wide == 0 { return 0.0 }
+    // The old one is too large for any paper, and is printed at half its size.
+    let k = std.num.max((p.wide + SHEET.0 - 3) / (SHEET.0 - 2), (p.tall + SHEET.1 - 3) / (SHEET.1 - 2))
+    let (x, y) = (i.to_i64() * k.to_i64() - ((SHEET.0 * k - p.wide) / 2).to_i64(), j.to_i64() * k.to_i64() - ((SHEET.1 * k - p.tall) / 2).to_i64())
+    if x < 0 || y < 0 || x >= p.wide.to_i64() || y >= p.tall.to_i64() { return 0.0 }
+    let .Some(color) = p.at(x.to_u64(), y.to_u64()) else { return 0.0 }
+    // What is light takes little ink.
+    let light = bve.render.hex(color).dot(v(0.3, 0.59, 0.11))
+    // The paper takes it unevenly.
+    let worn = bve.voxel.chance((j * 64 + i).to_u32(), kind.to_u32() + 31)
+    (0.42 + (1.0 - light) * 0.75 - if worn > 0.86 { 0.3 } else { 0.0 }).clamp(0.12, 1.0)
+}
+/// Draws a sheet with one of them, or an empty one. `much` is how much of the ink is there.
+priv fn Shoal.show_print(m: Shoal, mut ui: bve.render.Ui, kind: u64, x: f32, y: f32, dot: f32, k: f32, much: f32) {
+    let on = bve.render.Easel { drop: 2.0 * k, ..bve.render.Easel.square(x, y, dot) }
+    ui.picture(on, SHEET.0, SHEET.1, k, INK) { i, j =>
+        let ink = m.ink(kind, i, j)
+        let is_edge = i == 0 || j == 0 || i == SHEET.0 - 1 || j == SHEET.1 - 1
+        let paper = if is_edge { PAPER_EDGE } else { PAPER }
+        if much <= 0.0 { if ink > 0.0 { paper.lerp(PAPER_EDGE, 0.55) } else { paper } } else { paper.lerp(SUMI, ink * much) }
+    }
+}
+
+/// How far down a cord hangs there.
+priv fn sagging(u: f32) -> math.Vec3 { v(0.0, -0.5 * u * (1.0 - u), 0.0) }
+/// They hang on a cord between the posts of the dock, on its side to the land.
+priv fn Adventure.draw_prints(g: Adventure, mut s: bve.render.Scene) {
+    let f = g.fishing
+    let (right, back) = (f.right(), f.ahead.scale(-1.0))
+    let from = f.dock.add(right.scale(-1.75)).add(back.scale(-0.4)).add(v(0.0, 1.55, 0.0))
+    let to = f.dock.add(right.scale(-1.75)).add(back.scale(5.2)).add(v(0.0, 1.45, 0.0))
+    if g.angler.kinds.is_empty() { return }
+    let wood = bve.render.Paint { tint: bve.render.hex(0x6F4C30).extend(1.0) }
+    for at in [from, to] { s.block(at.sub(v(0.0, 0.95, 0.0)), v(0.07, 1.05, 0.07), wood) }
+    for i in 0..8u64 {
+        let (a, b) = (i.to_f32() / 8.0, (i + 1).to_f32() / 8.0)
+        s.line(from.lerp(to, a).add(sagging(a)), from.lerp(to, b).add(sagging(b)), 0.015, bve.render.Paint { tint: bve.render.hex(0xD2B57C).extend(1.0) })
+    }
+    let along = to.sub(from).normalize_or_zero()
+    let is_near = s.camera.eye.distance_sq(f.dock) < 900.0
+    for kind in 0..SPECIES.len() {
+        if g.angler.record(SPECIES[kind].name) <= 0.0 { continue }
+        let u = (kind.to_f32() + 0.6) / SPECIES.len().to_f32()
+        // Each moves in the wind, from where it is held.
+        let swing = (s.time * 1.4 + kind.to_f32() * 1.7).sin() * 0.10 + 0.04
+        let turn = math.Quat.from_rotation_arc(math.Vec3.X, along).mul(math.Quat.from_rotation_x(swing))
+        let top = from.lerp(to, u).add(sagging(u))
+        let dot = 0.017
+        let (wide, high) = (SHEET.0.to_f32() * dot, SHEET.1.to_f32() * dot)
+        s.block(top.add(turn.mul_vec3(v(0.0, -high * 0.5 - 0.03, 0.0))), v(wide * 0.5, high * 0.5, 0.008), bve.render.Paint { tint: PAPER }, turn)
+        s.block(top, v(wide * 0.5 + 0.03, 0.02, 0.02), wood, turn)
+        if !is_near { continue }
+        // What is in a row and as dark is one stroke.
+        for j in 1..SHEET.1 - 1 {
+            let i: u64 = 1
+            while i < SHEET.0 - 1 {
+                let ink = (g.models.shoal.ink(kind, i, j) * 3.0).round()
+                let end = i + 1
+                while end < SHEET.0 - 1 && (g.models.shoal.ink(kind, end, j) * 3.0).round() == ink { end += 1 }
+                if ink > 0.0 {
+                    let (x, y) = (((i + end).to_f32() * 0.5) * dot - wide * 0.5, -(j.to_f32() + 0.5) * dot - 0.03)
+                    s.block(top.add(turn.mul_vec3(v(x, y, 0.0))), v((end - i).to_f32() * dot * 0.5, dot * 0.5, 0.0095), bve.render.Paint { tint: PAPER.lerp(SUMI, ink / 3.0), casts: false }, turn)
+                }
+                i = end
+            }
+        }
+    }
+}
+
+/// All of it that is written over the picture.
+fn Adventure.show_fishing(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let f = g.fishing
+    if !f.is_there { return }
+    if !f.is_on() {
+        if g.is_at_dock() && c.project(f.dock.add(v(0.0, 2.9, 0.0)), w, h) is .Some(p) {
+            bve.ui.keycap(mut ui, p.x, p.y, k, a.button("surf"), "fish")
+            if g.angler.best > 0 && g.wardrobe.news.is_empty() { ui.centered(p.x, p.y - 16.0 * k, k, GOLD, "best round  ${g.angler.best}") }
+        }
+        return
+    }
+    if f.doing is .Counts {
+        g.show_sheet(mut ui, a, w, h, k)
+        return
+    }
+    g.show_round(mut ui, w, k)
+    if f.says_left > 0.0 {
+        let much = (f.says_left * 4.0).min(1.0)
+        ui.centered(w * 0.5, h * 0.2, k * 2.0, bve.render.fainter(if f.chain > 1 { GOLD } else { WHITE }, much), f.says)
+    }
+    if f.doing is .Bites && c.project(f.float.add(v(0.0, 1.2, 0.0)), w, h) is .Some(p) {
+        let much = 1.0 + 0.9 * (-f.time * 14.0).exp()
+        ui.centered(p.x, p.y - 20.0 * k * much, k * 4.0 * much, if f.time < 0.24 { GOLD } else { RED }, "!")
+    }
+    if f.doing is .Fights && g.hooked_fish() is .Some(x) {
+        // As many leaves as it has strength.
+        if c.project(x.body.at.add(v(0.0, x.half() * 0.6 + 1.0, 0.0)), w, h) is .Some(p) {
+            let n = f.needs.to_u64()
+            for i in 0..n {
+                let dot = 1.5 * k
+                draw_picture(mut ui, LEAF, bve.render.Easel.square(p.x + (i.to_f32() - n.to_f32() * 0.5) * 13.0 * k, p.y - 14.0 * k, dot), k) { _, _, letter => ink_of(letter) }
+            }
+        }
+    }
+    if f.doing is .Shows { g.show_catch(mut ui, w, h, k) }
+    let hint = match f.doing {
+        .Aims => "[move] aims   hold [stick], let go when it glows   [tuck] stops",
+        .Bends => "let go of [stick] when it glows",
+        .Waits => "wait for it   [stick] twitches",
+        .Bites => "[stick]!",
+        .Fights => if g.angler.caught < 4 { if f.leaps { "let go of [stick] while it leaps" } else { "hold [stick], let go when it glows   [move] leans against it" } } else { "" },
+        .Flies => if g.angler.caught < 6 { "[stick] when the leaves meet" } else { "" },
+        .Shows => if f.time > 0.8 { "[stick] lets it go" } else { "" },
+        _ => "",
+    }
+    if hint.is_empty() { return }
+    let text = a.filled(hint)
+    let wide = bve.render.text_width(k, text) + 20.0 * k
+    ui.rect(w * 0.5 - wide * 0.5, h - 58.0 * k, wide, 20.0 * k, DARK, 5.0 * k)
+    ui.centered(w * 0.5, h - 52.0 * k, k, WHITE, text)
+}
+
+/// The incense that burns from right to left, what there is so far, and how many times the next one counts.
+priv fn Adventure.show_round(g: Adventure, mut ui: bve.render.Ui, w: f32, k: f32) {
+    let f = g.fishing
+    let (long, y) = (150.0 * k, 14.0 * k)
+    let x = (w * 0.5 - long * 0.5).max((g.hud_end() + 6.0) * k)
+    let much = f.left / INCENSE
+    let is_late = f.left <= 10.0
+    ui.rect(x - 2.0 * k, y - 2.0 * k, long + 4.0 * k, 7.0 * k, bve.render.fainter(INK, 0.55), 3.0 * k)
+    ui.rect(x, y, long * much, 3.0 * k, bve.render.hex(0xB0644C).extend(1.0), k)
+    if f.left > 0.0 {
+        let glow = 0.6 + 0.4 * (g.clock * if is_late { 14.0 } else { 5.0 }).sin()
+        ui.rect(x + long * much - 2.0 * k, y - 1.5 * k, 5.0 * k, 6.0 * k, math.Vec4 { x: 1.0, y: 0.35 + glow * 0.35, z: 0.12, w: 1.0 }, 2.5 * k)
+        for i in 0..5u64 {
+            let u = (g.clock * 0.5 + i.to_f32() * 0.2) % 1.0
+            let size = (2.0 + u * 4.0) * k
+            ui.rect(x + long * much + (g.clock * 2.0 + u * 6.0).sin() * 3.0 * k * u - size * 0.5, y - u * 14.0 * k - size * 0.5, size, size, bve.render.fainter(WHITE, (1.0 - u) * 0.35), size * 0.5)
+        }
+    }
+    ui.label(x + long + 8.0 * k, y - 3.0 * k, k, if is_late { RED } else { WHITE }, "${f.left.ceil().to_u64()}")
+    let middle = x + long * 0.5
+    ui.centered(middle, y + 11.0 * k, 2.0 * k, GOLD, "${f.points}")
+    let times = times_of(g.panda.flow)
+    let text = "x${times.to_u64()}.${((times * 10.0).round().to_u64()) % 10}"
+    ui.centered(middle, y + 31.0 * k, k * if times >= 3.0 { 1.5 } else { 1.0 }, if times >= 3.0 { GOLD } else { GREEN }, text)
+}
+
+/// Who was caught, how heavy it is and what that is worth, with a print of it if that is a record.
+priv fn Adventure.show_catch(g: Adventure, mut ui: bve.render.Ui, w: f32, h: f32, k: f32) {
+    let .Some(x) = g.hooked_fish() else { return }
+    let f = g.fishing
+    let s = SPECIES[x.kind]
+    let slide = bve.motion.part_of(f.time, 0.1, 0.4)
+    let (wide, high) = (196.0 * k, if f.is_record { 150.0 * k } else { 74.0 * k })
+    let (left, top) = ((w * 0.75 - wide * 0.5).min(w - wide - 10.0 * k) + (1.0 - slide) * w * 0.5, h * 0.54 - high * 0.5)
+    ui.rect(left, top, wide, high, math.Vec4 { w: 0.86, ..DARK }, 7.0 * k)
+    ui.rim(left, top, wide, high, GOLD, 7.0 * k, k)
+    ui.label(left + 12.0 * k, top + 10.0 * k, 1.5 * k, GOLD, s.title)
+    let lines = bve.render.wrapped(s.says, k, wide - 24.0 * k)
+    for i in 0..lines.len() { ui.label(left + 12.0 * k, top + (26.0 + i.to_f32() * 10.0) * k, k, WHITE, lines[i]) }
+    ui.label(left + 12.0 * k, top + 52.0 * k, 1.5 * k, WHITE, weight_text(x.weight))
+    let sum = "x${f.times.to_u64()}.${((f.times * 10.0).round().to_u64()) % 10} = ${f.worth}"
+    ui.label(left + wide - 12.0 * k - bve.render.text_width(1.5 * k, sum), top + 52.0 * k, 1.5 * k, GOLD, sum)
+    let grasp = match f.grasp { 0 => "On the head. It counts.", 1 => "", _ => "Just so!" }
+    if !grasp.is_empty() { ui.centered(left + wide * 0.5, top - 24.0 * k, if f.grasp == 2 { 2.0 } else { 1.5 } * k, if f.grasp == 2 { GOLD } else { WHITE }, grasp) }
+    if !f.is_record { return }
+    let ink = bve.motion.part_of(f.time, STAMPS, STAMPS + 0.25)
+    let dot = 3.0 * k
+    let (px, py) = (left + 12.0 * k, top + 74.0 * k)
+    g.models.shoal.show_print(mut ui, x.kind, px, py, dot, k, ink)
+    if ink > 0.0 { show_seal(mut ui, px + (SHEET.0.to_f32() - 8.0) * dot, py + (SHEET.1.to_f32() - 8.0) * dot, k * (1.0 + (1.0 - ink) * 1.5)) }
+    let note = bve.render.wrapped("The heaviest yet!", k, wide - 24.0 * k - SHEET.0.to_f32() * dot - 6.0 * k)
+    for i in 0..note.len() { ui.label(px + (SHEET.0.to_f32() * dot + 8.0 * k), py + (8.0 + i.to_f32() * 11.0) * k, k, GOLD, note[i]) }
+}
+/// A red seal with the face of a panda.
+priv fn show_seal(mut ui: bve.render.Ui, x: f32, y: f32, k: f32) {
+    let rows: [str; 7] = ["rr   rr", "rwwwwwr", "wwrwrww", "wwrwrww", "wwwrwww", " wwwww ", "       "]
+    ui.rect(x - 1.5 * k, y - 1.5 * k, 17.0 * k, 17.0 * k, SEAL, 2.0 * k)
+    ui.picture(bve.render.Easel.square(x, y + k, 2.0 * k), 7, 7, 0.0, CLEAR) { i, j => match rows[j].byte(i) { 'w' => PAPER, 'r' => SUMI, _ => CLEAR } }
+}
+
+/// The sheet has the hat on once that is won, with its corner there. Until then a line says what that takes.
+priv fn Adventure.show_prize(g: Adventure, mut ui: bve.render.Ui, corner: math.Vec2, line: math.Vec2, k: f32) {
+    let f = g.fishing
+    let .Some(i) = g.models.garment(HAT) else { return }
+    let is_won = g.wardrobe.owned.contains(HAT)
+    let falls = if f.has_won_hat { bve.motion.part_of(f.time, HAT_DROPS - 0.3, HAT_DROPS) } else if is_won { 1.0 } else { 0.0 }
+    let text = if !is_won { "$HAT_FOR in one round wins a hat" } else if f.has_won_hat && falls >= 1.0 { "A hat! It waits in the cocoon in the village." } else { "" }
+    ui.text(line.x - bve.render.text_width(k, text) * 0.5, line.y, k, SEAL, text)
+    if falls <= 0.0 { return }
+    let size = if falls < 1.0 { 1.0 } else { 1.0 + 0.3 * (-(f.time - HAT_DROPS).max(0.0) * 9.0).exp() }
+    g.models.wear[i].show(mut ui, math.Vec2 { x: corner.x, y: corner.y - 14.0 * k - (1.0 - falls * falls) * 160.0 * k }, 62.0 * k * size, k)
+}
+
+/// A sheet with a print of each, and what the round was worth.
+priv fn Adventure.show_sheet(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    let f = g.fishing
+    let dot = 2.5 * k
+    let (wide, tall) = (SHEET.0.to_f32() * dot, SHEET.1.to_f32() * dot)
+    let (gap, line) = (9.0 * k, 23.0 * k)
+    let (all_wide, all_high) = (wide * 4.0 + gap * 3.0 + 28.0 * k, 60.0 * k + (tall + line) * 2.0 + 34.0 * k)
+    let up = 1.0 - bve.motion.part_of(f.time, 0.0, 0.35)
+    let (left, top) = ((w - all_wide) * 0.5, (h - all_high) * 0.5 + up * h)
+    ui.shadow(left, top, all_wide, all_high, math.Vec4 { w: 0.5, ..INK }, 4.0 * k, 14.0 * k)
+    ui.rect(left, top, all_wide, all_high, bve.render.hex(0xE6D6B4).extend(1.0), 4.0 * k)
+    ui.rim(left, top, all_wide, all_high, bve.render.hex(0x9A7A4A).extend(1.0), 4.0 * k, 1.5 * k)
+    for y in [top - 4.0 * k, top + all_high - 4.0 * k] { ui.rect(left - 9.0 * k, y, all_wide + 18.0 * k, 8.0 * k, bve.render.hex(0x6F4C30).extend(1.0), 4.0 * k) }
+    let shown = (f.points.to_f32() * bve.motion.part_of(f.time, 0.15, TALLIED)).round().to_u64()
+    let is_told = f.time >= TALLIED
+    let middle = w * 0.5
+    let catches = if f.caught == 1 { "1 fish" } else { "${f.caught} fish" }
+    ui.centered(middle, top + 12.0 * k, 3.0 * k, GOLD, "$shown")
+    ui.text(left + 16.0 * k, top + 18.0 * k, 1.5 * k, SUMI, catches)
+    let best = if f.is_best && is_told { "Best round!" } else { "best  ${g.angler.best}" }
+    if !f.is_best || is_told { ui.text(left + all_wide - 16.0 * k - bve.render.text_width(1.5 * k, best), top + 18.0 * k, 1.5 * k, if f.is_best { SEAL } else { SUMI }, best) }
+    for kind in 0..SPECIES.len() {
+        let (i, j) = (kind % 4, kind / 4)
+        let (x, y) = (left + 14.0 * k + i.to_f32() * (wide + gap), top + 44.0 * k + j.to_f32() * (tall + line))
+        let weight = g.angler.record(SPECIES[kind].name)
+        g.models.shoal.show_print(mut ui, kind, x, y, dot, k, if weight > 0.0 { 1.0 } else { 0.0 })
+        let (name, much) = if weight > 0.0 { (SPECIES[kind].title, weight_text(weight)) } else { ("?", "not yet") }
+        ui.text(x + (wide - bve.render.text_width(k, name)) * 0.5, y + tall + 4.0 * k, k, SUMI, name)
+        ui.text(x + (wide - bve.render.text_width(k, much)) * 0.5, y + tall + 13.0 * k, k, if weight > 0.0 { SEAL } else { bve.render.fainter(SUMI, 0.45) }, much)
+    }
+    g.show_prize(mut ui, math.Vec2 { x: left + all_wide - 30.0 * k, y: top }, math.Vec2 { x: middle, y: top + all_high - 33.0 * k }, k)
+    let foot = a.filled("[stick] once more      [tuck] leaves")
+    ui.text(middle - bve.render.text_width(k, foot) * 0.5, top + all_high - 20.0 * k, k, SUMI, foot)
+}

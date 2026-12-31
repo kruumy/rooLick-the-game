@@ -1,0 +1,237 @@
+/// Fishing, from the step onto the dock to what is kept of it, by somebody who plays it as people do.
+namespace rooLickthegame
+
+/// Grass with a pond in it, and a dock that looks north over it.
+priv const POND: str = "
+color grass 00FF00
+color water 3E9FDB water
+box -16 0 -16 32 3 32 grass
+box -7 0 -7 14 3 14 water
+mark start 0 3 -13
+mark dock 0 3 -8 dz=1
+mark rod 1 4 -8
+mark pond 0 3 0 wide=5.6
+mark inlet -6 3 5
+mark outlet 6 3 5"
+
+priv fn pondside() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
+    assert g.take(mut e, "data/island.sculpt", std.bytes.of_str(POND)) == ""
+    g.skip_title()
+    g.day = 2.5
+    g.panda = Panda.new(v(0.0, 3.0, -9.0), 0.0)
+    for _ in 0..30 { step_with(mut g, mut e, []) }
+    (move g, move e)
+}
+
+/// Somebody who fishes: how late or early they are at most times, in seconds, how long they take to see something, and whether they lean.
+priv struct Fisher {
+    errs: f32 = 0.0, sees: f32 = 0.22, leans: bool = true
+    /// How far off they are this time.
+    off: f32 = 0.0, seed: u32 = 1
+    doing: Angling = .Off, chain: u32 = 0, flew: bool = false, load: f32 = 0.0, holds: bool = false, says: str = ""
+}
+/// Off by about as much as people are: most often by little, and by a lot now and then.
+priv fn Fisher.again(mut a: Fisher) {
+    let sum: f32 = 0.0
+    for _ in 0..4 {
+        a.seed += 1
+        sum += bve.voxel.chance(a.seed, 104729) - 0.5
+    }
+    a.off = sum * 1.73 * a.errs
+}
+/// What they hold down in this step.
+priv fn Fisher.hands(mut a: Fisher, g: Adventure) -> Vec<str> {
+    let f = g.fishing
+    let flies = f.bow is .Some(_)
+    if f.doing != a.doing || flies != a.flew || f.load < a.load { a.again() }
+    a.doing = f.doing
+    a.flew = flies
+    a.load = f.load
+    let left = if f.bow is .Some(b) { b.long - b.time } else { 9.0 }
+    // The middle of the glow, by how fast it bends.
+    let kind = if g.hooked_fish() is .Some(x) { x.kind } else { 0 }
+    let rate = 1.0 / if f.doing is .Bends { 0.7 } else { (0.86f32).lerp(0.50, SPECIES[kind].pull) }
+    let is_ripe = f.load >= (GLOWS_FROM + GLOWS_TO) * 0.5 + a.off * rate
+    a.holds = match f.doing {
+        .Aims => f.time > a.sees + 0.1,
+        .Bends => !is_ripe,
+        .Bites => f.time > a.sees + a.off,
+        .Fights => if flies && f.leaps { a.holds && f.time < 0.0 } else if flies { left < 0.09 + a.off } else { !is_ripe },
+        .Flies => left < 0.05 + a.off,
+        .Shows => f.time > 1.2,
+        _ => false,
+    }
+    let out: Vec<str> = if a.holds { ["stick"] } else { [] }
+    out
+}
+/// Plays on until something is so, or for so long. Answers whether it was.
+priv fn Fisher.play(mut a: Fisher, mut g: Adventure, mut e: bve.app.Engine, long: f32, is_so: fn(Adventure) -> bool) -> bool {
+    for _ in 0..(long / DT).to_u64() {
+        if is_so(g) { return true }
+        let held = a.hands(g)
+        step_with(mut g, mut e, held)
+    }
+    is_so(g)
+}
+
+priv fn at_dock() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = pondside()?
+    step_with(mut g, mut e, ["surf"])
+    assert wait_for(mut g, mut e, 1.0, { g => g.fishing.doing is .Aims })
+    (move g, move e)
+}
+/// Goes on with nothing pressed until something is so.
+priv fn wait_for(mut g: Adventure, mut e: bve.app.Engine, long: f32, is_so: fn(Adventure) -> bool) -> bool {
+    for _ in 0..(long / DT).to_u64() {
+        if is_so(g) { return true }
+        step_with(mut g, mut e, [])
+    }
+    is_so(g)
+}
+
+test "fishing begins and ends with a button at the dock, and neither is for the panda as well" {
+    provide { std.sys.Host } {
+        let (g, e) = pondside()?
+        assert g.is_at_dock()
+        step_with(mut g, mut e, ["surf"])
+        assert g.fishing.doing is .Steps && g.panda.mode is .Fish && !g.is_at_leisure() && !g.is_at_dock()
+        assert wait_for(mut g, mut e, 1.0, { g => g.fishing.doing is .Aims }) && g.panda.at.distance(g.fishing.dock) < 0.2 && g.fishing.left > INCENSE - 0.1
+        // Whoever has caught nothing has nothing to look at. The button for it is that for a roll, too.
+        for _ in 0..40 { step_with(mut g, mut e, ["tuck"]) }
+        assert !g.fishing.is_on() && g.panda.mode is .Run && g.panda.at.distance(g.fishing.dock) < 0.3 && g.angler == Angler {}
+        // From farther away it is for the board.
+        g.panda = Panda.new(v(0.0, 3.0, -13.0), 0.0)
+        for _ in 0..10 { step_with(mut g, mut e, []) }
+        assert !g.is_at_dock()
+        step_with(mut g, mut e, ["surf"])
+        assert !g.fishing.is_on()
+    }
+}
+
+test "whoever plays a round well wins the hat with it, and finds all that was won again" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        let file = "$WEAR$HAT.sculpt"
+        e.models.take(file, std.sys.Fs.read(file)?)?
+        assert g.take(mut e, file, []) == ""
+        let hat = g.models.wear[g.models.garment(HAT) ?? 99].clone()
+        // What is said of it is so.
+        assert hat.earn.contains("$HAT_FOR") && !g.owns(hat)
+        let a = Fisher { errs: 0.02, sees: 0.2 }
+        assert a.play(mut g, mut e, 400.0, { g => g.fishing.doing is .Counts })
+        assert g.fishing.has_stirred && g.fishing.caught >= 6 && g.fishing.points >= HAT_FOR && g.angler.best == g.fishing.points && g.angler.caught == g.fishing.caught.to_u64()
+        assert g.owns(hat) && g.wardrobe.news == [HAT] && e.unsaved == .Some(g.save())
+        let h = Adventure.new()
+        assert h.load(mut e, g.save()) == "" && h.angler == g.angler && h.owns(hat)
+        // Once more, with new incense and nothing in hand yet.
+        assert wait_for(mut g, mut e, 1.0, { g => g.fishing.time > 0.8 })
+        step_with(mut g, mut e, ["stick"])
+        assert g.fishing.doing is .Steps && g.fishing.left == INCENSE && g.fishing.points == 0 && g.fishing.caught == 0
+    }
+}
+
+test "whoever is slow and clumsy catches some too, but gets much less for them" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        let a = Fisher { errs: 0.11, sees: 0.35 }
+        assert a.play(mut g, mut e, 400.0, { g => g.fishing.doing is .Counts })
+        assert g.fishing.caught >= 2 && g.fishing.points > 0 && g.fishing.points < HAT_FOR
+    }
+}
+
+test "what was saved before one could fish is still read" {
+    let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+    assert g.load(mut e, r#"{"shards":[],"races":[],"bests":[],"ghosts":[],"chain":3,"farthest":0,"leaves":7,"hunted":"","owned":["koi"],"worn":["koi","scarf","","bamboo"],"feasts":1}"#) == ""
+    assert g.leaves == 7 && g.angler == Angler {} && g.wardrobe.owned == ["koi"]
+}
+
+test "a fish gets away if nobody strikes, if the bamboo is held too long, and if it is left to itself" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        // The line goes out, and that is all.
+        let a = Fisher { sees: 0.2 }
+        assert a.play(mut g, mut e, 20.0, { g => g.fishing.doing is .Bites })
+        assert wait_for(mut g, mut e, 1.0, { g => g.fishing.doing is .Slips })
+        assert wait_for(mut g, mut e, 3.0, { g => g.fishing.doing is .Aims }) && g.fishing.who is .None
+        g.hook(mut e, "red")
+        g.panda.flow = 0.8
+        for _ in 0..200 { if g.fishing.doing is .Fights { step_with(mut g, mut e, ["stick"]) } }
+        assert g.fishing.doing is .Slips && g.panda.flow < 0.4
+        assert wait_for(mut g, mut e, 3.0, { g => g.fishing.doing is .Aims })
+        g.hook(mut e, "golden")
+        assert wait_for(mut g, mut e, 20.0, { g => g.fishing.doing is .Slips }) && g.fishing.caught == 0
+        assert wait_for(mut g, mut e, 3.0, { g => g.fishing.doing is .Aims })
+    }
+}
+
+test "a snap only counts while the bamboo glows, and one right after the other is worth more" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        g.hook(mut e, "whiskers")
+        let needs = g.fishing.needs
+        // Let go too soon.
+        for _ in 0..1000 { if g.fishing.load < GLOWS_FROM * 0.6 { step_with(mut g, mut e, ["stick"]) } }
+        step_with(mut g, mut e, [])
+        assert g.fishing.needs == needs && g.fishing.chain == 0
+        let a = Fisher { sees: 0.2 }
+        let flow = g.panda.flow
+        assert a.play(mut g, mut e, 5.0, { g => g.fishing.chain == 1 }) && g.fishing.needs == needs - 1
+        let first = g.panda.flow - flow
+        assert a.play(mut g, mut e, 5.0, { g => g.fishing.chain == 2 }) && g.panda.flow - flow - first > first * 0.8
+        assert a.play(mut g, mut e, 20.0, { g => g.fishing.doing is .Shows })
+        // What it weighs, as many times as the panda flows.
+        let x = g.hooked_fish() ?? Fish.new(0, 0.0, math.Vec3.ZERO, 0.0)
+        assert g.fishing.grasp == 2 && g.fishing.times > 2.0 && g.fishing.points == (x.weight * 10.0 * g.fishing.times).round().to_u64()
+        assert g.angler.record("whiskers") == x.weight && g.fishing.is_record
+    }
+}
+
+test "only what is heavier than all before is a record" {
+    let a = Angler {}
+    assert a.write_down("red", 3.0) && !a.write_down("red", 2.0) && a.write_down("eye", 1.0) && a.write_down("red", 3.5)
+    assert a.record("red") == 3.5 && a.record("eye") == 1.0 && a.record("old") == 0.0 && a.caught == 4
+}
+
+test "the old one takes the panda along, and brings it back" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        g.hook(mut e, "old")
+        for _ in 0..240 { step_with(mut g, mut e, []) }
+        assert g.fishing.doing is .Fights && g.panda.rod.is_towed && g.panda.at.distance(g.fishing.dock) > 2.0
+        let a = Fisher { sees: 0.2 }
+        assert a.play(mut g, mut e, 40.0, { g => g.fishing.doing is .Shows }) && g.panda.at.distance(g.fishing.dock) < 0.3 && g.fishing.points > 600
+        // Whoever stops with it on the line stands on the dock again, too.
+        g.hook(mut e, "old")
+        for _ in 0..240 { step_with(mut g, mut e, []) }
+        g.stop_fishing(mut e)
+        for _ in 0..60 { step_with(mut g, mut e, []) }
+        assert !g.fishing.is_on() && g.panda.is_down && g.panda.at.distance(g.fishing.dock) < 0.5 && !g.pond.fish.any({ f => f.kind == OLD_ONE })
+    }
+}
+
+test "whoever has one on the line when the incense is out may still land it" {
+    provide { std.sys.Host } {
+        let (g, e) = at_dock()?
+        g.fishing.left = 1.0
+        g.hook(mut e, "spotted")
+        let a = Fisher { sees: 0.2 }
+        assert a.play(mut g, mut e, 20.0, { g => g.fishing.doing is .Counts }) && g.fishing.caught == 1 && g.angler.best == g.fishing.points
+    }
+}
+
+test "a mouse aims and leans as a stick does" {
+    provide { std.sys.Host } {
+        for (name, value) in [("move.x", 1.0f32), ("look.x", 1.0)] {
+            let (g, e) = at_dock()?
+            let from = g.fishing.aim
+            for _ in 0..20 {
+                e.actions.step_to([if n == name { value } else { 0.0 } for n in e.actions.names])
+                g.step(mut e)
+            }
+            let by = g.fishing.aim.sub(from)
+            assert by.length() > 0.5 && by.dot(g.fishing.right()) > 0.0 && g.fishing.lean.dot(g.fishing.right()) > 0.4
+        }
+    }
+}

@@ -48,6 +48,7 @@ pub struct Models {
     pub drum: bve.motion.Rig = .{}, pub skin: bve.motion.Part = .{}
     pub table: bve.motion.Rig = .{}
     pub hen: bve.motion.Rig = .{}
+    pub shoal: Shoal = .{}
     /// The tailor, a wheel of her line, and what she wraps up what is not earned yet in.
     pub worm: bve.motion.Rig = .{}, pub wheel: bve.motion.Part = .{}, pub pupa: bve.motion.Part = .{}
     pub sign: SignParts = .{}
@@ -96,6 +97,7 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
         "data/models/laundry.sculpt" => m.wheel = r.part("wheel")?,
         "data/models/cocoon.sculpt" => m.pupa = r.part("pupa")?,
         "data/models/sign.sculpt" => m.sign = SignParts.of(r)?,
+        "data/models/fish.sculpt" => m.shoal = Shoal.of(r, model.shape, model.palette)?,
         "data/models/leaf.sculpt" => m.leaf = r.still.clone(),
         "data/models/shard.sculpt" => m.shard = r.still.clone(),
         _ => if model.file.starts_with(WEAR) { m.hang_up(Garment.of(model, r)?) },

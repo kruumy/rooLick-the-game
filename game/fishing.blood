@@ -1,0 +1,895 @@
+/// Fishing at the dock, with the bamboo that all else is done with: here it is the rod, and it is the same spring.
+///
+/// - Held down it bends, and let go while it glows it snaps: that throws the line out just so, and later the fish into the air. Pressed
+///   again just as that comes down it is a stride, as with vaults, and each of these is worth more than the last.
+/// - While it bends, a fish hardly gets anywhere, and else it makes for the stream and is gone down that. Leaned against its way the
+///   bamboo throws it farther. Held for too long the line breaks.
+/// - A fish that is tired is thrown over the head of the panda, who has to catch it.
+/// - What it weighs counts as many times as the panda flows, so whoever is quick and loses none gets much more for it.
+///
+/// A round is as long as a stick of incense burns. It does not burn while something is in the air or shown, and whoever has a fish on the
+/// line when it goes out may still land that. What was the heaviest of its kind is kept as a print, in ink: see `prints.blood`. How it looks
+/// to fish is in `rod.blood`.
+namespace rooLickthegame
+
+/// What goes on. `Off` is anything else than fishing.
+@derive(Copy, Eq, Show) pub enum Angling { Off, Steps, Aims, Bends, Casts, Waits, Bites, Fights, Flies, Shows, Frees, Slips, Counts }
+fn Angling.word(a: Angling) -> str { match a { .Off => "off", .Steps => "steps", .Aims => "aims", .Bends => "bends", .Casts => "casts", .Waits => "waits", .Bites => "bites", .Fights => "fights", .Flies => "flies", .Shows => "shows", .Frees => "frees", .Slips => "slips", .Counts => "counts" } }
+
+/// How long the incense burns, and from when on the old one may come, after how many others.
+const INCENSE: f32 = 90.0
+priv const LATE: f32 = 36.0
+priv const STIRS: u32 = 3
+/// What a round has to be worth for the hat, which is this file of those that can be worn.
+const HAT_FOR: u64 = 2500
+const HAT: str = "paper"
+/// From how near the dock can be used, and how long the panda takes to its place.
+priv const NEAR_DOCK: f32 = 3.0
+priv const STEPS_UP: f32 = 0.45
+/// How long the bamboo takes to bend all the way for a throw, how long the line flies, and how far it misses if it was let go badly.
+priv const DRAWN: f32 = 0.7
+priv const OUT_THERE: f32 = 0.55
+priv const MISSES: f32 = 2.6
+/// Between these parts of the way it glows, as in a vault.
+const GLOWS_FROM: f32 = 0.60
+const GLOWS_TO: f32 = 0.84
+/// How long a fish that does not pull takes to bend it, and one that pulls hardest, and how long the line holds after that.
+priv const SLACK: f32 = 0.86
+priv const TAUT: f32 = 0.50
+priv const ENDURES: f32 = 0.5
+/// How long before it comes down the button has to go down for a stride, and how much of the bend that saves.
+priv const STRIDE: f32 = 0.2
+priv const AHEAD_OF: f32 = 0.3
+/// How far a snap throws a fish, how much farther if the bamboo leans against its way, and how long that takes.
+priv const HAUL: f32 = 2.0
+priv const AGAINST: f32 = 1.3
+priv const SKIPS: f32 = 0.5
+/// How long there is to strike when one bites, and how much of that is quick.
+const STRIKE: f32 = 0.62
+priv const QUICK: f32 = 0.24
+/// How long a fish is in the air at last, and how long before it comes down it is caught just so, or at all.
+const FLIGHT_TIME: f32 = 1.9
+priv const JUST_SO: f32 = 0.13
+priv const AT_ALL: f32 = 0.34
+/// How near to the dock a fish can be, and how far the panda is behind the old one when that takes it along.
+priv const LEAST_FAR: f32 = 3.2
+priv const TOWED: f32 = 4.6
+
+/// What is kept of it: the heaviest of each species, by its name, the best round, and how many were caught in all.
+@derive(std.Json, Eq) pub struct Angler { pub kinds: Vec<str> = [], pub weights: Vec<f32> = [], pub best: u64 = 0, pub caught: u64 = 0 }
+/// The heaviest of a species so far, or 0.
+fn Angler.record(a: Angler, name: str) -> f32 {
+    for i in 0..std.num.min(a.kinds.len(), a.weights.len()) { if a.kinds[i] == name { return a.weights[i] } }
+    0.0
+}
+/// Writes one down. Answers whether it is heavier than all before.
+fn Angler.write_down(mut a: Angler, name: str, weight: f32) -> bool {
+    a.caught += 1
+    for i in 0..std.num.min(a.kinds.len(), a.weights.len()) {
+        if a.kinds[i] != name { continue }
+        let is_best = weight > a.weights[i]
+        a.weights[i] = a.weights[i].max(weight)
+        return is_best
+    }
+    a.kinds.push(name.clone())
+    a.weights.push(weight)
+    true
+}
+
+@derive(bve.inspect.Inspect) pub struct Fishing {
+    /// Where one stands on the dock, which way that looks, and where the tip of the rod is that somebody has left there.
+    pub is_there: bool = false, pub dock: math.Vec3 = math.Vec3.ZERO, pub ahead: math.Vec3 = math.Vec3.Z, pub rod: math.Vec3 = math.Vec3.ZERO
+    doing: Angling = .Off, time: f32 = 0.0
+    /// The button that the panda left with is still down, and is not for a roll into the pond.
+    is_leaving: bool = false
+    /// What is left of the incense, what was caught in this round, and what that is worth.
+    pub left: f32 = 0.0, pub caught: u32 = 0, pub points: u64 = 0
+    /// Whether the old one has come up in this round, whether this one is the best, and whether it has won the hat.
+    has_stirred: bool = false, is_best: bool = false, has_won_hat: bool = false
+    /// Where the line is to go, which way it leans, and what a mouse has moved of that.
+    aim: math.Vec3 = math.Vec3.ZERO, lean: math.Vec3 = math.Vec3.ZERO, drag: math.Vec2 = math.Vec2.ZERO
+    /// How far the bamboo is bent, how much more the line took than it can, and whether it is held for that.
+    load: f32 = 0.0, strain: f32 = 0.0, is_bent: bool = false
+    /// How long ago the button went down.
+    since: f32 = 9.0
+    /// What floats on the line, and the line.
+    float: math.Vec3 = math.Vec3.ZERO, float_before: math.Vec3 = math.Vec3.ZERO, dip: bve.motion.Spring = bve.motion.Spring {}
+    @bve.inspect.Inspect(skip) line: bve.motion.Cord = bve.motion.Cord {}
+    @bve.inspect.Inspect(skip) bow: Option<Bow> = .None
+    /// The number of the fish that is after it or on it, how often it will only nibble, and for how long nothing happens.
+    who: Option<u64> = .None, nibbles: u32 = 0, wait: f32 = 0.0, is_lured: f32 = 0.0
+    /// Snaps in a row, and how many it has still in it.
+    pub chain: u32 = 0, pub needs: u32 = 0
+    /// Which way it runs, for how long still, and whether it is in the air by itself.
+    run: math.Vec3 = math.Vec3.ZERO, leaps: bool = false, has_escaped: str = ""
+    /// Where it is turned in the air, and how well it was caught: 0 on the head, 1, or 2 for just so.
+    tumble: f32 = 0.0, grasp: u32 = 0, has_reached: bool = false
+    /// What the last one was worth, times what, and whether it is a record.
+    worth: u64 = 0, times: f32 = 1.0, is_record: bool = false
+    says: str = "", says_left: f32 = 0.0
+    /// How far the camera has gone there, where it is, and what pushes it.
+    pub focus: f32 = 0.0
+    @bve.inspect.Inspect(skip) view: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
+    @bve.inspect.Inspect(skip) view_before: bve.render.Camera = bve.render.Camera { eye: math.Vec3.ZERO, way: math.Vec3.NEG_Z }
+    look: math.Vec3 = math.Vec3.ZERO, kick: bve.motion.Spring = bve.motion.Spring {}
+    /// The sound of the line that runs out, and of bamboo that is bent.
+    voices: Vec<bve.sound.Voice> = []
+}
+/// Takes a mark in, if it is one of its own.
+fn Fishing.take(mut f: Fishing, m: bve.voxel.Mark) {
+    match m.name {
+        "dock" => {
+            f.is_there = true
+            f.dock = m.at
+            f.ahead = bve.motion.flat(m.offset()).normalize_or_zero()
+        }
+        "rod" => f.rod = m.at,
+        _ => (),
+    }
+}
+/// Whether the panda is at it.
+fn Fishing.is_on(f: Fishing) -> bool { !(f.doing is .Off) }
+/// Whether what is pressed is not for the panda itself.
+fn Fishing.is_busy(f: Fishing) -> bool { f.is_on() || f.is_leaving }
+/// How much there is on the line, for the music, and how nearly the incense has burnt down.
+fn Fishing.pull(f: Fishing, is_towed: bool) -> f32 { if f.doing is .Bites | .Fights | .Flies { if is_towed { 2.0 } else { 1.0 } } else { 0.0 } }
+fn Fishing.lateness(f: Fishing) -> f32 { if f.is_on() && !(f.doing is .Counts) { bve.motion.part_of(INCENSE - f.left, INCENSE - 20.0, INCENSE - 6.0) } else { 0.0 } }
+fn Fishing.right(f: Fishing) -> math.Vec3 { v(-f.ahead.z, 0.0, f.ahead.x) }
+priv fn Fishing.begin(mut f: Fishing, a: Angling) {
+    f.doing = a
+    f.time = 0.0
+}
+fn Fishing.glows(f: Fishing) -> bool { f.load >= GLOWS_FROM && f.load <= GLOWS_TO }
+priv fn Fishing.say(mut f: Fishing, what: str, long: f32 = 1.6) {
+    f.says = what.clone()
+    f.says_left = long
+}
+/// How many times a fish counts, by the flow.
+fn times_of(flow: f32) -> f32 { ((1.0 + flow * 3.0) * 10.0).round() / 10.0 }
+
+/// Whether the button that is for the board is for the dock now.
+fn Adventure.is_at_dock(g: Adventure) -> bool {
+    g.fishing.is_there && g.pond.is_there && g.is_at_leisure() && g.fishing.doing is .Off && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.fishing.dock) < NEAR_DOCK
+}
+/// The one that the line is about.
+fn Adventure.hooked_fish(g: Adventure) -> Option<Fish> { if g.fishing.who is .Some(i) && i < g.pond.fish.len() { .Some(g.pond.fish[i]) } else { .None } }
+
+/// Goes one step on with the pond, and with whoever fishes in it.
+fn Adventure.angle(mut g: Adventure, mut e: bve.app.Engine) {
+    if !g.fishing.is_there { return }
+    let luck = (g.fishing.caught.to_f32() / 8.0).min(1.0)
+    let hooked = if g.fishing.doing is .Waits | .Bites | .Fights | .Flies | .Shows | .Frees { g.fishing.who } else { Option<u64>.None }
+    g.pond.step(e.terrain, g.panda, g.things.night, luck, hooked)
+    if g.fishing.doing is .Off {
+        g.fishing.focus = bve.motion.ease(g.fishing.focus, 0.0, 5.0, DT)
+        g.fishing.is_leaving = g.fishing.is_leaving && e.actions.is_down(TUCK)
+        if g.is_at_dock() && g.tempo.is_pressed(SURF) { g.step_up(mut e) }
+        return
+    }
+    // Whatever threw it out, or whoever wants to be elsewhere.
+    if !(g.panda.mode is .Fish) || g.is_again {
+        g.stop_fishing(mut e)
+        return
+    }
+    g.fishing.time += DT
+    g.fishing.says_left = (g.fishing.says_left - DT).max(0.0)
+    g.fishing.since = if g.tempo.is_pressed(STICK) { 0.0 } else { g.fishing.since + DT }
+    g.fishing.float_before = g.fishing.float
+    g.fishing.dip.step(0.0, 2.2, 0.25, DT)
+    g.steer_rod(e)
+    if g.fishing.doing is .Aims | .Bends | .Casts | .Waits | .Bites | .Fights { g.burn(mut e) }
+    let stops = g.tempo.is_pressed(TUCK)
+    match g.fishing.doing {
+        .Steps => if g.fishing.time >= STEPS_UP { g.fishing.begin(.Aims) },
+        .Aims => if stops { if g.fishing.caught > 0 { g.count_up(mut e) } else { g.stop_fishing(mut e) } } else { g.take_aim(mut e) },
+        .Bends => g.draw_back(mut e),
+        .Casts => g.let_fly(mut e),
+        .Waits => if stops || g.tempo.is_pressed(SURF) { g.reel_in(mut e) } else { g.bide(mut e) },
+        .Bites => g.strike(mut e),
+        .Fights => g.fight(mut e),
+        .Flies => g.await_fall(mut e),
+        .Shows => g.present(mut e),
+        .Frees => g.set_free(mut e),
+        .Slips => if g.fishing.time > 1.5 { g.next_throw(mut e) },
+        .Counts => g.look_over(mut e, stops),
+        .Off => (),
+    }
+    if g.fishing.doing is .Off { return }
+    g.hold_rod()
+    g.tend_line(e.terrain)
+    g.fishing.focus = bve.motion.ease(g.fishing.focus, 1.0, 4.0, DT)
+    g.film()
+    g.sing(mut e)
+    // The flow is held by what goes on here, and fades while nothing does.
+    if g.fishing.doing is .Aims | .Bends | .Casts | .Waits { g.panda.flow = (g.panda.flow - DT * 0.022).max(0.0) }
+}
+
+/// Onto the dock, with a new stick of incense.
+fn Adventure.step_up(mut g: Adventure, mut e: bve.app.Engine) {
+    let was = g.fishing
+    g.fishing = Fishing { is_there: true, dock: was.dock, ahead: was.ahead, rod: was.rod, voices: was.voices.clone(), focus: was.focus, line: bve.motion.Cord { points: was.line.points.clone(), before: was.line.before.clone() }, left: INCENSE, aim: g.pond.at, float: was.float, float_before: was.float }
+    g.fishing.begin(.Steps)
+    g.fishing.bow = .Some(Bow { from: g.panda.at, to: g.fishing.dock, high: 0.5, long: STEPS_UP })
+    g.panda.take_rod()
+    g.panda.flow = 0.0
+    g.start_camera()
+    g.sounds.play(mut e.sound, "jump", 0.8, 0.9)
+    g.sounds.play(mut e.sound, "lit", 0.7, 1.4)
+}
+fn Panda.take_rod(mut p: Panda) {
+    p.speed = math.Vec3.ZERO
+    p.mark = .None
+    p.perch = .None
+    p.post = .None
+    p.rod = Rod {}
+    p.enter(.Fish)
+}
+/// Puts the rod down, and lets go of whoever was on the line.
+fn Adventure.stop_fishing(mut g: Adventure, mut e: bve.app.Engine) {
+    if g.fishing.who is .Some(i) && i < g.pond.fish.len() { g.leave_be(i) }
+    g.pond.sink_old_one()
+    let was_out = g.fishing.doing is .Fights | .Flies && g.panda.rod.is_towed
+    g.fishing.begin(.Off)
+    g.fishing.is_leaving = true
+    g.fishing.who = .None
+    g.fishing.bow = .None
+    if g.panda.mode is .Fish {
+        if was_out { g.panda.return_to(g.fishing.dock.add(v(0.0, 0.3, 0.0))) } else { g.panda.enter(.Run) }
+        g.panda.is_down = !was_out
+    }
+    for x in g.fishing.voices { e.sound.change(x, bve.sound.How { gain: 0.0, is_loop: true }) }
+    g.eye.jump_to(bve.motion.yaw_of(g.fishing.ahead))
+}
+/// It is one of the others again, and wants to be far away.
+priv fn Adventure.leave_be(mut g: Adventure, i: u64) {
+    let f = g.pond.fish[i]
+    f.body.at = v(f.body.at.x, f.body.at.y.min(g.pond.at.y - 0.4), f.body.at.z)
+    f.body.before = f.body.at
+    f.fear = 1.0
+    f.left = 1.2
+    f.to = f.body.at.add(bve.motion.flat(f.body.at.sub(g.fishing.dock)).normalize_or_zero().scale(6.0))
+    g.pond.fish[i] = f
+}
+
+/// The incense burns down, and each of its last seconds is heard.
+priv fn Adventure.burn(mut g: Adventure, mut e: bve.app.Engine) {
+    let was = g.fishing.left
+    g.fishing.left = (was - DT).max(0.0)
+    if was <= 10.0 && was > 0.0 && was.ceil() != g.fishing.left.ceil() { g.sounds.play(mut e.sound, "tock", 0.6 + (10.0 - was) * 0.04, if was.ceil().to_u64() % 2 == 0 { 1.0 } else { 1.2 }) }
+    if was > 0.0 && g.fishing.left == 0.0 { g.sounds.play(mut e.sound, "gong") }
+    if g.fishing.left == 0.0 {
+        if g.fishing.doing is .Bites | .Fights { if was > 0.0 { g.fishing.say("Last one!", 2.2) } } else { g.count_up(mut e) }
+    }
+    if g.fishing.has_stirred || g.fishing.left > LATE || g.fishing.caught < STIRS || g.fishing.left < 6.0 || !(g.fishing.doing is .Aims) { return }
+    // The pond is about somebody.
+    g.fishing.has_stirred = true
+    let kind = OLD_ONE
+    let old = Fish.new(kind, g.pond.weigh(kind, (g.fishing.caught.to_f32() / 10.0).min(1.0)), g.pond.at.sub(v(0.0, 2.6, 0.0)), g.pond.dice() * std.f32.TAU)
+    old.to = g.pond.at.sub(v(0.0, 1.0, 0.0))
+    old.left = 3.0
+    g.pond.frighten(g.pond.at, 20.0)
+    g.pond.fish.push(old)
+    g.fishing.say("Something else is awake.", 2.6)
+    g.sounds.play(mut e.sound, "growl", 0.7, 0.55)
+    g.sounds.play(mut e.sound, "gong", 0.5, 0.5)
+    e.terrain.splash(g.pond.at, 0.9, 3.0)
+    g.fishing.kick.speed -= 3.0
+    g.shake = 0.6
+}
+/// It goes back to where nobody sees it.
+priv fn Pond.sink_old_one(mut w: Pond) { w.fish = w.fish.filter { f => f.kind != OLD_ONE } }
+
+/// What the player wants of the rod: to the right and ahead. A mouse is as good as a stick.
+priv fn Adventure.steer_rod(mut g: Adventure, e: bve.app.Engine) {
+    let look = math.Vec2 { x: e.actions.value(LOOK_X), y: e.actions.value(LOOK_Y) }.scale(g.settings.look)
+    let drag = g.fishing.drag.add(look.scale(DT * 7.0))
+    let far = drag.length()
+    g.fishing.drag = (if far > 1.0 { drag.scale(1.0 / far) } else { drag }).scale((-1.6 * DT).exp())
+    let push = math.Vec2 { x: e.actions.value(MOVE_X), y: e.actions.value(MOVE_Y) }
+    let to = push.add(g.fishing.drag)
+    let much = to.length()
+    if much > 1.0 { to = to.scale(1.0 / much) }
+    let (right, ahead) = g.rod_ways()
+    g.fishing.lean = right.scale(to.x).add(ahead.scale(to.y))
+    if !(g.fishing.doing is .Aims | .Bends) { return }
+    // The place for the line goes over the water, and nowhere else.
+    let by = right.scale(push.x * 8.0 + look.x * 11.0).add(ahead.scale(push.y * 8.0 + look.y * 11.0)).scale(DT)
+    for step in [by, v(by.x, 0.0, 0.0), v(0.0, 0.0, by.z)] {
+        let next = g.fishing.aim.add(step)
+        if step.length_sq() == 0.0 || !g.can_land(e.terrain, next) { continue }
+        g.fishing.aim = next
+        break
+    }
+}
+/// What is right and ahead in the picture.
+priv fn Adventure.rod_ways(g: Adventure) -> (math.Vec3, math.Vec3) {
+    let ahead = bve.motion.flat(g.fishing.view.way).normalize_or_zero()
+    if ahead.length() < 0.5 { return (g.fishing.right(), g.fishing.ahead) }
+    (v(-ahead.z, 0.0, ahead.x), ahead)
+}
+/// Whether the line, or a fish on it, can come down there.
+priv fn Adventure.can_land(g: Adventure, t: bve.terrain.Terrain, at: math.Vec3) -> bool {
+    let to_dock = bve.motion.flat(at.sub(g.fishing.dock))
+    bve.motion.flat_length(at.sub(g.pond.at)) < g.pond.wide + 1.4 && to_dock.length() > LEAST_FAR - 0.6 && to_dock.dot(g.fishing.ahead) > 0.8 && t.pool(v(at.x, g.pond.at.y - 0.5, at.z)) is .Some(_)
+}
+
+priv fn Adventure.take_aim(mut g: Adventure, mut e: bve.app.Engine) {
+    if !g.tempo.is_pressed(STICK) { return }
+    g.fishing.begin(.Bends)
+    g.fishing.load = 0.0
+    g.sounds.play(mut e.sound, "whoosh", 0.35, 0.7)
+}
+/// Over its shoulder, and out over the water.
+priv fn Adventure.draw_back(mut g: Adventure, mut e: bve.app.Engine) {
+    let was = g.fishing.glows()
+    // It goes to and fro, so that nobody has to begin again.
+    let u = (g.fishing.time / DRAWN) % 2.0
+    g.fishing.load = if u > 1.0 { 2.0 - u } else { u }
+    if !was && g.fishing.glows() { g.sounds.play(mut e.sound, "snap", 0.8) }
+    if e.actions.is_down(STICK) || g.fishing.time < 0.12 { return }
+    let is_good = g.fishing.glows()
+    let to = g.fishing.aim
+    if !is_good {
+        // Not where it was meant to go.
+        let off = (g.fishing.load - (GLOWS_FROM + GLOWS_TO) * 0.5) * 2.0
+        for part in [1.0f32, 0.6, 0.3] {
+            let next = to.add(bve.motion.flat(to.sub(g.fishing.dock)).normalize_or_zero().scale(off * MISSES * part)).add(g.fishing.right().scale((g.pond.dice() - 0.5) * MISSES * part))
+            if g.can_land(e.terrain, next) {
+                to = next
+                break
+            }
+        }
+    }
+    g.fishing.begin(.Casts)
+    g.fishing.is_lured = if is_good { 1.0 } else { 0.0 }
+    g.fishing.bow = .Some(Bow { from: g.pose.stick.b, to: v(to.x, g.pond.at.y, to.z), high: 2.2, long: OUT_THERE })
+    g.panda.rod.swing.speed = if is_good { 26.0 } else { 17.0 }
+    g.fishing.load = 0.0
+    g.sounds.play(mut e.sound, "whoosh", 1.0, 1.25)
+    g.sounds.play(mut e.sound, "launch", if is_good { 0.6 } else { 0.35 }, 1.4)
+    if is_good {
+        g.bits.star(g.pose.stick.b, 10, 12.0, bve.render.hex(0xFFE27A))
+        g.panda.gain(0.05)
+    }
+}
+priv fn Adventure.let_fly(mut g: Adventure, mut e: bve.app.Engine) {
+    if g.fishing.bow is .Some(b) { g.fishing.float = b.at(g.fishing.time) }
+    if g.fishing.time < OUT_THERE { return }
+    let is_good = g.fishing.is_lured > 0.0
+    g.fishing.bow = .None
+    g.fishing.begin(.Waits)
+    g.fishing.who = .None
+    g.fishing.wait = 0.25 + g.pond.dice() * 0.5
+    g.fishing.dip.speed = -9.0
+    let at = g.fishing.float
+    // A good one hardly wakes the water.
+    e.terrain.splash(at, if is_good { 0.35 } else { 0.8 }, if is_good { 0.5 } else { 0.9 })
+    g.drops(at, if is_good { 5 } else { 18 }, if is_good { 2.2 } else { 4.5 })
+    g.sounds.play(mut e.sound, if is_good { "plip" } else { "splash" }, if is_good { 1.0 } else { 0.5 }, if is_good { 1.0 } else { 1.3 })
+    if !is_good { g.pond.frighten(at, 2.4) }
+}
+/// Water that is thrown up.
+priv fn Adventure.drops(mut g: Adventure, at: math.Vec3, count: u64, up: f32) { g.bits.spray(count, at, v(0.0, up, 0.0), up * 0.42, bve.motion.Bit { color: bve.render.hex(0xD8F2FF), size: 0.09 + up * 0.007, left: 0.7, weight: 0.8 }) }
+
+/// The line is in the water, and somebody may be interested.
+priv fn Adventure.bide(mut g: Adventure, mut e: bve.app.Engine) {
+    g.fishing.wait -= DT
+    let at = g.fishing.float
+    g.fishing.is_lured = (g.fishing.is_lured - DT * 0.25).max(0.0)
+    let is_twitched = g.tempo.is_pressed(STICK) && g.fishing.time > 0.2
+    if is_twitched {
+        g.panda.rod.swing.speed -= 5.0
+        g.fishing.dip.speed += 3.0
+        g.fishing.is_lured = 1.0
+        e.terrain.splash(at, 0.28, 0.4)
+        g.drops(at, 3, 1.8)
+        g.sounds.play(mut e.sound, "plip", 0.6, 1.3)
+    }
+    let .Some(i) = g.fishing.who else {
+        if g.fishing.wait > 0.0 { return }
+        g.fishing.who = g.pond.nearest(at)
+        g.fishing.nibbles = (g.pond.dice() * 2.6).to_u32()
+        return
+    }
+    let f = g.pond.fish[i]
+    let nose = f.body.at.add(bve.motion.way_of(f.body.yaw).scale(f.half()))
+    let far = bve.motion.flat_length(nose.sub(at))
+    if is_twitched && far < 0.9 {
+        // Too much of it is too much.
+        g.pond.frighten(at, 1.6)
+        g.fishing.who = .None
+        g.fishing.wait = 0.9
+        g.fishing.say("Easy.", 0.9)
+        return
+    }
+    let slow = if far < 1.2 { 0.45 } else { 1.0 }
+    f.body.step(e.terrain, v(at.x, at.y - 0.35 - f.half() * 0.2, at.z), (1.8 + g.fishing.is_lured * 2.2) * slow, 3.6, DT)
+    g.pond.fish[i] = f
+    if far > 0.42 && g.fishing.time < 9.0 { return }
+    if g.fishing.wait > 0.0 { return }
+    if g.fishing.nibbles > 0 {
+        // Only a taste.
+        g.fishing.nibbles -= 1
+        g.fishing.wait = 0.45 + g.pond.dice() * 0.6
+        g.fishing.dip.speed -= 3.2
+        e.terrain.splash(at, 0.2, 0.35)
+        g.sounds.play(mut e.sound, "plip", 0.5, 0.8)
+        g.shake = g.shake.max(0.18)
+        return
+    }
+    g.fishing.begin(.Bites)
+    g.fishing.dip.speed = -13.0
+    g.tempo.stop = 0.05
+    g.shake = 0.8
+    g.fishing.kick.speed += 7.0
+    e.terrain.splash(at, 0.9, 0.9)
+    g.drops(at, 16, 5.0)
+    g.sounds.play(mut e.sound, "struck")
+    g.sounds.play(mut e.sound, "plunge", 0.6, 1.3)
+}
+/// Whom the line would interest most: whoever is near, and the old one, if it is there.
+priv fn Pond.nearest(w: Pond, at: math.Vec3) -> Option<u64> {
+    let (best, least): (Option<u64>, f32) = (.None, 99.0)
+    for i in 0..w.fish.len() {
+        let f = w.fish[i]
+        if f.is_done || f.fear > 0.6 && f.kind != OLD_ONE { continue }
+        let far = if f.kind == OLD_ONE { -1.0 } else { bve.motion.flat_length(f.body.at.sub(at)) }
+        if far >= least { continue }
+        best = .Some(i)
+        least = far
+    }
+    best
+}
+/// The line comes back with nothing on it.
+priv fn Adventure.reel_in(mut g: Adventure, mut e: bve.app.Engine) {
+    g.fishing.who = .None
+    g.panda.rod.swing.speed = -12.0
+    g.sounds.play(mut e.sound, "whoosh", 0.5, 1.5)
+    g.fishing.begin(.Aims)
+}
+
+/// It has it in its mouth, for a moment.
+priv fn Adventure.strike(mut g: Adventure, mut e: bve.app.Engine) {
+    if g.fishing.since > 0.0 {
+        if g.fishing.time > STRIKE { g.slip(mut e, "It ate that, and left.") }
+        return
+    }
+    let is_quick = g.fishing.time < QUICK
+    let .Some(f) = g.hooked_fish() else { return }
+    g.fishing.begin(.Fights)
+    g.fishing.needs = SPECIES[f.kind].needs
+    g.fishing.chain = 0
+    g.fishing.load = if is_quick { AHEAD_OF } else { 0.0 }
+    g.fishing.strain = 0.0
+    g.fishing.is_bent = true
+    g.fishing.leaps = false
+    g.fishing.wait = 0.0
+    g.panda.rod.swing.speed = -20.0
+    g.panda.gain(if is_quick { 0.14 } else { 0.05 })
+    g.fishing.say(if is_quick { "Quick!" } else { "Got it!" }, 0.8)
+    g.tempo.stop = 0.06
+    g.shake = 1.0
+    g.sounds.play(mut e.sound, "hook", 1.0, 1.1)
+    g.sounds.play(mut e.sound, "hup")
+    if is_quick { g.bits.star(g.fishing.float, 14, 16.0, bve.render.hex(0xFFE27A)) }
+    if f.kind != OLD_ONE { return }
+    // This is not somebody that one pulls out of a pond.
+    g.panda.rod.is_towed = true
+    g.fishing.say("Oh.", 1.6)
+    g.fishing.bow = .None
+    g.tempo.slow = 0.5
+    g.sounds.play(mut e.sound, "roar", 0.5, 1.5)
+    g.sounds.play(mut e.sound, "bleat")
+    e.terrain.splash(f.body.at, 1.0, 3.0)
+    g.drops(v(f.body.at.x, g.pond.at.y, f.body.at.z), 60, 9.0)
+}
+
+/// Has one of a species be on the line, for whoever wants to see that.
+fn Adventure.hook(mut g: Adventure, mut e: bve.app.Engine, name: str) {
+    let .Some(kind) = SPECIES.find_index({ x => x.name == name }) else { return }
+    if !g.fishing.is_on() { g.step_up(mut e) }
+    g.pond.sink_old_one()
+    g.pond.fish.push(Fish.new(kind, SPECIES[kind].least.lerp(SPECIES[kind].most, 0.5), g.pond.at.sub(v(0.0, 0.5, 0.0)), 0.0))
+    g.fishing.who = .Some(g.pond.fish.len() - 1)
+    g.fishing.float = g.pond.at
+    g.panda.at = g.fishing.dock
+    g.fishing.begin(.Bites)
+    g.fishing.since = 0.0
+    g.strike(mut e)
+}
+
+/// It is on the line.
+priv fn Adventure.fight(mut g: Adventure, mut e: bve.app.Engine) {
+    let .Some(i) = g.fishing.who else { return }
+    let f = g.pond.fish[i]
+    let s = SPECIES[f.kind]
+    let is_held = e.actions.is_down(STICK)
+    let out = bve.motion.flat(f.body.at.sub(g.fishing.dock)).normalize_or_zero()
+    if g.fishing.bow is .Some(b) {
+        // In the air it can do nothing.
+        let next = g.fly_on(i, b, if g.fishing.leaps { 9.0 } else { 15.0 })
+        // Whoever holds on while it shakes its head is soon without a line.
+        if g.fishing.leaps && is_held && g.fishing.is_bent { g.pull(mut e, DT / 0.42) }
+        if !is_held { g.fishing.is_bent = false }
+        if next.time >= next.long { g.come_down(mut e, i) }
+        g.finish_pull(mut e, i, is_held)
+        return
+    }
+    // It turns every now and then, and always wants to be where the water goes.
+    g.fishing.wait -= DT
+    if g.fishing.wait <= 0.0 {
+        let to_stream = bve.motion.flat(g.pond.outlet.sub(f.body.at)).normalize_or_zero()
+        let side = v(-out.z, 0.0, out.x).scale(if g.pond.dice() < 0.5 { -1.0 } else { 1.0 })
+        let is_near = bve.motion.flat_length(f.body.at.sub(g.fishing.dock)) < LEAST_FAR + 0.6
+        g.fishing.run = to_stream.scale(0.75).add(side).add(out.scale(if is_near { 2.0 } else { 0.35 })).normalize_or_zero()
+        g.fishing.wait = 0.55 + g.pond.dice() * 0.8
+        if g.pond.dice() < s.leaps && g.fishing.time > 0.8 && !g.panda.rod.is_towed {
+            g.leap_out(mut e, i)
+            return
+        }
+    }
+    let pace = s.pace * if is_held && g.fishing.is_bent { 0.32 } else { 1.0 }
+    let to = if g.panda.rod.is_towed {
+        // Around and around.
+        let off = bve.motion.flat(f.body.at.sub(g.tow_middle()))
+        let round = v(-off.z, 0.0, off.x).normalize_or_zero()
+        g.tow_middle().add(off.normalize_or_zero().scale(3.4)).add(round.scale(3.0))
+    } else { f.body.at.add(g.fishing.run.scale(4.0)) }
+    f.body.step(e.terrain, v(to.x, g.pond.at.y - 0.3 - f.half() * 0.15, to.z), if g.panda.rod.is_towed { s.pace * if is_held { 0.8 } else { 1.0 } } else { pace }, 6.0, DT)
+    g.pond.fish[i] = f
+    if g.count % 9 == 0 {
+        let top = v(f.body.at.x, g.pond.at.y, f.body.at.z)
+        e.terrain.splash(top, 0.2 + f.size() * 2.0, 0.5 + f.half() * 0.3)
+        g.drops(top, 3, 2.6 + f.half())
+    }
+    if !g.panda.rod.is_towed && bve.motion.flat_length(f.body.at.sub(g.pond.outlet)) < 2.0 {
+        g.slip(mut e, "Gone down the stream.")
+        g.pond.fish[i].is_done = true
+        return
+    }
+    if g.fishing.since == 0.0 { g.fishing.is_bent = true }
+    if is_held && g.fishing.is_bent {
+        // The more it pulls against the bamboo, the sooner that is bent.
+        let against = -g.fishing.lean.dot(bve.motion.way_of(f.body.yaw))
+        g.pull(mut e, DT / SLACK.lerp(TAUT, s.pull) * (1.0 + against * 0.15))
+    }
+    g.finish_pull(mut e, i, is_held)
+}
+/// Where the old one goes around.
+priv fn Adventure.tow_middle(g: Adventure) -> math.Vec3 { g.pond.at.add(g.fishing.ahead.scale(0.9)) }
+
+/// Goes a step on along its bow, and over and over at such a rate.
+priv fn Adventure.fly_on(mut g: Adventure, i: u64, b: Bow, rate: f32) -> Bow {
+    let next = Bow { time: b.time + DT, ..b }
+    let f = g.pond.fish[i]
+    f.body.before = f.body.at
+    f.body.yaw_before = f.body.yaw
+    f.body.at = next.at(next.time)
+    g.pond.fish[i] = f
+    g.fishing.tumble += DT * rate
+    g.fishing.bow = .Some(next)
+    next
+}
+
+/// Bends the bamboo by so much, and then the line.
+priv fn Adventure.pull(mut g: Adventure, mut e: bve.app.Engine, much: f32) {
+    let was = g.fishing.glows()
+    if g.fishing.load < 1.0 { g.fishing.load = (g.fishing.load + much).min(1.0) } else { g.fishing.strain += DT / ENDURES }
+    if !was && g.fishing.glows() { g.sounds.play(mut e.sound, "snap", 0.9, 1.0 + g.fishing.chain.to_f32() * 0.04) }
+}
+/// What comes of it once the button is let go, or was held for too long.
+priv fn Adventure.finish_pull(mut g: Adventure, mut e: bve.app.Engine, i: u64, is_held: bool) {
+    if g.fishing.strain >= 1.0 {
+        g.sounds.play(mut e.sound, "twang")
+        g.panda.rod.swing.speed = -30.0
+        g.pose.start()
+        g.slip(mut e, "The line broke.")
+        return
+    }
+    if is_held && g.fishing.is_bent || g.fishing.load <= 0.0 { return }
+    let (load, glows) = (g.fishing.load, g.fishing.glows())
+    g.fishing.load = 0.0
+    g.fishing.strain = 0.0
+    g.fishing.is_bent = false
+    // It is out of the water by itself: that is no time to pull.
+    if g.fishing.bow is .Some(_) { return }
+    if glows {
+        g.snap(mut e, i)
+        return
+    }
+    g.fishing.chain = 0
+    if load < 0.15 { return }
+    g.panda.rod.swing.speed = -8.0
+    g.sounds.play(mut e.sound, "whoosh", 0.5, 0.8)
+    if load > GLOWS_TO { g.fishing.say("Too late!", 0.7) } else { g.fishing.say("Too soon!", 0.7) }
+    // It only makes it angry.
+    g.fishing.wait = 0.0
+}
+
+/// The bamboo gives back what it took, and the fish leaves the water.
+priv fn Adventure.snap(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let f = g.pond.fish[i]
+    g.fishing.chain += 1
+    let chain = g.fishing.chain
+    // Whoever leans the other way than it wants to go gets more out of it.
+    let against = (-g.fishing.lean.dot(bve.motion.way_of(f.body.yaw))).max(0.0)
+    g.panda.gain(0.08 + (chain.to_f32() * 0.015).min(0.09) + against * 0.05)
+    g.panda.rod.swing.speed = -26.0
+    g.tempo.stop = 0.045
+    g.shake = 0.75
+    g.fishing.kick.speed += 5.0
+    let top = v(f.body.at.x, g.pond.at.y, f.body.at.z)
+    e.terrain.splash(top, 1.0, 0.8 + f.half())
+    g.drops(top, 18 + (f.half() * 14.0).to_u64(), 5.0 + f.half() * 1.5)
+    g.bits.star(top.add(v(0.0, 0.4, 0.0)), 12, 15.0, bve.render.hex(if chain > 2 { 0xFFC94A } else { 0xEAF8FF }))
+    // Each is a note higher than the last.
+    let note = FIRST_NOTE
+    for _ in 0..std.num.min(chain, 12) { note = above(e.sound, note) }
+    g.sounds.play(mut e.sound, "stride", 1.0, bve.sound.half_tones(note - 72.0))
+    g.sounds.play(mut e.sound, "launch", 0.7, 1.0 + chain.to_f32() * 0.03)
+    g.sounds.play(mut e.sound, "splash", 0.55, 1.1)
+    g.fishing.tumble = 0.0
+    g.fishing.leaps = false
+    if g.fishing.needs == 0 {
+        g.throw_up(mut e, i)
+        return
+    }
+    g.fishing.needs -= 1
+    if g.fishing.needs == 0 { g.fishing.say("It is tired. Now!", 1.6) } else if chain > 1 { g.fishing.say("x$chain", 0.8) }
+    let from = f.body.at
+    let to = if g.panda.rod.is_towed { from.add(bve.motion.way_of(f.body.yaw).scale(2.6)) } else {
+        let home = bve.motion.flat(g.fishing.dock.sub(from))
+        // It goes where the bamboo leans, too.
+        let by = home.normalize_or_zero().scale((HAUL + AGAINST * against).min((home.length() - LEAST_FAR).max(0.0))).add(g.fishing.lean.scale(0.9))
+        let best = from
+        for part in [1.0f32, 0.6, 0.3] {
+            let next = from.add(by.scale(part))
+            if g.can_land(e.terrain, next) {
+                best = next
+                break
+            }
+        }
+        best
+    }
+    g.fishing.bow = .Some(Bow { from, to: v(to.x, g.pond.at.y - 0.3, to.z), high: 1.5 + (chain.to_f32() * 0.12).min(0.8) + f.half() * 0.3, long: SKIPS + f.half() * 0.05 })
+}
+/// It jumps out of the water by itself, and shakes its head.
+priv fn Adventure.leap_out(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let f = g.pond.fish[i]
+    let to = f.body.at.add(g.fishing.run.scale(1.4))
+    if !g.can_land(e.terrain, to) { to = f.body.at }
+    g.fishing.leaps = true
+    g.fishing.tumble = 0.0
+    g.fishing.bow = .Some(Bow { from: f.body.at, to: v(to.x, g.pond.at.y - 0.3, to.z), high: 2.0, long: 0.8 })
+    g.fishing.say("Let go!", 0.8)
+    g.sounds.play(mut e.sound, "splash", 0.7, 1.2)
+    g.sounds.play(mut e.sound, "slaps", 0.8)
+    let top = v(f.body.at.x, g.pond.at.y, f.body.at.z)
+    e.terrain.splash(top, 0.9, 1.0)
+    g.drops(top, 16, 5.0)
+}
+/// Back in the water. Whoever has pressed just before that goes right on.
+priv fn Adventure.come_down(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let f = g.pond.fish[i]
+    f.body.before = f.body.at
+    f.body.pace = 0.0
+    g.pond.fish[i] = f
+    let was_own = g.fishing.leaps
+    g.fishing.bow = .None
+    g.fishing.leaps = false
+    g.fishing.wait = 0.35
+    g.fishing.run = bve.motion.flat(g.pond.outlet.sub(f.body.at)).normalize_or_zero()
+    let top = v(f.body.at.x, g.pond.at.y, f.body.at.z)
+    e.terrain.splash(top, 1.0, 0.7 + f.half())
+    g.drops(top, 14 + (f.half() * 10.0).to_u64(), 4.5)
+    g.sounds.play(mut e.sound, "splash", 0.6 + f.half() * 0.2, 1.25 - f.half() * 0.15)
+    g.shake = g.shake.max(0.4)
+    let is_stride = g.fishing.since < STRIDE && e.actions.is_down(STICK)
+    if e.actions.is_down(STICK) {
+        g.fishing.is_bent = true
+        g.fishing.load = 0.0
+        g.fishing.strain = 0.0
+    }
+    if !is_stride {
+        if !was_own { g.fishing.chain = std.num.min(g.fishing.chain, 1) }
+        return
+    }
+    g.fishing.load = AHEAD_OF
+    g.panda.gain(0.05)
+    g.bits.star(top, 10, 13.0, bve.render.hex(0x9BE86A))
+    g.sounds.play(mut e.sound, "gate", 0.6, 1.0 + g.fishing.chain.to_f32() * 0.05)
+}
+
+/// All the way up, over the dock, and down again onto whoever stands there.
+priv fn Adventure.throw_up(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let f = g.pond.fish[i]
+    g.fishing.begin(.Flies)
+    g.fishing.has_reached = false
+    g.fishing.grasp = 0
+    // The better it flows, the higher.
+    let to = g.fishing.dock.add(v(0.0, 1.75 + f.half() * 0.35, 0.0))
+    g.fishing.bow = .Some(Bow { from: f.body.at, to, high: 5.0 + g.panda.flow * 5.0, long: FLIGHT_TIME })
+    if g.panda.rod.is_towed {
+        // It goes along, but not as high.
+        g.fishing.look = g.panda.at
+        g.panda.rod.is_towed = false
+        g.sounds.play(mut e.sound, "whee")
+    }
+    g.tempo.stop = 0.1
+    g.tempo.slow = 0.22
+    g.shake = 1.0
+    g.flash = 0.3
+    g.sounds.play(mut e.sound, "whoosh", 1.0, 0.7)
+    g.sounds.play(mut e.sound, "boom", 0.5, 1.4)
+    g.bits.star(v(f.body.at.x, g.pond.at.y + 0.5, f.body.at.z), 26, 24.0, bve.render.hex(0xFFE27A))
+    g.bits.ripples.push(bve.motion.Ripple { at: g.fishing.dock, most: 8.0, pace: 18.0 })
+}
+/// It comes down, and the panda has to reach for it when it is there, and not before.
+priv fn Adventure.await_fall(mut g: Adventure, mut e: bve.app.Engine) {
+    let (.Some(i), .Some(b)) = (g.fishing.who, g.fishing.bow) else { return }
+    let next = g.fly_on(i, b, 7.0)
+    if g.count % 4 == 0 { g.bits.spray(1, g.pond.fish[i].body.at, math.Vec3.ZERO, 0.8, bve.motion.Bit { color: bve.render.hex(0xD8F2FF), size: 0.1, left: 0.8, weight: 0.7 }) }
+    // For a moment it hangs there, against the sky.
+    if b.time < next.long * 0.5 && next.time >= next.long * 0.5 { g.tempo.slow = 0.35 }
+    let left = next.long - next.time
+    if g.fishing.since == 0.0 && !g.fishing.has_reached && next.time > 0.35 {
+        g.fishing.has_reached = true
+        g.fishing.grasp = if left <= JUST_SO { 2 } else if left <= AT_ALL { 1 } else { 0 }
+        g.pose.start()
+        g.sounds.play(mut e.sound, "hup")
+    }
+    if left > 0.0 { return }
+    g.fishing.bow = .None
+    g.land_fish(mut e, i)
+}
+priv fn Adventure.land_fish(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
+    let f = g.pond.fish[i]
+    let s = SPECIES[f.kind]
+    let head = g.panda.at.add(v(0.0, 1.8, 0.0))
+    match g.fishing.grasp {
+        0 => {
+            // It is there all the same, on its head.
+            g.sounds.play(mut e.sound, "slaps", 1.0, 0.8)
+            g.sounds.play(mut e.sound, "oof")
+            g.bits.star(head, 10, 9.0, bve.render.hex(0xFFE27A))
+            g.pose.stagger()
+            g.panda.flow *= 0.7
+        }
+        1 => {
+            g.sounds.play(mut e.sound, "gate")
+            g.panda.gain(0.08)
+        }
+        _ => {
+            g.sounds.play(mut e.sound, "finish", 0.8, 1.1)
+            g.sounds.play(mut e.sound, "whee")
+            g.panda.gain(0.22)
+            g.flash = 0.45
+            g.hud.awe = AWED
+            g.bits.star(head, 34, 24.0, bve.render.hex(0xFFE27A))
+        }
+    }
+    g.drops(head, 20, 4.0)
+    g.tempo.stop = 0.09
+    g.shake = 1.0
+    g.fishing.kick.speed += 6.0
+    g.fishing.times = times_of(g.panda.flow)
+    g.fishing.worth = (f.weight * 10.0 * g.fishing.times).round().to_u64()
+    g.fishing.points += g.fishing.worth
+    g.fishing.caught += 1
+    g.fishing.is_record = g.angler.write_down(s.name, f.weight)
+    if g.fishing.is_record { g.sounds.play(mut e.sound, "shard", 0.7) }
+    if f.kind == OLD_ONE {
+        g.sounds.play(mut e.sound, "finish")
+        g.flash = 0.6
+    }
+    e.save(g.save())
+    g.fishing.begin(.Shows)
+}
+/// It is held up, for all to see.
+priv fn Adventure.present(mut g: Adventure, mut e: bve.app.Engine) {
+    let .Some(i) = g.fishing.who else { return }
+    let f = g.pond.fish[i]
+    f.body.before = f.body.at
+    f.body.at = g.held_at(f)
+    g.pond.fish[i] = f
+    if g.fishing.is_record && bve.motion.comes_to(g.fishing.time, STAMPS, DT) {
+        g.sounds.play(mut e.sound, "stamp")
+        g.shake = 0.5
+    }
+    if g.count % 40 == 0 { g.sounds.play(mut e.sound, "slaps", 0.25, 1.3) }
+    let is_done = [STICK, JUMP, bve.ui.CHOOSE].any({ x => g.tempo.is_pressed(x) })
+    if g.fishing.time < 0.8 || (!is_done && g.fishing.time < 7.0) { return }
+    // Pandas eat bamboo.
+    g.fishing.begin(.Frees)
+    let to = g.pond.at.add(g.fishing.right().scale(1.5))
+    g.fishing.bow = .Some(Bow { from: f.body.at, to: v(to.x, g.pond.at.y - 0.3, to.z), high: 2.0, long: 0.6 })
+    g.fishing.tumble = 0.0
+    g.sounds.play(mut e.sound, "whoosh", 0.8, 1.2)
+}
+/// When the print is made of a record.
+const STAMPS: f32 = 0.55
+/// Over its head.
+priv fn Adventure.held_at(g: Adventure, f: Fish) -> math.Vec3 { g.panda.at.add(v(0.0, 2.15 + f.half() * 0.22 + (g.fishing.time * 3.0).sin() * 0.04, 0.0)) }
+priv fn Adventure.set_free(mut g: Adventure, mut e: bve.app.Engine) {
+    let (.Some(i), .Some(b)) = (g.fishing.who, g.fishing.bow) else { return }
+    let next = g.fly_on(i, b, 9.0)
+    if next.time < next.long { return }
+    let f = g.pond.fish[i]
+    let top = v(f.body.at.x, g.pond.at.y, f.body.at.z)
+    e.terrain.splash(top, 1.0, 0.8 + f.half())
+    g.drops(top, 20, 5.0)
+    g.sounds.play(mut e.sound, "splash", 0.7, 1.1)
+    f.is_done = true
+    f.left = 0.0
+    f.body.before = f.body.at
+    f.body.yaw = bve.motion.yaw_of(g.pond.outlet.sub(f.body.at))
+    f.body.yaw_before = f.body.yaw
+    g.pond.fish[i] = f
+    if f.kind == OLD_ONE { g.pond.sink_old_one() }
+    g.next_throw(mut e)
+}
+/// It is gone, and so is the flow.
+priv fn Adventure.slip(mut g: Adventure, mut e: bve.app.Engine, why: str) {
+    if g.fishing.who is .Some(i) {
+        g.leave_be(i)
+        g.fishing.has_escaped = SPECIES[g.pond.fish[i].kind].title.clone()
+        if g.pond.fish[i].kind == OLD_ONE { g.pond.fish[i].is_done = true }
+    }
+    if g.panda.rod.is_towed { g.panda.rod.is_towed = false }
+    g.fishing.who = .None
+    g.fishing.bow = .None
+    g.fishing.load = 0.0
+    g.fishing.strain = 0.0
+    g.fishing.chain = 0
+    g.panda.flow *= 0.35
+    g.fishing.begin(.Slips)
+    g.fishing.say(why, 1.7)
+    g.sounds.play(mut e.sound, "lost", 0.8)
+    g.sounds.play(mut e.sound, "oof")
+}
+priv fn Adventure.next_throw(mut g: Adventure, mut e: bve.app.Engine) {
+    g.fishing.who = .None
+    g.fishing.bow = .None
+    g.fishing.load = 0.0
+    if g.fishing.left <= 0.0 { g.count_up(mut e) } else { g.fishing.begin(.Aims) }
+}
+
+/// The round is over, and all that was caught is looked at.
+priv fn Adventure.count_up(mut g: Adventure, mut e: bve.app.Engine) {
+    g.fishing.who = .None
+    g.fishing.bow = .None
+    g.fishing.load = 0.0
+    g.pond.sink_old_one()
+    g.fishing.is_best = g.fishing.points > g.angler.best
+    g.angler.best = std.num.max(g.angler.best, g.fishing.points)
+    if g.fishing.points >= HAT_FOR && !g.wardrobe.owned.contains(HAT) {
+        g.fishing.has_won_hat = true
+        g.earn(HAT)
+    }
+    g.fishing.begin(.Counts)
+    g.sounds.play(mut e.sound, "flap", 0.9, 1.1)
+    e.save(g.save())
+}
+priv fn Adventure.look_over(mut g: Adventure, mut e: bve.app.Engine, stops: bool) {
+    // The points run up, and then it is known what they are.
+    if g.fishing.time < TALLIED && g.fishing.points > 0 && bve.motion.beats(g.fishing.time, 16.0, DT) { g.sounds.play(mut e.sound, "bead", 1.0, 1.0 + g.fishing.time / TALLIED) }
+    if bve.motion.comes_to(g.fishing.time, TALLIED, DT) {
+        g.sounds.play(mut e.sound, if g.fishing.is_best { "finish" } else { "gate" })
+        if g.fishing.is_best {
+            g.hud.awe = AWED
+            g.flash = 0.4
+            g.shake = 0.6
+        }
+    }
+    if g.fishing.has_won_hat && bve.motion.comes_to(g.fishing.time, HAT_DROPS, DT) {
+        g.sounds.play(mut e.sound, "stamp")
+        g.sounds.play(mut e.sound, "whee")
+        g.shake = 0.7
+    }
+    if g.fishing.time < 0.7 { return }
+    if stops || g.tempo.is_pressed(SURF) || g.tempo.is_pressed(bve.ui.BACK) { g.stop_fishing(mut e) } else if g.tempo.is_pressed(STICK) || g.tempo.is_pressed(JUMP) || g.tempo.is_pressed(bve.ui.CHOOSE) { g.step_up(mut e) }
+}
+/// When all of them are counted.
+const TALLIED: f32 = 1.1
+/// When a hat that was won lands on the sheet.
+const HAT_DROPS: f32 = 1.9
