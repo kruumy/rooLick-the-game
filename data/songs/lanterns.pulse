@@ -4,8 +4,8 @@ input flow 0.5 2.5   // from 0 for standing around to 1 for never touching the b
 input wrong 0 4      // how far from home it is
 tempo 68 * (1 + flow * 0.06 - wrong * 0.2)
 tune (sine(0.23) * 0.22 + sine(0.053) * 0.3) * wrong
-enter bar 3
-leave 3
+enter bar 1.5
+leave 1.5
 live
 
 chord Am9 A1 / A2 E3 G3 B3 C4

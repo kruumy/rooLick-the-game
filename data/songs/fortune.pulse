@@ -3,8 +3,8 @@ use data/songs/band.pulse
 input fate 0 1.5     // 1 while she looks into the egg: only what is glass and what rings is left, and it slows down
 tempo 108 * (1 - fate * 0.22)
 meter 3
-enter beat 0.6
-leave 1.5
+enter beat 0.4
+leave beat 0.5
 
 chord Dm9 D2 / D3 F3 A3 C4 E4
 chord Gm9 G1 / G2 Bb2 D3 F3 A3
