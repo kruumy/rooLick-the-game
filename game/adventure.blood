@@ -312,6 +312,7 @@ impl bve.app.Game for Adventure {
         e.sound.set_loudness(bve.sound.EFFECTS, g.settings.sound)
         e.sound.set_loudness(bve.sound.MUSIC, g.settings.music)
         g.eye.shakiness = g.settings.shaking
+        g.eye.widen(g.settings.wider())
         if e.terrain.reach.sight != g.settings.sight_part() {
             // Now, and not only once the game goes on.
             e.terrain.reach.sight = g.settings.sight_part()
@@ -375,7 +376,7 @@ impl bve.app.Game for Adventure {
         let far = way.length()
         // A board would go on without end.
         if is_led { g.panda.get_off() }
-        let camera = g.settings.widened(g.stage_camera(1.0) ?? g.eye.now)
+        let camera = g.stage_camera(1.0) ?? g.eye.now
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
             tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_by_somebody() && g.sleep.near is .None,
@@ -511,10 +512,9 @@ impl bve.app.Game for Adventure {
         let later = if g.is_paused() { 1.0 } else { between }
         let passage = g.eye.passage.drawn(later, DT)
         let part = g.part(between)
-        s.camera = if g.eye.fixed is .None { g.settings.widened(g.stage_camera(part) ?? g.eye.camera(part)) } else { g.eye.camera(part) }
         let (at, yaw) = g.panda.body(part)
         let middle = middle_of(at)
-        if g.eye.fixed is .None { s.camera = passage.camera(s.camera, middle) }
+        s.camera = g.eye.fixed ?? passage.camera(g.stage_camera(part) ?? g.eye.camera(part), middle)
         s.look = g.sky().moved(g.look("day"), g.look("wrong"), g.wrong)
         // And then it gets dark, as it does in the sea.
         s.look = s.look.moved(g.look("wrong"), g.look("deep"), bve.motion.part_of(g.wrong, 0.30, 0.85))
