@@ -144,6 +144,10 @@ test "the dock calls whoever comes near and has nothing else to do, once for eac
         g.teller.leave()
         step_with(mut g, mut e, [])
         assert g.fishing.remark.is_said()
+        // Who only flies over it still is called, until they stand there.
+        come_to(mut g, mut e, dock.add(v(0.0, 2.0, 0.0)))
+        assert !g.panda.is_down && g.fishing.remark.is_said()
+        assert wait_for(mut g, mut e, 1.0, { g => g.is_at_dock() }) && !g.fishing.remark.is_said()
         // Nor is anybody called back who just has fished.
         come_to(mut g, mut e, away)
         come_to(mut g, mut e, dock)

@@ -167,8 +167,8 @@ fn Adventure.is_at_dock(g: Adventure) -> bool {
 priv fn Adventure.call_to_dock(mut g: Adventure, aspect: f32) {
     let far = g.panda.at.distance(g.fishing.dock.at)
     let is_free = g.pond.is_there && g.is_at_leisure() && !g.is_engaged()
-    if far < NEAR_DOCK { g.fishing.remark.is_known = true }
-    if far < NEAR_DOCK || !is_free { g.fishing.remark.hush() }
+    if g.is_at_dock() { g.fishing.remark.is_known = true }
+    if !is_free { g.fishing.remark.hush() }
     g.fishing.remark.greet("The fish are biting ...", CALLS_FOR, is_free && far < CALLS_FROM && g.eye.now.sees(g.fishing.dock.at, aspect, 0.0), far > GONE_FROM)
 }
 /// The one that the line is about.
