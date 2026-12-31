@@ -73,6 +73,8 @@ fn actions() -> Vec<bve.input.Action> {
     quakes: Vec<bve.motion.Ripple> = []
     leaves: u64 = 0
     teller: Teller = Teller {}
+    tailor: Tailor = Tailor {}
+    wardrobe: Wardrobe = Wardrobe {}
     sleep: Sleep = Sleep {}
     /// The shard that was foretold last, by its name.
     hunted: str = ""
@@ -107,10 +109,10 @@ fn actions() -> Vec<bve.input.Action> {
 pub fn Adventure.new() -> Adventure { Adventure { panda: Panda.new(math.Vec3.ZERO, 0.0) } }
 
 /// What is kept from one time to the next.
-@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "" }
+@derive(std.Json) pub struct Saved { pub shards: Vec<str>, pub races: Vec<str>, pub bests: Vec<f32>, pub ghosts: Vec<Vec<f32>>, pub chain: u32, pub farthest: f32, pub leaves: u64, pub settings: Settings = Settings {}, pub fastest: f32 = 0.0, pub day: f64 = MORNING, pub is_known: bool = false, pub sealed: u32 = 0, pub hunted: str = "", pub owned: Vec<str> = [], pub worn: Vec<str> = [], pub feasts: u64 = 0 }
 
 fn Adventure.save(g: Adventure) -> str {
-    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone() }
+    let s = Saved { shards: [], races: [], bests: [], ghosts: [], chain: g.panda.chain_best, farthest: g.farthest, leaves: g.leaves, settings: g.settings, fastest: g.fastest, day: g.day, is_known: g.is_known, sealed: g.sealed, hunted: g.hunted.clone(), owned: g.wardrobe.owned.clone(), worn: g.wardrobe.worn.ids.to_vec(), feasts: g.wardrobe.feasts }
     for x in g.things.shards.items { if x.is_taken { s.shards.push(g.things.shard_notes[x.number].name.clone()) } }
     for r in g.races.all {
         s.races.push(r.name.clone())
@@ -138,7 +140,8 @@ priv fn Adventure.remember(mut g: Adventure) {
     g.day = s.day
     g.is_known = s.is_known
     g.sealed = s.sealed
-    g.hunted = s.hunted
+    g.hunted = s.hunted.clone()
+    g.wardrobe = Wardrobe.kept(s)
 }
 
 /// Whether nothing goes on that the panda has to see to.
@@ -184,12 +187,14 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     g.hill = Hill.find(s.marks, e.terrain)
     g.camp_of = .None
     g.teller = Teller {}
+    g.tailor = Tailor {}
     if g.reel is .Foretold { g.reel = .None }
     for m in mut s.marks {
         // What stands on the ground need not be told how high that is.
         if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "flag" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = e.terrain.stand(m.at) }
         g.things.make(m)
         g.teller.take(m)
+        g.tailor.take(m)
         let name = m.word("name", "")
         match m.name {
             "start" => g.start = m.at,
@@ -237,13 +242,14 @@ impl bve.app.Game for Adventure {
     }
 
     /// `look` is against the way the panda looks, and `view` alone goes back to the panda.
-    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "beast throne|seraph|host|ophan|stare", "title"] }
+    fn orders(g: Adventure) -> Vec<str> { ["go X Y Z [YAW]", "look YAW PITCH", "view [X Y Z YAW PITCH]", "push X Y Z", "flow AMOUNT", "shards COUNT", "leaves COUNT", "feasts COUNT", "own all|${wearable()}", "wear ${wearable()}", "emperor STAGE", "hearts COUNT", "hour HOUR", "reel woken|met|fainted|eaten", "beast throne|seraph|host|ophan|stare", "title"] }
     fn tell(mut g: Adventure, mut e: bve.app.Engine, o: bve.app.Order) -> str {
         // All but these are for the game itself.
         if o.name != "title" && o.name != "view" && o.name != "hour" { g.skip_title() }
         match o.name {
             "title" => g.open_title(e),
             "go" => {
+                g.break_off()
                 g.panda = Panda.new(o.vector(0), o.number(3))
                 g.eye.jump_to(o.number(3))
             }
@@ -254,9 +260,21 @@ impl bve.app.Game for Adventure {
             "view" => g.eye.fixed = if o.numbers.is_empty() { .None } else { .Some(bve.render.Camera { eye: o.vector(0), way: bve.motion.look_of(o.number(3), o.number(4)) }) },
             "push" => g.panda.speed = o.vector(0),
             "flow" => g.panda.flow = o.number(0),
-            "shards" => for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < o.number(0) },
+            "shards" => {
+                let before = g.shards_found()
+                for i in 0..g.things.shards.len() { g.things.shards.items[i].is_taken = i.to_f32() < o.number(0) }
+                g.hatch((before, g.wardrobe.feasts))
+            }
             "leaves" => g.leaves = o.number(0).max(0.0).to_u64(),
+            "feasts" => {
+                let before = g.wardrobe.feasts
+                g.wardrobe.feasts = o.number(0).max(0.0).to_u64()
+                g.hatch((g.shards_found(), before))
+            }
+            "own" => for x in g.models.wear { if (o.words[0] == "all" || x.id == o.words[0]) && !g.owns(x) { g.wardrobe.owned.push(x.id.clone()) } },
+            "wear" => if g.models.garment(o.words[0]) is .Some(i) { g.wardrobe.worn = g.wardrobe.worn.with(g.models.wear[i].slot, o.words[0]) },
             "emperor" => {
+                g.break_off()
                 g.calm(mut e)
                 g.reel = .None
                 g.emperor.is_known = true
@@ -291,7 +309,7 @@ impl bve.app.Game for Adventure {
         // While the picture is not that of the panda's own camera there is no left and right, and all is heard from the middle.
         e.sound.listen(g.panda.at, if g.stage_camera(0.0) is .Some(_) { math.Vec3.ZERO } else { g.eye.now.way })
         // What closes the menu is not for the panda.
-        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.teller.is_busy() && !(g.reel is .Foretold)
+        let is_still = g.menu.is_open() || e.actions.is_pressed(PAUSE) && !g.is_engaged() && !(g.reel is .Foretold)
         if g.leave(mut e) {} else if g.menu.is_open() { g.attend(mut e) } else if is_still {
             g.menu = bve.ui.Menu.open(e.actions, "main")
             g.settings_were = g.settings
@@ -334,7 +352,7 @@ impl bve.app.Game for Adventure {
             return
         }
         // Now and then it can only watch.
-        let is_led = g.is_title || g.teller.is_busy() || g.reel is .Met | .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
+        let is_led = g.is_title || g.is_engaged() || g.reel is .Met | .Fainted || g.emperor.act is .Fed || (g.emperor.act is .Unfold && g.emperor.time < UNFOLDED)
         let again = !is_led && (g.tempo.is_pressed(AGAIN) || std.mem.replace(mut g.is_again, false))
         // In a race it only gives up.
         let to_start = again && g.races.now is .None
@@ -348,7 +366,7 @@ impl bve.app.Game for Adventure {
         let camera = g.settings.widened(g.stage_camera(1.0) ?? g.eye.now)
         let w = if is_led { Wish { look: ahead } } else { Wish {
             way: if far > 1.0 { way.scale(1.0 / far) } else { way }, look: ahead, camera: .Some(camera), aspect: e.aspect, jump: e.actions.is_down(JUMP), jump_now: g.tempo.is_pressed(JUMP), stick: e.actions.is_down(STICK), stick_now: g.tempo.is_pressed(STICK),
-            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_at_teller() && g.sleep.near is .None,
+            tuck: e.actions.is_down(TUCK), tuck_now: g.tempo.is_pressed(TUCK), pound_now: g.tempo.is_pressed(POUND), surf_now: g.tempo.is_pressed(SURF) && !g.is_by_somebody() && g.sleep.near is .None,
         } }
         if !g.is_title && !g.sign.is_left() { g.title = (g.title - DT).max(0.0) }
         let middle = g.panda.middle()
@@ -372,6 +390,8 @@ impl bve.app.Game for Adventure {
         g.step_halos()
         g.dine(mut e, t)
         g.consult(mut e)
+        g.sew(mut e)
+        g.step_news(mut e)
         g.slumber(mut e)
         g.mind(mut e)
         g.glean(mut e)
@@ -483,25 +503,28 @@ impl bve.app.Game for Adventure {
         g.world.draw_tufts(mut s, g.models, g.things.hiding(), g.panda, ripples, g.hill, g.emperor, g.settings.grass)
         draw_life(mut s, g.world.tufts, g.panda.at, (1.0 - g.wrong * 1.5).max(0.0) * (1.0 - g.dread) * if g.reel is .Eaten { 0.0 } else { 1.0 }, g.things.night)
         let stick = g.pose.stick_before.between(g.pose.stick, part)
-        let gold = g.shards_found() * 3 >= g.things.shards.len() * 2
+        let outfit = g.outfit()
+        // Only bamboo turns to gold. Whatever else it is stays what it is.
+        let gold = g.shards_found() * 3 >= g.things.shards.len() * 2 && outfit.ids[Slot.Stick.number()] == "bamboo"
         let bamboo = math.Vec4 { x: 1.0, y: 0.76, z: 0.22, w: if gold { 0.75 } else { 0.0 } }
         // It blinks while nothing can hurt it, once it is on its feet again.
         let is_hidden = g.is_title || !(g.panda.mode is .Splat) && g.panda.spared > 0.0 && g.panda.hearts < HEARTS && (s.time * 14.0) % 1.0 < 0.4 && g.panda.spared < 1.6
         s.has_outlines = true
         let (panda, bar) = (bve.render.Paint { outline: s.new_outline(), drops: true }, bve.render.Paint { outline: s.new_outline(), drops: true, glow: g.pose.glow * 1.2, tint: bamboo })
-        if !is_hidden { g.models.panda.draw(mut s, g.pose.places(g.models.panda, at, yaw, stick), panda) }
-        if !g.is_title { draw_stick(g.models, mut s, stick, bar) }
+        if !is_hidden { g.models.draw_panda(mut s, outfit, g.pose.places(g.models.panda, at, yaw, stick), panda) }
+        if !g.is_title { draw_stick(g.models.shaft(outfit), mut s, stick, bar) }
         s.has_outlines = g.settings.outlines_things()
         if g.tuning is .Some(t) && !g.is_title { s.drop_shadow = g.panda.shadow(at, e.terrain, t) }
         for r in g.world.rails {
             for i in 1..r.points.len() {
                 if r.points[i].distance_sq(s.camera.eye) > 62500.0 { continue }
-                draw_stick(g.models, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
+                draw_stick(g.models.bamboo, mut s, Stick { a: r.points[i - 1], b: r.points[i] }, bve.render.Paint {}, 0.17)
             }
         }
         g.things.draw(mut s, g.models, g.wreath, s.time, part)
         g.things.draw_beasts(mut s, g.models, middle, s.time, part)
         g.draw_teller(mut s, at)
+        g.draw_tailor(mut s, at)
         g.draw_sleep(mut s, at)
         g.things.draw_pearls(mut s, s.time, g.is_known)
         g.draw_code(mut s)
@@ -537,7 +560,7 @@ impl bve.app.Game for Adventure {
         if g.eye.fixed is .None {
             // It is more of the menu than of the world.
             s.has_outlines = true
-            g.sign.draw(mut s, g.models, g.things.night)
+            g.sign.draw(mut s, g.models, outfit, g.things.night)
             // What stands on the ground is drawn by the engine.
             s.has_outlines = g.settings.outlines_things()
             g.show(mut s, e.actions)
@@ -556,6 +579,8 @@ impl bve.app.Game for Adventure {
         f.number("shards", g.shards_found().to_f32())
         f.number("leaves", g.leaves.to_f32())
         f.word("teller", if g.reel is .Foretold { "shows" } else { g.teller.doing.word() })
+        f.word("tailor", g.tailor.errand.word())
+        for x in SLOTS { f.word("worn.${x.title().lower()}", if g.outfit().ids[x.number()].is_empty() { "none" } else { g.outfit().ids[x.number()] }) }
         f.word("foretold", if g.foretold() is .Some(_) { g.hunted } else { "none" })
         f.word("told", if g.told_left > 0.0 { g.told } else { g.races.told })
         f.number("chunks", e.terrain.grid.chunk_count().to_f32())
@@ -572,7 +597,7 @@ impl bve.app.Game for Adventure {
 
     fn wishes(g: Adventure) -> bve.app.Wishes {
         let shake = if g.menu.is_open() { 0.0 } else { g.shake }
-        bve.app.Wishes { mouse: !g.menu.is_open(), is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), most_pictures: g.settings.most_pictures(), meter: g.settings.meter(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
+        bve.app.Wishes { mouse: !g.menu.is_open() && !g.tailor.goods.is_open && !g.tailor.own.is_open, is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), most_pictures: g.settings.most_pictures(), meter: g.settings.meter(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
     }
 }
 
@@ -595,6 +620,7 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             g.bits.ripples.push(bve.motion.Ripple { at: g.panda.at.add(v(0.0, 0.1, 0.0)), most: 9.0, pace: 20.0, high: 0.5, tint: bve.render.hex(0xFFD65A).extend(1.0), glow: 1.0 })
             g.tempo.slow = 0.3
             let (n, all) = (g.shards_found(), g.things.shards.len())
+            g.hatch((n - 1, g.wardrobe.feasts))
             g.sounds.play(mut e.sound, "shard")
             g.bits.spray(70, at, v(0.0, 4.0, 0.0), 9.0, bve.motion.Bit { color: bve.render.hex(0xFFCB4A), size: 0.15, left: 1.2, weight: 0.5, glow: 1.0 })
             g.told = "shard $n of $all"

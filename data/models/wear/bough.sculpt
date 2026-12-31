@@ -1,0 +1,14 @@
+// A bough of the cherry tree. It goes on blossoming.
+mark wear 0 4 0 slot=stick name="Cherry bough" price=260 says="Ask the tree first. I did. It was silent, so yes."
+color bark   5F4029
+color bark2  7A5233
+color blossom F2A7BE
+color petal  FFC9D8
+part piece - 0 0 0
+box -1 0 -1  2 4 2 bark|bark2
+box 1 2 -1  1 1 1 petal
+box -2 1 0  1 1 1 blossom
+part tip - 0 0 0
+box -1 0 -1  2 4 2 bark|bark2
+ball 0 3 0  3 1.2 3 blossom|petal
+ball 2 1.6 1  1.6 0.8 1.6 petal

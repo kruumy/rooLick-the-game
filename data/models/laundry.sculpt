@@ -1,61 +1,100 @@
-// What a panda wears, if it wears anything, out to dry along x.
+// The line in the village, along x. What a panda wears, if it wears anything, hung here out to dry; now the tailor hangs what she has made on
+// it. It runs over two wheels, which the game turns, as it draws what is on it: from `rack` so many blocks to both sides. Whoever tries it on is at `stand`.
+mark rack 0 55 3 name=shop wide=3.1 dz=1
+mark stand 0 0 17 name=shop
+// The middle of each wheel, and how large that is around the line, in blocks.
+mark wheel -52 53.5 1.5 round=0.32
+mark wheel 52 53.5 1.5 round=0.32
 color bamboo 9CBF55 made=bamboo
 color node   6F9A3C made=bamboo
 color rope   D2B57C made=cloth
+color rope2  BFA262 made=cloth
 color red    C8452F made=cloth
-color red2   B63B28 made=cloth
 color white  F4EEDF made=cloth
 color blue   3F7F86 made=cloth
-color blue2  4F9399 made=cloth
 color gold   F2BE4A made=cloth
-color ink    3A2F33 made=cloth
 color peg    8A5E3D made=wood
+color wood   7A5233 made=wood
+color dark   4A3328 made=wood
+color wicker C99A55 made=cloth
+color wicker2 B5853F made=cloth
 color stone  98948F made=stone
+color worn   A89F8D made=stone
+color leafy  6DB548 made=wood
+color lamp   FFB057 glow made=wood
+color lamp2  FFD98A glow made=wood
 loop 48 12
 
+// Two poles of bamboo in stones, with a fork at the top that holds a wheel.
 mirror on
-line 46 0 0  46 44 0  2.1 bamboo
-box 43 14 -3  6 1 6 node
-box 43 30 -3  6 1 6 node
-line 46 40 0  51 48 0  1.1 bamboo
-line 46 40 0  41 48 0  1.1 bamboo
-ball 46 1 0  5 3.4 5 stone
-line 45 41 0  22 38 0  0.7 rope
-line 22 38 0  0 37 0  0.7 rope
+line 52 0 0  52 50 0  2.4 bamboo
+box 49 13 -3  7 1 7 node
+box 49 27 -3  7 1 7 node
+box 49 41 -3  7 1 7 node
+box 51 50 -3  3 9 2 wood
+box 51 50 4  3 9 2 wood
+box 51 57 -3  3 2 9 wood
+line 52 46 0  60 55 0  1 bamboo
+box 60 55 -1  4 1 2 leafy
+box 62 56 -1  3 1 2 leafy
+ball 52 1 0  6 4 6 stone|worn
+ball 57 0 3  3 2.4 3 worn
 mirror off
+// The line itself, there and back.
+line -51 56 3  51 56 3  0.7 rope|rope2
+line -51 50 3  -47 50 3  0.7 rope|rope2
 
-// Each hangs from its pegs, and goes with the wind a little after the one before.
-part _quilt - -28 38 0
-move 0   -28 38 0  1 0 0 -7
-move 24  -28 38 0  1 0 0 15
-move 48  -28 38 0  1 0 0 -7
-box -12 -24 0  24 25 1 red|red2
-paint box -12 -24 0  24 3 1 gold
-paint box -8 -16 0  6 6 1 white
-paint box 2 -12 0  6 6 1 gold
-box -9 -1 -1  2 4 3 peg
-box 7 -1 -1  2 4 3 peg
-part _shirt - 3 37 0
-move 0   3 37 0  1 0 0 2
-move 9   3 37 0  1 0 0 -8
-move 33  3 37 0  1 0 0 17
-move 48  3 37 0  1 0 0 2
-box -7 -18 0  14 19 2 blue|blue2
-box -13 -8 0  26 8 2 blue|blue2
-paint box -1 -18 0  2 18 2 white
-paint box -13 -8 0  2 8 2 white
-paint box 11 -8 0  2 8 2 white
-box -6 -1 -1  2 4 4 peg
-box 4 -1 -1  2 4 4 peg
-part _towel - 29 39 0
-move 0   29 39 0  1 0 0 12
-move 6   29 39 0  1 0 0 16
-move 30  29 39 0  1 0 0 -8
-move 48  29 39 0  1 0 0 12
-box -8 -20 0  16 21 1 white
-ball -3.4 -9 0.5  1.6 2 1 ink
-ball 3.4 -9 0.5  1.6 2 1 ink
-box -1 -13 0  2 1 1 ink
-paint box -8 -18 0  16 1 1 red
-box -6 -1 -1  2 4 3 peg
-box 4 -1 -1  2 4 3 peg
+// A basket with what is still to be hung up, and pegs beside it.
+cone 34 0 -12  8 10 9 wicker|wicker2
+carve cone 34 2 -12  7 8.6 8
+cone 34 5 -12  8 8 3 white
+ball 31 8 -13  4 2.6 4 red
+ball 37 8 -10  4 2.4 4 blue
+paint box 24 3 -24  20 1 24 dark
+box 20 0 -6  2 4 1 peg
+box 22 0 -8  4 1 2 peg
+
+// Spools of what she spins, and a board that says what it costs.
+cone -38 0 -12  6 6 1 wood
+cone -38 1 -12  3.6 3.6 8 white
+cone -38 9 -12  6 6 1 wood
+cone -28 0 -14  5 5 1 wood
+cone -28 1 -14  3 3 6 red
+cone -28 7 -14  5 5 1 wood
+line -62 0 6  -62 30 6  1.5 wood
+box -70 13 7  16 17 2 wood|peg
+paint box -69 14 8  14 15 1 dark
+box -65 21 9  6 6 1 red
+box -67 24 9  10 3 1 red
+box -63 26 9  2 1 1 dark
+ball -65.5 17 9  2 2 1 leafy
+box -61 16 9  2 1 1 gold
+box -58 16 9  2 1 1 gold
+
+// Lamps in paper, for whoever comes at night.
+part _lampleft - -58 53 0
+move 0  -58 53 0  0 0 1 -5
+move 24  -58 53 0  0 0 1 5
+move 48  -58 53 0  0 0 1 -5
+box 0 -4 0  1 4 1 dark
+box -2 -5 -2  5 1 5 dark
+ball 0.5 -9 0.5  3.6 4 3.6 lamp|lamp2
+box -2 -14 -2  5 1 5 dark
+light 0 -9 6 lamp reach=80 power=1 flicker=0.05
+part _lampright - 58 53 0
+move 0  58 53 0  0 0 1 5
+move 24  58 53 0  0 0 1 -5
+move 48  58 53 0  0 0 1 5
+box 0 -4 0  1 4 1 dark
+box -2 -5 -2  5 1 5 dark
+ball 0.5 -9 0.5  3.6 4 3.6 lamp|lamp2
+box -2 -14 -2  5 1 5 dark
+
+// One of the wheels, which turns around z.
+part wheel - 0 0 0
+ball 0.5 0.5 0.5  4.6 4.6 1 wood|peg
+carve ball 2.8 2.8 0  1.2 1.2 3
+carve ball -1.8 2.8 0  1.2 1.2 3
+carve ball 2.8 -1.8 0  1.2 1.2 3
+carve ball -1.8 -1.8 0  1.2 1.2 3
+ball 0.5 0.5 0.5  1.4 1.4 2 dark

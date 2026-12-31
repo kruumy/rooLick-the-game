@@ -239,6 +239,7 @@ fn Adventure.show_face(g: Adventure, mut ui: bve.render.Ui, x: f32, y: f32, k: f
         let ink = ink_of(c)
         if is_flushed { math.Vec4 { y: ink.y * 0.62, z: ink.z * 0.64, ..ink } } else { ink }
     }
+    g.show_hat(mut ui, head, rim)
 
     // What is on it throws no shadow.
     let bare = bve.render.Easel { drop: 0.0, ..head }
