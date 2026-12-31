@@ -386,13 +386,14 @@ priv fn Sign.size(s: Sign, aspect: f32, drop: f32) -> (f32, f32) {
 priv fn Sign.place(s: Sign, scene: bve.render.Scene, drop: f32) -> math.Transform {
     let c = scene.camera
     let far: f32 = if s.has_panda { 8.0 } else { 1.6 }
-    let tall = 2.0 * far * (c.angle * 0.5).tan()
+    let (tall, usual) = (2.0 * far * (c.angle * 0.5).tan(), 2.0 * far * (bve.render.Camera.USUAL * 0.5).tan())
     let (voxel, down) = s.size(scene.aspect(), drop)
     let right = c.way.cross(c.up).normalize_or_zero()
     let up = right.cross(c.way)
     let size = voxel * tall / SMALL
     let at = c.eye.add(c.way.scale(far)).add(up.scale((0.5 - down) * tall))
-    math.Transform.from_cols(right.scale(size), up.scale(size), c.way.scale(-size), at)
+    // Only its sides go with what the camera sees, so that it looks the same to any.
+    math.Transform.from_cols(right.scale(size), up.scale(size), c.way.scale(-voxel * usual / SMALL), at)
 }
 /// How it swings from there.
 priv fn Sign.swing(s: Sign) -> math.Transform {
@@ -472,4 +473,15 @@ priv fn Sign.draw_panda(s: Sign, mut scene: bve.render.Scene, m: Models, o: Outf
     let k = s.pose.stick
     let stick = Stick { a: own.transform_point3(k.a), b: own.transform_point3(k.b) }
     draw_stick(m.shaft(o), mut scene, stick, bamboo, SMALL * own.x_axis.length())
+}
+
+test "the sign looks the same whatever the camera sees" {
+    let seen: Vec<math.Vec3> = []
+    for angle in [0.8f32, bve.render.Camera.USUAL, 1.9] {
+        let scene = bve.render.Scene.new()
+        scene.camera = bve.render.Camera { eye: v(3.0, 2.0, 1.0), way: v(0.6, 0.0, -0.8), angle }
+        let .Some(p) = scene.camera.project(Sign.with_panda().place(scene, 0.0).transform_point3(v(30.0, 12.0, 9.0).scale(SMALL)), scene.width, scene.height) else { assert false }
+        seen.push(p)
+    }
+    for p in seen { assert p.distance(seen[1]) < 0.01 }
 }
