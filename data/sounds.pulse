@@ -3,6 +3,11 @@
 // Behind the wall it is the same things, played wrong: they `read` what is above them backwards, stuck, or with too few numbers.
 // What has a pitch is made at C, and `tuned` has it join in with the song.
 
+input pace 0     // how fast the panda goes: 1 is very fast
+input hard 0     // and what over, from grass to stone
+input swing 0    // how fast it whirls around something
+input aim 0      // and how nearly letting go would send it where the player wants to go, from -1 to 1
+
 // ---- What the island is made of ----
 
 def about(much) = half((luck - 0.5) * 2 * much)
@@ -67,9 +72,18 @@ sound launch 0.75 takes=3 loud=-15db tuned=C3..G3
   shakes = 0.5 + 0.5 * sine(31 - 16 * t)
   out = tube(slips(46 + 220 * t) * fade(17), 130.81, 0.3) * 0.32 + tube(touch(1800) * 1.2, 130.81, 0.5) * 0.24 * (0.3 + 0.7 * shakes) + blown(261.63 + 300 * t, 0.5) * swell(0.6) * 0.3
 sound whoosh 0.5 takes=4 loud=-20db tuned=C4..C5 = blown(261.63 * (0.86 + 0.14 * soft(t / 0.16)), 0.8) * swell(0.5) ^ 1.6
+// It lets go, and the bent stick is straight again: a thrum, a whip of air, and a breath in the pipe that opens up an octave.
+sound fling 1.1 takes=3 loud=-12db tuned=C4
+  shakes = 0.5 + 0.5 * sine(34 - 16 * t)
+  whip = band(noise, 600 + 1700 * soft(t / 0.13) - 1300 * soft((t - 0.16) / 0.6), 1.2) * soft(t / 0.04) * fade(4.5)
+  out = tube(touch(2400) * 1.2, 261.63, 0.34) * 0.3 * (0.4 + 0.6 * shakes) + body(104, 20) * 0.3 + whip * 1.1 + blown(261.63 * (1 + soft(t / 0.2)), 0.2) * soft(t / 0.05) * fade(3.4) * 0.44
 sound flap 0.7 takes=2 loud=-17db = low(noise, 1400) * swell(0.44) * (0.45 + 0.55 * max(sine(14), 0)) * 0.42 + slap(24) * 0.1 + (low(noise, 520) * 0.9 + sine(70) * 0.5) * fade(19, 0.42) * 0.7
-// Bamboo grips bamboo.
-sound hook 0.34 takes=3 loud=-18db tuned=C4..G4 = tube(touch(2800) + touch(2200, 0.034) * 0.8 + slips(70) * fade(14, 0.034) * 0.12, 261.63, 0.16) * 0.34
+// Bamboo takes hold of something in the air, and that tells what it is. The whole panda comes after it, and bends it.
+def taken(x) = x + blown(261.63 * (0.75 + 0.25 * soft(t / 0.14)), 0.5) * swell(0.4) ^ 1.4 * 0.16 + body(96, 24) * 0.3
+sound hook_bamboo 0.44 takes=4 loud=-14db tuned=C4..G4 = taken(tube(touch(2800) + touch(2200, 0.034) * 0.8, 261.63, 0.22) * 0.3 + hush(2700 * about(3), 0.03, 0.32) * 0.09)
+sound hook_wood 0.44 takes=4 loud=-14db tuned=C4..G4 = taken(tube(touch(1900) + touch(1500, 0.03) * 0.7, 261.63, 0.09) * 0.34 + ring(touch(1300), 130.81, 0.2) * 0.16)
+sound hook_stone 0.44 takes=4 loud=-19db tuned=C4..G4 = taken(stone(touch(3600) + touch(3000, 0.027) * 0.6, 588) * 0.3 + tube(touch(2600) + touch(2400, 0.027) * 0.5, 261.63, 0.11) * 0.26)
+sound hook_dough 0.44 takes=4 loud=-14db tuned=C4..G4 = taken(low(slap(26), 900) * 0.6 + jar(drop(196, 0.045)) * 0.3 + tube(touch(1300), 261.63, 0.12) * 0.14)
 sound spear 0.6 takes=3 loud=-16db tuned=C3..G3 = tube(touch(1500) * 1.3, 130.81, 0.34) * 0.3 * (0.6 + 0.4 * sine(27)) + slap(40) * 0.35 + crackle(900, 1500) * fade(18) * 0.5
 // The stick is laid on an edge, takes the weight, and gives under it.
 sound catch 0.46 takes=3 loud=-17db tuned=C4..G4 = tube(touch(1900) + touch(1500, 0.03) * 0.7 + slips(38 - 30 * t) * fade(9, 0.05) * 0.14, 261.63, 0.18) * 0.32 + slap(44) * 0.3 + body(92, 30) * 0.3
@@ -116,6 +130,8 @@ sound leaf 0.8 takes=4 loud=-21db = jar(drop(523.25) + drop(1046.5, 0.05 + luck 
 // Tubes in a frame that is shaken once.
 def shaken(hz, after=0) = tube(touch(2600, after) + touch(2200, after + 0.055) * 0.8 + touch(2000, after + 0.108) * 0.6 + touch(1700, after + 0.16) * 0.4, hz, 0.3) * 0.2
 sound gate 0.8 loud=-17db tuned=C5 = shaken(523.25) + shaken(1046.5, 0.02) * 0.6 + bowl(touch(5000), 1046.5, 0.6) * 0.05
+// Whoever is flung away fast leaves a gust behind, and has all that is hollow up there answer.
+sound soar 1.6 loud=-17db tuned=C5 = shaken(523.25, 0.03) * 0.7 + shaken(1046.5, 0.1) * 0.6 + bowl(touch(2600, 0.1), 1046.5, 1) * 0.06 + body(68, 9) * 0.4 + low(high(noise, 160), 1500 - 1200 * soft(t / 1.2)) * soft(t / 0.1) * fade(2.6) * 0.3
 // Oil that takes the flame, behind paper.
 sound lit 1.3 loud=-19db tuned=G4 = low(noise, 260 + 900 * swell(0.5)) * swell(0.5) * 0.7 + crackle(90, 2600) * soft(t / 0.2) * fade(3) * 0.5 + bowl(touch(1500, 0.07), 392, 1.2) * 0.12
 sound shard 2.6 loud=-13db tuned=C5 = shaken(523.25) + shaken(659.25, 0.12) + shaken(783.99, 0.24) + shaken(1046.5, 0.36) + bowl(touch(1800, 0.48), 261.63, 2.4) * 0.22 + bowl(touch(2600, 0.5), 783.99, 1.8) * 0.08 + jar(drop(1046.5, 0.8) + drop(1318.5, 1) * 0.6 + drop(1568, 1.24) * 0.4) * 0.16
@@ -234,8 +250,28 @@ sound wind 3 loop loud=-34db = pole(noise, 0.035) + band(noise(1), 262, 5) * 0.0
 def wing(hz, off) = low(noise, hz * (0.35 + max(sine(5, off), 0) ^ 2)) * max(sine(5, off), 0) ^ 2
 def tick(hz, off) = ring(high(low(noise, 800), 60) * max(sine(5, off), 0) ^ 24, hz, 0.05)
 sound copter 1 loop loud=-27db tuned=C4 = wing(620, 0) * 0.8 + wing(480, 0.5) * 0.7 + tick(261.63, 0) * 0.1 + tick(392, 0.5) * 0.07
-sound rail 1 loop loud=-20db tuned=C4 = tube(slips(52) * (0.7 + 0.3 * sine(7)) + dust(300) * 1.2, 261.63, 0.12) * 0.3 + blown(523.25, 0.2) * 0.07
-sound sliding 1.5 loop loud=-18db = crackle(5200, 1700, 0.6) * 0.34 + low(noise, 520) * (0.75 + 0.25 * sine(10)) * 0.3
+sound rail 2 loop loud=-22db tuned=C4 = tube(low(slips(52), 1200) * (0.7 + 0.3 * sine(7)), 261.63, 0.12) * 0.3 + blown(523.25, 0.2) * 0.12 + low(high(noise, 300), 1400) * 0.06
+// A ball of fur that tumbles: soft and low, and again each time that it goes around, as often as is seen.
+sound rolling 2 loop
+  fast = smooth(pace, 0.2)
+  round = 0.5 + 0.5 * sine(6.2 * fast)
+  out = low(high(noise, 70), 220 + 480 * fast + 420 * smooth(hard, 0.4)) * (1 - 0.45 * round) * (0.4 + fast) * 0.56
+// The stick glides over the ground: air and blades that part in one long breath, and the hollow of the bamboo under it.
+sound riding 2 loop
+  fast = smooth(pace, 0.2)
+  over = smooth(hard, 0.4)
+  waves = 0.88 + 0.08 * sine(0.5) + 0.04 * sine(1.5)
+  out = (low(high(noise, 240), (520 + 860 * fast + 500 * over) * waves) * 0.55 + band(noise(1), 196, 3) * (0.5 + 0.6 * over)) * waves * (0.3 + fast) * 0.9
+// The panda goes around, and pushes the air ahead of it. Whenever letting go would send it on the right way it comes by the ear.
+sound whirl 2 loop tuned=C4
+  fast = smooth(swing, 0.1)
+  near = 0.5 + 0.5 * smooth(aim, 0.03)
+  by = near ^ 3
+  back = (1 - near) ^ 4
+  air = low(band(noise, 280 + (240 + 460 * fast) * by + 120 * back, 1.5), 1700) * (0.12 + by + back * 0.4)
+  under = low(noise(1), 240) * (0.3 + by)
+  pipe = blown(261.63 * (0.985 + 0.015 * by), 0.1) * (0.12 + by)
+  out = (air * 1.1 + under * 0.4 + pipe * 0.34) * (0.6 + 0.4 * fast) * 0.8
 sound winding 1 loop loud=-18db = tube(slips(14) + slips(23) * 0.4, 196, 0.07) * 0.5 + low(noise, 360) * 0.14
 sound fall 2.6 loop loud=-28db = pole(noise * (0.85 + 0.15 * sine(5)), 0.12)
 // Bubbles of all sizes, one after the other.

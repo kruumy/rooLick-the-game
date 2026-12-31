@@ -40,11 +40,11 @@ fn Air.song(a: Air, now: str) -> str {
 
 pub struct Sounds {
     is_ready: bool = false
-    /// Those that go on all the time, and are only made louder: the wind at each ear, copter, rail, slide, and a stick that is wound out.
-    loops: Vec<bve.sound.Voice> = []
+    /// Those of `LOOPS`, each only while it is heard, and how loud it is.
+    loops: [Option<bve.sound.Voice>; 8] = [.None; 8]
+    levels: [f32; 8] = [0.0; 8]
     /// A great cloud that is about to let go.
     swell: Option<bve.sound.Voice> = .None
-    levels: [f32; 6] = [0.0; 6]
     /// They sit all around, so that there are always some on either side.
     crickets: Vec<bve.sound.Voice> = []
     /// The next leaf sounds higher, if it comes soon: which note the last one was, and how long it is remembered.
@@ -61,14 +61,18 @@ pub struct Sounds {
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
 }
 
-/// Has all begin that goes on and on, too quiet to be heard.
+/// The wind at each ear, copter, rail, ball, board, a stick that is wound out, and a panda that is whirled around.
+priv const LOOPS: [str; 8] = ["wind", "wind", "copter", "rail", "rolling", "riding", "winding", "whirl"]
+
+/// Too quiet to be heard yet.
+priv const STILL: bve.sound.How = bve.sound.How { gain: 0.0, is_loop: true }
+
+/// Has all begin that goes on and on around the panda.
 pub fn Sounds.prepare(mut s: Sounds, mut m: bve.sound.Mixer) {
     s.is_ready = true
-    let still = bve.sound.How { gain: 0.0, is_loop: true }
-    s.loops = [m.play_named(x, still) for x in ["wind", "wind", "copter", "rail", "sliding", "winding"]]
-    s.crickets = [m.play_named("cricket", still) for _ in 0..3u64]
-    s.waters = [m.play_named(x, still) for x in ["fall", "stream"]]
-    s.tackle = [m.play_named(x, still) for x in ["taut", "reel"]]
+    s.crickets = [m.play_named("cricket", STILL) for _ in 0..3u64]
+    s.waters = [m.play_named(x, STILL) for x in ["fall", "stream"]]
+    s.tackle = [m.play_named(x, STILL) for x in ["taut", "reel"]]
 }
 
 pub fn Sounds.play(s: Sounds, mut m: bve.sound.Mixer, name: str, gain: f32 = 1.0, rate: f32 = 1.0) { let _ = m.play_named(name, bve.sound.How { gain, rate }) }
@@ -79,7 +83,8 @@ pub fn Sounds.play_big(s: Sounds, mut m: bve.sound.Mixer, at: math.Vec3, name: s
 
 /// Quiets what goes on all the time, until the panda is followed again.
 fn Sounds.hush(s: Sounds, mut m: bve.sound.Mixer) {
-    for all in [s.loops.view_of(), s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, bve.sound.How { gain: 0.0, is_loop: true }) } }
+    for x in s.loops { if x is .Some(x) { m.change(x, STILL) } }
+    for all in [s.crickets.view_of(), s.waters.view_of(), s.tackle.view_of()] { for x in all { m.change(x, STILL) } }
 }
 
 /// The note that leaves begin above, and the highest that they get to: 72 is the C that they are made for.
@@ -175,11 +180,19 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.ground(mut m, t, p.ground, 1.0 + power, 0.8)
                 if power > 0.6 { s.play(mut m, "oof") }
             }
-            .Hook => s.play(mut m, "hook"),
-            .Release { power } => {
-                s.play(mut m, "whoosh", 1.0, 0.9 + power * 0.4)
-                if power > 0.9 { s.play(mut m, "whee") }
+            // The stick is heard, and what it takes hold of: somebody, what the ground is made of there, or a chopstick.
+            .Hook => {
+                let made = if p.hold.who != bve.ecs.Entity.NONE { "dough" } else { t.palette.made_of(t.voxel_at(p.hold.at)) }
+                s.play(mut m, "hook_${if made.is_empty() { "wood" } else { made }}", 0.75 + p.hold.fast * 0.25)
             }
+            // The faster, the higher, and the more there is of it.
+            .Fling => {
+                let fast = p.hold.fast
+                s.play(mut m, "fling", 0.6 + fast * 0.4, bve.sound.half_tones(fast * 7.0))
+                if fast > 0.4 { s.play(mut m, "soar", fast) }
+                s.play(mut m, if fast > 0.6 { "whee" } else { "hup" })
+            }
+            .Release => s.play(mut m, "whoosh", 1.0, 1.15),
             .Spear => s.play(mut m, "spear"),
             .Catch { power } => s.play(mut m, "catch", 0.7 + power * 0.3),
             .Shuffle => s.play(mut m, "shuffle"),
@@ -258,18 +271,35 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
     let pace = p.speed.length()
     // Both ears hear the same wind, but never the same part of it, as one is a little faster.
     let (wind, gust) = (((pace - 8.0) / 26.0).clamp(0.0, 1.0), 0.8 + pace * 0.02)
-    let to: [f32; 6] = [
-        wind * wind, wind * wind, if p.is_copter { 1.0 } else { 0.0 }, if p.mode is .Rail { 1.0 } else { 0.0 },
-        if p.is_down && (p.mode is .Surf | .Roll) { (pace / 24.0).min(1.0) } else if p.is_on_wall { 0.45 } else { 0.0 },
-        if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 },
+    for (name, x) in [("pace", (pace / 24.0).min(1.0)), ("hard", hardness(t.palette.made_of(p.ground))), ("swing", p.hold.fast), ("aim", p.hold.aim)] { m.tell(name, x) }
+    let all: [bve.sound.How; 8] = [
+        bve.sound.How { gain: wind * wind, pan: -0.8, rate: gust * 0.95 },
+        bve.sound.How { gain: wind * wind, pan: 0.8, rate: gust * 1.05 },
+        bve.sound.How { gain: if p.is_copter { 1.0 } else { 0.0 }, rate: 1.0 + p.speed.y.max(0.0) * 0.02 },
+        bve.sound.How { gain: if p.mode is .Rail { 1.0 } else { 0.0 }, rate: 0.7 + pace * 0.02 },
+        bve.sound.How { gain: if p.is_down && p.mode is .Roll { 1.0 } else { 0.0 } },
+        bve.sound.How { gain: if p.is_down && p.mode is .Surf || p.is_on_wall { 1.0 } else { 0.0 } },
+        bve.sound.How { gain: if wound >= 0.0 { 0.5 + wound * 0.5 } else { 0.0 }, rate: 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7 },
+        // It goes from side to side, as it is seen.
+        bve.sound.How { gain: if p.mode is .Sling { 1.0 } else { 0.0 }, rate: whirled(p.hold.fast), at: .Some(p.at.add(bve.motion.flat(p.at.sub(p.hold.at)))) },
     ]
-    let rates: [f32; 6] = [gust * 0.95, gust * 1.05, 1.0 + p.speed.y.max(0.0) * 0.02, 0.7 + pace * 0.02, 0.7 + pace * 0.025, 0.7 + wound.max(0.0) * wound.max(0.0) * 1.7]
-    let pans: [f32; 6] = [-0.8, 0.8, 0.0, 0.0, 0.0, 0.0]
-    for i in 0..6 {
-        s.levels[i] = bve.motion.ease(s.levels[i], to[i], 12.0, DT)
-        if s.count % 4 == 0 { m.change(s.loops[i], bve.sound.How { gain: s.levels[i], pan: pans[i], rate: rates[i], is_loop: true }) }
+    for i in 0..LOOPS.len() {
+        // It ends more softly than it begins, and so goes on over a small bump.
+        s.levels[i] = bve.motion.ease(s.levels[i], all[i].gain, if all[i].gain < s.levels[i] { 6.0 } else { 12.0 }, DT)
+        if s.levels[i] < 0.001 {
+            if s.loops[i] is .Some(x) { m.stop(x) }
+            s.loops[i] = .None
+            continue
+        }
+        let x = s.loops[i] ?? m.play_named(LOOPS[i], STILL)
+        s.loops[i] = .Some(x)
+        if s.count % 4 == 0 { m.change(x, bve.sound.How { gain: s.levels[i], is_loop: true, ..all[i] }) }
     }
 }
+/// How much higher a whirl sounds the faster it is: up to an octave, by the notes of the song.
+priv fn whirled(fast: f32) -> f32 { bve.sound.half_tones(fast * 12.0) }
+/// How hard the ground is that is made of this: whoever slides over it is brighter the harder that is.
+priv fn hardness(made: str) -> f32 { match made { "stone" | "clay" => 1.0, "wood" | "bamboo" => 0.6, "grass" | "leaf" | "cloth" | "dough" => 0.0, _ => 0.3 } }
 
 /// One leaf after the other goes up the chord of the music.
 pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {

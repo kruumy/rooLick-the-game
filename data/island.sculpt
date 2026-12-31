@@ -266,7 +266,7 @@ define column
 box -1 0 -1  4 1 4 worn|stone
 box 0 1 0  2 8 2 stone|worn
 box -1 9 -1  4 1 4 stone
-mark post 1 1 1 high=8
+mark post 1 1 1 high=8 wide=2
 end
 define broken
 box -1 0 -1  4 1 4 worn|moss
