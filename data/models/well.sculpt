@@ -1,19 +1,19 @@
 // The well of the village. A panda has put a roof with ears on it, and its bucket swings.
-color stone  BDB4A1
-color worn   A89F8D
-color dark   8C8475
-color moss   7C9248
-color moss2  92A855
-color bark   5F4029
-color wood   8A5E3D
-color plank  A9743F
-color clay   B4573F
-color old    96493A
-color edge   7D3B30
-color ink    3A2F33
-color rope   D2B57C
-color iron   4A4548
-color shade  2F5E78
+color stone  BDB4A1 made=stone
+color worn   A89F8D made=stone
+color dark   8C8475 made=stone
+color moss   7C9248 made=stone
+color moss2  92A855 made=stone
+color bark   5F4029 made=wood
+color wood   8A5E3D made=wood
+color plank  A9743F made=wood
+color clay   B4573F made=clay
+color old    96493A made=clay
+color edge   7D3B30 made=stone
+color ink    3A2F33 made=stone
+color rope   D2B57C made=stone
+color iron   4A4548 made=stone
+color shade  2F5E78 made=stone
 loop 48 12
 
 // Two rows of stones, and a rim that hands have worn smooth.

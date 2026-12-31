@@ -207,7 +207,7 @@ fn Adventure.find_pearl(mut g: Adventure, mut e: bve.app.Engine) {
         if x.at.distance(g.panda.middle()) > 2.6 { continue }
         g.is_known = true
         g.panda.heal(HEARTS)
-        g.sounds.play(mut e.sound, "finish", 0.8)
+        g.sounds.play(mut e.sound, "finish")
         g.bits.star(x.at, 40, 26.0, bve.render.hex(0xBFFFF0))
         g.bits.spray(90, x.at, v(0.0, 5.0, 0.0), 9.0, bve.motion.Bit { color: bve.render.hex(0x9DFFE4), size: 0.15, left: 1.6, weight: 0.3, glow: 1.2 })
         g.told = "You found the end, and it was home."

@@ -1,23 +1,23 @@
 // A round tent for one panda, with ears, as its house has. It is open to +z, and somebody left the light on.
-color cloth  EADDC0
-color cloth2 E0D0AE
-color seam   C9B68F
-color red    C8452F
-color red2   B63B28
-color ink    3A2F33
-color inner  6B5A5E
-color bamboo 9CBF55
-color node   6F9A3C
-color rope   D2B57C
-color bark   5F4029
-color straw  D8B565
-color straw2 C9A352
-color quilt  3F7F86
-color quilt2 4F9399
-color white  F4EEDF
-color gold   F2BE4A
-color lamp   FFB057 glow
-color lamp2  FFD08A glow
+color cloth  EADDC0 made=cloth
+color cloth2 E0D0AE made=cloth
+color seam   C9B68F made=cloth
+color red    C8452F made=cloth
+color red2   B63B28 made=cloth
+color ink    3A2F33 made=cloth
+color inner  6B5A5E made=cloth
+color bamboo 9CBF55 made=bamboo
+color node   6F9A3C made=bamboo
+color rope   D2B57C made=cloth
+color bark   5F4029 made=wood
+color straw  D8B565 made=cloth
+color straw2 C9A352 made=cloth
+color quilt  3F7F86 made=cloth
+color quilt2 4F9399 made=cloth
+color white  F4EEDF made=cloth
+color gold   F2BE4A made=cloth
+color lamp   FFB057 glow made=cloth
+color lamp2  FFD08A glow made=cloth
 loop 24 10
 // Whoever is inside is seen from across the tent, with the bed behind them. Its flaps are red and cloth, with a hem of gold.
 mark room 0 1 0 wide=2.4 high=1.9 dx=1.27 dy=1.95 dz=-1.27 cloth=C8452F cloth2=EADDC0 hem=F2BE4A

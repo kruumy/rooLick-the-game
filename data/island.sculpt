@@ -14,31 +14,31 @@
 // 12 to 18 blocks on. So a gap of 6 is for feet, one of 14 for a vault, one of 30 for a chain; and there is always a way for
 // feet.
 
-color grass  78A846 grows=patches sprouts=tufts|tufts|tufts|tufts|flowers
-color lush   689A3C grows=patches sprouts=tufts
-color bright 8DB952 grows=patches sprouts=tufts|tufts|flowers
+color grass  78A846 grows=patches sprouts=tufts|tufts|tufts|tufts|flowers made=grass
+color lush   689A3C grows=patches sprouts=tufts made=grass
+color bright 8DB952 grows=patches sprouts=tufts|tufts|flowers made=grass
 color dirt   8A5E3D sprouts=pebbles|-|-
 color loam   744E33 sprouts=pebbles|-|-
-color rock   98948F sprouts=pebbles|-|-
-color slate  85827F sprouts=pebbles|-|-
-color pale   A9A49B sprouts=pebbles|-|-
-color stone  BDB4A1 sprouts=pebbles|-|-
-color worn   A89F8D sprouts=pebbles|-|-
-color dark   8C8475
-color moss   7C9248 grows=patches sprouts=tufts|-
-color tile   C9BDA4 sprouts=pebbles|-|-
-color sand   D9C79A grows=drift sprouts=pebbles|-|-
-color wood   7A5233 grows=nothing
-color bark   5F4029 grows=nothing
-color plank  A9743F grows=nothing
-color rope   D2B57C
-color leaf   4F9139 leaf
-color crown  62A644 leaf
-color blossom F2A7BE leaf
-color petal  FFC9D8 leaf
-color bamboo 86BE4B
-color node   5F9A3A
-color sprig  6DB548 leaf
+color rock   98948F sprouts=pebbles|-|- made=stone
+color slate  85827F sprouts=pebbles|-|- made=stone
+color pale   A9A49B sprouts=pebbles|-|- made=stone
+color stone  BDB4A1 sprouts=pebbles|-|- made=stone
+color worn   A89F8D sprouts=pebbles|-|- made=stone
+color dark   8C8475 made=stone
+color moss   7C9248 grows=patches sprouts=tufts|- made=grass
+color tile   C9BDA4 sprouts=pebbles|-|- made=stone
+color sand   D9C79A grows=drift sprouts=pebbles|-|- made=sand
+color wood   7A5233 grows=nothing made=wood
+color bark   5F4029 grows=nothing made=wood
+color plank  A9743F grows=nothing made=wood
+color rope   D2B57C made=cloth
+color leaf   4F9139 leaf made=leaf
+color crown  62A644 leaf made=leaf
+color blossom F2A7BE leaf made=leaf
+color petal  FFC9D8 leaf made=leaf
+color bamboo 86BE4B made=bamboo
+color node   5F9A3A made=bamboo
+color sprig  6DB548 leaf made=leaf
 color water  3E9FDB water
 // All clouds take in whoever touches them: these are small, and throw them on at once.
 color cloud  FBFCFF mist
@@ -51,18 +51,18 @@ color gloom  BCC5D6 mist
 color soot   211C2A mist
 color warm   FCF9F4 mist
 color cool   EEF4FA mist
-color tooth  F1E7CC
-color red    C8452F
-color ink    3A2F33
-color gold   F2BE4A
-color rune   6FF2D0 glow
-color null   F800F8 glow
-color word   FF7AD9 glow
-color remark 4F8F72 glow
-color nil    101014
-color vine   4C8A3A leaf
-color clay   B4573F grows=nothing
-color old    96493A grows=nothing
+color tooth  F1E7CC made=stone
+color red    C8452F made=wood
+color ink    3A2F33 made=wood
+color gold   F2BE4A made=wood
+color rune   6FF2D0 glow made=wrong
+color null   F800F8 glow made=wrong
+color word   FF7AD9 glow made=wrong
+color remark 4F8F72 glow made=wrong
+color nil    101014 made=wrong
+color vine   4C8A3A leaf made=leaf
+color clay   B4573F grows=nothing made=clay
+color old    96493A grows=nothing made=clay
 seed 11
 
 // ---- Things that stand around ----
@@ -1496,9 +1496,9 @@ mark stash 34.5 -16 71.5
 mark hint 60.5 3 30.5 name=goal
 
 // What it is made of.
-color dough F1E4CC
-color skin  E9DABD
-color fold  D3BA92
+color dough F1E4CC made=dough
+color skin  E9DABD made=dough
+color fold  D3BA92 made=dough
 
 // Lights where there were none.
 stamp lantern 15 1 6

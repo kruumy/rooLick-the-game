@@ -1,16 +1,16 @@
 // A gate of red wood, as before a shrine. Its rope holds paper that the wind has. The way through it is along z.
-color red    C8452F
-color red2   B63B28
-color deep   8E2F22
-color ink    3A2F33
-color ink2   4A3D41
-color gold   F2BE4A
-color rope   D9C07E
-color rope2  BFA262
-color white  F7F3E8
-color moss   7C9248
-color stone  A89F8D
-color worn   8C8475
+color red    C8452F made=wood
+color red2   B63B28 made=wood
+color deep   8E2F22 made=wood
+color ink    3A2F33 made=wood
+color ink2   4A3D41 made=wood
+color gold   F2BE4A made=wood
+color rope   D9C07E made=wood
+color rope2  BFA262 made=wood
+color white  F7F3E8 made=wood
+color moss   7C9248 made=wood
+color stone  A89F8D made=stone
+color worn   8C8475 made=wood
 loop 48 12
 
 mirror on

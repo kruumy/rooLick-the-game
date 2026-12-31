@@ -1,18 +1,18 @@
 // What a panda takes along: a basket for the back, with its lunch in it and its blanket on it.
-color wicker  C99A55
-color wicker2 B5853F
-color rim     8A5E3D
-color dark    4A3120
-color strap   3A2F33
-color shoot   86BE4B
-color node    5F9A3A
-color sprig   6DB548
-color red     C8452F
-color red2    B63B28
-color cream   EADDC0
-color gold    F2BE4A
-color gourd   D9A048
-color cork    6F4C30
+color wicker  C99A55 made=cloth
+color wicker2 B5853F made=cloth
+color rim     8A5E3D made=cloth
+color dark    4A3120 made=cloth
+color strap   3A2F33 made=cloth
+color shoot   86BE4B made=cloth
+color node    5F9A3A made=bamboo
+color sprig   6DB548 made=cloth
+color red     C8452F made=cloth
+color red2    B63B28 made=cloth
+color cream   EADDC0 made=cloth
+color gold    F2BE4A made=cloth
+color gourd   D9A048 made=cloth
+color cork    6F4C30 made=cloth
 
 cone 0 0 0  10 14 22 wicker|wicker2
 define weave

@@ -1,24 +1,24 @@
 // The stall of the hen who tells fortunes. It is open to +z. She stands on the box behind the table, and is drawn by the game.
-color cloth  5B3A8C
-color cloth2 4C2F78
-color pale   E9D9B4
-color pale2  DCC99E
-color gold   F2BE4A
-color wood   8A5E36
-color wood2  7A5230
-color dark   4A3328
-color rug    A93A3A
-color rug2   8F2F35
-color red    C8452F
-color sack   C9AE7C
-color sack2  B99C69
-color leafy  5FC25A
-color stem   3F8A3E
-color ink    2A2130
-color egg    C9A6FF glow
-color egg2   F3E4FF glow
-color lamp   FFB057 glow
-color lamp2  FFD98A glow
+color cloth  5B3A8C made=wood
+color cloth2 4C2F78 made=wood
+color pale   E9D9B4 made=wood
+color pale2  DCC99E made=wood
+color gold   F2BE4A made=wood
+color wood   8A5E36 made=wood
+color wood2  7A5230 made=wood
+color dark   4A3328 made=wood
+color rug    A93A3A made=wood
+color rug2   8F2F35 made=wood
+color red    C8452F made=wood
+color sack   C9AE7C made=wood
+color sack2  B99C69 made=wood
+color leafy  5FC25A made=wood
+color stem   3F8A3E made=wood
+color ink    2A2130 made=wood
+color egg    C9A6FF glow made=wood
+color egg2   F3E4FF glow made=wood
+color lamp   FFB057 glow made=wood
+color lamp2  FFD98A glow made=wood
 loop 48 12
 // Where she stands and where she looks things up. She looks from one to the other.
 mark teller 0 11 -9

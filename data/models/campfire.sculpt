@@ -1,22 +1,22 @@
 // A fire that somebody has just left. It burns, sparks and smokes by itself, and lights what is around it.
-color stone  98948F
-color slate  7D7975
-color pale   B4AEA2
-color soot   57504C
-color ash    4A4240
-color cinder 6B625C
-color bark   5F4029
-color bark2  74502F
-color cut    C99A62
-color coal   2E2624
-color hot    FF5A1E glow
-color ember  FF8A2E glow
-color orange FFA531 glow
-color gold   FFD873 glow
-color white  FFF0B8 glow
-color red    FF6A24 glow
-color smoke  B9B2AA
-color haze   CFC9C1
+color stone  98948F made=stone
+color slate  7D7975 made=stone
+color pale   B4AEA2 made=stone
+color soot   57504C made=stone
+color ash    4A4240 made=stone
+color cinder 6B625C made=stone
+color bark   5F4029 made=wood
+color bark2  74502F made=stone
+color cut    C99A62 made=stone
+color coal   2E2624 made=stone
+color hot    FF5A1E glow made=stone
+color ember  FF8A2E glow made=stone
+color orange FFA531 glow made=stone
+color gold   FFD873 glow made=stone
+color white  FFF0B8 glow made=stone
+color red    FF6A24 glow made=stone
+color smoke  B9B2AA made=stone
+color haze   CFC9C1 made=stone
 loop 48 12
 
 // The stones have been moved here by hand, so none is like another.

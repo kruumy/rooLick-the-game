@@ -1,16 +1,16 @@
 // What a panda wears, if it wears anything, out to dry along x.
-color bamboo 9CBF55
-color node   6F9A3C
-color rope   D2B57C
-color red    C8452F
-color red2   B63B28
-color white  F4EEDF
-color blue   3F7F86
-color blue2  4F9399
-color gold   F2BE4A
-color ink    3A2F33
-color peg    8A5E3D
-color stone  98948F
+color bamboo 9CBF55 made=bamboo
+color node   6F9A3C made=bamboo
+color rope   D2B57C made=cloth
+color red    C8452F made=cloth
+color red2   B63B28 made=cloth
+color white  F4EEDF made=cloth
+color blue   3F7F86 made=cloth
+color blue2  4F9399 made=cloth
+color gold   F2BE4A made=cloth
+color ink    3A2F33 made=cloth
+color peg    8A5E3D made=cloth
+color stone  98948F made=stone
 loop 48 12
 
 mirror on

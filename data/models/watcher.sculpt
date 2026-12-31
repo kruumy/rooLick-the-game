@@ -1,17 +1,17 @@
 // A small panda of stone. It looks to -z, at something. Somebody has tied a cloth around its neck.
-color stone  BDB4A1
-color pale   A9A49B
-color light  CFC7B6
-color worn   A89F8D
-color dark   7D756B
-color ink    494246
-color ink2   524A4C
-color moss   6F9A42
-color moss2  7FA84B
-color red    C8452F
-color red2   A93A28
-color gold   F2BE4A
-color rune   6FF2D0 glow
+color stone  BDB4A1 made=stone
+color pale   A9A49B made=stone
+color light  CFC7B6 made=stone
+color worn   A89F8D made=stone
+color dark   7D756B made=stone
+color ink    494246 made=stone
+color ink2   524A4C made=stone
+color moss   6F9A42 made=stone
+color moss2  7FA84B made=stone
+color red    C8452F made=stone
+color red2   A93A28 made=stone
+color gold   F2BE4A made=stone
+color rune   6FF2D0 glow made=stone
 
 // What it sits on.
 box -22 0 -22  44 7 44 worn|pale

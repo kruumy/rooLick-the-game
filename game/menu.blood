@@ -111,32 +111,32 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         }
         .Moved => {
-            g.sounds.play(mut e.sound, "plant", 0.25, 1.5)
+            g.sounds.play(mut e.sound, "pick", 0.7, 1.2)
             return
         }
         .Turned => {
             g.keep_settings(mut e)
-            g.sounds.play(mut e.sound, "plant", 0.5)
+            g.sounds.play(mut e.sound, "pick")
             return
         }
         .Set(id, x) => {
             g.settings.set(id, x)
-            g.sounds.play(mut e.sound, "hook", 0.5)
+            g.sounds.play(mut e.sound, "clink")
             return
         }
         .Chosen("forget") => {
             e.actions.forget_own()
-            g.sounds.play(mut e.sound, "hook", 0.5)
+            g.sounds.play(mut e.sound, "clink")
             return
         }
         .Chosen("usual") => {
             g.settings = g.settings.with_usual_video()
-            g.sounds.play(mut e.sound, "hook", 0.5)
+            g.sounds.play(mut e.sound, "clink")
             return
         }
         .Chosen("home") => {
             g.leaving.begin()
-            g.sounds.play(mut e.sound, "plant", 0.5)
+            g.sounds.play(mut e.sound, "clink", 1.0, 0.8)
             return
         }
         .Chosen("again") => g.is_again = true,
@@ -148,7 +148,7 @@ fn Adventure.attend(mut g: Adventure, mut e: bve.app.Engine) {
             return
         },
     }
-    g.sounds.play(mut e.sound, "plant", 0.5)
+    g.sounds.play(mut e.sound, "clink", 1.0, 0.8)
     g.menu.close()
     if g.is_over { e.save(g.save()) } else { g.keep_settings(mut e) }
 }

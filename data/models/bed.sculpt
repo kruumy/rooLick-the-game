@@ -1,16 +1,16 @@
 // The bed of a panda: two blocks wide, and four long to +z. It is still as it was left.
 // Whoever sleeps in it lies here, with the head to -z.
 mark bed 8 11 21 dz=-1 cloth=C8452F
-color bamboo 9CBF55
-color node   6F9A3C
-color straw  D8B565
-color straw2 C9A352
-color white  F4EEDF
-color quilt  C8452F
-color quilt2 B63B28
-color patch  F2BE4A
-color patch2 3F7F86
-color ink    3A2F33
+color bamboo 9CBF55 made=bamboo
+color node   6F9A3C made=bamboo
+color straw  D8B565 made=cloth
+color straw2 C9A352 made=cloth
+color white  F4EEDF made=cloth
+color quilt  C8452F made=cloth
+color quilt2 B63B28 made=cloth
+color patch  F2BE4A made=cloth
+color patch2 3F7F86 made=cloth
+color ink    3A2F33 made=cloth
 
 line -5 5 -5  -5 5 49  1.6 bamboo
 line 20 5 -5  20 5 49  1.6 bamboo
