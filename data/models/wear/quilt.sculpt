@@ -1,0 +1,22 @@
+// The quilt from the line in the village, worn as a king would.
+mark wear 0 13 0 slot=body name="Somebody's quilt" price=300 says="Too short for a bed. Just right for a hero."
+color red    C8452F
+color red2   B63B28
+color white  F4EEDF
+color gold   F2BE4A
+color blue   3F7F86
+
+part neck - 0 10.6 0
+ball 0 -0.8 0.4  6.9 1.6 6.4 red|red2
+box -1 -2 -7  2 2 1 gold
+part scarf1 neck 2.5 0.5 5.0
+box -8 -2 0  11 1 4 red|red2
+part scarf2 scarf1 0 0 4
+box -9 -2 0  13 1 4 red|red2
+paint box -7 -2 0  4 1 4 white
+paint box -1 -2 1  3 1 3 gold
+part scarf3 scarf2 0 0 4
+box -9 -2 0  13 1 6 red|red2
+paint box -6 -2 1  3 1 3 blue
+paint box 0 -2 1  3 1 3 white
+paint box -9 -2 5  13 1 1 gold

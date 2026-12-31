@@ -1,0 +1,11 @@
+// One of those that held the Emperor shut.
+mark wear 0 4 0 slot=stick name="Emperor's chopstick" feasts=1 says="There were four. I do not ask about the others."
+color red    9A2320
+color red2   B3302A
+color gold   F2BE4A
+part piece - 0 0 0
+box -1 0 -1  2 4 2 red|red2
+part tip - 0 0 0
+box -1 0 -1  2 4 2 red|red2
+paint box -1 1 -1  2 1 2 gold
+paint box -1 3 -1  2 1 2 gold

@@ -1,4 +1,5 @@
-// A piece of the stick. It lies along y, 4 voxels long.
+// A piece of the stick that the panda came with. It lies along y, 4 voxels long, and so do those of all others.
+mark wear 0 4 0 slot=stick name="Bamboo" says="It bends, it swings, it is lunch. Never lend it to anybody."
 color bamboo 8FCB52
 color node   5E9A38
 color leafy  4FB04A

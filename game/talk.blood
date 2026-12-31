@@ -18,21 +18,29 @@ fn said(who: str, move pages: Vec<str>, move answers: Vec<bve.ui.Row> = []) -> b
     bve.ui.Talk.new(who, move pages, move answers, move menu)
 }
 
+/// Where a box is, inside its rim.
+@derive(Copy) struct Box { x: f32, y: f32, wide: f32, high: f32 }
+/// The box alone with a name on it, which comes up from below as `much` of it is there.
+fn show_box(mut ui: bve.render.Ui, who: str, much: f32, w: f32, h: f32, k: f32) -> Box {
+    let dot = 1.5 * k
+    let (wide, high) = ((w * 0.92).min(400.0 * k), BOX_TALL * h)
+    let (x, y) = ((w - wide) * 0.5, h * (1.0 - BOX_LOW) - high + (1.0 - much) * 24.0 * k)
+    ui.rect(x, y, wide, high, BOX, 7.0 * k)
+    ui.rim(x, y, wide, high, GOLD, 7.0 * k, k)
+    ui.rect(x + 12.0 * k, y - 10.0 * k, bve.render.text_width(dot, who) + 14.0 * k, 18.0 * k, GOLD, 5.0 * k)
+    ui.text(x + 19.0 * k, y - 7.0 * k, dot, math.Vec4 { w: 1.0, ..DARK }, who)
+    Box { x, y, wide, high }
+}
+
 fn show_talk(mut ui: bve.render.Ui, t: bve.ui.Talk, w: f32, h: f32, k: f32) {
     if !t.is_open { return }
     let dot = 1.5 * k
-    let (wide, high) = ((w * 0.92).min(400.0 * k), BOX_TALL * h)
-    // It comes up from below.
-    let (x, y) = ((w - wide) * 0.5, h * (1.0 - BOX_LOW) - high + (1.0 - (t.time * 7.0).min(1.0)) * 24.0 * k)
-    ui.rect(x, y, wide, high, BOX, 7.0 * k)
-    ui.rim(x, y, wide, high, GOLD, 7.0 * k, k)
-    ui.rect(x + 12.0 * k, y - 10.0 * k, bve.render.text_width(dot, t.who) + 14.0 * k, 18.0 * k, GOLD, 5.0 * k)
-    ui.text(x + 19.0 * k, y - 7.0 * k, dot, math.Vec4 { w: 1.0, ..DARK }, t.who)
-    let lines = t.lines(dot, wide - 28.0 * k)
-    for i in 0..lines.len() { ui.label(x + 14.0 * k, y + (15.0 + i.to_f32() * 14.0) * k, dot, WHITE, lines[i]) }
+    let b = show_box(mut ui, t.who, (t.time * 7.0).min(1.0), w, h, k)
+    let lines = t.lines(dot, b.wide - 28.0 * k)
+    for i in 0..lines.len() { ui.label(b.x + 14.0 * k, b.y + (15.0 + i.to_f32() * 14.0) * k, dot, WHITE, lines[i]) }
     if t.is_asking() {
         t.menu.draw(mut ui, t.answers, w, h, k, bve.ui.Style { shade: math.Vec4.ZERO, panel: BOX })
     } else if t.is_told() {
-        ui.tail(x + wide - 16.0 * k, y + high - (17.0 + (t.time * 5.0).sin() * 1.5) * k, math.Vec2 { x: 0.0, y: 1.0 }, 7.0 * k, 4.0 * k, GOLD)
+        ui.tail(b.x + b.wide - 16.0 * k, b.y + b.high - (17.0 + (t.time * 5.0).sin() * 1.5) * k, math.Vec2 { x: 0.0, y: 1.0 }, 7.0 * k, 4.0 * k, GOLD)
     }
 }

@@ -1,0 +1,29 @@
+// Blossoms from the tree behind the well, wound into a wreath.
+mark wear 0 26 -2 slot=head name="Blossom wreath" price=60 says="They fall anyway. I only tell them where."
+color petal  FFC9D8
+color blossom F2A7BE
+color deep   E27A9C
+color yolk   F2BE4A
+color leafy  6DB548
+
+part head - 0 11.2 -0.4
+define bloom
+ball 0.5 0.5 0.5  1.9 1.6 1.6 petal|blossom
+box 0 0 -2  1 1 1 yolk
+end
+define small
+ball 0.5 0.5 0.5  1.4 1.4 1.4 blossom|deep
+end
+line 0 12.6 -4.4  8 9.8 -4.4  0.8 leafy
+line 0 12.6 -4.4  -8 9.8 -4.4  0.8 leafy
+stamp bloom 0 12 -5
+stamp small 3 12 -5
+stamp small -4 12 -5
+stamp bloom 6 10 -6
+stamp bloom -7 10 -6
+stamp small 8 8 -4
+stamp small -9 8 -4
+box 2 13 -5  1 1 2 leafy
+box -2 13 -5  1 1 2 leafy
+box 5 12 -5  1 1 2 leafy
+box -5 12 -5  1 1 2 leafy

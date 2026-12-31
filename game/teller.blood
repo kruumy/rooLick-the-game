@@ -85,7 +85,7 @@ priv fn Adventure.missing(g: Adventure) -> Option<Shard> {
 
 /// Whether the button that is for the board is for her now.
 fn Adventure.is_at_teller(g: Adventure) -> bool {
-    g.teller.is_there && g.is_at_leisure() && g.teller.doing is .Waits && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.teller.egg.sub(v(0.0, 1.4, 0.0)).add(g.teller.ahead())) < NEAR_HER
+    g.teller.is_there && g.is_at_leisure() && !g.is_engaged() && g.teller.doing is .Waits && g.panda.mode is .Run && g.panda.is_down && g.panda.at.distance(g.teller.egg.sub(v(0.0, 1.4, 0.0)).add(g.teller.ahead())) < NEAR_HER
 }
 
 /// For whoever has all of them, and is welcome to these for free.
@@ -263,21 +263,13 @@ fn Adventure.draw_teller(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3
     let much = if t.doing is .Pays { bve.motion.part_of(t.time, 0.2, PAYS) } else { 1.0 }
     s.light(bve.render.Light { at: t.egg.add(v(0.0, 0.4, 0.0)), color: v(0.75, 0.5, 1.0).scale(much * 2.5), reach: 9.0 })
     if !(t.doing is .Pays) { return }
-    let from = panda.add(v(0.0, 0.9, 0.0))
-    let paint = bve.render.Paint { outline: s.new_outline(), glow: 0.35 }
-    for i in 0..24u64 {
-        let u = (t.time - i.to_f32() * 0.05) / 0.6
-        if u <= 0.0 || u >= 1.0 { continue }
-        let a = i.to_f32() * 2.4
-        let at = from.lerp(t.egg, bve.motion.smooth(u)).add(v(a.cos() * 0.5, 1.6 + a.sin() * 0.5, a.sin() * 0.5).scale((u * std.f32.PI).sin()))
-        g.models.leaf.draw(mut s, bve.motion.placed(at, a + s.time * 6.0, 0.09 * (1.0 - u * 0.5)), paint, .Some(0.0))
-    }
+    g.draw_payment(mut s, panda, t.egg, t.time)
 }
 
 /// What she says, the button to talk to her, and the way to what she has seen.
 fn Adventure.show_teller(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     let t = g.teller
-    if g.foretold() is .Some(x) && g.is_at_leisure() && !t.is_busy() {
+    if g.foretold() is .Some(x) && g.is_at_leisure() && !g.is_engaged() {
         let far = g.panda.middle().distance(x.at)
         let much = ((far - 7.0) / 5.0).clamp(0.0, 1.0)
         if much > 0.05 {

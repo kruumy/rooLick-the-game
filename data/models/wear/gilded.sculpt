@@ -1,0 +1,45 @@
+// The other scarf: of shards, spun as fine as silk. What is lit on it runs along it.
+mark wear 0 12 0 slot=neck name="The other scarf" shards=15 says="There were always two of them."
+color gold   F2BE4A
+color deep   C98A24
+color lit    FFE79A glow
+loop 24 12
+
+part neck - 0 10.6 0
+ball 0 0.4 0  6.2 1.5 5.6 gold
+paint box -7 0 -7 14 1 14 deep|gold
+
+frame 4
+ball 0 0.4 0  6.2 1.5 5.6 lit
+frame 8
+ball 0 0.4 0  6.2 1.5 5.6 gold
+paint box -7 0 -7 14 1 14 deep|gold
+
+part scarf1 neck 2.5 0.5 5.0
+box -2 -1 0  4 1 4 gold
+frame 8
+box -2 -1 0  4 1 4 lit
+frame 12
+box -2 -1 0  4 1 4 gold
+part scarf2 scarf1 0 0 4
+box -2 -1 0  4 1 4 gold
+paint box -2 -1 2 4 1 1 deep
+frame 12
+box -2 -1 0  4 1 4 lit
+frame 16
+box -2 -1 0  4 1 4 gold
+paint box -2 -1 2 4 1 1 deep
+part scarf3 scarf2 0 0 4
+box -2 -1 0  4 1 4 gold
+box -2 -1 4  1 1 1 gold
+box 1 -1 4  1 1 1 gold
+paint box -2 -1 2 4 1 1 deep
+frame 16
+box -2 -1 0  4 1 4 lit
+box -2 -1 4  1 1 1 lit
+box 1 -1 4  1 1 1 lit
+frame 20
+box -2 -1 0  4 1 4 gold
+box -2 -1 4  1 1 1 gold
+box 1 -1 4  1 1 1 gold
+paint box -2 -1 2 4 1 1 deep

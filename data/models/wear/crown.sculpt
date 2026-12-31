@@ -1,0 +1,24 @@
+// What was on top of the Emperor, and the plate that it was served on.
+mark wear 0 30 0 slot=head name="Emperor's topknot" feasts=3 says="Eat him three times and he is nobody's emperor but yours."
+color dough  F1E4CC
+color skin   E9DABD
+color fold   D3BA92
+color red    C4231B
+color gold   F2BE4A
+
+part head - 0 11.2 -0.4
+cone 0 11 0  7 7.6 1 gold
+cone 0 12 0  7 7 1 red
+cone 0 13 0  6 5.8 2 dough|skin
+cone 0 15 0  5 4.4 1 skin|dough
+cone 0 16 0  3.8 2.8 1 dough
+cone 0 17 0  2 1.6 2 skin
+define fold
+paint line 0 13 -6  2 16 -4  0.8 fold
+paint line 4 13 -5  5 16 -1  0.8 fold
+paint line 2 16 -3  1 18 -1  0.7 fold
+end
+stamp fold 0 0 0 0
+stamp fold -1 0 0 1
+stamp fold -1 0 -1 2
+stamp fold 0 0 -1 3

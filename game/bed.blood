@@ -75,7 +75,7 @@ fn Panda.doze(mut p: Panda) { if p.nap.up is .Some(at) && p.time >= at + INTO_BE
 /// The bed that the panda can get into from where it stands, and not through a wall.
 fn Adventure.bed_near(g: Adventure, t: bve.terrain.Terrain) -> Option<Bed> {
     let p = g.panda
-    if !(p.mode is .Run) || !p.is_down || !g.is_at_leisure() || g.is_at_teller() || g.panda.hearts == 0 { return .None }
+    if !(p.mode is .Run) || !p.is_down || !g.is_at_leisure() || g.is_engaged() || g.is_at_teller() || g.is_at_line() || g.is_at_cocoon() || g.panda.hearts == 0 { return .None }
     let (best, least): (Option<Bed>, f32) = (.None, NEAR_BED)
     for b in g.world.beds {
         let d = b.at.sub(p.at)

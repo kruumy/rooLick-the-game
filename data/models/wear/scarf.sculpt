@@ -1,0 +1,19 @@
+// The scarf that the panda came with. Somebody made it.
+mark wear 0 12 0 slot=neck name="Your scarf" says="My stitch. I would know it anywhere."
+color green  3F9E54
+color dark   2F7A45
+
+part neck - 0 10.6 0
+ball 0 0.4 0  6.2 1.5 5.6 green
+paint box -7 0 -7 14 1 14 dark|green
+
+part scarf1 neck 2.5 0.5 5.0
+box -2 -1 0  4 1 4 green
+part scarf2 scarf1 0 0 4
+box -2 -1 0  4 1 4 green
+paint box -2 -1 2 4 1 1 dark
+part scarf3 scarf2 0 0 4
+box -2 -1 0  4 1 4 green
+box -2 -1 4  1 1 1 green
+box 1 -1 4  1 1 1 green
+paint box -2 -1 2 4 1 1 dark
