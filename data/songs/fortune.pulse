@@ -34,8 +34,8 @@ section stall 16
   play bass vel=0.72 hold=0.3: $0:3
   play kick vel=0.5: x . .
   play shaker vel=0.34: . x x!0.3
-  play block_high vel=0.34: . x . | . x!0.26 .
-  play block_low vel=0.3: . . x | . . x!0.36
+  play block_high vel=0.1: . x . | . x!0.26 .
+  play block_low vel=0.1: . . x | . . x!0.36
 
 section market 12
   chords FM9 BbM7 Gm9 A7s Dm9 BbM7 Gm9 Adom7 FM9 Gm9 Em7b5 Adom7
@@ -50,8 +50,8 @@ section market 12
   play bass vel=0.72 hold=0.3: $0:3
   play kick vel=0.5: x . .
   play shaker vel=0.34: . x x!0.3
-  play block_high vel=0.26: . x . | . x!0.34 .
-  play block_low vel=0.36: . . x | . . x!0.3
+  play block_high vel=0.1: . x . | . x!0.34 .
+  play block_low vel=0.1: . . x | . . x!0.3
 
 section turn 12
   chords Dm9 Dm9 Gm9 A7s Dm9 BbM7 Gm9 Adom7 BbM7 Em7b5 Adom7 Adom7
@@ -63,5 +63,5 @@ section turn 12
   play bass vel=0.72 hold=0.3: $0:3
   play kick vel=0.5: x . .
   play shaker vel=0.34: . x x!0.3
-  play block_high vel=0.34: . x . | . x!0.26 .
-  play block_low vel=0.3: . . x | . . x!0.36
+  play block_high vel=0.1: . x . | . x!0.26 .
+  play block_low vel=0.1: . . x | . . x!0.36
