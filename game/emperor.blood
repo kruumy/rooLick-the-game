@@ -25,6 +25,9 @@ priv const MIDDLE: f32 = 4.3
 /// From the first look at the panda to the bite, and until when it still follows.
 const AIM: f32 = 0.75
 priv const LOCK: f32 = 0.55
+/// When it roars at first, and how long it does no more than that, and hurts nobody.
+const ROAR: f32 = 0.6
+priv const ROARS: f32 = 2.3
 /// How long it takes to leap and to get there, and how wide it is when it does.
 const CROUCH: f32 = 0.5
 const LEAP: f32 = 0.85
@@ -33,6 +36,13 @@ const LANDING: f32 = 5.6
 priv const OUT_OF_BREATH: f32 = 4.2
 priv const TO_PULL: f32 = 1.5
 priv const TO_CLOSE: f32 = 48.0
+/// How long a side lies open whose stick is out, and how far it still is after that.
+priv const DAYLIGHT: f32 = 1.4
+priv const AJAR: f32 = 0.12
+/// How long it falls once nothing holds it.
+const FALLS: f32 = 0.9
+/// When a stick is in the ground, of the time that it takes to unfold.
+fn lands_at(i: u64) -> f32 { 2.7 + i.to_f32() * 0.28 }
 
 /// The ground heaves in a ring that runs, up to `most`.
 @derive(Copy) pub struct Wave {
@@ -88,8 +98,6 @@ pub struct Emperor {
     pub front: f32 = 0.0
     /// How far it lets its eyes open.
     pub lids: f32 = 0.0
-    /// Whether it was met before, and need not introduce itself.
-    pub is_known: bool = false
     pub helpers: Vec<bve.ecs.Entity> = []
     pub middle: math.Vec3 = math.Vec3.ZERO
     pub wide: f32 = 0.0
@@ -114,18 +122,17 @@ priv fn Emperor.turn_to(mut e: Emperor, a: Act, time: f32 = 0.0) {
 /// Whether this step is the one in which it has been at it for so long.
 priv fn Emperor.reaches(e: Emperor, was: f32, x: f32) -> bool { was < x && e.time >= x }
 
-/// Begins the fight in the middle of a field of this width.
-pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32 = 1) {
-    let is_known = e.is_known
-    e = Emperor { middle, wide, stage, left: strikes(stage), is_known: true, place: Place { at: middle, before: middle, yaw: if is_known { std.f32.PI } else { 0.0 } }, face: features(), strays: strays() }
+/// Begins the fight in the middle of a field of this width, and looks at whoever woke it.
+pub fn Emperor.begin(mut e: Emperor, middle: math.Vec3, wide: f32, stage: u32, guest: math.Vec3) {
+    e = Emperor { middle, wide, stage, left: strikes(stage), place: Place { at: middle, before: middle, yaw: bve.motion.yaw_of(guest.sub(middle)) }, face: features(), strays: strays() }
     for i in 0..3u64 { e.pins[i] = Pin { at: middle.add(bve.motion.way_of(i.to_f32() * 2.0943952).scale(wide * 0.52)) } }
-    if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake, if is_known { 2.4 } else { 0.0 }) }
+    if stage == 3 { e.turn_to(.Unfold) } else { e.turn_to(.Wake) }
 }
 /// Goes back to sleep, and takes its helpers along.
 pub fn Emperor.rest(mut e: Emperor, mut t: Things) {
     for x in e.helpers { t.all.despawn(x) }
     t.tidy()
-    e = Emperor { is_known: e.is_known }
+    e = Emperor {}
 }
 
 /// The nearest place to this one that is so far from the wall, on the floor.
@@ -232,12 +239,10 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
     let turn: f32 = 0.0
     match e.act {
         .Wake => {
-            // With its back to whoever comes in. It takes its time.
-            if e.reaches(was, 1.0) { out.push(.Stir) }
-            if e.time > 1.3 { turn = 2.3 }
-            if e.time > 2.9 && e.time < 4.3 { jaw = 1.0 }
-            if e.reaches(was, 3.0) { out.push(.Roar) }
-            if e.time > 4.7 {
+            turn = 2.3
+            if e.time > 0.5 && e.time < 1.9 { jaw = 1.0 }
+            if e.reaches(was, ROAR) { out.push(.Roar) }
+            if e.time > ROARS {
                 e.call(mut t, if e.stage == 2 { 3 } else { 1 })
                 e.turn_to(.Wait)
             }
@@ -296,7 +301,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
                     e.stage += 1
                     e.left = strikes(e.stage)
                     e.rounds = 0
-                    if e.stage == 2 { e.turn_to(.Wake, 2.6) } else { e.turn_to(.Unfold) }
+                    if e.stage == 2 { e.turn_to(.Wake, 0.2) } else { e.turn_to(.Unfold) }
                 }
             }
         }
@@ -340,7 +345,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
             squash = if e.time < 1.0 { 0.75 + (e.time * 60.0).sin() * 0.06 } else { 0.9 }
             if e.reaches(was, 0.1) { out.push(.Stir) }
             if e.reaches(was, 1.0) { out.push(.Melt) }
-            for i in 0..3u64 { if !e.pins[i].is_out && e.reaches(was, 2.7 + i.to_f32() * 0.28) {
+            for i in 0..3u64 { if !e.pins[i].is_out && e.reaches(was, lands_at(i)) {
                 e.pins[i].time = 0.0
                 out.push(.Pin(e.pins[i].at))
             } }
@@ -372,8 +377,8 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
         },
         .Fall => {
             // All of it comes together again, a little above the ground.
-            e.up = 17.0 * (1.0 - (e.time / 0.9) * (e.time / 0.9)).max(0.0)
-            if e.time > 0.9 {
+            e.up = 17.0 * (1.0 - (e.time / FALLS) * (e.time / FALLS)).max(0.0)
+            if e.time > FALLS {
                 e.slam(12.0, mut out)
                 e.turn_to(.Dazed)
             }
@@ -399,7 +404,7 @@ pub fn Emperor.step(mut e: Emperor, mut p: Panda, mut t: Things, ground: bve.ter
     e.jaw = bve.motion.ease(e.jaw, if e.front > 0.8 { jaw } else { 0.0 }, if e.act is .Wait { 24.0 } else { 11.0 }, DT)
     e.tongue = bve.motion.toward(e.tongue, if (e.act is .Gape && e.time > 0.15) || e.act is .Inhale { 1.0 } else { 0.0 }, 3.2 * DT)
     if !(e.act is .Fall) { e.up = bve.motion.ease(e.up, up, 6.0, DT) }
-    e.lids = bve.motion.ease(e.lids, if e.act is .Wake && e.time < 2.3 { 0.0 } else if e.act is .Hurt { 0.4 } else if e.act is .Gape | .Inhale { 1.25 } else { 1.0 }, 12.0, DT)
+    e.lids = bve.motion.ease(e.lids, if e.act is .Hurt { 0.4 } else if e.act is .Gape | .Inhale { 1.25 } else { 1.0 }, 12.0, DT)
     if e.stage == 3 { e.wrap(mut p, tune, mut out) }
     e.touch(mut p, ground, tune, mut out)
     e.run_waves(mut p, mut out)
@@ -433,7 +438,9 @@ priv fn Emperor.wrap(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<Dr
     e.since_bite += DT
     for q in mut e.pins {
         q.time += DT
-        q.loose = bve.motion.ease(q.loose, if q.is_out { 1.0 } else { 0.0 }, 3.0, DT)
+        // The day bursts in, and then the dough draws together again, as long as one stick holds it.
+        let open: f32 = if !q.is_out { 0.0 } else if is_one || q.time < DAYLIGHT { 1.0 } else { AJAR }
+        q.loose = bve.motion.ease(q.loose, open, if open < q.loose { 1.6 } else { 3.0 }, DT)
     }
     if !e.is_wrapper() || e.act is .Unfold { return }
     // Dough gives way, but not out.

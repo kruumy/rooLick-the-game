@@ -15,6 +15,13 @@ priv const HOURS: [(f32, str); 9] = [
 ]
 fn Adventure.sky(g: Adventure) -> bve.render.Look { SKY.look_at([(h.0, g.look(h.1)) for h in HOURS], g.day) }
 
+/// The color of the light outside at this hour, as bright at any of them: that of the sun or of the moon, but more like white.
+fn Adventure.day_color(g: Adventure) -> math.Vec3 {
+    let l = g.sky()
+    let c = l.sun_color.lerp(l.moon_color, g.things.night)
+    c.scale(1.0 / c.x.max(c.y).max(c.z).max(0.01)).lerp(math.Vec3.ONE, 0.12)
+}
+
 /// How much it is night, from 0 to 1.
 fn night_at(day: f64) -> f32 { bve.motion.part_of(-SKY.sun_at(day).y, -0.02, 0.18) }
 

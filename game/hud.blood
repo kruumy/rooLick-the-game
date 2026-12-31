@@ -106,8 +106,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     }
     if g.races.told_left > 0.0 { s.ui.centered(w * 0.5, h * 0.24, k * 2.0, bve.render.fainter(GOLD, g.races.told_left.min(1.0)), g.races.told) }
     if g.told_left > 0.0 {
-        // Not over the face of who is just being introduced.
-        let y = h * if g.reel is .Met { 0.74 } else if g.emperor.is_fighting() { 0.58 } else { 0.3 }
+        let y = h * if g.emperor.is_fighting() { 0.58 } else { 0.3 }
         s.ui.centered(w * 0.5, y, k * 2.0, bve.render.fainter(GOLD, g.told_left.min(1.0)), g.told)
         s.ui.centered(w * 0.5, y + 22.0 * k, k, bve.render.fainter(WHITE, g.told_left.min(1.0)), g.told_more)
     }

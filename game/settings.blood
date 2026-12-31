@@ -75,7 +75,8 @@ fn Settings.sight_part(s: Settings) -> i32 { [AROUND.chunks, AROUND.sight, 14][s
 fn Settings.widened(s: Settings, c: bve.render.Camera) -> bve.render.Camera { bve.render.Camera { angle: (c.angle + (s.angle - USUAL_ANGLE) * 0.017453293).clamp(0.3, 2.2), ..c } }
 
 fn Settings.quality(s: Settings) -> bve.render.Quality {
-    bve.render.Quality { scale: s.detail.clamp(0.25, 2.0), shadows: [1024u32, 2048, 4096][std.num.min(s.shadow_detail, 2)], edges: if s.is_smooth { .Smooth } else { .Plain }, mirrors: s.has_mirrors }
+    let exact = std.num.min(s.shadow_detail, 2)
+    bve.render.Quality { scale: s.detail.clamp(0.25, 2.0), shadows: [1024u32, 2048, 4096][exact], beams: [8u32, 16, 24][exact], edges: if s.is_smooth { .Smooth } else { .Plain }, mirrors: s.has_mirrors }
 }
 
 /// Whether more than the panda has an outline.
