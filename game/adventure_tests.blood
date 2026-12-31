@@ -2185,13 +2185,16 @@ test "each place and hour has its song, and nobody at an edge hears two in turns
     assert Air { night: 0.5 }.song(MEADOW) == MEADOW && Air { night: 0.5 }.song(LANTERNS) == LANTERNS && Air { wrong: 0.3 }.song(COPY) == COPY && Air { wrong: 0.3 }.song(MEADOW) == MEADOW
 }
 
-test "leaves go up the chord of the song, and the Emperor has the music go where he goes" {
+/// A mixer that knows only these: to make all effects and songs takes its time.
+priv fn mixer(paths: [str]) -> bve.sound.Mixer needs { std.sys.Fs } {
+    let m = bve.sound.Mixer.new()
+    for path in paths { assert (try std.sys.Fs.read(path)).ok() is .Some(bytes) && m.take(path, bytes) == "" }
+    m
+}
+
+test "leaves go up the chord of the song" {
     provide { std.sys.Host } {
-        let m = bve.sound.Mixer.new()
-        for path in sounds() {
-            let wrong = m.take(path, std.sys.Fs.read(path)?)
-            assert wrong == ""
-        }
+        let m = mixer([EFFECTS, BAND, MEADOW])
         let s = Sounds {}
         s.prepare(mut m)
         assert (s.loops.len() + s.crickets.len() + s.waters.len() + s.tackle.len()) == m.voices()
@@ -2204,6 +2207,12 @@ test "leaves go up the chord of the song, and the Emperor has the music go where
             notes.push(s.note)
         }
         assert notes == [72.0, 74.0, 76.0, 79.0, 83.0, 84.0]
+    }
+}
+
+test "the Emperor has the music go where he goes" {
+    provide { std.sys.Host } {
+        let (m, s) = (mixer([BAND, EMPEROR]), Sounds {})
         for (dread, section) in [(0.5f32, "waiting"), (1.0, "entrance"), (2.0, "press"), (0.5, "waiting"), (3.0, "climax")] {
             // Within 15 seconds.
             let is_there = false
@@ -2238,9 +2247,7 @@ test "the heart of the Emperor is only heard while there is something to fear" {
 
 test "a song gives way soon after its place is left" {
     provide { std.sys.Host } {
-        let m = bve.sound.Mixer.new()
-        // The songs, and not the effects before them.
-        for path in sounds()[1..] { assert m.take(path, std.sys.Fs.read(path)?) == "" }
+        let m = mixer(sounds()[1..])
         let s = Sounds {}
         for (air, most) in [(Air { is_told: true }, 1.2f32), (Air { dread: 0.5 }, 0.7), (Air { is_racing: true }, 0.7), (Air { awe: 1.0 }, 2.9), (Air { wrong: 1.0 }, 3.0)] {
             for _ in 0..40u64 {
@@ -2260,8 +2267,7 @@ test "a song gives way soon after its place is left" {
 
 test "whatever the panda stands on has a step that sounds like it" {
     provide { std.sys.Host } {
-        let m = bve.sound.Mixer.new()
-        assert m.take(sounds()[0], std.sys.Fs.read(sounds()[0])?) == ""
+        let m = mixer([EFFECTS])
         let palette = bve.voxel.Palette.new()
         let _ = bve.voxel.sculpt(std.text.from_utf8_lossy(std.sys.Fs.read("data/island.sculpt")?).split("// ---- Things that stand around ----")[0], mut palette, [])?
         let made: Set<str> = Set.new()
@@ -2274,8 +2280,7 @@ test "whatever the panda stands on has a step that sounds like it" {
 
 test "the panda hums once it has had nothing to do for a while, and not while there is something to fear" {
     provide { std.sys.Host } {
-        let m = bve.sound.Mixer.new()
-        for path in sounds() { assert m.take(path, std.sys.Fs.read(path)?) == "" }
+        let m = mixer([EFFECTS])
         for (dread, hums) in [(0.0f32, true), (0.5, false)] {
             let (s, t, p) = (Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
             p.is_down = true
