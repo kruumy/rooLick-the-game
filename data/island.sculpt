@@ -1813,7 +1813,7 @@ mark hint -146.5 17 70.5 name=rail
 
 // ---- Races ----
 // Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else, and what says `also=` is on
-// that and on the island. After any change to one, its medals and its run in `data/laps` are out of date.
+// that and on the island. After any change to a course, its medals and its run in `data/laps` are out of date.
 stamp gong 12 1 50 0.5 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
 mark ring 27 4.5 31 race=meadow
 mark ring 58 6.5 18 race=meadow

@@ -257,6 +257,8 @@ test "what says `also=` is on the island and on a course, and races are in the o
         assert g.take(mut e, "data/island.sculpt", std.bytes.of_str("mark bun 3 1 3 also=late\n$RUNWAY\nmark gong 9 1 9 race=late title=Late\nmark line 9 1 9 race=late\nmark ring 9 3 -9 race=late")) == ""
         assert g.races.all.len() == 2 && g.races.all[1].name == "late" && g.races.all[1].marks.len() == 1
         assert g.things.buns.items.any({ b => b.home.x == 3.0 && b.home.z == 3.0 })
+        g.line_up(mut e, 1)
+        assert g.things.buns.len() == 1 && g.things.buns.items[0].home.x == 3.0
     }
 }
 

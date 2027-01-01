@@ -169,7 +169,7 @@ fn clock_text(t: f32) -> str {
     if c < 10 { "$s.0$c" } else { "$s.$c" }
 }
 
-/// Takes a mark in, if it is one of a race, and answers whether it is of nothing else. What says `race=` is on its course only, whatever it is, and what says
+/// Takes a mark in, if it is one of a race, and answers whether it is of nothing else. What says `race=` is on its course only, and what says
 /// `also=` is on that course and on the island.
 fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
     let (is_own, name) = (!m.word("race", "").is_empty(), m.word("race", m.word("also", "")))
@@ -186,13 +186,13 @@ fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
             r.all[i].silver = m.number("silver", 30.0)
             r.all[i].bronze = m.number("bronze", 45.0)
             // They are in the order of their gongs, whatever of them came before these.
-            let x = r.all[i].clone()
-            r.all.retain({ y => y.name != name })
-            r.all.push(x)
+            if (try r.all.remove(i)) is .Ok(x) { r.all.push(x) }
         }
         "line" => r.all[i].line = m.at,
         "ring" => r.all[i].places.push((m.at, m.number("wide", RING))),
-        _ => r.all[i].marks.push(m.clone()),
+        // Of these the island's own are set aside for a race: see `Loose`. Any other would stay there after it.
+        "leaves" | "lead" | "bun" | "stash" | "hint" => r.all[i].marks.push(m.clone()),
+        _ => (),
     }
     is_own
 }
