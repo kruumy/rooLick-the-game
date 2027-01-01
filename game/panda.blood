@@ -211,6 +211,7 @@ pub struct Panda {
     /// How long ago the last move was done that counts.
     since_move: f32 = 9.0
     has_twirled: bool = false
+    /// The bend that a twirl still takes it around.
     swing: Option<Swing> = .None
     /// Whether the pound that it winds up for is a skate, and whether it has the jump left that one gives: see `glitch.blood`.
     pub is_charging: bool = false
@@ -280,6 +281,7 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.next = .None
     p.surge = 0.0
     if !(m is .Air) { p.unmeant = math.Vec3.ZERO }
+    if !(m is .Air | .Run | .Roll | .Surf) { p.swing = .None }
 }
 
 /// What the air gives back: on the ground, and whenever something was hooked or burst.
@@ -1190,6 +1192,7 @@ pub fn Panda.bounce(mut p: Panda, up: f32, t: Tuning) {
 
 /// Gives it at least so much speed, the way it wants to go.
 pub fn Panda.fling(mut p: Panda, way: math.Vec3, least: f32) {
+    p.swing = .None
     let pace = p.pace().max(least)
     let to = if way.length() > 0.3 { way.normalize_or_zero() } else { bve.motion.flat(p.speed).normalize_or_zero() }
     if to.length() > 0.5 && (way.length() > 0.3 || p.pace() > 2.0) { p.set_flat(to.scale(pace)) }

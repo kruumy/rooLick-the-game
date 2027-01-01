@@ -125,6 +125,8 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
 /// The light of a trick that lands, and of one that was begun in time.
 priv const LAND_LIGHT: math.Vec3 = bve.render.hex(0xD8FFA0)
 const LINK_LIGHT: math.Vec3 = bve.render.hex(0xFFD24A)
+/// What the ends of the stick draw behind them when it goes around for show.
+const STICK_LIGHT: math.Vec3 = bve.render.hex(0xA8F06A)
 
 /// Dust that rolls away along the ground on all sides, and is held up by the air.
 priv fn bve.motion.Bits.roll_out(mut b: bve.motion.Bits, at: math.Vec3, count: u64, pace: f32, size: f32, one: bve.motion.Bit) {

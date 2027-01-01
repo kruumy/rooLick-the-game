@@ -161,3 +161,32 @@ test "a twirl gets it out of a pounce, and turns only the speed that is its own"
         assert p.speed.x > 13.5 && p.speed.x < 20.0
     }
 }
+
+test "a twirl straight back goes around the side that it says, and ends where something else takes the panda" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        for k in 0..64u64 {
+            let yaw = k.to_f32() * 0.37
+            let way = bve.motion.way_of(yaw + std.f32.PI)
+            let p = Panda.new(v(0.5, 9.0, 0.5), yaw)
+            p.speed = bve.motion.way_of(yaw).scale(24.0).add(v(0.0, 8.0, 0.0))
+            p.step(Wish { way, stick: true, stick_now: true }, land, t)
+            let turn: f32 = 0.0
+            for x in p.events { if x is .Twirl { turn: by } { turn = by } }
+            assert turn.abs() > 3.0
+            // The camera never lets the player hold exactly the same way.
+            for i in 0..12u64 {
+                let was = bve.motion.yaw_of(p.speed)
+                p.step(Wish { way: bve.motion.way_of(yaw + std.f32.PI + if i % 2 == 0 { 0.05 } else { -0.05 }), stick: true }, land, t)
+                assert bve.motion.wrapped(bve.motion.yaw_of(p.speed) - was) * turn >= 0.0
+            }
+            assert p.swing is .Some(_)
+            let q = p.clone()
+            q.kick(way.neg(), Wish { way }, t)
+            assert q.swing is .None
+            p.begin_pounce(Prey { at: v(0.0, 0.0, -9.0) }, t)
+            assert p.swing is .None
+        }
+    }
+}

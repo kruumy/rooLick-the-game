@@ -1266,7 +1266,7 @@ test "a leap to a pole is never slower than the panda was, from any side and at 
         let terrain = bve.terrain.Terrain.new()
         let rails = [bve.motion.Path { points: [v(-90.0, 10.0, 0.0), v(90.0, 10.0, 0.0)] }]
         let land = Land { terrain, posts: [], prey: [], rails }
-        for pace in [0.5f32, 10.0, 18.0, 24.0, 30.0, 40.0, 56.0, 80.0] { for turn in [-1.4f32, -0.7, 0.0, 0.7, 1.4] { for from in [v(0.0, 6.0, 8.0), v(0.0, 11.0, 5.0), v(0.0, 9.0, 2.5), v(0.0, 17.0, 6.0)] {
+        for pace in [0.5f32, 10.0, 18.0, 24.0, 30.0, 40.0, 56.0, 80.0] { for turn in [-3.1f32, -2.3, -1.4, -0.7, 0.0, 0.7, 1.4, 2.3, 3.1] { for from in [v(0.0, 6.0, 8.0), v(0.0, 11.0, 5.0), v(0.0, 9.0, 2.5), v(0.0, 17.0, 6.0)] {
             let way = bve.motion.way_of(turn)
             let p = Panda.new(from, turn)
             p.speed = way.scale(pace)
