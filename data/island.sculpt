@@ -1264,10 +1264,11 @@ stamp carp -87 19 -82 3.8
 bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
 bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
 bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
-fill ramp -137 29 -94.5  -123.5 27 -51.5  6 tile|worn|tile
-fill ramp -124.5 26 -53.5  -98 21 -33.5  6 tile|worn|tile
-fill ramp -97.5 21 -33  -72 13 -30  6 tile|worn|tile
-fill ramp -72 13 -30  -50 5 -30  6 tile|worn|tile
+// It was laid all at once, and some of its stones have come off since. Leaves lead along it, and clouds are under it: move those with it.
+ramp -137.5 30 -99  -133.5 29.2 -80  -130.5 27.5 -64  -119 25 -49.5  -103 21 -40.5  -85 15.6 -33  -67 9.6 -28  -46 6 -27  6.4 tile|worn|tile ragged=0.9 ends=open mark=lead
+fill ball -135.5 23.4 -63  1.4 1.2 1.2 tile|worn  // may float
+fill ball -138 21.6 -60.5  0.9 0.9 1 worn  // may float
+fill ball -105 15 -34.5  1.2 1 1.4 worn|tile  // may float
 // Steps between the slide and the temple.
 // Half of it went down a little, and took half of the house along.
 island -131 20 -31  8 8.5 18  bright|grass  dirt  rock|pale
@@ -1557,25 +1558,25 @@ stamp heap 206 -24 -96
 stamp heap 128 -36 160
 stamp tower -140 -44 190
 stamp puffs 44 -32 -96
-// The stone path to the temple lies on these, from there down: the largest where it bends first, and a small one between two others. They bulge up
+// The stone path to the temple lies on these, from there down: the largest where it bends most, and a small one between two others. They bulge up
 // beside it, to throw whoever steps off back up, and never over it, or they would catch who runs there.
-fill ball -132 22.4 -77.5  9 3 7 cloud|puff
-fill ball -126.5 25.3 -78.5  4 3 4.4 cloud
-fill ball -138 24.8 -80  3.6 2.8 3.6 cloud|puff
-fill ball -136.5 23.4 -72.5  4.4 2.4 3.6 cloud
-fill ball -124.5 20 -53.5  12 3.4 10 puff|cloud
-fill ball -131.5 23.6 -55  5.4 4 5 cloud
-fill ball -130 22.7 -47.5  4.6 3.2 5 cloud|puff
-fill ball -117.5 23.2 -55.5  5.4 3.6 4.6 cloud|puff
-fill ball -122 22.3 -61.5  3.6 2.6 3.6 cloud
-fill ball -110 18.7 -42  5 2.2 5.6 cloud|puff
-fill ball -112 20.2 -38  3 2.4 3 cloud
-fill ball -98 15.2 -33  9 3 8.4 cloud|puff
-fill ball -99.5 17.7 -27  4.4 3.4 4 cloud
-fill ball -98 18.3 -40.5  4.4 3 4 cloud|puff
-fill ball -91.5 16.3 -35.5  3.4 2.6 3.4 cloud
-fill ball -80.5 11 -31  5 2 5.4 cloud|puff
-fill ball -80.5 13 -35.5  3.2 2.4 2.8 cloud
+fill ball -133 22.3 -77  9 3 7 cloud|puff
+fill ball -127 25.4 -76.5  4 3 4.4 cloud
+fill ball -139 25 -80.5  3.6 2.8 3.6 cloud|puff
+fill ball -138.5 23.7 -72.5  4.4 2.4 3.6 cloud
+fill ball -124 18.9 -54.5  12 3.4 10 puff|cloud
+fill ball -132 23.3 -52.5  5.4 4 5 cloud
+fill ball -127 21.8 -46  4.6 3.2 5 cloud|puff
+fill ball -118.5 22.5 -59.5  5.4 3.6 4.6 cloud|puff
+fill ball -125 22.2 -63  3.6 2.6 3.6 cloud
+fill ball -109.5 17.3 -43.5  5 2.2 5.6 cloud|puff
+fill ball -111 19 -38.5  3 2.4 3 cloud
+fill ball -95 12.3 -37  9 3 8.4 cloud|puff
+fill ball -96 14.8 -30  4.4 3.4 4 cloud
+fill ball -97 16.1 -44  4.4 3 4 cloud|puff
+fill ball -89.5 13.4 -41  3.4 2.6 3.4 cloud
+fill ball -79 8.5 -31  5 2 5.4 cloud|puff
+fill ball -78.5 10.8 -36  3.2 2.4 2.8 cloud
 // Among them.
 stamp tower 214 6 -56
 stamp heap -212 14 -24 1
@@ -1702,9 +1703,6 @@ mark leaves 122 18 -106 dy=12 dz=-12 n=7
 mark leaves 60 6 -52 dx=36 dy=11 dz=-50 n=9 arc=2
 mark leaves -4 2 -72 dz=-16 n=5
 mark leaves -4 8 -102 dy=34 n=11
-mark leaves -137 31 -94.5 dx=13 dy=-2 dz=42 n=8
-mark leaves -119 27 -49 dx=21 dy=-4 dz=15.5 n=5
-mark leaves -91.5 21 -32.5 dx=19.5 dy=-6 dz=2.5 n=4
 mark leaves -140 33 -100 dz=-10 n=5
 mark leaves -164 36 26 dx=12 dy=-7 dz=8 n=6
 mark leaves -151 28 35 dx=5 dy=-7 dz=11 n=6
