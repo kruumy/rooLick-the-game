@@ -55,6 +55,10 @@ jobs:
       - name: Check the files of the game
         if: runner.os != 'macOS'
         run: ./dev${{ matrix.exe }} check
+      # Another system may work out a run differently, so only the one where the scout finds them counts.
+      - name: Win gold in each race with its recorded run
+        if: runner.os == 'Linux'
+        run: for run in data/laps/*.track; do ./dev play "$run" "$RUNNER_TEMP/$(basename "$run" .track)" 320x200; done
       - name: Build the page for browsers
         if: runner.os == 'Linux'
         run: |
