@@ -36,7 +36,7 @@ priv const TOSSED: (f32, f32, f32) = (17.0, 9.0, 14.0)
 priv const HEADROOM: f32 = 5.0
 priv const BESIDE: i32 = 6
 priv const BRINGS: f32 = 16.0
-priv const AT_LENGTH: f32 = 0.6
+priv const AT_LENGTH: f32 = 0.8
 priv const OUTWARD: f32 = 6.0
 /// Whoever was thrown out is left alone for so long, or it would be thrown twice where a cloud has a gap.
 priv const LET_GO: f32 = 0.2
@@ -128,16 +128,16 @@ fn Panda.float_in(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 
 /// A small cloud gives way, and then it throws: over its top, and on where the panda was going or wants to.
 priv fn Panda.toss(mut p: Panda, w: Wish, land: Land, t: Tuning) {
-    let is_ready = p.squeeze >= 1.0
+    let is_led = p.squeeze >= 1.0
     p.squeeze += DT / p.cloud.patience()
-    let to = bve.motion.flat(p.outlet.sub(p.at))
-    p.speed = if is_ready { to.scale((1.0 / DT).min(BRINGS / to.length())) } else { bve.motion.ease3(p.speed, p.entry.scale(0.2), 16.0, DT) }
+    p.speed = if is_led { p.to_outlet(BRINGS) } else { bve.motion.ease3(p.speed, p.entry.scale(0.2), 16.0, DT) }
     let _ = p.go(land)
     if p.squeeze < 1.0 { return }
-    if !is_ready { p.outlet = land.outlet(p.at, p.ahead(w), BESIDE, HEADROOM) }
-    if bve.motion.flat_length(p.outlet.sub(p.at)) > 0.05 && p.time < AT_LENGTH { return }
-    // From there on a little farther out, or whoever steers back would be under it again.
-    if is_ready { p.entry = bve.motion.flat(p.speed).normalize_or_zero().scale(OUTWARD) }
+    if !is_led { p.outlet = land.terrain.outlet(BODY, p.at, p.ahead(w), BESIDE, HEADROOM) ?? p.at }
+    if !p.is_at_outlet() && p.time < AT_LENGTH { return }
+    // From there on a little farther out, or whoever steers back would be under it again. Who did not get there goes on as from any other.
+    let is_beside = is_led && p.is_at_outlet()
+    if is_beside { p.entry = bve.motion.flat(p.speed).normalize_or_zero().scale(OUTWARD).add(v(0.0, p.entry.y, 0.0)) }
     let top = top_over(land.terrain, p.at, p.at.y - 1.0, GAP)
     let up = TOSSED.0 + TOSSED.1 * p.plunge
     let left = p.copter_left
@@ -145,7 +145,7 @@ priv fn Panda.toss(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.bounce((up * up + 2.0 * t.rise * p.weight * (top - p.at.y).max(0.0)).sqrt().max(p.entry.y), t)
     // Nothing that it had is taken from it.
     p.copter_left = p.copter_left.max(left)
-    if !is_ready { p.fling(w.way, TOSSED.2) }
+    if !is_beside { p.fling(w.way, TOSSED.2) }
     if p.pace() > 1.0 { p.yaw = bve.motion.yaw_of(p.speed) }
     p.is_shot = true
     p.events.push(.Shot { power: p.plunge })

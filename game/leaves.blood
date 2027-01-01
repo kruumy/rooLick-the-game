@@ -114,7 +114,7 @@ fn Panda.leap_out(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.since_down = 9.0
     p.leave_ground()
     p.speed.y = t.jump
-    p.outlet = land.outlet(p.at, w.way, ASIDE, LEAP_ON)
+    p.outlet = land.terrain.outlet(BODY, p.at, w.way, ASIDE, LEAP_ON) ?? p.at
     p.events.push(.Jump)
     p.enter(.Leaves)
     p.is_rising = true
@@ -122,9 +122,8 @@ fn Panda.leap_out(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// Up, at one speed, until there are no more leaves over its feet.
 priv fn Panda.rise(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.speed.y = t.jump
-    let to = p.outlet.sub(p.at)
-    let is_aside = bve.motion.flat_length(to) > 0.05 && !land.is_open(p.at, LEAP_ON)
-    p.set_flat(if is_aside { bve.motion.flat(to).scale((1.0 / DT).min(t.run / bve.motion.flat_length(to))) } else { bve.motion.ease3(bve.motion.flat(p.speed), w.way.scale(t.run * 0.7), 6.0, DT) })
+    let is_aside = !p.is_at_outlet() && !land.terrain.is_clear_above(BODY, p.at, LEAP_ON)
+    p.set_flat(if is_aside { p.to_outlet(t.run) } else { bve.motion.ease3(bve.motion.flat(p.speed), w.way.scale(t.run * 0.7), 6.0, DT) })
     if w.way.length() > 0.1 { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(w.way), 7.0 * DT) }
     let _ = p.go(land)
     if land.has_leaves_over(p.at) && p.time < AT_MOST { return }
@@ -163,33 +162,9 @@ fn Land.has_hold(l: Land, at: math.Vec3, down: f32) -> bool {
 fn are_thick(t: bve.terrain.Terrain, top: math.Vec3) -> bool { t.buried(ROOMY, top.sub(v(0.0, 1.0, 0.0))) >= IN_LEAVES }
 /// Whether there are leaves around somebody, or not far over that.
 fn Land.has_leaves_over(l: Land, at: math.Vec3) -> bool { l.terrain.buried(bve.voxel.Body { height: BODY.height + LEAP_ON, ..BODY }, at) > 0.0 }
-/// Whether nothing solid is over somebody up to the end of the leaves or the cloud there, and so far over that.
-priv fn Land.is_open(l: Land, at: math.Vec3, over: f32) -> bool {
-    let (body, gap) = (BODY, 0.0f32)
-    let y = at.y
-    while gap <= over {
-        let head = v(at.x, y + BODY.height, at.z)
-        for (dx, dz) in [(0.0f32, 0.0f32), (-BODY.radius, 0.0), (BODY.radius, 0.0), (0.0, -BODY.radius), (0.0, BODY.radius)] { if l.terrain.palette.is_solid(l.terrain.voxel_at(head.add(v(dx, 0.0, dz)))) { return false } }
-        gap = if l.terrain.palette.is_loose(l.terrain.voxel_at(head)) { 0.0 } else { gap + 1.0 }
-        y += 1.0
-    }
-    true
-}
-/// The nearest place to go straight up from, at most so many blocks to each side, and rather one that lies where somebody wants to go.
-fn Land.outlet(l: Land, at: math.Vec3, way: math.Vec3, aside: i32, over: f32) -> math.Vec3 {
-    if l.is_open(at, over) { return at }
-    let (best, out) = (99.0f32, at)
-    for dz in -aside..aside + 1 { for dx in -aside..aside + 1 {
-        let to = v(at.x.floor() + 0.5 + dx.to_f32(), at.y, at.z.floor() + 0.5 + dz.to_f32())
-        let off = to.sub(at)
-        let far = off.length() - off.dot(way) * 0.4
-        if far < best && l.is_open(to, over) {
-            best = far
-            out = to
-        }
-    } }
-    out
-}
+/// Whether it is where it goes straight up, and how it gets there at such a pace, without going past that.
+fn Panda.is_at_outlet(p: Panda) -> bool { bve.motion.flat_length(p.outlet.sub(p.at)) <= 0.05 }
+fn Panda.to_outlet(p: Panda, pace: f32) -> math.Vec3 { bve.motion.speed_along(bve.motion.flat(p.outlet.sub(p.at)), pace, DT) }
 
 /// The room that leaves make for the panda, for the camera to see it in there. Its lower half stays in them.
 fn hollow_of(middle: math.Vec3, leafy: f32) -> bve.render.Hollow { bve.render.Hollow { at: middle.add(v(0.0, 0.2 + leafy * 0.65, 0.0)), wide: 1.2 - leafy * 0.35, flare: leafy * 0.42 } }

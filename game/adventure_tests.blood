@@ -1963,6 +1963,30 @@ test "a small cloud under something solid brings whoever is there out beside tha
         }
     }
 }
+/// Comes up into a small cloud that has this over it, and answers where the panda is once it is thrown, and how fast.
+priv fn tossed_under(roof: str, up: f32, way: math.Vec3) -> (math.Vec3, math.Vec3) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e, t) = place("color grass 00FF00\ncolor cloud FFFFFF mist\nball 0 -4 0 12 4 12 cloud\n${roof}\nmark start 0 3 0")?
+    g.panda = Panda.new(v(0.5, -5.0, 0.5), 0.0)
+    g.panda.mode = .Air
+    g.panda.speed = v(0.0, up, 0.0)
+    for _ in 0..120u64 {
+        g.panda.events.clear()
+        g.panda.step(Wish { way }, g.world.land(e.terrain), t)
+        for x in g.panda.events { if x is .Shot { .. } { return (g.panda.at, g.panda.speed) } }
+    }
+    assert false
+    (g.panda.at, g.panda.speed)
+}
+test "a small cloud brings the panda as far as it looks, takes no speed up from it, and throws it on if there is no way out beside it" {
+    provide { std.sys.Host } {
+        let (far, _) = tossed_under("box -12 0 -12 24 3 24 grass\ncarve box 6 0 6 3 3 3", 12.0, math.Vec3.ZERO)?
+        assert bve.motion.flat_length(far.sub(v(6.5, 0.0, 6.5))) < 0.1
+        let (_, fast) = tossed_under("box -20 0 -3 40 3 7 grass", 30.0, math.Vec3.ZERO)?
+        assert fast.y >= 29.0
+        let (_, on) = tossed_under("box -20 0 -3 40 3 7 grass\nbox -20 -9 -4 40 9 1 grass\nbox -20 -9 4 40 9 1 grass", 12.0, math.Vec3.X)?
+        assert on.x > 13.0
+    }
+}
 test "storms and those with teeth let nobody wait, unless the sky knows them" {
     provide { std.sys.Host } {
         for color in ["storm", "soot"] {
