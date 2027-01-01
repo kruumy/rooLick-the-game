@@ -1768,6 +1768,9 @@ mark bun -68.5 57 -205.5 kind=bao
 apart bun rail 7
 apart bun rail 14 kind=gyoza
 apart bun rail 14 kind=spring
+// And whoever hangs in the air has room there.
+apart bun * 3 kind=kite
+apart bun * 3 kind=soup
 // Those that hang in the air are steps: soup to bounce off, and spring rolls to whirl around.
 mark bun 48.5 6 72.5 kind=kite
 mark bun 66.5 13 94.5 kind=soup
@@ -1776,18 +1779,18 @@ mark bun 158.5 16 -14.5 kind=kite
 mark bun 170.5 22 -42.5 kind=soup
 mark bun 162.5 26 -76.5 kind=kite
 mark bun 148.5 24 -92.5 kind=kite
-mark bun 22.5 50 -128.5 kind=kite
-mark bun 28.5 50 -138.5 kind=soup
-mark bun 20.5 53 -154.5 kind=kite
-mark bun 1.5 57 -161.5 kind=soup
-mark bun -3.5 60 -170.5 kind=kite
-mark bun -20.5 64 -178.5 kind=kite
+mark bun 22.5 50 -128.5 kind=kite also=sky
+mark bun 28.5 50 -138.5 kind=soup also=sky
+mark bun 20.5 53 -154.5 kind=kite also=sky
+mark bun 1.5 57 -161.5 kind=soup also=sky
+mark bun -3.5 60 -170.5 kind=kite also=sky
+mark bun -20.5 64 -178.5 kind=kite also=sky
 mark bun -140.5 24 -46.5 kind=soup
 mark bun -144.5 28 -76.5 kind=kite
 mark bun -140.5 16 -6.5 kind=kite
 mark bun -130.5 16 98.5 kind=kite
 mark bun -104.5 14 116.5 kind=soup
-mark bun -52.5 61 -214.5 kind=soup
+mark bun -52.5 61 -214.5 kind=soup also=sky
 
 mark hint 0.5 -1 124 name=move
 mark hint 0.5 -1 112 name=vault
@@ -1809,8 +1812,8 @@ mark hint 84.5 11 -87.5 name=copter
 mark hint -146.5 17 70.5 name=rail
 
 // ---- Races ----
-// Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else. After any change to one, its
-// medals and its run in `data/laps` are out of date.
+// Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else, and what says `also=` is on
+// that and on the island. After any change to one, its medals and its run in `data/laps` are out of date.
 stamp gong 12 1 50 0.5 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
 mark ring 27 4.5 31 race=meadow
 mark ring 58 6.5 18 race=meadow
@@ -1869,13 +1872,6 @@ mark ring -8 52.5 -146 race=sky
 mark ring 26 47.5 -114 race=sky
 mark ring 34 31.5 -74 race=sky
 mark ring 24 14 -30 race=sky
-mark bun 22.5 50 -128.5 kind=kite race=sky
-mark bun 28.5 50 -138.5 kind=soup race=sky
-mark bun 20.5 53 -154.5 kind=kite race=sky
-mark bun 1.5 57 -161.5 kind=soup race=sky
-mark bun -3.5 60 -170.5 kind=kite race=sky
-mark bun -20.5 64 -178.5 kind=kite race=sky
-mark bun -52.5 61 -214.5 kind=soup race=sky
 
 // ---- The hill, which is a little too round ----
 

@@ -174,24 +174,3 @@ test "nothing stands in the way of whoever rides a pole of the home islands from
         assert std.text.join(hit, "; ") == ""
     }
 }
-
-test "who hangs in the air over the home islands has room to drift there, beside all that is built or stands around it" {
-    provide { std.sys.Host } {
-        let (g, e) = grounds()?
-        let wrong: Vec<str> = []
-        for b in g.things.buns.items {
-            if !(b.kind is .Kite | .Soup) { continue }
-            for p in e.terrain.props {
-                if bve.motion.flat_length(p.at.sub(b.home)) > 3.0 { continue }
-                let .Some(m) = e.models.find(p.model) else { continue }
-                let .Some((_, high)) = m.shape.grid.bounds() else { continue }
-                if p.at.y < b.home.y + 4.0 && p.at.y + high[1].to_f32() * p.scale > b.home.y - 1.5 { wrong.push("${b.home.x} ${b.home.y} ${b.home.z} is at ${p.model}") }
-            }
-            for y in [-1.3f32, 0.0, 1.5, 3.5] { for (x, z) in [(0.0f32, 0.0f32), (1.7, 0.0), (-1.7, 0.0), (0.0, 1.7), (0.0, -1.7)] {
-                let at = b.home.add(v(x, y, z))
-                if e.terrain.is_solid(at.x.floor().to_i32(), at.y.floor().to_i32(), at.z.floor().to_i32()) { wrong.push("${b.home.x} ${b.home.y} ${b.home.z} is in the ground") }
-            } }
-        }
-        assert std.text.join(wrong, "; ") == ""
-    }
-}
