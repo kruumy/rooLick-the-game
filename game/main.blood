@@ -9,7 +9,7 @@ pub fn setup() -> bve.app.Setup {
             "data/models/emperor.sculpt", "data/models/table.sculpt", "data/models/lantern.sculpt", "data/models/drum.sculpt", "data/models/roll.sculpt",
             "data/models/pebbles.sculpt", "data/models/tuft.sculpt", "data/models/flower.sculpt", "data/models/poppy.sculpt", "data/models/bao.sculpt", "data/models/gyoza.sculpt", "data/models/soup.sculpt", "data/models/sign.sculpt",
             "data/models/angel.sculpt", "data/models/stare.sculpt", "data/models/eye.sculpt",
-            "data/models/chicken.sculpt", "data/models/stall.sculpt", "data/models/tent.sculpt", "data/models/campfire.sculpt", "data/models/log.sculpt", "data/models/pack.sculpt", "data/models/chopsticks.sculpt", "data/models/carp.sculpt",
+            "data/models/chicken.sculpt", "data/models/stall.sculpt", "data/models/tent.sculpt", "data/models/campfire.sculpt", "data/models/log.sculpt", "data/models/pack.sculpt", "data/models/chopsticks.sculpt", "data/models/carp.sculpt", "data/models/jars.sculpt",
             "data/models/torii.sculpt", "data/models/watcher.sculpt", "data/models/well.sculpt", "data/models/bed.sculpt", "data/models/tea.sculpt",
             // What the panda can wear, in the order in which it hangs on the line.
             "data/models/wear/bamboo.sculpt", "data/models/wear/scarf.sculpt", "data/models/wear/blossoms.sculpt", "data/models/wear/towel.sculpt", "data/models/wear/oar.sculpt", "data/models/wear/steamer.sculpt",

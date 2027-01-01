@@ -243,6 +243,7 @@ model campfire data/models/campfire.sculpt 0.07 overgrown=0.35
 model log data/models/log.sculpt 0.07 overgrown=0.8
 model chopsticks data/models/chopsticks.sculpt 0.1
 model carp data/models/carp.sculpt 0.1  // may jut
+model jars data/models/jars.sculpt 0.07
 model pack data/models/pack.sculpt 0.07 overgrown=0.6
 
 // A stalk to whirl around. It is thin, and its joints are darker.
@@ -307,6 +308,64 @@ carve box -4 1 -1  1 3 3
 carve ball 5.5 6.5 -4.5  4 3.4 3.6
 stamp bed -3 0 -2
 stamp tea 2 0 -1
+end
+// The potter's: a roof that leans on a wall, open to +z, and a kiln at its side, as round as what comes out of it.
+define pottery
+box -5 -2 -4  11 2 9 worn|dark
+box -4 0 -4  9 7 1 stone|worn
+box -5 0 -4  1 6 7 worn|stone|moss
+box 5 0 -4  1 6 4 stone|worn
+carve box 5 2 -2  1 2 2
+box -5 0 4  1 4 1 wood
+box 0 0 4  1 4 1 wood
+box 5 0 4  1 4 1 wood
+box -6 4 3  13 1 3 clay|old
+box -6 5 1  13 1 3 old|clay
+box -6 6 -2  13 1 4 clay|old
+box -6 7 -5  13 1 4 old
+ball -3.5 9 -3  1.6 1.8 1.2 ink
+ball 4.5 9 -3  1.6 1.8 1.2 ink
+stamp bed -3 0 -1
+box 1 0 -3  4 1 1 plank
+box 1 3 -3  4 1 1 plank
+box 1 4 -3  1 1 1 clay
+box 3 4 -3  1 1 1 tooth
+stamp jars 3 1 -3  // may clip
+ball -9 0.5 0.5  3.7 4.4 3.7 worn|dark|clay
+box -10 3 -2  2 6 2 dark|worn
+paint box -10 8 -2  2 1 2 ink
+carve box -10 0 0  2 2 5
+stamp campfire -10 0 2
+stamp jars -5 0 7
+stamp jars 3 0 6 2
+end
+// The gardener's: two rooms of bamboo on top of each other, under straw. The door looks to +z, and what does not fit into the beds grows
+// out of the window.
+define gardener
+box -4 -2 -4  9 2 9 worn|dark
+box -3 0 -3  7 9 7 cane|cane|ring
+carve box -2 0 -2  5 4 5
+carve box -2 5 -2  5 4 5
+box -3 0 -3  1 9 1 wood
+box 3 0 -3  1 9 1 wood
+box -3 0 3  1 9 1 wood
+box 3 0 3  1 9 1 wood
+carve box -1 0 3  3 3 1
+carve box -1 6 3  3 2 1
+carve box 3 6 -1  1 2 3
+carve box -3 1 -1  1 2 2
+box -2 5 4  5 1 1 plank
+box -2 6 4  2 1 1 sprig
+box 1 6 4  1 1 1 blossom
+box 2 6 4  1 1 1 petal
+box -5 9 -5  11 1 11 rope|cane
+box -5 10 -4  11 1 9 cane|rope
+box -4 11 -3  9 1 7 rope|cane
+box -4 12 -2  9 1 5 cane|rope
+box -3 13 -1  7 1 3 rope
+ball -2.5 13.5 0.5  1.2 2 1.6 ink
+ball 3.5 13.5 0.5  1.2 2 1.6 ink
+stamp bed -2 0 -1
 end
 // One of which only the walls are left.
 define ruin
@@ -488,15 +547,20 @@ trail 36 9  36 9  8 tile|worn|tile|grass
 trail 26 2  32 8  1.4 tile|worn
 trail 45 1  40 7  1.4 tile|worn
 stamp well 36 1 9
-stamp hut 25 1 -3
-stamp hut 46 1 -4
+stamp pottery 26 1 -3
+stamp gardener 46 1 -2
+// What the gardener grows: bamboo, which is for lunch, and cabbages, which are for show.
+box 52 0 -6  9 1 8 loam|dirt
+stamp cabbage 53 1 -5
+stamp cabbage 53 1 -2
+stamp cabbage 53 1 1
+stamp cabbage 56 1 1
+stamp short 59 1 0
+stamp short 57 1 -4
 stamp atelier 57 1 13
 stamp lantern 31 1 3
 stamp lantern 31 1 13
-box 30 1 -2  1 2 3 stone|moss
-box 38 1 -4  3 1 1 stone|worn
-box 37 1 -4  1 3 1 worn
-stamp cherry 35 1 -5
+stamp cherry 36 2 -11
 // Whatever hung here to dry has found somebody who sells it, for leaves.
 stamp laundry 47 1 16
 
