@@ -134,7 +134,12 @@ pub struct Races {
     passed: Vec<Passed> = []
     /// The gong that the panda is at, and how much of what is told of it is there.
     near: Option<u64> = .None, shown: f32 = 0.0
+    /// What leads to the gong of the area that the panda is in, if it has time for it.
+    lead: bve.ui.Lead = bve.ui.Lead {}
 }
+/// How far that area goes, and how much farther one has to go to be out of it again.
+priv const AREA: f32 = 45.0
+priv const AREA_LEFT: f32 = 8.0
 
 fn Races.find(r: Races, name: str) -> Option<u64> { r.all.find_index({ x => x.name == name }) }
 pub fn Races.is_on(r: Races) -> bool { r.heat is .Some(_) }
@@ -155,6 +160,7 @@ fn Races.tell(r: Races, mut f: bve.app.Facts) {
     f.whether("race.sprung", if r.heat is .Some(h) { h.has_sprung } else { false })
     f.word("race.medal", if r.outcome is .Some(o) { o.medal.word() } else { "" })
     f.whether("race.near", r.shown > 0.5)
+    f.word("race.lead", if r.lead.much > 0.5 && r.lead.to < r.all.len() { r.all[r.lead.to].name } else { "none" })
 }
 
 fn clock_text(t: f32) -> str {
@@ -456,6 +462,9 @@ fn Adventure.heed_gongs(mut g: Adventure, mut e: bve.app.Engine) {
     let near: Option<u64> = if can { g.races.all.find_index({ r => r.gong.distance(g.panda.at) < NEAR_GONG }) } else { .None }
     if near is .Some(_) { g.races.near = near }
     g.races.shown = bve.motion.ease(g.races.shown, if near is .Some(_) { 1.0 } else { 0.0 }, 9.0, DT)
+    // Nothing leads to where the panda is, nor out of a tent or a dream, and how a race went is told first.
+    let is_free = can && near is .None && g.eye.room is .None && !(g.panda.mode is .Sleep) && g.races.outcome is .None
+    g.races.lead.step(g.races.all.map({ r => r.gong }), if is_free { .Some(g.panda.at) } else { .None }, AREA, AREA_LEFT, DT)
     let .Some(i) = near else { return }
     if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) { return }
     g.races.all[i].swing.speed = 9.0
