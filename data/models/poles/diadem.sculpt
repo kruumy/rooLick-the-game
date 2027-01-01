@@ -1,0 +1,45 @@
+// What the top of a pillar wears where the pole from the crown comes down: a crown, with the pole between two of its points.
+color gold   F2BE4A made=wood
+color bright FFD873 made=wood
+color deep   C98F2C made=wood
+color red    C8452F made=cloth
+color red2   A93A28 made=cloth
+color jade   5FC29A made=stone
+color rune   6FF2D0 glow made=stone
+// The pole goes on along -z.
+mark rail 0 11 0
+
+// The cushion that it lies on.
+ball 0 2.4 0  15 3 15 red|red2
+mirror on
+ball 13 2 13  2.2 2.2 2.2 gold
+ball 13 2 -13  2.2 2.2 2.2 gold
+mirror off
+cone 0 3 0  12.6 12.6 3 deep|gold
+cone 0 6 0  12 12.4 3 gold|bright
+carve cone 0 5 0  9.8 9.8 6
+// What the pole lies in, in front and behind.
+define saddle
+line -5 8 0  5 8 0  1.6 deep
+box -6 6 -1  2 8 2 gold
+box 4 6 -1  2 8 2 gold
+ball -5 15 0  1.8 1.8 1.8 jade
+ball 5 15 0  1.8 1.8 1.8 jade
+end
+stamp saddle 0 0 -11
+stamp saddle 0 0 11
+// The points at its sides, which bend outward.
+define point
+box -3 8 0  6 3 2 gold
+box -2 11 0  4 3 2 gold|bright
+box -1 14 1  2 4 2 bright
+ball 0 19 2  2 2 2 jade
+end
+define points
+stamp point 0 0 10
+stamp point 7 0 7
+stamp point -7 0 7
+end
+stamp points 0 0 0 1
+stamp points 0 0 0 3
+paint box -14 7 -14  28 1 28 deep

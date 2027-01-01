@@ -1,0 +1,40 @@
+// Three pandas of fired clay, as they sit on the ridges of old roofs, but these carry a pole out over the edge. They go along -z. The last one stands a step lower.
+color clay  B4573F made=clay
+color old   96493A made=clay
+color glaze 3A2F33 made=clay
+color shine 54464C made=clay
+color pale  D98B6A made=clay
+color gold  F2BE4A made=clay
+color moss  7C9248 made=clay
+// The pole goes on along -z.
+mark rail 0 24 8
+
+// One of them, with its pole at its right, which is at x = 0 once it is stamped at 8.
+define bearer
+mirror on
+ball 3.6 2 0  2.8 2.2 3.8 glaze|shine
+mirror off
+ball 0 9.5 0  6.6 7.6 6 clay|old
+paint ball 0 9 -5  4 4.6 3 pale
+ball -5.4 17.6 1  4 4 4 glaze|shine
+line -5 15 -2  -8.4 21 -4.6  1.9 glaze|shine
+line 5 15 0  7 8 -3.4  1.9 glaze|shine
+ball 3.8 22 -1  6.4 5.8 5.8 clay
+ball -0.6 27.4 0  2.2 2.4 1.6 glaze
+ball 8.4 27.4 0  2.2 2.4 1.6 glaze
+paint ball 1.2 22.6 -6  1.7 2.2 2.4 glaze
+paint ball 6.4 22.6 -6  1.7 2.2 2.4 glaze
+ball 3.8 20 -6  2.6 1.8 1.6 pale
+box 3 20 -9  2 1 2 glaze
+paint cone 1 15 0  7 7 2 gold
+end
+stamp bearer 8 0 0
+stamp bearer -8 -2 -17 0 flip
+// It needs something to stand on.
+define tiles
+box -6 0 -5  12 2 10 old|clay
+box -5 2 -5  12 2 10 clay|old
+box -6 4 -6  12 1 10 moss|old
+end
+stamp tiles 8 -10 -34
+stamp bearer 8 -5 -34
