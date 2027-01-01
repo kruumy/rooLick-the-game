@@ -41,11 +41,14 @@ fn Adventure.show_flaps(g: Adventure, mut s: bve.render.Scene, whom: math.Vec3, 
 /// How far behind a panda that stands still it is, and how much it sees of it, in radians.
 priv const STANDS_OFF: f32 = 8.2
 priv const SEES: f32 = 0.98
+/// How fast the panda usually is at most.
+priv const USUAL: f32 = 32.0
 
 /// Stays behind the panda. `turn` and `tilt` are what the player asks of it, up to 1 each on a pad. The quarry is what the panda is after, or what is
 /// after the panda: the camera keeps it in view.
 priv fn trail(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, turn: f32, tilt: f32, does_center: bool, ground: bve.terrain.Terrain) {
-    let pace = p.pace()
+    // What is beyond the usual speed shows less, or the panda would be out of sight.
+    let (pace, beyond) = (p.pace().min(USUAL), (p.pace() - USUAL).max(0.0))
     e.turn(turn, tilt, DT)
     let ahead = if quarry is .Some(q) { bve.motion.yaw_of(q.sub(p.at)) } else { p.yaw }
     if does_center {
@@ -70,19 +73,20 @@ priv fn trail(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, tur
     // On a pole it does not fall back, so that what the panda does there can be seen at any speed: it only sees more.
     e.far = bve.motion.ease(e.far, STANDS_OFF + if p.mode is .Rail { -pace * 0.04 } else { pace * 0.13 + p.flow * 0.8 } + if p.mode is .Cloud && !(p.cloud is .Small) { -3.0 * p.squeeze } else { 0.0 } + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
     // A push of a pole opens the view at once, and it stays as wide as the speed is great.
-    e.angle = bve.motion.ease(e.angle, SEES + (pace - 9.0).max(0.0) * 0.013 + p.surge * 0.16, 4.0 + p.surge * 7.0, DT)
+    e.angle = bve.motion.ease(e.angle, SEES + (pace - 9.0).max(0.0) * 0.013 + beyond * 0.004 + p.surge * 0.16, 4.0 + p.surge * 7.0, DT)
     let lean = p.leaning(e, ground, quarry is .Some(_))
     // It never leans farther while the player looks around.
     e.lean = bve.motion.ease(e.lean, if e.since_look < 1.0 { lean.min(e.lean) } else { lean }, 3.5, DT)
     let head = p.middle().add(v(0.0, 0.55, 0.0))
     // It goes along with a trick by half, so that this is a jump and yet all in the picture.
-    let to = head.add(bve.motion.flat(p.speed).scale(0.07)).add(v(0.0, if p.mode is .Ledge { 1.1 } else { p.trick_off().y.max(0.0) * 0.6 }, 0.0))
+    let to = head.add(bve.motion.flat(p.speed).scale(0.07 * pace / p.pace().max(0.1))).add(v(0.0, if p.mode is .Ledge { 1.1 } else { p.trick_off().y.max(0.0) * 0.6 }, 0.0))
     // Small hops do not move it.
     let rise = to.y - e.focus.y
     let rate: f32 = if p.is_down || p.mode is .Leap | .Rail | .Ledge { 7.0 } else if rise < 0.0 { 9.0 + (-p.speed.y - 14.0).max(0.0) * 0.6 } else if rise > 2.2 { 7.0 + (p.speed.y - 20.0).max(0.0) * 0.4 } else { 1.6 }
     // Through a small cloud it only follows: the panda is out again before it could be anywhere else.
     e.minds_mist = !(p.cloud is .Small) || p.since_cloud > 0.6
-    e.step(head, to, v(13.0, rate, 13.0), ground, DT)
+    let follows = 13.0 + beyond * 0.5
+    e.step(head, to, v(follows, rate, follows), ground, DT)
 }
 
 /// How far the camera leans to show where the panda is going to land: all the way if it falls straight down, and less the farther

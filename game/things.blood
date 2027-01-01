@@ -149,7 +149,7 @@ priv fn Things.make(mut t: Things, m: bve.voxel.Mark) {
 /// How hard the panda is to those it runs into.
 fn Panda.is_fierce(p: Panda) -> bool { p.is_striking() || p.pace() > 13.5 }
 /// Whether it does something that hits, and is not only fast.
-fn Panda.is_striking(p: Panda) -> bool { !(p.mode is .Run | .Air | .Ledge | .Heave | .Cloud | .Splat | .Sleep) || p.is_tucked }
+fn Panda.is_striking(p: Panda) -> bool { !(p.mode is .Run | .Air | .Ledge | .Heave | .Cloud | .Splat | .Sleep) || p.is_tucked || p.since_twirl < TWIRLS }
 
 fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()

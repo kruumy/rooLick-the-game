@@ -46,9 +46,8 @@ fn Panda.look_for_perch(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.perch = if p.mode is .Leap { .Some(p.leap.perch) } else { p.find_perch(w, land, t) }
     if !w.surf_now || p.mode is .Leap { return }
     let .Some(perch) = p.perch else { return }
-    // What a pounce or a dart lent it is not for the pole.
+    // What a pounce lent it is not for the pole.
     p.end_pounce()
-    p.end_dart()
     p.leave_trick(land)
     p.leap = Leap { perch, pace: p.pace(), left: (perch.at.distance(p.at) / t.leap).clamp(0.25, 0.6) }
     p.is_tucked = false

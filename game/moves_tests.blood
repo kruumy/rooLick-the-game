@@ -263,49 +263,6 @@ test "off a wall the stick, the board and a dive are there at once" {
     }
 }
 
-/// How far a jump gets, and how high, that is a long one or not.
-priv fn leapt(is_long: bool) -> (Panda, f32, f32) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let (g, e, t) = place("color grass 00FF00\nbox -8 0 -60 16 1 120 grass\nmark start 0 1 50")?
-    let land = g.world.land(e.terrain)
-    let p = Panda.new(v(0.5, 1.0, 40.0), 0.0)
-    for _ in 0..100u64 { p.step(Wish { way: north() }, land, t) }
-    let from = p.at.z
-    if is_long { for i in 0..5u64 { p.step(Wish { way: north(), tuck: true, tuck_now: i == 0 }, land, t) } }
-    p.step(Wish { way: north(), jump: true, jump_now: true, tuck: is_long }, land, t)
-    assert p.is_long == is_long
-    let high: f32 = 0.0
-    while !p.is_down {
-        p.step(Wish { way: north(), jump: true }, land, t)
-        high = high.max(p.at.y - 1.0)
-    }
-    (p.clone(), from - p.at.z, high)
-}
-test "a jump right after a tuck is lower, faster and much farther, and keeps its speed when it lands" {
-    provide { std.sys.Host } {
-        let (_, far, high) = leapt(false)?
-        let (p, long, low) = leapt(true)?
-        assert long > far * 1.6 && low < high && low > 1.8 && p.pace() > 14.0
-    }
-}
-
-test "a long jump that is too short ends on the edge, and goes on from there" {
-    provide { std.sys.Host } {
-        let (g, e, t) = place("color grass 00FF00\nbox -8 8 10 16 1 40 grass\nbox -8 0 -65 16 10 60 grass\nmark start 0 9 40")?
-        let land = g.world.land(e.terrain)
-        let p = Panda.new(v(0.5, 9.0, 26.0), 0.0)
-        while p.at.z > 11.5 { p.step(Wish { way: north() }, land, t) }
-        for i in 0..4u64 { p.step(Wish { way: north(), tuck: true, tuck_now: i == 0 }, land, t) }
-        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
-        assert p.is_long
-        let pace = p.pace()
-        while !(p.mode is .Ledge | .Heave) && p.at.y > 0.0 { p.step(Wish { way: north() }, land, t) }
-        assert p.mode is .Ledge | .Heave
-        p.step(Wish { way: north(), jump: true, jump_now: p.mode is .Ledge }, land, t)
-        for _ in 0..60u64 { p.step(Wish { way: north() }, land, t) }
-        assert p.at.y >= 9.9 && p.pace() > pace * 0.85
-    }
-}
-
 test "whoever turns around on the spot goes back the way they came" {
     provide { std.sys.Host } {
         let (g, e, t) = place(walled(4))?
@@ -660,7 +617,7 @@ test "a press of the stick is not kept for ground that it does not get to, or th
         let p = Panda.new(v(0.5, 4.0, 0.6), 0.0)
         p.speed = v(0.0, -8.0, -14.0)
         p.step(Wish { way: north(), stick: true, stick_now: true }, g.world.land(e.terrain), t)
-        assert p.has_tossed
+        assert p.has_twirled
         // Water that it swims in, and a treetop.
         for (soft, colors) in [("water", "color water 3E9FDB water"), ("leaf", "color leaf 4F9139 leaf solid=off made=leaf")] {
             let (g, e, t) = place("color grass 00FF00\n$colors\nbox -30 0 -30 60 1 60 grass\nbox -30 1 -30 60 30 27 grass\nbox -30 1 10 60 3 20 grass\nbox -30 1 -3 60 3 13 $soft\nmark start 0 4 20")?

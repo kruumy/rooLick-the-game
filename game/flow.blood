@@ -2,7 +2,7 @@
 ///
 /// - It is how well the last moves went. One is worth the more the longer ago it was last done, and most when it was done in time. Each brings the
 ///   flow nearer to its own worth, so that one or two again and again keep it low.
-/// - Most moves give speed, and how fast they can make the panda is up to the flow: see [[Panda.push]]. What speed it has they never take.
+/// - Most moves give speed, and how fast one can make the panda is up to what it is worth: see [[Panda.push]]. What speed it has they never take.
 /// - Speed holds it: whoever is fast and does not only run loses none, be it by hops, as a ball or on the board.
 /// - Else it fades, and the more there is the faster: slowly from move to move, fast without any, and at once on slow feet.
 /// - A slip takes a piece of it: to run into a wall, to land flat from high up, to turn around on the spot, or to be thrown off
@@ -17,14 +17,14 @@ namespace rooLickthegame
 const GOLDEN: f32 = 0.8
 
 /// What counts as a move of its own. Everything that gives the panda speed or height is one.
-@derive(Copy, Eq, Show) pub enum Move { Vault, Long, Shot, Dive, Spin, Board, Ollie, Hop, Rebound, Kick, Spear, Sling, Ledge, Blow, Rail, Trick, Cloud, Bounce, Skate }
+@derive(Copy, Eq, Show) pub enum Move { Vault, Tip, Dive, Whip, Skip, Twirl, Shot, Board, Ollie, Hop, Rebound, Kick, Spear, Sling, Ledge, Blow, Rail, Trick, Cloud, Bounce, Skate }
 
 /// How much a move counts that was the last one, the one before that, and so on. Any other counts in full.
 priv const STALE: [f32; 4] = [0.1, 0.2, 0.4, 0.75]
 /// How much of what the flow lacks to what a move is worth that gives, and how much of what it has beyond that a stale one takes.
 priv const FILLS: f32 = 0.2
 /// Moves that are closer to each other than this count less.
-priv const HASTY: f32 = 0.2
+priv const HASTY: f32 = 0.05
 priv const DRAINS: f32 = 0.1
 /// What a move counts that was only done, and not in time.
 const UNTIMED: f32 = 0.6
@@ -73,15 +73,13 @@ pub fn Panda.earn(mut p: Panda, m: Move, well: f32) -> f32 {
     worth
 }
 
-/// How fast moves can make it with so much flow.
-pub fn Tuning.pace_with(t: Tuning, flow: f32) -> f32 { t.push_least.lerp(t.push_most, flow) }
-/// How fast one makes it that was so fast: it gives a part of what that lacks, and never takes any.
-fn Tuning.pushed(t: Tuning, pace: f32, flow: f32) -> f32 { pace.max(pace + (t.pace_with(flow) - pace) * t.push) }
+/// How fast a move that is worth so much makes it that was so fast: it gives this part of what that lacks to the best there is, and never takes any.
+fn Tuning.pushed(t: Tuning, pace: f32, worth: f32, most: f32, part: f32) -> f32 { pace.max(pace.lerp(t.push_least.lerp(most, worth), part)) }
 
 /// A move is done that gives speed, along the ground and the way it goes: see [[Tuning.pushed]].
 fn Panda.push(mut p: Panda, m: Move, well: f32, t: Tuning) {
     let worth = p.earn(m, well)
-    p.set_flat(p.heading(0.1).scale(t.pushed(p.pace(), p.flow)))
+    p.set_flat(p.heading(0.1).scale(t.pushed(p.pace(), worth, t.push_most, t.push)))
     p.events.push(.Pushed { worth })
 }
 
@@ -137,4 +135,6 @@ fn Panda.step_flow(mut p: Panda, t: Tuning) {
     let is_slow = p.mode is .Run && p.pace() < t.run * 0.8
     p.flow = (p.flow - DT * (0.6 + 0.8 * p.flow) * if is_held { 0.0 } else if is_slow { FADE_SLOW } else if p.idle > IDLE { FADE_IDLE } else { FADE }).max(0.0)
     if (p.mode is .Run && p.time > 0.55) || (p.flow == 0.0 && p.idle > IDLE) { p.chain = 0 }
+    // Whoever only runs again begins anew, and nobody is tired of anything then.
+    if p.mode is .Run && p.pace() <= t.run * 1.15 && p.flow < 0.05 { p.recent = [.None; 4] }
 }

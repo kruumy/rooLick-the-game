@@ -121,9 +121,9 @@ fn Panda.dangle(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// Over the edge with all of the speed, and more.
 priv fn Panda.kip(mut p: Panda, l: bve.voxel.Ledge, w: Wish, speed: f32, t: Tuning) {
     p.since_jump = 9.0
-    let _ = p.earn(.Ledge, 1.0)
+    let worth = p.earn(.Ledge, 1.0)
     p.events.push(.Kip)
-    p.heave_up(l, w, t.pushed(speed, p.flow).max(t.run), t.kip_up)
+    p.heave_up(l, w, t.pushed(speed, worth, t.push_most, t.push).max(t.run), t.kip_up)
 }
 
 /// Which way along the edge the player wants, from -1 to 1. Around a corner it goes on for as long as they keep the stick as it was.

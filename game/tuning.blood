@@ -44,20 +44,21 @@ namespace rooLickthegame
     pub spring_back: f32
     /// How much of what is faster than the least of these a hop on its feet costs.
     pub hop_cost: f32
-    // What moves give: this part of what the panda lacks to a pace that is from the least to the most, as its flow is.
+    // What moves give: this part of what the panda lacks to a pace that is from the least to the most, as the move is worth.
     pub push: f32
     pub push_least: f32
     pub push_most: f32
-    // The stick that is thrown: how far ahead it flies, and how many seconds of the way more, how long it stays up there, and how much that
-    // lifts the panda.
-    pub toss_near: f32
-    pub toss_ahead: f32
-    pub toss_time: f32
-    pub toss_lift: f32
-    /// How much faster than it was the panda darts to it, and how high it springs off it, out of a dive and out of a pound.
-    pub dart: f32
-    pub spin_up: f32
-    pub spin_high: f32
+    // What comes out of a stick that has just let go: see `fling.blood`. How much higher its tip throws, for how long a dive gets all of it, how
+    // fast one is that whips around, and how much of what it lacks to that it gets.
+    pub tip_up: f32
+    pub fling_time: f32
+    pub whip: f32
+    pub whip_keep: f32
+    /// How long after a dive has come down a jump still skips off it, and how high.
+    pub skip_time: f32
+    pub skip_up: f32
+    /// How much a twirl lifts.
+    pub twirl_up: f32
     // The spear.
     pub spear_reach: f32
     pub spear_up: f32
@@ -113,10 +114,6 @@ namespace rooLickthegame
     pub kick_up: f32
     pub kick_least: f32
     pub kick_wait: f32
-    // The long jump: how soon after a tuck, how high, and how much of its weight is left.
-    pub long_time: f32
-    pub long_up: f32
-    pub long_weight: f32
     // The board.
     pub surf_start: f32
     pub surf_slope: f32
@@ -158,7 +155,6 @@ namespace rooLickthegame
     pub skate: f32
     pub skate_keep: f32
     pub lip_up: f32
-    pub tip_up: f32
     /// How fast anything makes it, but for tricks and glitches. What is faster already stays so.
     pub most: f32
 }
