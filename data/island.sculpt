@@ -235,7 +235,7 @@ model gong data/models/gong.sculpt 0.1 solid=off
 model torii data/models/torii.sculpt 0.125 overgrown=1.4
 // It looks to -z, at something.
 model watcher data/models/watcher.sculpt 0.1 overgrown=0.95
-// What the poles are held by. Those of bamboo have voxels as large as those of the poles.
+// What the poles are held by. Stalks that grow have voxels as large as those of the poles.
 model bearers data/models/poles/bearers.sculpt 0.1
 model acrobats data/models/poles/acrobats.sculpt 0.1
 model lamps data/models/poles/lamps.sculpt 0.1

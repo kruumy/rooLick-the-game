@@ -37,7 +37,6 @@ carve box -14 2 12  28 28 16
 paint box -14 2 -12  28 28 2 gold
 paint box -14 2 10  28 28 2 gold
 paint line 0 16 -24  0 16 24  10.4 hide
-paint box -14 2 -10  28 28 20 red|red|red2
 end
 stamp drum 0 0 0
 // A leaf of bamboo is painted on both skins.

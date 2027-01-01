@@ -50,6 +50,8 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     w.cell = .None
     w.posts.clear()
     w.tufts.clear()
+    w.winds.clear()
+    w.forks.clear()
     if w.sky.sites.is_empty() { w.sky = Sky.new() }
     w.stuff = .Some(Stuff.of(p))
     terrain.set_ground(s.grid.clone(), move p, s.props.clone(), models)

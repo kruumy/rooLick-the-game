@@ -90,7 +90,10 @@ fn Models.take(mut m: Models, mut meshes: bve.render.Store, model: bve.voxel.Mod
             m.drum = r.clone()
         }
         "data/models/table.sculpt" => m.table = r.clone(),
-        "data/models/poles/trestle.sculpt" => m.trestle = r.clone(),
+        "data/models/poles/trestle.sculpt" => {
+            if model.shape.mark("rail") is .None { fail bve.voxel.ModelError { message: "it has no mark `rail`" } }
+            m.trestle = r.clone()
+        }
         "data/models/chicken.sculpt" => {
             for name in ["head", "jaw", "left", "right"] { let _ = r.part(name)? }
             m.hen = r.clone()

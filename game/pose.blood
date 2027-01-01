@@ -117,7 +117,8 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     let drowse: f32 = 0.0
     let (lean_pace, legs): (f32, f32) = (4.2, 1.0)
     let (stunt_turn, is_rolled_up) = (math.Vec3.ZERO, false)
-    a.give.step(if p.mode is .Rail && !p.is_over_pole() { (0.08 + 0.10 * p.surge) * p.slide.slack } else { 0.0 }, 4.0, 0.17, DT)
+    // How far the pole would go down if nothing held it near here: what is drawn goes down by as much of that as `slack` says.
+    a.give.step(if p.mode is .Rail && !p.is_over_pole() { 0.08 + 0.10 * p.surge } else { 0.0 }, 4.0, 0.17, DT)
     let mid = body.add(v(0.0, 0.75, 0.0))
 
     a.kick(p)
@@ -539,7 +540,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             offset.y = 0.16 + rattle
             // It lies on top of the pole, and its ends hang down under the feet.
             let along = turned_across(p.speed, a.across.at).add(v(0.0, teeter * s, 0.0))
-            let middle = p.at.add(v(0.0, 0.02 + rattle - a.give.at, 0.0))
+            let middle = p.at.add(v(0.0, 0.02 + rattle - a.give.at * p.slide.slack, 0.0))
             stick = Stick { a: middle.sub(along.scale(1.25)), b: middle.add(along.scale(1.25)), bend: v(0.0, 0.12, 0.0) }
             stick_rate = 90.0
             grips = [-1.0, -1.0]
@@ -629,7 +630,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
 
     // On the pole it goes down with that.
     a.stunt_at = off
-    a.sunk = if p.mode is .Rail { a.give.at * (1.0 - off.length() * 3.0).max(0.0) } else { bve.motion.ease(a.sunk, 0.0, 20.0, DT) }
+    a.sunk = if p.mode is .Rail { a.give.at * p.slide.slack * (1.0 - off.length() * 3.0).max(0.0) } else { bve.motion.ease(a.sunk, 0.0, 20.0, DT) }
     a.stunt_turn = stunt_turn
 
     // Turning leans it over, and braking throws it forward.

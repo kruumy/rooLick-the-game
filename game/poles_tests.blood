@@ -75,6 +75,30 @@ test "a pole gives way under whoever rides it, and not where something holds it"
     }
 }
 
+test "whoever lands on a pole goes down with it as far as the pole does there, and no farther" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let rails = [bve.motion.Path { points: [v(0.0, 9.0, 0.0), v(60.0, 9.0, 0.0)] }]
+        for (from, is_loose) in [(0.0f32, false), (30.0, true)] {
+            let (p, a) = (Panda.new(v(from, 9.0, 0.0), 0.0), Pose {})
+            p.mount(0, from, 1.0, 1.0, t)
+            // It holds the stick as it does on a pole.
+            for _ in 0..90u64 { a.step(p, t) }
+            p.events.push(.Landed { power: 1.0 })
+            let (most, lowest): (f32, f32) = (0.0, 0.0)
+            for _ in 0..12u64 {
+                p.step(Wish {}, Land { terrain, posts: [], prey: [], rails }, t)
+                a.step(p, t)
+                p.events.clear()
+                most = most.max(a.give.at)
+                lowest = lowest.max(p.at.y - a.stick.a.lerp(a.stick.b, 0.5).y)
+            }
+            assert most > 0.3 && if is_loose { lowest > most * 0.7 } else { lowest < most * 0.5 }
+        }
+    }
+}
+
 test "each pole far away begins on a trestle, which stands on its island, and ends in the cloud after that" {
     provide { std.sys.Host } {
         let (_, e) = workshop()?
@@ -84,7 +108,11 @@ test "each pole far away begins on a trestle, which stands on its island, and en
             let .Some((r, fork)) = s.pole(i, lies) else { assert false }
             let .Some((top, _)) = s.sites[i].isle.column(fork.at.x.floor().to_i32(), fork.at.z.floor().to_i32()) else { assert false }
             assert fork.at.y == top.to_f32() + 1.0 && (r.points[0].y - fork.at.y - 6.0).abs() < 0.01 && bve.motion.flat_length(r.points[0].sub(fork.at)) < 1.2
-            assert s.sites[s.sites[i].next ?? i].is_near(r.points[r.points.len() - 1], 0.0)
+            // It has to be soft there, so that whoever rides into it can.
+            let (cloud, end) = (s.sites[s.sites[i].next ?? i].clone(), r.points[r.points.len() - 1])
+            assert cloud.is_near(end, 0.0)
+            cloud.lobes = cloud.lobes.filter { l => l.dab is .Tooth | .Dark }
+            assert !cloud.is_near(end, 0.0)
             n += 1
         }
         assert n > 10

@@ -52,12 +52,12 @@ fill box 6 -11 -19  1 10 1 moss
 part _drop1 - 3 19 -50
 move 0   3 19 -50
 move 6   3 17 -50
-move 30  3 -90 -50
+move 30  3 -138 -50
 box 0 0 0  1 2 1 drop
 frame 30
 part _drop2 - -3 19 -51
 move 18  -3 19 -51
 move 24  -3 17 -51
-move 48  -3 -90 -51
+move 48  -3 -138 -51
 frame 18
 box 0 0 0  1 2 1 drop

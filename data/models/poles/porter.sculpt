@@ -41,7 +41,6 @@ line 34 36 -4  36 38 -12  3.4 ink|ink2
 line 36 39 -11  36 39 -21  0.9 wood
 
 // The head and the hat.
-mirror off
 ball 15 57 -2  12 10 10.6 stone|stone|light
 paint ball 10 57.6 -11.6  3.4 4.2 5 ink
 paint ball 20 57.6 -11.6  3.4 4.2 5 ink
