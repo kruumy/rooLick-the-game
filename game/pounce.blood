@@ -88,10 +88,7 @@ fn Panda.land_blow(mut p: Panda, size: f32 = DUMPLING) { if p.pounce is .Some(_)
 
 /// The pounce was only lent its speed. What the panda had before, it keeps.
 fn Panda.end_pounce(mut p: Panda) {
-    let .Some(h) = std.mem.replace(mut p.pounce, .None) else { return }
-    let pace = p.pace()
-    if pace > h.pace {
-        p.speed.x *= h.pace / pace
-        p.speed.z *= h.pace / pace
-    }
+    if std.mem.replace(mut p.pounce, .None) is .Some(h) { p.slow_to(h.pace) }
 }
+/// It is no faster along the ground than this from now on.
+fn Panda.slow_to(mut p: Panda, pace: f32) { if p.pace() > pace { p.set_flat(bve.motion.flat(p.speed).scale(pace / p.pace())) } }

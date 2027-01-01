@@ -257,7 +257,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
     let reach = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { TOUCH }
     if far < reach && (p.is_fierce() || is_under) {
         b.burst(b.place.at.add(v(0.0, 0.5, 0.0)), mut p, tune, mut out)
-        if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.set_flat(bve.motion.flat(p.speed).scale(tune.faster(p.pace(), p.pace() * 1.06) / p.pace().max(0.1))) }
+        if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.set_flat(bve.motion.pushed(p.speed, p.speed.scale(0.06), tune.most)) }
         return
     }
     match b.kind {

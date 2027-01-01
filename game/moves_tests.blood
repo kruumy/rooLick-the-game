@@ -717,3 +717,48 @@ test "a jump off a wall is never lost, however low over the ground it is pressed
         }
     }
 }
+
+test "the stick takes a fall of any height, and gives back the more of it the longer that was" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -60 60 1 90 grass\nmark start 0 1 20")?
+        let land = g.world.land(e.terrain)
+        let high: [f32; 3] = [0.0; 3]
+        for (i, from) in [(0u64, 6.0f32), (1, 16.0), (2, 60.0)] {
+            let p = Panda.new(v(0.5, from, 20.0), 0.0)
+            while p.at.y > 4.0 { p.step(Wish {}, land, t) }
+            for k in 0..30u64 { if p.mode is .Air { p.step(Wish { stick: true, stick_now: k == 0 }, land, t) } }
+            assert p.mode is .Vault && p.hearts == HEARTS
+            while p.mode is .Vault { p.step(Wish { stick: true }, land, t) }
+            high[i] = p.speed.y
+        }
+        assert high[0] < high[1] && high[1] < high[2]
+    }
+}
+
+test "the slope makes no board faster than anything can be, however hard that lands on it" {
+    provide { std.sys.Host } {
+        let steps = std.text.join(["box -30 0 ${-20 + i * 2} 60 ${1 + i} 2 grass" for i in 0..20i64], "\n")
+        let (g, e, t) = place("color grass 00FF00\n$steps\nmark start 0 30 30")?
+        let p = Panda.new(v(0.5, 24.0, 12.0), 0.0)
+        p.speed = v(0.0, -30.0, -t.most)
+        p.enter(.Surf)
+        while !p.is_down { p.step(Wish { way: north() }, g.world.land(e.terrain), t) }
+        assert p.pace() > t.most - 1.0 && p.pace() < t.most + 0.01
+    }
+}
+
+test "a hook and a spear save a slip" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 30 38 grass\nmark start 0 1 30")?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 15.0, -0.5), 0.0)
+        p.slip_up(0.3)
+        p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+        assert p.mode is .Spear && p.slip is .None
+        let q = Panda.new(v(0.5, 15.0, 10.0), 0.0)
+        q.slip_up(0.3)
+        q.post = .Some(Post { at: v(3.0, 15.0, 10.0), low: 1.0, high: 30.0 })
+        q.reach_out(Wish { stick: true }, land, t, .None)
+        assert q.mode is .Sling && q.slip is .None
+    }
+}

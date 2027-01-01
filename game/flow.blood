@@ -75,13 +75,13 @@ pub fn Panda.earn(mut p: Panda, m: Move, well: f32) -> f32 {
 
 /// How fast moves can make it with so much flow.
 pub fn Tuning.pace_with(t: Tuning, flow: f32) -> f32 { t.push_least.lerp(t.push_most, flow) }
+/// How fast one makes it that was so fast: it gives a part of what that lacks, and never takes any.
+fn Tuning.pushed(t: Tuning, pace: f32, flow: f32) -> f32 { pace.max(pace + (t.pace_with(flow) - pace) * t.push) }
 
-/// A move is done that gives speed, along the ground and the way it goes: a part of what it lacks to what its flow is good for. None ever takes any.
+/// A move is done that gives speed, along the ground and the way it goes: see [[Tuning.pushed]].
 fn Panda.push(mut p: Panda, m: Move, well: f32, t: Tuning) {
     let worth = p.earn(m, well)
-    let pace = p.pace()
-    let to = pace.max(pace + (t.pace_with(p.flow) - pace) * t.push)
-    p.set_flat((if pace > 0.1 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }).scale(to))
+    p.set_flat(p.heading(0.1).scale(t.pushed(p.pace(), p.flow)))
     p.events.push(.Pushed { worth })
 }
 

@@ -69,6 +69,7 @@ fn Panda.sink_in(mut p: Panda, land: Land) {
     if p.is_shot && p.speed.y > 0.0 && (since < LET_GO || !(c is .Small)) { return }
     // What is solid in a cloud is still ground.
     if !(c is .Small) && land.terrain.ground(p.at, 0.5, 2.5) is .Some(_) { return }
+    p.end_dart()
     p.entry = p.speed
     let power = (-p.speed.y / 34.0).clamp(0.0, 1.0)
     p.is_tucked = false

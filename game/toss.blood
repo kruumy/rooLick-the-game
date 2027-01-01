@@ -34,6 +34,7 @@ fn Panda.throw_stick(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let far = t.toss_near + p.pace() * t.toss_ahead
     if land.terrain.cast(from, way, far + OFF_WALL) is .Some(h) { far = h.at.distance(from) - OFF_WALL }
     if far < LEAST_ROOM { return }
+    p.end_pounce()
     p.has_tossed = true
     p.toss = .Some(Toss { at: from, before: from, to: from.add(way.scale(far)).add(v(0.0, HANGS_OVER, 0.0)), pace: p.pace(), left: t.toss_time })
     // It pushes off a little.
@@ -54,6 +55,7 @@ fn Panda.fly_stick(mut p: Panda) {
 fn Panda.begin_dart(mut p: Panda, w: Wish, t: Tuning) -> bool {
     let .Some(x) = p.toss else { return false }
     if p.dart is .Some(_) || !(w.tuck_now || w.pound_now) { return false }
+    p.end_pounce()
     let pace = p.pace()
     p.dart = .Some(Dart { pace, left: x.to.distance(p.middle()) / (pace + t.dart) + MORE_TIME, is_high: w.pound_now })
     p.is_tucked = true
@@ -75,16 +77,15 @@ fn Panda.chase_stick(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let fell = -p.speed.y
     let wall = p.go(land)
     if p.feel(land, t) {
-        p.slow_to(d.pace)
+        p.end_dart()
         p.land_on(w, land, t, fell)
     } else if p.meets_stick() { p.spin_off(w, t) } else if wall is .Some(_) || d.left <= DT {
-        p.slow_to(d.pace)
-        p.dart = .None
+        p.end_dart()
         p.toss = .None
     }
 }
-/// What a dart lent it is not for what comes after.
-priv fn Panda.slow_to(mut p: Panda, pace: f32) { if p.pace() > pace { p.set_flat(bve.motion.flat(p.speed).normalize_or_zero().scale(pace)) } }
+/// What a dart lent it is not for what comes after, as with a pounce.
+fn Panda.end_dart(mut p: Panda) { if std.mem.replace(mut p.dart, .None) is .Some(d) { p.slow_to(d.pace) } }
 
 /// Whether it is at the stick now.
 fn Panda.meets_stick(p: Panda) -> bool {
@@ -94,7 +95,7 @@ fn Panda.meets_stick(p: Panda) -> bool {
 
 /// Off it, the way that the player wants.
 fn Panda.spin_off(mut p: Panda, w: Wish, t: Tuning) {
-    let (dart, way) = (p.dart, p.ahead(w))
+    let (dart, way) = (std.mem.replace(mut p.dart, .None), p.ahead(w))
     // Who turned on the way there has lost nothing by it.
     let pace = (if dart is .Some(d) { d.pace } else { p.pace() }).max(if p.toss is .Some(x) { x.pace } else { 0.0 }).max(t.vault_least)
     let is_high = if dart is .Some(d) { d.is_high } else { false }

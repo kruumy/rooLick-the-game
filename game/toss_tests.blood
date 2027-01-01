@@ -81,3 +81,46 @@ test "the stick stops before a wall, and is not thrown where there is no room" {
         assert p.toss is .Some(x) && x.to.z > -10.0 + 0.5 && x.to.z < -8.0
     }
 }
+
+test "what a dart or a pounce lent is given back, whatever ends it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = plain()?
+        let land = g.world.land(e.terrain)
+        let p = has_thrown(north(), 12.0, land, t)
+        p.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        for _ in 0..8u64 { p.step(Wish { way: north(), tuck: true }, land, t) }
+        assert p.dart is .Some(_) && p.pace() > 14.0
+        // Onto somebody who was in the way.
+        let q = p.clone()
+        q.bounce(15.0, t)
+        assert q.pace() < 12.5
+        // Whoever is thrown off is so with all of it, however slow the one that darts was.
+        let q = has_thrown(north(), 0.0, land, t)
+        q.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert q.dart is .Some(_)
+        q.knock(math.Vec3.X)
+        assert q.pace() > 8.9
+        // A pounce, and a pound or the stick out of that.
+        let prey = [Prey { at: v(0.5, 4.0, -14.0), far: 14.0 }]
+        let land = Land { prey, ..land }
+        for pounds in [true, false] {
+            let p = Panda.new(v(0.5, 12.0, 0.0), 0.0)
+            p.speed = v(0.0, 0.0, -12.0)
+            p.begin_pounce(prey[0], t)
+            for _ in 0..12u64 { p.step(Wish { way: north() }, land, t) }
+            assert p.pounce is .Some(_) && p.pace() > 20.0
+            p.step(Wish { way: north(), pound_now: pounds, stick: !pounds, stick_now: !pounds }, land, t)
+            if pounds { assert p.pound_pace < 13.0 } else { assert p.pounce is .None && p.toss is .Some(x) && x.pace < 13.0 }
+        }
+    }
+}
+
+test "the stick is not left behind where the panda was before it was put somewhere else" {
+    provide { std.sys.Host } {
+        let (g, e, t) = plain()?
+        let p = has_thrown(north(), 12.0, g.world.land(e.terrain), t)
+        p.stood = 40.0
+        p.return_to(v(30.0, 5.0, 30.0))
+        assert p.toss is .None && p.stood == 5.0
+    }
+}

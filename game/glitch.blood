@@ -28,9 +28,12 @@ priv const LIP: bve.voxel.Arms = bve.voxel.Arms { low: STEPPED, high: 1.75, reac
 fn Panda.try_skate(mut p: Panda, w: Wish, land: Land, pace: f32, t: Tuning) -> bool {
     if w.way.length() < 0.5 || p.since_down > t.coyote { return false }
     let way = w.way.normalize_or_zero()
+    // What is too high for a step is in the way, and no edge.
+    if p.is_down && land.terrain.cast(p.at.add(v(0.0, STEPPED, 0.0)), way, AT_EDGE) is .Some(_) { return false }
     if land.terrain.ground(if p.is_down { p.at.add(way.scale(AT_EDGE)) } else { p.at }, STEPPED, NO_STEP) is .Some(_) { return false }
     let (worth, now) = (p.earn(.Skate, 1.0), pace.max(t.surf_start))
     p.set_flat(way.scale(now.max(now.lerp(t.pace_with(p.flow).lerp(t.skate, worth), t.skate_keep))))
+    p.is_tucked = false
     p.leave_ground()
     p.refresh(t)
     p.enter(.Surf)

@@ -315,6 +315,7 @@ pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
     s.leaves.step(DT)
     s.pounces.step(DT)
+    s.moves.step(DT)
     s.wrong = a.wrong
     s.dread = a.dread
     for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 }), ("pull", a.pull), ("late", a.late)] { m.tell(name, x) }

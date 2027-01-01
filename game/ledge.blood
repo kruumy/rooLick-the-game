@@ -123,7 +123,7 @@ priv fn Panda.kip(mut p: Panda, l: bve.voxel.Ledge, w: Wish, speed: f32, t: Tuni
     p.since_jump = 9.0
     let _ = p.earn(.Ledge, 1.0)
     p.events.push(.Kip)
-    p.heave_up(l, w, speed.max(t.run).max(speed + (t.pace_with(p.flow) - speed) * t.push), t.kip_up)
+    p.heave_up(l, w, t.pushed(speed, p.flow).max(t.run), t.kip_up)
 }
 
 /// Which way along the edge the player wants, from -1 to 1. Around a corner it goes on for as long as they keep the stick as it was.

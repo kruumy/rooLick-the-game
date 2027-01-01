@@ -2688,6 +2688,17 @@ test "a whirl is heard for as long as it lasts, and so are a ball and a board" {
     }
 }
 
+test "a move counts for the sound of the next one only for a while" {
+    provide { std.sys.Host } {
+        let (m, s, t, p) = (mixer([EFFECTS]), Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
+        p.events.push(.Pushed { worth: 1.0 })
+        s.follow(mut m, p, t, -1.0)
+        assert s.moves.left > 0.0
+        for _ in 0..(s.moves.soon / DT).to_u64() + 2 { s.music(mut m, Air {}) }
+        assert s.moves.left <= 0.0
+    }
+}
+
 test "the panda hums once it has had nothing to do for a while, and not while there is something to fear" {
     provide { std.sys.Host } {
         let m = mixer([EFFECTS])
