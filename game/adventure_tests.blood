@@ -1467,6 +1467,29 @@ test "each drum, gong and lantern of the home islands does what it is there for,
     }
 }
 
+test "whoever runs along the stone path to the temple gets all of its leaves, up or down, and none of the clouds under it" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        let t = g.tuning.get()?
+        let bends: Vec<math.Vec3> = [v(-137.0, 30.0, -94.5), v(-124.0, 27.0, -52.5), v(-98.0, 22.0, -33.5), v(-72.0, 14.0, -30.0)]
+        let leaves = [l.home for l in g.things.leaves.items if l.home.x > -138.0 && l.home.x < -71.0 && l.home.z > -95.0 && l.home.z < -29.0 && l.home.y < 33.0]
+        assert leaves.len() == 17
+        for is_up in [false, true] {
+            let (way, left) = (bends.clone(), leaves.clone())
+            if is_up { way.reverse() }
+            g.panda = Panda.new(way[0], 0.0)
+            for to in way { for _ in 0..1200u64 {
+                let on = bve.motion.flat(to.sub(g.panda.at))
+                if on.length() < 1.0 { break }
+                g.panda.step(Wish { way: on.normalize_or_zero(), jump: true, jump_now: is_up && g.panda.pace() < 1.0 }, g.world.land(e.terrain), t)
+                left = left.filter { l => l.distance(g.panda.middle()) >= LEAF_REACH }
+                assert !(g.panda.mode is .Cloud) && g.panda.hearts == HEARTS
+            } }
+            assert left.is_empty() && bve.motion.flat_length(g.panda.at.sub(way[3])) < 1.0
+        }
+    }
+}
+
 /// Water between two banks, three deep, that falls out of the world where x is 9.
 priv const DITCH: str = "
 color grass 00FF00
@@ -1920,6 +1943,48 @@ test "a small cloud throws whoever touches it on at once and only once, from bel
             }
             assert shots == 1 && held > 0.05 && held < 0.2 && highest > 5.0 && g.panda.hearts == HEARTS
         }
+    }
+}
+test "a small cloud under something solid brings whoever is there out beside that first, and throws them up over it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\ncolor cloud FFFFFF mist\nball 0 -4 0 9 4 9 cloud\nbox -20 0 -3 40 3 7 grass\nmark start 0 3 0")?
+        for (z, way) in [(0.5f32, math.Vec3.ZERO), (2.0, math.Vec3.X), (-1.0, math.Vec3.NEG_Z)] {
+            g.panda = Panda.new(v(0.5, -5.0, z), 0.0)
+            g.panda.mode = .Air
+            g.panda.speed = v(0.0, 12.0, 0.0)
+            let (n, shots) = (0u64, 0u64)
+            while g.panda.at.y < 3.0 && n < 240 {
+                g.panda.events.clear()
+                g.panda.step(Wish { way }, g.world.land(e.terrain), t)
+                for x in g.panda.events { if x is .Shot { .. } { shots += 1 } }
+                n += 1
+            }
+            assert shots == 1 && n < 200 && g.panda.at.y >= 3.0 && (g.panda.at.z - 0.5).abs() > 3.5
+        }
+    }
+}
+/// Comes up into a small cloud that has this over it, and answers where the panda is once it is thrown, and how fast.
+priv fn tossed_under(roof: str, up: f32, way: math.Vec3) -> (math.Vec3, math.Vec3) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e, t) = place("color grass 00FF00\ncolor cloud FFFFFF mist\nball 0 -4 0 12 4 12 cloud\n${roof}\nmark start 0 3 0")?
+    g.panda = Panda.new(v(0.5, -5.0, 0.5), 0.0)
+    g.panda.mode = .Air
+    g.panda.speed = v(0.0, up, 0.0)
+    for _ in 0..120u64 {
+        g.panda.events.clear()
+        g.panda.step(Wish { way }, g.world.land(e.terrain), t)
+        for x in g.panda.events { if x is .Shot { .. } { return (g.panda.at, g.panda.speed) } }
+    }
+    assert false
+    (g.panda.at, g.panda.speed)
+}
+test "a small cloud brings the panda as far as it looks, takes no speed up from it, and throws it on if there is no way out beside it" {
+    provide { std.sys.Host } {
+        let (far, _) = tossed_under("box -12 0 -12 24 3 24 grass\ncarve box 6 0 6 3 3 3", 12.0, math.Vec3.ZERO)?
+        assert bve.motion.flat_length(far.sub(v(6.5, 0.0, 6.5))) < 0.1
+        let (_, fast) = tossed_under("box -20 0 -3 40 3 7 grass", 30.0, math.Vec3.ZERO)?
+        assert fast.y >= 29.0
+        let (_, on) = tossed_under("box -20 0 -3 40 3 7 grass\nbox -20 -9 -4 40 9 1 grass\nbox -20 -9 4 40 9 1 grass", 12.0, math.Vec3.X)?
+        assert on.x > 13.0
     }
 }
 test "storms and those with teeth let nobody wait, unless the sky knows them" {

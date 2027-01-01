@@ -61,6 +61,49 @@ test "whoever jumps with the third stroke springs off, and whoever is early or l
     }
 }
 
+test "the view is on the course once the panda is on the line, and then only where the player turns it, also through the start" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let ahead = g.races.all[0].ahead()
+        let mouse = bve.input.Devices { mouse_x: 9.0, mouse_y: 2.0 }
+        let pad = bve.input.Devices { pad: bve.input.Pad { right_x: 0.8, right_y: -0.3 } }
+        // Each is a try of its own: the first with the long count, and the other in the middle of the race before.
+        for d in [mouse, pad] {
+            g.eye.jump_to(ahead + 2.0, -0.9)
+            g.line_up(mut e, 0)
+            assert g.eye.yaw == ahead && g.eye.pitch != -0.9
+            for _ in 0..40u64 {
+                e.actions.step(d)
+                g.step(mut e)
+            }
+            let (yaw, pitch) = (g.eye.yaw, g.eye.pitch)
+            assert g.races.is_waiting() && (yaw - ahead).abs() > 0.3 && (pitch + 0.32).abs() > 0.05
+            while g.races.is_waiting() { step_with(mut g, mut e, []) }
+            for _ in 0..steps(0.5) { step_with(mut g, mut e, []) }
+            assert g.races.is_on() && g.eye.yaw == yaw && g.eye.pitch == pitch
+        }
+    }
+}
+
+test "the camera is the same after the start, however long the count was and whatever shook it before" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let seen: Vec<bve.render.Camera> = []
+        // The second try has the short count.
+        for shook in [0.0f32, 1.0] {
+            g.line_up(mut e, 0)
+            for _ in 0..40u64 { step_with(mut g, mut e, []) }
+            g.eye.jolt(shook)
+            while g.races.is_waiting() { step_with(mut g, mut e, []) }
+            // It shakes by a clock of its own.
+            g.eye.jolt(1.0)
+            for _ in 0..12u64 { step_with(mut g, mut e, []) }
+            seen.push(g.eye.now)
+        }
+        assert seen[0].eye == seen[1].eye && seen[0].way == seen[1].way && seen[0].angle == seen[1].angle
+    }
+}
+
 /// Whether the first ring counts for a panda with its middle on a straight way past it, from and to there as seen from that, in so many steps.
 priv fn Adventure.counts(mut g: Adventure, mut e: bve.app.Engine, heat: Heat, t: Tuning, from: math.Vec3, to: math.Vec3, many: u64) -> bool {
     let feet = g.races.all[0].hoops[0].at.sub(v(0.0, 0.8, 0.0))
@@ -156,6 +199,37 @@ test "the Emperor ends a race, and nothing of its course is left, whatever came 
         g.things.beasts.set(g.things.all.spawn(), Beast.new(.Stare, v(0.0, 9.0, -30.0), 0.0))
         g.rouse(mut e, 1)
         assert !g.races.is_on() && !g.things.is_course && g.things.beasts.len() == 0 && g.things.all.len() == was && g.things.buns.items[0].kind is .Bao
+    }
+}
+
+test "whoever is in the area of a gong and has time is led there, until they are at it or away" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let gong = g.races.all[0].gong
+        // Another one, whose area begins where that of the first has not ended.
+        g.races.all.push(Race { gong: gong.add(v(0.0, 0.0, 96.0)), ..g.races.all[0].clone() })
+        for (far, to) in [(50.5f32, Option<u64>.None), (44.0, .Some(0)), (52.0, .Some(0)), (54.0, .Some(1)), (90.0, .None), (60.0, .Some(1)), (44.0, .Some(1)), (20.0, .Some(0)), (6.0, .None), (20.0, .Some(0))] {
+            g.panda.at = gong.add(v(0.0, 0.0, far))
+            for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+            let l = g.races.lead
+            assert if to is .Some(i) { l.much > 0.95 && l.to == i } else { l.much < 0.05 }
+        }
+        // Not while it is told how a race went, nor in bed.
+        g.races.outcome = .Some(Outcome { race: 0, time: 4.5, was: 0.0, medal: .Silver })
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much < 0.05
+        g.races.outcome = .None
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much > 0.95 && g.races.lead.time < 2.1
+        let mode = g.panda.mode
+        g.panda.mode = .Sleep
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much < 0.05
+        g.panda.mode = mode
+        // Not in a race.
+        g.line_up(mut e, 0)
+        for _ in 0..steps(1.0) { step_with(mut g, mut e, []) }
+        assert g.races.lead.much < 0.05
     }
 }
 
@@ -276,6 +350,8 @@ priv fn is_fair(name: str) -> bool needs { std.sys.Fs } fails { bve.app.Trouble,
             g.quakes.push(quake_of(g.races.all[i].line, 1.0))
         }
         g.line_up(mut e, i)
+        // And by somebody who tries again at once, which has the short count.
+        if is_late { g.line_up(mut e, i) }
         while g.races.is_waiting() { step_with(mut g, mut e, []) }
         // What comes before that is for whoever plays it as a script.
         let lines = std.sys.Fs.read_text("$LAPS$name.track")?.lines()
