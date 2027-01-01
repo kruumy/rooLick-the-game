@@ -1,0 +1,14 @@
+// What the pandas ate with, for a pot that fed all of them. They lean on what they hold up, and the one behind has slipped a little.
+color lacquer C8452F made=wood
+color shade   B03A28 made=wood
+color gold    F2BE4A made=wood
+color tip     3A2F33 made=wood
+
+line -10 -12 9  92 148 -84  4.6 lacquer|lacquer|shade
+paint ball 84 135 -77  30 16 30 tip
+paint ball 76 121 -69  30 4 30 gold
+paint ball 70 111 -64  30 2.4 30 gold
+line 59 -12 21  90 152 -94  4.6 shade|lacquer|lacquer
+paint ball 92 150 -94  14 24 14 tip
+paint ball 86 122 -73  14 4 14 gold
+paint ball 84 112 -66  14 2.4 14 gold
