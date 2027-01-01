@@ -60,7 +60,7 @@ fn Settings.video_rows(s: Settings, page: str) -> Vec<bve.ui.Row> {
         bve.ui.choice("outlined", "Outlined", s.outlined, ["panda", "objects", "everything"]).noted("What has outlines. Everything adds terrain."),
         bve.ui.slider("shaking", "Camera shake", s.shaking, 0.0, 1.0, 0.1).noted("How strongly hits and landings shake the view."),
         bve.ui.page("video.world", "World").noted("Resolution, shadows, water and distances."),
-        bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shows the frame rate in the bottom right corner."),
+        bve.ui.choice("meter", "Performance", s.meter, ["hidden", "fps", "fps and graph"]).noted("Shows the fps. The graph adds CPU and GPU times."),
         bve.ui.button("usual", "Reset to defaults"), bve.ui.back("Back"),
     ]
 }
