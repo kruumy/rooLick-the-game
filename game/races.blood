@@ -23,8 +23,10 @@ const LAPS: str = "data/laps/"
 
 /// How far it is from the middle of a ring to its rim, if it does not say.
 const RING: f32 = 5.0
-/// Whoever only brushes the rim is through as well.
-priv const BRUSHED: f32 = 0.7
+/// How thick its rope is, for each 1 of that.
+priv const ROPE: f32 = 0.15
+/// How far any part of the panda is from its middle, whatever it is up to: a ring that it only touches counts.
+const REACHES: f32 = 1.0
 
 pub struct Race {
     pub name: str
@@ -87,8 +89,6 @@ pub struct Heat {
     /// Whether the panda went a step since that was told.
     priv has_moved: bool = true
     @bve.inspect.Inspect(skip) ghosts: Vec<Ghost> = []
-    /// Which way the next ring is. Once the panda is through one, it swings over to the one after.
-    arrow: bve.motion.Spring3 = bve.motion.Spring3 {}
     /// How long ago the button to jump was pressed, and whether that has made it spring off the line.
     priv pressed: f32 = 9.0
     pub has_sprung: bool = false
@@ -119,8 +119,8 @@ pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Meda
 const TELLS: f32 = 8.0
 const RINGS_ON: f32 = 3.2
 
-/// A ring that the panda just went through.
-@derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub ago: f32 = 0.0 }
+/// A ring that the panda just went through, and whether that was the end.
+@derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub is_last: bool = false, pub ago: f32 = 0.0 }
 /// For how long it is seen to burst.
 const BURSTS: f32 = 0.28
 
@@ -188,7 +188,7 @@ fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
 /// Hangs up the rings, once all of them are there. What has no gong or no rings is no race.
 fn Races.lay(mut r: Races) {
     r.all = r.all.filter { x => !x.title.is_empty() && !x.places.is_empty() }
-    for x in mut r.all { x.hoops = bve.motion.Hoop.along(x.line.add(v(0.0, 1.0, 0.0)), x.places) }
+    for x in mut r.all { x.hoops = bve.motion.Hoop.along(x.line.add(v(0.0, 1.0, 0.0)), x.places, ROPE) }
     for k in r.masters { r.show_master(k) }
 }
 /// Takes in a run that shows how gold is won, in place of the one before.
@@ -312,14 +312,12 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     g.races.heat = .Some(h)
     g.go_along(e.terrain, t)
 }
-/// What goes along with the panda, also while all else holds its breath: it is written down where it is, the ghosts are where they were then, and the
-/// arrow points to the next ring.
+/// What goes along with the panda, also while all else holds its breath: it is written down where it is, and the ghosts are where they were then.
 priv fn Adventure.go_along(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     h.recorder.take(g.panda, h.has_moved)
     h.has_moved = false
     for x in mut h.ghosts { x.follow(t, g.models, ground) }
-    h.arrow.step(g.races.all[h.race].hoops[h.next].at.sub(g.panda.middle()).normalize_or_zero(), 2.6, 0.55, DT)
     g.races.heat = .Some(h)
 }
 
@@ -339,7 +337,7 @@ fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     h.has_moved = true
     let r = g.races.all[h.race]
     let hoop = r.hoops[h.next]
-    let .Some(c) = hoop.crossed(middle_of(g.panda.before), g.panda.middle(), BRUSHED) else {
+    let .Some(part) = hoop.touched(middle_of(g.panda.before), g.panda.middle(), REACHES) else {
         // Below all that is near, or without hearts, it goes back to the last ring.
         let last = if h.next == 0 { r.line } else { r.hoops[h.next - 1].at }
         let is_lost = g.panda.at.y < last.y.min(hoop.at.y) - TOO_LOW && !g.panda.is_down
@@ -349,11 +347,11 @@ fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
         return
     }
     // As exact as it can be told, and not only by whole steps.
-    let time = h.time - DT + c.part * DT
+    let time = h.time - DT + part * DT
     h.splits.push(time)
     h.next += 1
     if r.best.time > 0.0 { h.gap = .Some(time - r.best.splits[h.next - 1]) }
-    g.races.passed.push(Passed { hoop })
+    g.races.passed.push(Passed { hoop, is_last: h.next == r.hoops.len() })
     if h.next == r.hoops.len() {
         g.races.heat = .Some(h)
         g.finish(mut e, time)

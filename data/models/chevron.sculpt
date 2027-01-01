@@ -1,0 +1,35 @@
+// What a ring of a race shows the way to the next with: one of a row of chevrons, as they stand in a bend of a road. It points along z where that gets less,
+// and its flat side is up. From tip to tail it is 24 voxels, and 30 wide.
+color core   FFB01F made=wood
+color rim    D2361E made=wood
+
+mirror on
+box 0 -2 -12 1 4 11 rim
+box 1 -2 -11 1 4 11 rim
+box 2 -2 -10 1 4 11 rim
+box 3 -2 -9 1 4 11 rim
+box 4 -2 -8 1 4 11 rim
+box 5 -2 -7 1 4 11 rim
+box 6 -2 -6 1 4 11 rim
+box 7 -2 -5 1 4 11 rim
+box 8 -2 -4 1 4 11 rim
+box 9 -2 -3 1 4 11 rim
+box 10 -2 -2 1 4 11 rim
+box 11 -2 -1 1 4 11 rim
+box 12 -2 0 1 4 11 rim
+box 13 -2 1 1 4 11 rim
+box 14 -2 2 1 4 11 rim
+paint box 0 -2 -10 1 4 7 core
+paint box 1 -2 -9 1 4 7 core
+paint box 2 -2 -8 1 4 7 core
+paint box 3 -2 -7 1 4 7 core
+paint box 4 -2 -6 1 4 7 core
+paint box 5 -2 -5 1 4 7 core
+paint box 6 -2 -4 1 4 7 core
+paint box 7 -2 -3 1 4 7 core
+paint box 8 -2 -2 1 4 7 core
+paint box 9 -2 -1 1 4 7 core
+paint box 10 -2 0 1 4 7 core
+paint box 11 -2 1 1 4 7 core
+paint box 12 -2 2 1 4 7 core
+paint box 13 -2 3 1 4 7 core

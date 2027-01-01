@@ -178,8 +178,9 @@ pub fn scout_all(names: [str]) needs { std.sys.Fs, std.sys.Stdio } fails { bve.a
         if !names.is_empty() && !names.any({ x => x == r.name }) { continue }
         let (fastest, kept): (f32, bool) = (r.bronze, false)
         for seed in 1..60u32 {
-            // The first ones do their best, and the others what a player can.
-            let s = if seed < 4 { Scout { seed } } else { Scout { wide: 5, tries: 6, long: 26, seed } }
+            // The first ones do their best, and the others what a player can, some of them better than others.
+            let worse = (seed % 4).to_u64()
+            let s = if seed < 4 { Scout { seed } } else { Scout { wide: 5 - worse, tries: 6 - worse, long: 26 + worse * 4, seed } }
             let way = s.find(mut g, mut e, i, r.silver)
             g.races.all[i].best = Lap {}
             let .Some(t) = g.follow(mut e, i, way, s.long) else { continue }

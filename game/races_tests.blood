@@ -61,6 +61,36 @@ test "whoever jumps with the third stroke springs off, and whoever is early or l
     }
 }
 
+/// How many rings count for a panda with its middle on a straight way past the first one, from and to there as seen from that, in so many steps.
+priv fn rings_on(from: math.Vec3, to: math.Vec3, many: u64) -> u64 needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e) = runway()?
+    g.line_up(mut e, 0)
+    while g.races.is_waiting() { step_with(mut g, mut e, []) }
+    let .Some(t) = g.tuning else { return 0 }
+    let feet = g.races.all[0].hoops[0].at.sub(v(0.0, 0.8, 0.0))
+    for i in 0..many {
+        g.panda.before = feet.add(from.lerp(to, i.to_f32() / many.to_f32()))
+        g.panda.at = feet.add(from.lerp(to, (i + 1).to_f32() / many.to_f32()))
+        g.race(mut e, t)
+    }
+    if g.races.heat is .Some(h) { h.next } else { 0 }
+}
+test "a ring counts once any part of the panda touches it, inside or outside, however fast, and not a bit farther away" {
+    provide { std.sys.Host } {
+        // Through it, past its outside, as along a rail, and over the top of it: slowly, and in a single step.
+        for many in [1u64, 90] {
+            assert rings_on(v(1.0, 2.0, 6.0), v(-1.0, -2.0, -6.0), many)? == 1
+            for (x, y) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.6, 0.8)] {
+                assert rings_on(v(x * 6.6, y * 6.6, 6.0), v(x * 6.6, y * 6.6, -6.0), many)? == 1
+                assert rings_on(v(x * 6.9, y * 6.9, 6.0), v(x * 6.9, y * 6.9, -6.0), many)? == 0
+            }
+            assert rings_on(v(-20.0, 6.6, 0.0), v(20.0, 6.6, 0.0), many)? == 1 && rings_on(v(-20.0, 6.9, 0.0), v(20.0, 6.9, 0.0), many)? == 0
+        }
+        // Up to it, and back again.
+        assert rings_on(v(0.0, 0.0, 9.0), v(0.0, 0.0, 1.9), 30)? == 0
+    }
+}
+
 test "what is of the island is set aside in a race, and is there afterwards as it was" {
     provide { std.sys.Host } {
         let (g, e) = runway()?
@@ -205,6 +235,9 @@ test "each ring of the island hangs free, no farther than one can get, and each 
             assert r.gold < r.silver && r.silver < r.bronze && r.title.len() < 30 && g.models.garment(r.prize) is .Some(_) && !prizes.contains(r.prize)
             prizes.push(r.prize.clone())
             assert r.medal(r.master.time) is .Gold && r.master.splits.len() == r.hoops.len()
+            // Nobody touches the first from the line, nor two of them at once.
+            assert r.hoops[0].at.distance(r.line.add(v(0.0, 0.8, 0.0))) > r.hoops[0].wide + r.hoops[0].thick + REACHES
+            for i in 1..r.hoops.len() { assert r.hoops[i].at.distance(r.hoops[i - 1].at) > r.hoops[i].wide + r.hoops[i].thick + r.hoops[i - 1].wide + r.hoops[i - 1].thick + REACHES * 2.0 }
             for h in r.hoops {
                 let (turn, in_the_way) = (h.turn(), 0u64)
                 for i in 0..48u64 { for far in -2i32..3 {
