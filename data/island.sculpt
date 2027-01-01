@@ -1216,6 +1216,25 @@ stamp heap 206 -24 -96
 stamp heap 128 -36 160
 stamp tower -140 -44 190
 stamp puffs 44 -32 -96
+// The stone path to the temple lies on these, from there down: the largest where it bends first, and a small one between two others. They bulge up
+// beside it, to throw whoever steps off back up, and never over it, or they would catch who runs there.
+fill ball -132 22.4 -77.5  9 3 7 cloud|puff
+fill ball -126.5 25.3 -78.5  4 3 4.4 cloud
+fill ball -138 24.8 -80  3.6 2.8 3.6 cloud|puff
+fill ball -136.5 23.4 -72.5  4.4 2.4 3.6 cloud
+fill ball -124.5 20 -53.5  12 3.4 10 puff|cloud
+fill ball -131.5 23.6 -55  5.4 4 5 cloud
+fill ball -130 22.7 -47.5  4.6 3.2 5 cloud|puff
+fill ball -117.5 23.2 -55.5  5.4 3.6 4.6 cloud|puff
+fill ball -122 22.3 -61.5  3.6 2.6 3.6 cloud
+fill ball -110 18.7 -42  5 2.2 5.6 cloud|puff
+fill ball -112 20.2 -38  3 2.4 3 cloud
+fill ball -98 15.2 -33  9 3 8.4 cloud|puff
+fill ball -99.5 17.7 -27  4.4 3.4 4 cloud
+fill ball -98 18.3 -40.5  4.4 3 4 cloud|puff
+fill ball -91.5 16.3 -35.5  3.4 2.6 3.4 cloud
+fill ball -80.5 11 -31  5 2 5.4 cloud|puff
+fill ball -80.5 13 -35.5  3.2 2.4 2.8 cloud
 // Among them.
 stamp tower 214 6 -56
 stamp heap -212 14 -24 1
@@ -1342,9 +1361,9 @@ mark leaves 122 18 -106 dy=12 dz=-12 n=7
 mark leaves 60 6 -52 dx=36 dy=11 dz=-50 n=9 arc=2
 mark leaves -4 2 -72 dz=-16 n=5
 mark leaves -4 8 -102 dy=34 n=11
-mark leaves -126 34 -92 dx=18 dy=-4 dz=26 n=6
-mark leaves -115 29 -59 dx=16 dy=-6 dz=22 n=6
-mark leaves -88 23 -42 dx=18 dy=-7 dz=11 n=5
+mark leaves -137 31 -94.5 dx=13 dy=-2 dz=42 n=8
+mark leaves -119 27 -49 dx=21 dy=-4 dz=15.5 n=5
+mark leaves -91.5 21 -32.5 dx=19.5 dy=-6 dz=2.5 n=4
 mark leaves -140 33 -100 dz=-10 n=5
 mark leaves -164 36 26 dx=12 dy=-7 dz=8 n=6
 mark leaves -151 28 35 dx=5 dy=-7 dz=11 n=6
