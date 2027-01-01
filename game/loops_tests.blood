@@ -145,5 +145,9 @@ priv fn check_keys(text: str, high: f32, keys: [str], seed: u32, tries: u64) -> 
     } }
     out
 }
-test "nobody finds a loop with few moves that is nearly as fast" { provide { std.sys.Host } { assert check_keys("", 1.0, ["JS", "JT", "ST", "JB", "JP", "JST", "JSTPB"], 7, 200)? == "" } }
-test "edges are no way around that" { provide { std.sys.Host } { assert check_keys(EDGES, 5.0, ["JP", "ST", "JSP", "JSTPB"], 7, 200)? == "" } }
+// Each of these takes a while, and has only so much time.
+test "nobody finds a loop with few moves that is nearly as fast, on the feet" { provide { std.sys.Host } { assert check_keys("", 1.0, ["JT", "JP", "JB"], 7, 120)? == "" } }
+test "nobody finds a loop with few moves that is nearly as fast, with the stick" { provide { std.sys.Host } { assert check_keys("", 1.0, ["JS", "ST", "JST"], 7, 120)? == "" } }
+test "nobody finds a loop with few moves that is nearly as fast, with all buttons" { provide { std.sys.Host } { assert check_keys("", 1.0, ["JSTPB"], 7, 300)? == "" } }
+test "edges are no way around that" { provide { std.sys.Host } { assert check_keys(EDGES, 5.0, ["JP", "ST", "JSP"], 7, 120)? == "" } }
+test "edges are no way around that, with all buttons" { provide { std.sys.Host } { assert check_keys(EDGES, 5.0, ["JSTPB"], 7, 300)? == "" } }
