@@ -1,0 +1,86 @@
+// The boat with which the pandas came: paper over hoops of bamboo, with a fire under it, lifts it like any lantern that is let go. This
+// stands on a jetty: it is the post, and the boat swings on its rope beside it, with its bow to the post.
+model boat data/models/boat.sculpt
+color paper  D2492F made=cloth
+color paper2 C7422B made=cloth
+color lit    F5812E glow made=cloth
+color lit2   FF9F38 glow made=cloth
+color milk   F4EEDF made=cloth
+color ink    3A2F33 made=wood
+color gold   F2BE4A made=wood
+color rope   D2B57C made=cloth
+color rope2  BFA262 made=cloth
+color iron   4A4240 made=stone
+color orange FFA531 glow made=stone
+color warm   FFB057 glow made=stone
+color bark   5F4029 made=wood
+color bark2  74502F made=wood
+color white  FFF0B8 glow made=stone
+loop 60 12
+
+line 0 0 0  0 14 0  2.6 bark|bark2
+ball 0 15 0  3.4 1.6 3.4 bark2
+cone 0 7 0  3.6 3.6 4 rope|rope2
+
+part _swing - 0 0 0
+// From the middle on, because bodies stop at it where it is at the start.
+move 0 0 0 0  0 1 0 -29.5
+move 15 0 0 0  0 1 0 -26
+move 45 0 0 0  0 1 0 -33
+move 60 0 0 0  0 1 0 -29.5
+// It goes up and down with the bow that it is tied to.
+part _rope _swing 0 9 0
+line 0 0 -2  0 -6 -10  0.9 rope|rope2
+line 0 -6 -10  0 -11 -24  0.9 rope|rope2
+line 0 -11 -24  0 -11 -38  0.9 rope|rope2
+move 0 0 9 0  1 0 0 -1.9
+move 15 0 9 0  1 0 0 1.9
+move 30 0 9 0  1 0 0 1.9
+move 45 0 9 0  1 0 0 -1.9
+move 60 0 9 0  1 0 0 -1.9
+part _boat _swing 0 -14 -68 boat
+// All that holds it up goes along with the hull.
+part _balloon _boat._hull 0 0 0
+ball 0 82 0  31 31 31 paper|paper2
+paint box -40 44 -40  80 9 80 lit2
+paint box -40 53 -40  80 9 80 lit
+paint box -40 79 -40  80 7 80 milk
+carve box -40 30 -40  80 24 80
+cone 0 51 0  17 17 3 ink
+carve cone 0 50 0  14 14 10
+paint cone 0 52 0  18 18 1 gold
+cone 0 111 0  13 11 3 ink
+paint cone 0 112 0  14 14 1 gold
+// It has ears, as all that is theirs.
+ball 18 111 0  8 9 5 ink
+ball -18 111 0  8 9 5 ink
+// The fire, in a bowl of iron.
+cone 0 38 0  3 7 4 iron
+carve cone 0 39 0  2 6 4
+line -15 52 0  -6 41 0  0.7 rope|rope2
+line 15 52 0  6 41 0  0.7 rope|rope2
+line 0 52 -15  0 41 -6  0.7 rope|rope2
+line 0 52 15  0 41 6  0.7 rope|rope2
+ball 0 42 0  4 2.4 4 orange
+// It has a floor, for whoever gets in.
+ball 0 2.4 0  12.4 4 30 bark2|bark
+// Where the rope is tied.
+paint ball 0 12 30  9 1.6 2 rope
+ball 0 12.5 29  6.6 1.6 1.6 rope|rope2
+// Four ropes, down to the rim.
+line 12 51 10  13 9 14  0.9 rope|rope2
+line -12 51 10  -13 9 14  0.9 rope|rope2
+line 12 51 -10  13 9 -14  0.9 rope|rope2
+line -12 51 -10  -13 9 -14  0.9 rope|rope2
+light 0 50 0 warm reach=90 power=1.4 flicker=0.1 shadows=off
+part _flame _balloon 0 42 0
+ball 0 2.6 0  2.6 4 2.6 orange|white
+ball 0 1.6 0  1.8 2.6 1.8 white
+frame 5
+ball 0.5 3 0  2.4 4.6 2.4 orange|white
+ball 0 1.6 0  1.8 2.4 1.8 white
+frame 10
+ball -0.4 2.4 0.4  2.6 3.6 2.6 orange|white
+ball 0 1.4 0  1.8 2.6 1.8 white
+frame 15
+ball 0 2.6 0  2.6 4 2.6 orange|white
