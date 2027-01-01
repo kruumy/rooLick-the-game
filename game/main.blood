@@ -20,7 +20,7 @@ pub fn setup() -> bve.app.Setup {
             "data/models/wear/rod.sculpt", "data/models/wear/koi.sculpt", "data/models/wear/nest.sculpt", "data/models/wear/lantern.sculpt",
             "data/models/wear/chopstick.sculpt", "data/models/wear/gate.sculpt", "data/models/wear/rune.sculpt", "data/models/wear/crown.sculpt", "data/models/wear/gilded.sculpt", "data/models/wear/wings.sculpt", "data/models/wear/paper.sculpt", "data/models/wear/band.sculpt", "data/models/wear/happi.sculpt", "data/models/wear/medal.sculpt", "data/models/wear/pinwheel.sculpt",
             "data/models/tailor.sculpt", "data/models/cocoon.sculpt",
-            "data/models/laundry.sculpt", "data/models/beam.sculpt", "data/models/pier.sculpt", "data/models/boat.sculpt", "data/models/fish.sculpt",
+            "data/models/laundry.sculpt", "data/models/beam.sculpt", "data/models/pier.sculpt", "data/models/boat.sculpt", "data/models/ferry.sculpt", "data/models/fish.sculpt",
         ],
         sounds: sounds(),
         files: ["data/tuning.json", "data/looks.json", "data/island.sculpt", "data/laps/meadow.json", "data/laps/slide.json", "data/laps/grove.json", "data/laps/sky.json"], save: .Some("save.json"), reach: AROUND,
