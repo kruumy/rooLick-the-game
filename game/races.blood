@@ -121,7 +121,8 @@ const RINGS_ON: f32 = 3.2
 
 /// A ring that the panda just went through.
 @derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub ago: f32 = 0.0 }
-const BURSTS: f32 = 0.5
+/// For how long it is seen to burst.
+const BURSTS: f32 = 0.28
 
 pub struct Races {
     pub all: Vec<Race> = []
@@ -303,16 +304,17 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
         if now < was { g.count_down(mut e, now) }
         if !g.races.is_waiting() {
             g.stand_on_line(e, race)
-            g.film_race(e.terrain, t)
+            g.go_along(e.terrain, t)
         }
         return
     }
     h.time += DT
     g.races.heat = .Some(h)
-    g.film_race(e.terrain, t)
+    g.go_along(e.terrain, t)
 }
-/// Writes down where the panda is now, has the ghosts be where they were then, and points to the next ring.
-priv fn Adventure.film_race(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
+/// What goes along with the panda, also while all else holds its breath: it is written down where it is, the ghosts are where they were then, and the
+/// arrow points to the next ring.
+priv fn Adventure.go_along(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     h.recorder.take(g.panda, h.has_moved)
     h.has_moved = false

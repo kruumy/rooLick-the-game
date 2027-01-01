@@ -68,17 +68,18 @@ fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3,
     for x in g.races.passed {
         // It is thrown open, and fades.
         let u = x.ago / BURSTS
-        m.draw_ring(mut s, x.hoop, 0.8 * (1.0 - u / 0.35), 1.0 + u * 0.9, u * 2.5)
+        m.draw_ring(mut s, x.hoop, 0.8 * (1.0 - u), 1.0 + u * 0.45, u * 1.2)
     }
     if g.races.outcome is .Some(o) && o.ago < RINGS_ON { g.draw_last(mut s, g.races.all[o.race].hoops[g.races.all[o.race].hoops.len() - 1], .Some(o.ago)) }
     let .Some(h) = g.races.heat else { return }
     let r = g.races.all[h.race]
     for k in h.next..std.num.min(h.next + AHEAD_RINGS, r.hoops.len()) {
-        // It is all there as soon as it is its turn.
+        // It comes to be all there once it is its turn.
         let (hoop, opacity) = (r.hoops[k], if k == h.next { LATER.lerp(1.0, bve.motion.smooth((h.since() * 5.0).clamp(0.0, 1.0))) } else { LATER })
         if k + 1 == r.hoops.len() { g.draw_last(mut s, hoop, .None, opacity) } else { m.draw_ring(mut s, hoop, opacity) }
     }
-    if !h.is_waiting() {
+    // As all that is over the picture it makes room for the menu.
+    if !h.is_waiting() && !g.menu.is_open() {
         let here = bve.motion.smooth((h.time * 4.0).clamp(0.0, 1.0))
         let (at, outline) = (s.camera.arrow(h.arrow.at, 0.0, ARROW_UP, ARROW * here.max(0.01)), s.new_outline())
         m.arrow.draw(mut s, at, bve.render.Paint { outline, glow: 0.25, casts: false })
