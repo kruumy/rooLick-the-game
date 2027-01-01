@@ -99,7 +99,7 @@ fn Adventure.show(g: Adventure, mut s: bve.render.Scene, a: bve.input.Actions) {
     let edge = 10.0 * k
     g.show_always(mut s.ui, w, h, k)
     g.show_feast(mut s, a, w, h, k)
-    g.show_races(mut s.ui, camera, a, w, h, k)
+    g.show_races(mut s.ui, a, w, h, k)
     if g.told_left > 0.0 {
         let y = h * if g.emperor.is_fighting() { 0.58 } else { 0.3 }
         s.ui.centered(w * 0.5, y, k * 2.0, bve.render.fainter(GOLD, g.told_left.min(1.0)), g.told)
