@@ -118,3 +118,22 @@ test "each pole far away begins on a trestle, which stands on its island, and en
         assert n > 10
     }
 }
+
+test "nothing stands in the way of whoever rides a pole of the home islands from one end to the other" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        let hit: Vec<str> = []
+        for r in g.world.rails {
+            let at = r.at(0.0).0.add(v(0.0, ON_POLE, 0.0))
+            let far = 0.5f32
+            while far < r.length() {
+                let next = r.at(far).0.add(v(0.0, ON_POLE, 0.0))
+                let touch = e.terrain.move_body(BODY, mut at, next.sub(at))
+                if touch.wall is .Some(_) || touch.is_ceiling { hit.push("${next.x.round()} ${next.y.round()} ${next.z.round()}") }
+                at = next
+                far += 0.5
+            }
+        }
+        assert std.text.join(hit, "; ") == ""
+    }
+}

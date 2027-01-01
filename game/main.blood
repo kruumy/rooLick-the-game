@@ -9,7 +9,7 @@ pub fn setup() -> bve.app.Setup {
             "data/models/emperor.sculpt", "data/models/table.sculpt", "data/models/lantern.sculpt", "data/models/drum.sculpt", "data/models/roll.sculpt",
             "data/models/pebbles.sculpt", "data/models/tuft.sculpt", "data/models/flower.sculpt", "data/models/poppy.sculpt", "data/models/bao.sculpt", "data/models/gyoza.sculpt", "data/models/soup.sculpt", "data/models/sign.sculpt",
             "data/models/angel.sculpt", "data/models/stare.sculpt", "data/models/eye.sculpt",
-            "data/models/chicken.sculpt", "data/models/stall.sculpt", "data/models/tent.sculpt", "data/models/campfire.sculpt", "data/models/log.sculpt", "data/models/pack.sculpt",
+            "data/models/chicken.sculpt", "data/models/stall.sculpt", "data/models/tent.sculpt", "data/models/campfire.sculpt", "data/models/log.sculpt", "data/models/pack.sculpt", "data/models/chopsticks.sculpt", "data/models/carp.sculpt", "data/models/jars.sculpt",
             "data/models/torii.sculpt", "data/models/watcher.sculpt", "data/models/well.sculpt", "data/models/bed.sculpt", "data/models/tea.sculpt",
             // What holds the poles.
             "data/models/poles/bearers.sculpt", "data/models/poles/acrobats.sculpt", "data/models/poles/lamps.sculpt", "data/models/poles/culm.sculpt", "data/models/poles/spout.sculpt", "data/models/poles/trestle.sculpt", "data/models/poles/scarer.sculpt",
@@ -20,7 +20,7 @@ pub fn setup() -> bve.app.Setup {
             "data/models/wear/rod.sculpt", "data/models/wear/koi.sculpt", "data/models/wear/nest.sculpt", "data/models/wear/lantern.sculpt",
             "data/models/wear/chopstick.sculpt", "data/models/wear/gate.sculpt", "data/models/wear/rune.sculpt", "data/models/wear/crown.sculpt", "data/models/wear/gilded.sculpt", "data/models/wear/wings.sculpt", "data/models/wear/paper.sculpt", "data/models/wear/band.sculpt", "data/models/wear/happi.sculpt", "data/models/wear/medal.sculpt", "data/models/wear/pinwheel.sculpt",
             "data/models/tailor.sculpt", "data/models/cocoon.sculpt",
-            "data/models/laundry.sculpt", "data/models/beam.sculpt", "data/models/pier.sculpt", "data/models/boat.sculpt", "data/models/fish.sculpt",
+            "data/models/laundry.sculpt", "data/models/beam.sculpt", "data/models/pier.sculpt", "data/models/boat.sculpt", "data/models/ferry.sculpt", "data/models/fish.sculpt",
         ],
         sounds: sounds(),
         files: ["data/tuning.json", "data/looks.json", "data/island.sculpt", "data/laps/meadow.json", "data/laps/slide.json", "data/laps/grove.json", "data/laps/sky.json"], save: .Some("save.json"), reach: AROUND,
