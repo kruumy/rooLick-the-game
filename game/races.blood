@@ -267,11 +267,11 @@ fn Adventure.line_up(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
 }
 priv fn Adventure.count_down(mut g: Adventure, mut e: bve.app.Engine, left: u64) {
     if left > 0 {
-        g.sounds.play(mut e.sound, "drum", 1.2, 1.0 + (3 - left).to_f32() * 0.06)
+        e.sound.play_once("drum", 1.2, 1.0 + (3 - left).to_f32() * 0.06)
         g.pose.start()
     } else {
-        g.sounds.play(mut e.sound, "gong", 1.0, 1.5)
-        g.sounds.play(mut e.sound, "drum", 1.3, 1.5)
+        e.sound.play_once("gong", 1.0, 1.5)
+        e.sound.play_once("drum", 1.3, 1.5)
     }
     g.shake = g.shake.max(0.25)
 }
@@ -404,7 +404,7 @@ fn Adventure.go_back(mut g: Adventure, mut e: bve.app.Engine) {
     g.panda.spared = 1.0
     g.eye.jump_to(g.panda.yaw)
     g.opening = 0.7
-    g.sounds.play(mut e.sound, "lost", 0.8)
+    e.sound.play_once("lost", 0.8)
 }
 
 /// As if it were through so many rings, for whoever looks at a course.
@@ -427,7 +427,7 @@ fn Adventure.leave_race(mut g: Adventure, mut e: bve.app.Engine) {
     g.panda.safe = r.line
     g.eye.jump_to(r.ahead())
     g.opening = 0.7
-    g.sounds.play(mut e.sound, "off")
+    e.sound.play_once("off")
 }
 
 priv fn Adventure.finish(mut g: Adventure, mut e: bve.app.Engine, time: f32) {
@@ -459,7 +459,7 @@ fn Adventure.heed_gongs(mut g: Adventure, mut e: bve.app.Engine) {
     let .Some(i) = near else { return }
     if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) { return }
     g.races.all[i].swing.speed = 9.0
-    g.sounds.play_at(mut e.sound, g.races.all[i].gong, "gong", 1.0, 1.0)
+    e.sound.play_at(g.races.all[i].gong, "gong")
     g.line_up(mut e, i)
 }
 const NEAR_GONG: f32 = 8.0

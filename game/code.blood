@@ -156,7 +156,7 @@ fn Adventure.edit(mut g: Adventure, mut e: bve.app.Engine) {
         g.tear = 1.0
         g.flash = 0.35
         g.panda.bounce(9.0, g.tuning ?? return)
-        g.sounds.play(mut e.sound, "broken", 0.89, if is_on { 1.4 } else { 0.8 })
+        e.sound.play_once("broken", 0.89, if is_on { 1.4 } else { 0.8 })
         g.bits.star(edit_at(i).0, 30, 18.0, bve.render.hex(CODED))
     } }
     g.editing = near
@@ -268,7 +268,7 @@ fn Adventure.go_through(mut g: Adventure, mut e: bve.app.Engine) {
         return
     }
     let is_near = far < OPENS
-    if is_near && g.gate == 0.0 { g.sounds.play_big(mut e.sound, at, "moan", 0.78, 0.45) }
+    if is_near && g.gate == 0.0 { e.sound.play_afar(at, "moan", 0.78, 0.45) }
     g.gate = if is_near { (g.gate + DT / 2.6).min(1.0) } else { (g.gate - DT / 1.6).max(0.0) }
     if far > 7.5 || i == 0 || g.panda.speed.dot(bve.motion.flat(at)) <= 0.0 { return }
     g.sealed = g.sealed | (1u32 << i)
@@ -280,8 +280,8 @@ fn Adventure.go_through(mut g: Adventure, mut e: bve.app.Engine) {
     g.eye.jump_to(0.0)
     g.tear = 1.0
     g.flash = 0.8
-    g.sounds.play(mut e.sound, "broken", 1.0, 0.6)
-    g.sounds.play(mut e.sound, "choir", 0.86, 1.2)
+    e.sound.play_once("broken", 1.0, 0.6)
+    e.sound.play_once("choir", 0.86, 1.2)
     e.save(g.save())
 }
 /// Nobody goes through a gate that is shut.
