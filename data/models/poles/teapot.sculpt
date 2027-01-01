@@ -1,0 +1,55 @@
+// The teapot of whoever had lunch in the temple, left on the corner of its roof. A pole goes on from its spout, as if it was poured, and there is still some
+// tea in it. All of it is lower than the pole, for whoever rides up that and flies on over the roof. It stands on the block that its origin is in.
+color iron   5B5A69 made=stone
+color iron2  524F5F made=stone
+color worn   74646A made=stone
+color brass  E0B050 made=stone
+color wood   B0763E made=wood
+color wood2  9C6533 made=wood
+color tea    A8C84A
+loop 48 16
+// The pole goes on along -z.
+mark rail 0 27 -30
+
+// The belly, flat below, with a rim where its two halves were cast together, and knobs all around, as iron ones have.
+ball 0 11 5  18 12.5 18 iron|iron|iron2
+carve box -20 -4 -20  40 4 44
+cone 0 0 5  12 12 1 worn
+cone 0 11 5  19 19 1 worn
+define knobs
+box 15 15 5  2 1 1 worn
+box 13 15 11  2 1 1 worn
+box 13 15 -1  2 1 1 worn
+box 14 13 8  3 1 1 worn
+box 14 13 2  3 1 1 worn
+end
+stamp knobs 0 0 0
+stamp knobs 1 0 10 2
+// The lid, with a knob of brass.
+cone 0 21 5  11 10 2 iron2
+cone 0 23 5  7 4 1 iron
+ball 0 25 5  2.4 2.4 2.4 brass
+// The handle is a stick of wood at its side.
+line 14 13 5  21 15 5  3.8 iron2
+line 21 15 5  40 21 5  3 wood|wood2
+ball 40 21 5  3.6 3.6 3.6 wood2
+// The spout.
+line 0 6 -8  0 13 -18  6.4 iron|iron2
+line 0 13 -18  0 21 -25  5.2 iron|iron2
+line 0 21 -25  0 26 -31  4.2 iron
+line 0 26 -31  0 26.6 -36  3.4 iron|iron2
+paint box -6 20 -41  12 14 3 worn
+
+// What is left in it drips.
+part _drop1 - 2 23 -38
+move 0   2 23 -38
+move 6   2 21 -38
+move 30  2 -138 -38
+box 0 0 0  1 2 1 tea
+frame 30
+part _drop2 - -2 23 -38
+move 18  -2 23 -38
+move 24  -2 21 -38
+move 48  -2 -138 -38
+frame 18
+box 0 0 0  1 2 1 tea

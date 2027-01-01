@@ -1,32 +1,33 @@
-// The ropes that a pole hangs in from a bough, with blossoms wound into them and wishes on paper that somebody tied there. They go up to y = 50.
+// A swing in a tree, and a pole that lies on its seat. Blossoms are wound into the ropes, and somebody tied wishes on paper to them. They go up to y = 50.
 color rope   D9C07E made=cloth
 color rope2  BFA262 made=cloth
 color white  F7F3E8 made=cloth
 color ink    3A2F33 made=cloth
 color red    C8452F made=cloth
+color plank B0763E made=wood
+color plank2 9C6533 made=wood
 color blossom F2A7BE made=leaf
 color petal  FFC9D8 made=leaf
 loop 48 12
 // The pole goes on along -z.
 mark rail 0 4 0
 
-// Two loops, as of a swing.
-define loop1
-line -9 50 0  -3.4 6 0  1.1 rope|rope2
-line 9 50 0  3.4 6 0  1.1 rope|rope2
-line -3.4 6 0  -2 1.4 0  1.2 rope2
-line 3.4 6 0  2 1.4 0  1.2 rope2
-line -2.4 1.2 0  2.4 1.2 0  1.3 rope
-ball -3.6 7.4 0  1.9 1.9 1.9 rope2
-ball 3.6 7.4 0  1.9 1.9 1.9 rope2
-end
-stamp loop1 0 0 -8
-stamp loop1 0 0 8
+// The seat, with a peg on each side of the pole, so that it does not roll off.
+box -12 0 -11  24 2 22 plank|plank2
 mirror on
-ball 7.6 38 -8  2.4 2 2.4 blossom|petal
-ball 6 24 -8  2 1.8 2 petal|blossom
-ball 8.4 44 8  2.4 2 2.4 petal
-ball 5.4 18 8  2 1.8 2 blossom
+box 2 2 -9  2 3 2 plank2
+box 2 2 7  2 3 2 plank2
+// Each rope is knotted below the seat.
+line 9.5 -1 -9  9.5 50 -9  1 rope|rope2
+line 9.5 -1 9  9.5 50 9  1 rope|rope2
+ball 9.5 -1.5 -9  1.9 1.9 1.9 rope2
+ball 9.5 -1.5 9  1.9 1.9 1.9 rope2
+mirror off
+mirror on
+ball 9.5 38 -9  2.4 2 2.4 blossom|petal
+ball 9.5 24 -9  2 1.8 2 petal|blossom
+ball 9.5 44 9  2.4 2 2.4 petal
+ball 9.5 18 9  2 1.8 2 blossom
 mirror off
 
 define wish
@@ -35,18 +36,18 @@ box -1 -3 -1  2 1 3 red
 box -1 -5 -1  1 1 3 ink
 box 0 -7 -1  1 2 3 ink
 end
-part _wish1 - 7 30 -8
-move 0   7 30 -8  1 0 0 -9
-move 24  7 30 -8  1 0 0 12
-move 48  7 30 -8  1 0 0 -9
+part _wish1 - 9 30 -9
+move 0   9 30 -9  1 0 0 -9
+move 24  9 30 -9  1 0 0 12
+move 48  9 30 -9  1 0 0 -9
 stamp wish 0 0 0
-part _wish2 - -6 22 -8
-move 0   -6 22 -8  1 0 0 9
-move 24  -6 22 -8  1 0 0 -10
-move 48  -6 22 -8  1 0 0 9
+part _wish2 - -9 22 -9
+move 0   -9 22 -9  1 0 0 9
+move 24  -9 22 -9  1 0 0 -10
+move 48  -9 22 -9  1 0 0 9
 stamp wish 0 0 0
-part _wish3 - -7 32 8
-move 0   -7 32 8  1 0 0 -6
-move 24  -7 32 8  1 0 0 11
-move 48  -7 32 8  1 0 0 -6
+part _wish3 - -9 32 9
+move 0   -9 32 9  1 0 0 -6
+move 24  -9 32 9  1 0 0 11
+move 48  -9 32 9  1 0 0 -6
 stamp wish 0 0 0

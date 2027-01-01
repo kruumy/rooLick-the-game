@@ -35,9 +35,8 @@ pub struct World {
     /// What there is beyond home, once there is a home.
     sky: Sky = Sky {}
     priv home_rails: u64 = 0
-    /// What holds the poles far away where they begin, and where a pole lies in one of them. At home the island has what holds them.
+    /// What holds the poles far away where they begin. At home the island has what holds them.
     priv forks: Vec<Fork> = []
-    priv fork: math.Vec3 = math.Vec3.ZERO
     priv cells: Vec<Cell> = []
     priv cell: Option<(i32, i32)> = .None
 }
@@ -53,6 +52,7 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     w.winds.clear()
     w.forks.clear()
     if w.sky.sites.is_empty() { w.sky = Sky.new() }
+    w.sky.raise_poles(lies_in(models))
     w.stuff = .Some(Stuff.of(p))
     terrain.set_ground(s.grid.clone(), move p, s.props.clone(), models)
     w.clouds = clouds_of(terrain.palette)
@@ -68,7 +68,6 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     }
     w.rails = bve.motion.Path.all(s.marks, "rail")
     w.home_rails = w.rails.len()
-    w.fork = lies_in(models)
 }
 
 /// The color that the grass at a place takes on from the ground.
@@ -99,19 +98,17 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
     w.winds.clear()
     w.forks.clear()
     w.posts = w.posts.filter { p => !p.is_far }
+    for p in w.sky.poles {
+        if !near.contains(p.from) { continue }
+        w.rails.push(p.way.clone())
+        w.forks.push(p.fork)
+    }
     for i in near {
         for (p, high) in w.sky.sites[i].isle.stalks() {
             let at = v(p[0].to_f32() + 0.5, p[1].to_f32(), p[2].to_f32() + 0.5)
             w.posts.push(Post { at, low: at.y, high: at.y + high.to_f32() - 2.0, is_far: true })
         }
-        match w.sky.link_of(i) {
-            .Pole => if w.sky.pole(i, w.fork) is .Some((r, f)) {
-                w.rails.push(r.clone())
-                w.forks.push(f)
-            }
-            .Wind => if w.sky.wind(i) is .Some(r) { w.winds.push(r.clone()) }
-            .None => (),
-        }
+        if w.sky.link_of(i) is .Wind { if w.sky.wind(i) is .Some(r) { w.winds.push(r.clone()) } }
         if !w.cells.any({ c => c.site == i }) { w.cells.push(Cell { site: i, things: t.settle(w.sky, i) }) }
     }
 }

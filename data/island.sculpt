@@ -244,15 +244,14 @@ model bearers data/models/poles/bearers.sculpt 0.1
 model acrobats data/models/poles/acrobats.sculpt 0.1
 model lamps data/models/poles/lamps.sculpt 0.1
 model culm data/models/poles/culm.sculpt 0.17
-model spout data/models/poles/spout.sculpt 0.1  // may jut
+model teapot data/models/poles/teapot.sculpt 0.1
 model trestle data/models/poles/trestle.sculpt 0.1
 model scarer data/models/poles/scarer.sculpt 0.1
 model swing data/models/poles/swing.sculpt 0.1 solid=off  // may float
 model diadem data/models/poles/diadem.sculpt 0.1
 model mooring data/models/poles/mooring.sculpt 0.1  // may jut
 model porter data/models/poles/porter.sculpt 0.1 overgrown=0.3
-model angler data/models/poles/angler.sculpt 0.17
-model noose data/models/poles/noose.sculpt 0.17 solid=off  // may float, may clip
+model kadomatsu data/models/poles/kadomatsu.sculpt 0.17
 model drumsticks data/models/poles/drumsticks.sculpt 0.1
 // What is in the village, and on its pond.
 model wellhead data/models/well.sculpt 0.07 overgrown=0.8
@@ -1471,8 +1470,8 @@ mark rail 94 32 -80 name=gold
 mark rail 100 24 -50 name=gold
 mark rail 120 22 -22 name=gold
 stamp culm 144 7 3 3.5 name=gold
-// It takes the rain from the roof of the temple down to the creek, and what is left of that still drips.
-stamp spout -124 45 -110 1.67 name=creek
+// Somebody left the teapot on the roof of the temple. What came out of it goes down to the creek.
+stamp teapot -125 45 -111 1.67 name=creek
 mark rail -104 42 -84 name=creek
 mark rail -84 33 -56 name=creek
 mark rail -60 23 -30 name=creek
@@ -1499,9 +1498,8 @@ mark rail -108 13 100 name=home
 mark rail -66 13 112 name=home
 mark rail -30 9 113 name=home
 stamp porter -11 -1 118 1.16 name=home
-// From the grove, where a stalk has caught it, to the drums.
-stamp angler 142 5 36 2.12
-stamp noose 142 5 36 2.12 name=drums
+// From the grove, which has three stalks cut and bound for the new year, to the drums.
+stamp kadomatsu 142 5 36 2.12 name=drums
 mark rail 136 17 66 name=drums
 mark rail 118 17 92 name=drums
 stamp drumsticks 95 13 114 0.52 name=drums
@@ -1764,8 +1762,12 @@ mark bun -131.5 31 -101.5 kind=spring
 mark bun -111.5 31 -113.5 kind=spring
 mark bun -137.5 11 38.5 kind=spring
 mark bun -89.5 9 133.5 kind=spring
-mark bun 84.5 13 111.5 kind=spring
+mark bun 80.5 13 112.5 kind=spring
 mark bun -68.5 57 -205.5 kind=bao
+// Nobody is in the way of a pole, with all that they drift, stroll, charge or hop.
+apart bun rail 7
+apart bun rail 14 kind=gyoza
+apart bun rail 14 kind=spring
 // Those that hang in the air are steps: soup to bounce off, and spring rolls to whirl around.
 mark bun 48.5 6 72.5 kind=kite
 mark bun 66.5 13 94.5 kind=soup
@@ -1774,16 +1776,16 @@ mark bun 158.5 16 -14.5 kind=kite
 mark bun 170.5 22 -42.5 kind=soup
 mark bun 162.5 26 -76.5 kind=kite
 mark bun 148.5 24 -92.5 kind=kite
-mark bun 14.5 49 -128.5 kind=kite
-mark bun 25.5 49 -136.5 kind=soup
+mark bun 22.5 50 -128.5 kind=kite
+mark bun 28.5 50 -138.5 kind=soup
 mark bun 20.5 53 -154.5 kind=kite
-mark bun 4.5 57 -160.5 kind=soup
-mark bun -12.5 58 -164.5 kind=kite
+mark bun 1.5 57 -161.5 kind=soup
+mark bun -21.5 59 -165.5 kind=kite
 mark bun -20.5 64 -178.5 kind=kite
 mark bun -140.5 24 -46.5 kind=soup
 mark bun -144.5 28 -76.5 kind=kite
 mark bun -140.5 16 -6.5 kind=kite
-mark bun -128.5 16 90.5 kind=kite
+mark bun -130.5 16 98.5 kind=kite
 mark bun -104.5 14 116.5 kind=soup
 mark bun -52.5 61 -214.5 kind=soup
 
@@ -1854,9 +1856,9 @@ mark ring -4 10 -96 race=sky wide=3.6
 mark ring -4 24 -106 race=sky wide=3.6
 mark ring -4 38 -100 race=sky wide=3.6
 mark ring -4 51 -106 race=sky
-mark ring 15 53 -128 race=sky
+mark ring 22.5 54 -128.5 race=sky
 mark ring 37.5 56 -141 race=sky
-mark ring 4 62 -160 race=sky
+mark ring 1.5 62 -161 race=sky
 mark ring -30 66 -163 race=sky
 mark ring -58 64 -206 race=sky
 mark ring -70 83 -212 race=sky
@@ -1867,11 +1869,11 @@ mark ring -8 52.5 -146 race=sky
 mark ring 26 47.5 -114 race=sky
 mark ring 34 31.5 -74 race=sky
 mark ring 24 14 -30 race=sky
-mark bun 14.5 49 -128.5 kind=kite race=sky
-mark bun 25.5 49 -136.5 kind=soup race=sky
+mark bun 22.5 50 -128.5 kind=kite race=sky
+mark bun 28.5 50 -138.5 kind=soup race=sky
 mark bun 20.5 53 -154.5 kind=kite race=sky
-mark bun 4.5 57 -160.5 kind=soup race=sky
-mark bun -12.5 58 -164.5 kind=kite race=sky
+mark bun 1.5 57 -161.5 kind=soup race=sky
+mark bun -21.5 59 -165.5 kind=kite race=sky
 mark bun -20.5 64 -178.5 kind=kite race=sky
 mark bun -52.5 61 -214.5 kind=soup race=sky
 

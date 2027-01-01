@@ -40,8 +40,17 @@ fn lies_in(models: [bve.voxel.Model]) -> math.Vec3 {
 }
 /// How far a pole goes into the cloud that holds its end.
 priv const SUNK: f32 = 3.0
-/// A pole stands on the edge of its island, and ends in the great cloud that is next, which has whoever rides into it. `lies` is from [[lies_in]].
-fn Sky.pole(s: Sky, i: u64, lies: math.Vec3) -> Option<(bve.motion.Path, Fork)> {
+/// A pole from one island to what is next, by its number in `Sky.sites`.
+pub struct Pole { pub from: u64, pub way: bve.motion.Path, pub fork: Fork }
+/// Puts a pole wherever one leads on. `lies` is from [[lies_in]].
+fn Sky.raise_poles(mut s: Sky, lies: math.Vec3) {
+    s.poles.clear()
+    for i in 0..s.sites.len() { if s.link_of(i) is .Pole { if s.pole(i, lies) is .Some(p) { s.poles.push(p) } } }
+}
+/// Whether a pole comes so near to a place.
+fn Sky.is_by_pole(s: Sky, at: math.Vec3, room: f32) -> bool { s.poles.any({ p => p.way.nearest(at).1 < room }) }
+/// It stands on the edge of its island, and ends in the great cloud that is next, which has whoever rides into it.
+priv fn Sky.pole(s: Sky, i: u64, lies: math.Vec3) -> Option<Pole> {
     let .Some(k) = s.sites[i].next else { return .None }
     let (e, cloud) = (s.sites[i].isle, s.sites[k].isle)
     // The eyes of a face are of stone: it goes in below them.
@@ -54,7 +63,7 @@ fn Sky.pole(s: Sky, i: u64, lies: math.Vec3) -> Option<(bve.motion.Path, Fork)> 
         let from = fork.place().transform_point3(lies)
         let (ahead, far) = (aim.sub(from).normalize_or_zero(), 0.0f32)
         while far < aim.distance(from) && !s.sites[k].is_near(from.add(ahead.scale(far)), 0.0) { far += 1.0 }
-        return .Some((bve.motion.Path.bowed(from, from.add(ahead.scale(far + SUNK)), (bve.voxel.chance(e.hash, 61) - 0.5) * 22.0, -2.5), fork))
+        return .Some(Pole { from: i, way: bve.motion.Path.bowed(from, from.add(ahead.scale(far + SUNK)), (bve.voxel.chance(e.hash, 61) - 0.5) * 22.0, -2.5), fork })
     }
     .None
 }
@@ -64,7 +73,7 @@ fn Things.settle(mut t: Things, sky: Sky, i: u64) -> Vec<bve.ecs.Entity> {
     let out: Vec<bve.ecs.Entity> = []
     let e = sky.sites[i].isle
     match e.shape {
-        .Grown => t.furnish(e, mut out),
+        .Grown => t.furnish(sky, e, mut out),
         .Whale => {
             t.hang_lantern(e.place(2.0, 14.5, 21.0), mut out)
             t.put_stash(e.place(-6.0, 14.2, 8.0), mut out)
@@ -116,9 +125,9 @@ priv fn Things.put(mut t: Things, mut out: Vec<bve.ecs.Entity>) -> bve.ecs.Entit
 priv fn Things.put_leaf(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.leaves.set(t.put(mut out), Leaf.new(at)) }
 priv fn Things.put_bun(mut t: Things, k: Kind, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.buns.set(t.put(mut out), Bun.new(k, at, (at.x.abs() * 0.7 + at.z.abs() * 0.3) % std.f32.TAU)) }
 priv fn Things.put_beast(mut t: Things, b: Beast, mut out: Vec<bve.ecs.Entity>) { t.beasts.set(t.put(mut out), b) }
-/// The same in the open: what a cloud has swallowed can neither be seen nor fought. It goes up until there is room, or stays away.
+/// The same in the open: what a cloud has swallowed can neither be seen nor fought. Nor is it to be where a pole goes. It goes up until there is room, or stays away.
 priv fn Things.let_loose(mut t: Things, sky: Sky, b: Beast, mut out: Vec<bve.ecs.Entity>) {
-    let .Some(at) = sky.open_over(b.home, b.wide()) else { return }
+    let .Some(at) = sky.open_over(b.home, b.wide(), b.strays()) else { return }
     t.put_beast(Beast.new(b.breed, at, b.seed, b.size), mut out)
 }
 priv fn Things.put_stash(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.stashes.set(t.put(mut out), Stash { at }) }
@@ -127,13 +136,19 @@ priv fn Things.put_vent(mut t: Things, at: math.Vec3, high: f32, mut out: Vec<bv
 priv fn Things.hang_lantern(mut t: Things, at: math.Vec3, mut out: Vec<bve.ecs.Entity>) { t.lanterns.set(t.put(mut out), Lantern { at: at.add(v(0.0, 2.0, 0.0)), is_far: true }) }
 
 /// What stands on an island. Each has a light, as there are so few of them.
-priv fn Things.furnish(mut t: Things, e: Isle, mut out: Vec<bve.ecs.Entity>) {
+priv fn Things.furnish(mut t: Things, sky: Sky, e: Isle, mut out: Vec<bve.ecs.Entity>) {
     if e.spot(0.3, bve.voxel.chance(e.hash, 96) * std.f32.TAU) is .Some(p) { t.hang_lantern(p, mut out) }
     for i in 0..5u32 { if e.spot(0.55, bve.voxel.chance(e.hash, 70) * std.f32.TAU + i.to_f32() * 0.5) is .Some(p) { t.put_leaf(p.add(v(0.0, 0.9, 0.0)), mut out) } }
     if bve.voxel.chance(e.hash, 64) < 0.7 { if e.spot(0.45, bve.voxel.chance(e.hash, 65) * std.f32.TAU) is .Some(p) { t.put_stash(p, mut out) } }
     for i in 0..(bve.voxel.chance(e.hash, 71) * 3.4).to_u32() {
-        let .Some(p) = e.spot(0.2 + 0.4 * bve.voxel.chance(e.hash, 72 + i), bve.voxel.chance(e.hash, 76 + i) * std.f32.TAU) else { continue }
-        t.put_bun(if bve.voxel.chance(e.hash, 80 + i) < 0.2 { .Spring } else if bve.voxel.chance(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }, p, mut out)
+        let kind: Kind = if bve.voxel.chance(e.hash, 80 + i) < 0.2 { .Spring } else if bve.voxel.chance(e.hash, 80 + i) < 0.5 { .Gyoza } else { .Bao }
+        // At the other side if a pole begins here.
+        for turn in [0.0f32, std.f32.PI] {
+            let .Some(p) = e.spot(0.2 + 0.4 * bve.voxel.chance(e.hash, 72 + i), bve.voxel.chance(e.hash, 76 + i) * std.f32.TAU + turn) else { continue }
+            if sky.is_by_pole(p, kind.room()) { continue }
+            t.put_bun(kind, p, mut out)
+            break
+        }
     }
     // And something to leave it with.
     if bve.voxel.chance(e.hash, 90) < 0.6 {
@@ -167,8 +182,8 @@ priv fn Things.fill_gap(mut t: Things, sky: Sky, i: u64, mut out: Vec<bve.ecs.En
     }
     for j in 1..n + 1 {
         let at = line.points[j * 12 / (n + 1)]
-        if !sky.is_open(at, 3.0) { continue }
-        t.put_bun(if j % 2 == 1 { .Kite } else { .Soup }, at, mut out)
+        let kind: Kind = if j % 2 == 1 { .Kite } else { .Soup }
+        if sky.is_open(at, 3.0) && !sky.is_by_pole(at, kind.room()) { t.put_bun(kind, at, mut out) }
     }
 }
 
