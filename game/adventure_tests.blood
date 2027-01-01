@@ -1467,6 +1467,27 @@ test "each drum, gong and lantern of the home islands does what it is there for,
     }
 }
 
+test "all that there is to find on the home islands is in the open, what was buried is in the ground, and no room is under water" {
+    provide { std.sys.Host } {
+        let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
+        for path in setup().models { e.models.take(path, std.sys.Fs.read(path)?)? }
+        assert g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?) == ""
+        let (palette, wrong): (bve.voxel.Palette, Vec<str>) = (e.terrain.palette.clone(), [])
+        let found = [x.home for x in g.things.leaves.items]
+        for x in g.things.shards.items { found.push(x.at) }
+        for at in found { if palette.is_solid(e.terrain.voxel_at(at)) { wrong.push("stuck: ${at.x} ${at.y} ${at.z}") } }
+        for x in g.things.stashes.items { if !(palette.material(e.terrain.voxel_at(x.at.sub(math.Vec3.Y))).kind is .Solid) { wrong.push("not buried: ${x.at.x} ${x.at.y} ${x.at.z}") } }
+        for p in e.terrain.props {
+            if !["bed", "tea", "lantern", "campfire", "tent", "pack"].to_vec().any({ name => p.model == "data/models/$name.sculpt" }) { continue }
+            for k in 0..8u64 { if palette.is_liquid(e.terrain.voxel_at(p.at.add(bve.motion.way_of(k.to_f32() * std.f32.TAU / 8.0).scale(2.0)).add(v(0.0, 0.5, 0.0)))) {
+                wrong.push("wet: ${p.model} ${p.at.x} ${p.at.y} ${p.at.z}")
+                break
+            } }
+        }
+        assert std.text.join(wrong, "; ") == ""
+    }
+}
+
 /// Water between two banks, three deep, that falls out of the world where x is 9.
 priv const DITCH: str = "
 color grass 00FF00
