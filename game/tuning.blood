@@ -54,7 +54,7 @@ namespace rooLickthegame
     pub toss_ahead: f32
     pub toss_time: f32
     pub toss_lift: f32
-    /// How fast the panda darts to it, and how high it springs off it, out of a dive and out of a pound.
+    /// How much faster than it was the panda darts to it, and how high it springs off it, out of a dive and out of a pound.
     pub dart: f32
     pub spin_up: f32
     pub spin_high: f32
@@ -154,12 +154,12 @@ namespace rooLickthegame
     pub copter_time: f32
     pub copter_fall: f32
     pub copter_pop: f32
-    // What nobody is told of: see `slips.blood`.
+    // What nobody is told of: see `glitch.blood`.
     pub skate: f32
     pub skate_keep: f32
     pub lip_up: f32
     pub tip_up: f32
-    /// How fast anything makes it, but for tricks and slips. What is faster already stays so.
+    /// How fast anything makes it, but for tricks and glitches. What is faster already stays so.
     pub most: f32
 }
 /// How fast a whirl gets at most, and how far a speed is on the way there, from 0 to 1.

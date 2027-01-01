@@ -7,8 +7,8 @@
 /// - **Lip**: a ball has no paws to take hold of an edge. One that hits a wall just below its top is flung up over that, with all its speed.
 /// - **Tip**: a jump at the very moment that a stick lets go, while it glows, is a jump off its tip, on top of what the stick gives.
 ///
-/// A skate is the only way to be faster than [[Tuning.most]] but for tricks on a pole. Each gives less the faster it is already, and nothing takes that
-/// speed again but what the panda runs into, or its own feet.
+/// A skate is the only way to be faster than [[Tuning.most]] but for tricks on a pole. Each gives less the faster it is already, and the less the sooner it
+/// follows another, as all moves do. Nothing takes that speed again but what the panda runs into, or its own feet.
 namespace rooLickthegame
 
 @derive(Copy, Eq, Show) pub enum Glitch { Skate, Lip, Tip }
@@ -29,16 +29,14 @@ fn Panda.try_skate(mut p: Panda, w: Wish, land: Land, pace: f32, t: Tuning) -> b
     if w.way.length() < 0.5 || p.since_down > t.coyote { return false }
     let way = w.way.normalize_or_zero()
     if land.terrain.ground(if p.is_down { p.at.add(way.scale(AT_EDGE)) } else { p.at }, STEPPED, NO_STEP) is .Some(_) { return false }
-    p.set_flat(way.scale(pace.max(t.surf_start)))
+    let (worth, now) = (p.earn(.Skate, 1.0), pace.max(t.surf_start))
+    p.set_flat(way.scale(now.max(now.lerp(t.pace_with(p.flow).lerp(t.skate, worth), t.skate_keep))))
     p.leave_ground()
     p.refresh(t)
     p.enter(.Surf)
     p.speed.y = SKATES_UP
     p.yaw = bve.motion.yaw_of(way)
     p.fall_from = p.at.y
-    p.push(.Skate, 1.0, t)
-    let now = p.pace()
-    p.set_flat(way.scale(now.max(now + (t.skate - now) * t.skate_keep)))
     p.events.push(.Glitch { which: .Skate })
     true
 }

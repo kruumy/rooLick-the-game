@@ -3,7 +3,7 @@
   "jump": 13.6, "rise": 30, "cut": 62, "fall": 40, "fall_most": 34, "harm_every": 20, "splat_time": 0.5, "air_push": 34, "buffer": 0.13, "stick_time": 0.3, "coyote": 0.1,
   "vault_time": 0.4, "vault_low": 9.5, "vault_high": 20.5, "vault_least": 11.5, "snap_from": 0.48, "snap_to": 0.78, "stride_time": 0.16, "spring_back": 0.4,
   "hop_cost": 0.08, "push": 0.5, "push_least": 13, "push_most": 29,
-  "toss_near": 3.2, "toss_ahead": 0.28, "toss_time": 0.9, "toss_lift": 5, "dart": 30, "spin_up": 13, "spin_high": 20,
+  "toss_near": 3.2, "toss_ahead": 0.28, "toss_time": 0.9, "toss_lift": 5, "dart": 9, "spin_up": 13, "spin_high": 20,
   "spear_reach": 3.0, "spear_up": 13, "spear_climb": 18, "spear_least": 12,
   "sling_reach": 7, "sling_radius": 2.5, "sling_least": 13, "sling_gain": 5, "sling_up": 9,
   "roll_start": 12.5, "roll_slope": 34, "roll_fade": 0.6, "roll_turn": 2.4, "dive": 11, "drop_keep": 0.35, "drop_from": 3,

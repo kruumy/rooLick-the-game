@@ -1,0 +1,142 @@
+/// Every move has a reason: no few of them, again and again, are as fast as many that are mixed. Somebody here looks for a loop that is, on a field that
+/// has no end and on one that is full of edges, and fails if there is one.
+///
+/// A loop is written as what is held, by the letters in [[KEYS]], and until when: so many steps, or what happens. `T+6 J>top >down` is a long jump, again
+/// and again.
+namespace rooLickthegame
+
+/// When somebody goes on to the next hold of a loop.
+@derive(Copy, Eq) priv enum Cue { After(u64), Down, Up, Top, Near, Glow }
+priv const CUES: [(str, Cue); 5] = [("down", .Down), ("up", .Up), ("top", .Top), ("near", .Near), ("glow", .Glow)]
+@derive(Copy, Eq) priv struct Beat { held: Held, until: Cue }
+priv const KEYS: str = "JSTPB"
+/// How long nobody does anything else, however fast their fingers are, and however late something is that they wait for.
+priv const SOONEST: u64 = 6
+priv const LATEST: u64 = 240
+
+priv fn Beat.text(b: Beat) -> str {
+    let on = [b.held.jump, b.held.stick, b.held.tuck, b.held.pound, b.held.surf]
+    let keys = std.text.join([KEYS[i..i + 1].clone() for i in 0..on.len() if on[i]], "")
+    match b.until {
+        .After(n) => "$keys+$n",
+        c => "$keys>${[name.clone() for (name, x) in CUES if x == c][0]}",
+    }
+}
+priv fn held(keys: str) -> Held { Held { y: 1.0, jump: keys.contains("J"), stick: keys.contains("S"), tuck: keys.contains("T"), pound: keys.contains("P"), surf: keys.contains("B") } }
+priv fn beat_of(s: str) -> Beat {
+    let after = s.split("+")
+    if after.len() > 1 { return Beat { held: held(after[0]), until: .After(std.num.parse_u64(after[1]) ?? SOONEST) } }
+    let on = s.split(">")
+    Beat { held: held(on[0]), until: [cue for (name, cue) in CUES if name == on[1]][0] }
+}
+priv fn loop_of(s: str) -> Vec<Beat> { [beat_of(x) for x in s.split(" ")] }
+
+priv fn Cue.is_due(c: Cue, p: Panda, n: u64, w: Wish, land: Land, t: Tuning) -> bool {
+    match c {
+        .After(k) => n >= k,
+        .Down => p.is_down,
+        .Up => !p.is_down,
+        .Top => !p.is_down && p.speed.y <= 0.0,
+        .Near => p.mode is .Air && p.speed.y < 0.0 && p.landing(w, land, t, 0.1) is .Some(_),
+        .Glow => p.mode is .Vault && p.vault_part(t) >= t.snap_from,
+    }
+}
+
+/// A field without an end, which repeats after so much, and how high it is where the panda begins.
+priv struct Runway { game: Adventure, app: bve.app.Engine, tuning: Tuning, high: f32 }
+priv const REPEATS: f32 = 72.0
+priv fn runway_of(text: str, high: f32) -> Runway needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e, tuning) = place("color grass 00FF00\nbox -12 0 -60 24 1 120 grass\nmark start 0 9 30\n$text")?
+    Runway { game: move g, app: move e, tuning, high }
+}
+/// How fast somebody gets ahead in the end who plays this loop for so many seconds.
+priv fn Runway.pace_of(f: Runway, way: [Beat], seconds: f32) -> f32 {
+    let t = f.tuning
+    let land = f.game.world.land(f.app.terrain)
+    let p = Panda.new(v(0.5, f.high, 30.0), 0.0)
+    let (i, n, far, was): (u64, u64, f32, Held) = (0, 0, 0.0, Held {})
+    let steps = (seconds / DT).to_u64()
+    for k in 0..steps {
+        let h = way[i].held
+        let w = Wish { way: north(), jump: h.jump, jump_now: h.jump && !was.jump, stick: h.stick, stick_now: h.stick && !was.stick, tuck: h.tuck, tuck_now: h.tuck && !was.tuck, pound_now: h.pound && !was.pound, surf_now: h.surf && !was.surf }
+        was = h
+        p.events.clear()
+        p.step(w, land, t)
+        if k * 2 >= steps { far += p.before.z - p.at.z }
+        if p.at.z < -REPEATS * 0.5 {
+            let on = v(0.0, 0.0, REPEATS)
+            p.at = p.at.add(on)
+            p.before = p.before.add(on)
+            p.vault.plant = p.vault.plant.add(on)
+            if p.toss is .Some(x) { p.toss = .Some(Toss { at: x.at.add(on), before: x.before.add(on), to: x.to.add(on), ..x }) }
+            p.safe = p.at
+        }
+        n += 1
+        if n >= SOONEST && way[i].until.is_due(p, n, w, land, t) || n > LATEST {
+            i = (i + 1) % way.len()
+            n = 0
+        }
+    }
+    far / (seconds * 0.5)
+}
+
+/// Somebody who tries loops with a few of the buttons, and goes on from the best of them.
+priv struct Seeker { keys: str, seed: u32, n: u32 = 0 }
+priv fn Seeker.roll(mut s: Seeker, most: u64) -> u64 {
+    s.n += 1
+    std.num.min((bve.voxel.chance(s.n, s.seed) * most.to_f32()).to_u64(), most - 1)
+}
+priv fn Seeker.beat(mut s: Seeker) -> Beat {
+    let keys = ""
+    for _ in 0..s.roll(3) {
+        let i = s.roll(s.keys.len())
+        keys.push(s.keys[i..i + 1])
+    }
+    Beat { held: held(keys), until: if s.roll(2) == 0 { CUES[s.roll(CUES.len())].1 } else { .After([6u64, 8, 12, 16, 22, 32, 44, 60][s.roll(8)]) } }
+}
+priv fn Seeker.change(mut s: Seeker, way: [Beat], most: u64) -> Vec<Beat> {
+    let (out, i) = (way.to_vec(), s.roll(way.len()))
+    match s.roll(3) {
+        0 => if out.len() < most { out.insert(i, s.beat()) ?? () } else { out[i] = s.beat() },
+        1 => if out.len() > 2 { let _ = try out.remove(i) },
+        _ => out[i] = s.beat(),
+    }
+    out
+}
+/// The fastest loop that it finds.
+priv fn Seeker.find(mut s: Seeker, f: Runway, tries: u64, most: u64) -> (f32, str) {
+    let (best, pace): (Vec<Beat>, f32) = ([s.beat(), s.beat()], 0.0)
+    for k in 0..tries {
+        let way: Vec<Beat> = if k * 4 < tries { [s.beat() for _ in 0..2 + s.roll(most - 1)] } else { s.change(best, most) }
+        let now = f.pace_of(way, 6.0)
+        if now > pace {
+            best = move way
+            pace = now
+        }
+    }
+    (f.pace_of(best, 16.0), std.text.join([b.text() for b in best], " "))
+}
+
+/// Blocks with an edge every few steps, which are as good for glitches as the world can be.
+priv const EDGES: str = "box -12 1 -60 24 4 11 grass\nbox -12 1 -42 24 4 11 grass\nbox -12 1 -24 24 4 11 grass\nbox -12 1 -6 24 4 11 grass\nbox -12 1 12 24 4 11 grass\nbox -12 1 30 24 4 10 grass"
+/// As fast as whoever mixes moves and is in time with them.
+priv const MIXED: f32 = 27.0
+
+test "a chain of many moves gets as fast as the panda can be, and the same one or two again and again nowhere near" {
+    provide { std.sys.Host } {
+        let f = runway_of("", 1.0)?
+        assert f.pace_of(loop_of("T+6 J>top S+20 T+40 >near S>glow >down B+6 J>top B+6 >down"), 16.0) > MIXED
+        for way in ["J>up >down", "J>top T>down", "S>glow >near", "T+6 J>up >down", "B+6 J>up >down", "J>top P>down"] { assert f.pace_of(loop_of(way), 16.0) < 17.0 }
+    }
+}
+priv fn check_keys(text: str, high: f32, keys: [str], seed: u32, tries: u64, most: f32) -> str needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (f, out) = (runway_of(text, high)?, "")
+    for k in keys {
+        let s = Seeker { keys: k.clone(), seed }
+        let (pace, way) = s.find(f, tries, 6)
+        if pace > most { out.push("$k gets to $pace with: $way\n") }
+    }
+    out
+}
+test "nobody finds a loop with two buttons that is nearly as fast" { provide { std.sys.Host } { assert check_keys("", 1.0, ["JS", "JT", "ST", "JB", "SB", "TB", "SP", "TP"], 7, 300, 24.0)? == "" } }
+test "edges are no way around that" { provide { std.sys.Host } { assert check_keys(EDGES, 5.0, ["JP", "SP", "TP", "PB", "JT"], 7, 300, 26.0)? == "" } }

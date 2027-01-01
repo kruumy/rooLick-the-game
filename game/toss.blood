@@ -55,7 +55,7 @@ fn Panda.begin_dart(mut p: Panda, w: Wish, t: Tuning) -> bool {
     let .Some(x) = p.toss else { return false }
     if p.dart is .Some(_) || !(w.tuck_now || w.pound_now) { return false }
     let pace = p.pace()
-    p.dart = .Some(Dart { pace, left: x.to.distance(p.middle()) / t.dart.max(pace) + MORE_TIME, is_high: w.pound_now })
+    p.dart = .Some(Dart { pace, left: x.to.distance(p.middle()) / (pace + t.dart) + MORE_TIME, is_high: w.pound_now })
     p.is_tucked = true
     p.is_copter = false
     p.is_long = false
@@ -69,7 +69,7 @@ fn Panda.chase_stick(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         return
     }
     let to = x.at.sub(p.middle())
-    p.speed = bve.motion.ease3(p.speed, to.normalize_or_zero().scale(t.dart.max(d.pace)), BENDS, DT)
+    p.speed = bve.motion.ease3(p.speed, to.normalize_or_zero().scale(d.pace + t.dart), BENDS, DT)
     p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.speed), 20.0 * DT)
     p.dart = .Some(Dart { left: d.left - DT, ..d })
     let fell = -p.speed.y
