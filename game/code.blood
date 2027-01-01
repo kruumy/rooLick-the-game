@@ -268,7 +268,7 @@ fn Adventure.go_through(mut g: Adventure, mut e: bve.app.Engine) {
         return
     }
     let is_near = far < OPENS
-    if is_near && g.gate == 0.0 { e.sound.play_at(at, "moan", 0.78, 0.45, FROM_AFAR) }
+    if is_near && g.gate == 0.0 { e.sound.play_afar(at, FROM_AFAR, "moan", 0.78, 0.45) }
     g.gate = if is_near { (g.gate + DT / 2.6).min(1.0) } else { (g.gate - DT / 1.6).max(0.0) }
     if far > 7.5 || i == 0 || g.panda.speed.dot(bve.motion.flat(at)) <= 0.0 { return }
     g.sealed = g.sealed | (1u32 << i)

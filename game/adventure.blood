@@ -765,13 +765,13 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             g.hint = "grip"
             g.hint_left = GRIPS
         }
-        .Choir(at) => e.sound.play_at(at, "choir", 1.1, 1.0, FROM_AFAR),
+        .Choir(at) => e.sound.play_afar(at, FROM_AFAR, "choir", 1.1),
         .Smite(at) => {
-            e.sound.play_at(at, "zap", 1.1, 0.6, FROM_AFAR)
+            e.sound.play_afar(at, FROM_AFAR, "zap", 1.1, 0.6)
             g.eye.jolt(0.3)
         }
         .Growl(at) => e.sound.play_at(at, "growl", 1.0, 0.8),
-        .Moan(at) => e.sound.play_at(at, "moan", 1.0, 1.0, FROM_AFAR),
+        .Moan(at) => e.sound.play_afar(at, FROM_AFAR, "moan"),
         .Whisper(at) => e.sound.play_at(at, "whisper"),
         .Hush(at) => {
             e.sound.play_at(at, "creak", 1.0, 0.6)
