@@ -269,6 +269,8 @@ test "all that stands on the island fits, each post of a gong too" {
         let (_, e) = workshop()?
         let (palette, text) = (bve.voxel.Palette.new(), std.sys.Fs.read_text("data/island.sculpt")?)
         let (_, trace) = bve.voxel.survey(text, mut palette, e.models.all)
+        // A line that cannot be done is left out, and so would fit.
+        assert std.text.join([f.text() for f in trace.faults], "; ") == ""
         assert std.text.join(["${m.wrong.word()}: line ${trace.things[m.thing].line}" for m in trace.misfits(palette, e.models.all, text, Set.new())], "; ") == ""
     }
 }
