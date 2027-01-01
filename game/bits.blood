@@ -62,7 +62,7 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
                 if power > 0.9 { b.star(p.middle(), 10, 14.0, bve.render.hex(0xFFE27A)) }
             }
             .Rebound => b.roll_out(feet, 12, 5.0, 0.3, dust),
-            .Poise => (),
+            .Poise | .Charge => (),
             .Plant => b.spray(6, p.vault.plant, v(0.0, 2.0, 0.0), 2.0, dust),
             .Stride => b.spray(14, p.vault.plant, v(0.0, 3.0, 0.0), 4.0, sprig),
             .Snap => b.spray(6, p.middle(), math.Vec3.ZERO, 3.0, sprig),
@@ -92,6 +92,13 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
             .Splash | .Sink | .Shot | .Blow | .Rustle => (),
             .Stumble { power } => b.spray(6 + (power * 30.0).to_u64(), p.middle(), p.speed.scale(0.3).add(v(0.0, 2.5, 0.0)), 4.0, bve.motion.Bit { color: bve.render.hex(0xC9A24A), ..sprig }),
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
+        }
+    }
+    // What a skate winds up comes in from all around, in the same colors.
+    if p.is_charging && bve.motion.beats(clock, 60.0, DT) {
+        for (i, color) in [(0u32, 0xFF1FD0u32), (1, 0x18E8FF)] {
+            let out = bve.motion.way_of(clock * 37.0 + i.to_f32() * 2.1).add(v(0.0, (clock * 91.0 + i.to_f32()).sin(), 0.0))
+            b.spray(1, p.middle().add(out.scale(2.2)), p.speed.add(out.scale(-9.0)), 0.4, bve.motion.Bit { color: bve.render.hex(color), size: 0.13, left: 0.24, weight: 0.0, drag: 0.0, glow: 1.0 })
         }
     }
     // What it leaves behind while it slides.

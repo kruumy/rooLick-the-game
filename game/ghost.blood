@@ -34,7 +34,7 @@ priv fn Event.code(e: Event) -> f32 {
         .Launch { power } => (7.0, power), .Release => (8.0, 0.0), .Catch { power } => (9.0, power), .Heave => (10.0, 0.0), .Kip => (11.0, 0.0), .Kick => (12.0, 0.0),
         .Skip => (13.0, 0.0), .Trick { is_linked, .. } => (14.0, if is_linked { 1.0 } else { 0.0 }), .Landed { power } => (15.0, power), .Flourish { trick: .Dumpling, power } => (16.0, power), .Flourish { power, .. } => (17.0, power),
         .Leap => (18.0, 0.0), .Hook | .Spear => (19.0, 0.0), .Tuck | .Dive | .Bowl => (20.0, 0.0), .Pounce => (21.0, 0.0), .Ollie => (22.0, 0.0), .Skid => (23.0, 0.0), .Stumble { power } => (24.0, power),
-        .Lost => (25.0, 0.0), .Twirl => (26.0, 0.0), .Fling => (27.0, 0.0), .Tip => (28.0, 0.0), .Glitch { which: .Whip } => (29.0, 0.0), _ => return 0.0,
+        .Lost => (25.0, 0.0), .Twirl => (26.0, 0.0), .Fling => (27.0, 0.0), .Tip => (28.0, 0.0), .Glitch { which: .Whip } => (29.0, 0.0), .Glitch { which: .Skate } => (30.0, 0.0), _ => return 0.0,
     }
     kind * 8.0 + (power.clamp(0.0, 1.0) * 7.0).round()
 }
@@ -43,14 +43,14 @@ priv fn event_of(code: f32) -> Option<Event> {
     .Some(match kind {
         1 => .Jump, 2 => .Land { power }, 3 => .Tumble { power }, 4 => .Pound { power }, 5 => .Rebound, 6 => .Plant, 7 => .Launch { power }, 8 => .Release, 9 => .Catch { power }, 10 => .Heave,
         11 => .Kip, 12 => .Kick, 13 => .Skip, 14 => .Trick { trick: .Whisk, is_linked: power > 0.0 }, 15 => .Landed { power }, 16 => .Flourish { trick: .Dumpling, power }, 17 => .Flourish { trick: .Whisk, power },
-        18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl, 27 => .Fling, 28 => .Tip, 29 => .Glitch { which: .Whip }, _ => return .None,
+        18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl, 27 => .Fling, 28 => .Tip, 29 => .Glitch { which: .Whip }, 30 => .Glitch { which: .Skate }, _ => return .None,
     })
 }
 
 /// What can be seen of it that is only so or not.
 priv fn Panda.looks(p: Panda) -> f32 {
     let out: f32 = 0.0
-    for (is_so, bit) in [(p.is_tucked, 1.0f32), (p.is_copter, 2.0), (p.is_on_wall, 4.0), (p.is_down, 16.0)] { if is_so { out += bit } }
+    for (is_so, bit) in [(p.is_tucked, 1.0f32), (p.is_copter, 2.0), (p.is_on_wall, 4.0), (p.is_charging, 8.0), (p.is_down, 16.0)] { if is_so { out += bit } }
     out
 }
 
@@ -119,6 +119,7 @@ fn Ghost.step(mut g: Ghost, t: Tuning) {
     g.panda.is_tucked = looks & 1 != 0
     g.panda.is_copter = looks & 2 != 0
     g.panda.is_on_wall = looks & 4 != 0
+    g.panda.is_charging = looks & 8 != 0
     g.panda.is_down = looks & 16 != 0
     g.panda.flow = g.film.at(i, 6)
     g.panda.heave.top = g.film.at(i, 11)

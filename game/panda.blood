@@ -33,7 +33,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Fling, Spear, Release, Twirl, Tip, Skip, Bowl, Tuck, Dive, Pounce, Blow { power: f32 }, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Pushed { worth: f32 }, Glitch { which: Glitch }, Trick { trick: Trick, is_linked: bool }, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Fling, Spear, Release, Twirl, Tip, Skip, Bowl, Tuck, Dive, Pounce, Blow { power: f32 }, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Charge, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Pushed { worth: f32 }, Glitch { which: Glitch }, Trick { trick: Trick, is_linked: bool }, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -211,8 +211,9 @@ pub struct Panda {
     /// How long ago the last move was done that counts.
     since_move: f32 = 9.0
     has_twirled: bool = false
-    /// Whether it has kicked the board around since it was down.
-    priv has_kicked: bool = false
+    /// Whether the pound that it winds up for is a skate, and whether it has the jump left that one gives: see `glitch.blood`.
+    pub is_charging: bool = false
+    has_spare: bool = false
     priv has_popped: bool = false
     priv idle: f32 = 0.0
     /// The last moves, each only once, and what just went wrong.
@@ -269,6 +270,7 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.is_copter = false
     p.is_on_wall = false
     p.is_rising = false
+    p.is_charging = false
     p.is_skidding = false
     p.stunt = .None
     p.next = .None
@@ -280,7 +282,7 @@ fn Panda.enter(mut p: Panda, m: Mode) {
 pub fn Panda.refresh(mut p: Panda, t: Tuning) {
     p.copter_left = t.copter_time
     p.has_twirled = false
-    p.has_kicked = false
+    p.has_spare = false
     p.has_popped = false
 }
 
@@ -697,7 +699,6 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let want = w.way.length()
     if w.pound_now || (w.tuck_now && !p.is_tucked && p.mark is .None && want <= 0.1) {
         p.end_pounce()
-        if p.try_skate(w, land, p.pace(), t) { return }
         p.begin_pound()
         return
     }
@@ -716,7 +717,7 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     // An edge that is in reach goes before the wall under it.
     if p.catch(w, land, t) || p.try_kick(w, land, t) { return }
     if p.since_jump < DT * 0.5 && p.since_down > t.coyote && p.copter_left > 0.0 && !p.is_tucked {
-        if p.landing(w, land, t, t.buffer) is .None {
+        if p.landing(w, land, t, t.buffer) is .None && !p.try_spare(t) {
             p.is_copter = true
             p.since_jump = 9.0
             if !p.has_popped {
@@ -789,15 +790,21 @@ fn Panda.begin_pound(mut p: Panda) {
     p.enter(.Pound)
 }
 
+/// How long it winds up over its place.
+pub fn Panda.winds_up(p: Panda, t: Tuning) -> f32 { if p.is_charging { t.skate_wait } else { t.pound_wait } }
 /// Straight down: it winds up over its place, and then all of it goes into the ground. The stick and the board get it out of that.
 priv fn Panda.pound(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if w.surf_now {
         p.board(w, t)
         return
     }
-    let left = 1.0 - p.time / t.pound_wait
-    // Who was a little early for a skate goes over the edge now.
-    if left > 0.0 && p.try_skate(w, land, p.pound_pace, t) { return }
+    // Who is a little early for a skate has as long for it as this takes.
+    if !p.is_charging && p.time < t.pound_wait && p.is_skating(w, land) { p.charge() }
+    let left = 1.0 - p.time / p.winds_up(t)
+    if p.is_charging && left <= 0.0 {
+        p.skate(w, t)
+        return
+    }
     p.speed = if left > 0.0 { bve.motion.flat(p.speed).scale(1.0 - 14.0 * DT).add(v(0.0, 4.0 * left, 0.0)) } else { v(0.0, -t.pound, 0.0) }
     let wall = p.go(land)
     if p.feel(land, t) {
@@ -1068,16 +1075,6 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     let is_hop = p.is_down && p.time < HOP_TIME
     if p.try_jump(t, t.ollie, .Ollie) {
         p.push(.Ollie, if is_hop { 1.0 } else { UNTIMED }, t)
-        return
-    }
-    // Once in the air the board can be kicked around, and goes the way that is held, as fast as before.
-    if w.jump_now && !p.is_down && !p.has_kicked && w.way.length() > 0.3 {
-        p.has_kicked = true
-        p.since_jump = 9.0
-        p.set_flat(p.ahead(w).scale(p.pace()))
-        p.speed.y = p.speed.y.max(t.ollie * 0.6)
-        p.go_on()
-        p.events.push(.Ollie)
         return
     }
     if p.since_stick < t.buffer {

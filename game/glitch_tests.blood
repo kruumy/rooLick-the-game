@@ -14,7 +14,7 @@ priv fn skate(way: math.Vec3, aside: f32, pace: f32, early: f32, apart: u64, lan
     for _ in 1..apart { p.step(Wish { way }, land, t) }
     p.step(Wish { way, pound_now: true }, land, t)
     let has = p.slipped(.Skate)
-    for _ in 0..15u64 { if !has {
+    for _ in 0..60u64 { if !has && !p.is_down {
         p.events.clear()
         p.step(Wish { way }, land, t)
         has = p.slipped(.Skate)
@@ -29,8 +29,56 @@ test "a jump off any edge of a block, a twirl and a pound are a skate, at any sp
         let land = g.world.land(e.terrain)
         for way in [math.Vec3.X, math.Vec3.NEG_X, math.Vec3.Z, math.Vec3.NEG_Z] { for aside in [0.0f32, 3.3, -5.7] { for pace in [12.5f32, 20.0, 30.0, 60.0] { for apart in [3u64, 8, 16] {
             let p = skate(way, aside, pace, 1.0, apart, land, t)
-            assert p.slipped(.Skate) && p.mode is .Surf && p.pace() > pace.max(t.most * 1.5) && p.pace() < t.skate
+            assert p.slipped(.Skate) && p.mode is .Air && p.pace() > pace.max(t.most * 1.5) && p.pace() < t.skate && p.speed.y == t.jump
         } } } }
+    }
+}
+
+test "a skate needs no run, and winds up before it goes, the way that is held by then" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        for turns in [math.Vec3.ZERO, v(0.7, 0.0, -0.7)] {
+            let p = Panda.new(v(0.5, 6.0, -11.5), 0.0)
+            for _ in 0..30u64 { p.step(Wish {}, land, t) }
+            p.step(Wish { jump: true, jump_now: true }, land, t)
+            for _ in 0..8u64 { p.step(Wish { jump: true }, land, t) }
+            p.step(Wish { stick: true, stick_now: true }, land, t)
+            for _ in 0..8u64 { p.step(Wish {}, land, t) }
+            p.step(Wish { pound_now: true }, land, t)
+            let waited: f32 = 0.0
+            while p.mode is .Pound {
+                p.events.clear()
+                p.step(Wish { way: turns }, land, t)
+                waited += DT
+            }
+            let way = if turns.length() > 0.0 { turns.normalize_or_zero() } else { north() }
+            assert p.slipped(.Skate) && waited > t.skate_wait - 0.05 && waited < t.skate_wait + 0.05 && p.pace() > t.most * 1.5 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.99
+        }
+    }
+}
+
+test "a skate leaves one more jump in the air, which goes up and nowhere else, and no more skates without ground" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        let p = skate(north(), 0.0, 20.0, 1.0, 6, land, t)
+        for _ in 0..30u64 { p.step(Wish { way: north() }, land, t) }
+        let was = bve.motion.flat(p.speed)
+        p.step(Wish { way: math.Vec3.X, jump: true, jump_now: true }, land, t)
+        assert p.speed.y > t.jump - 1.0 && !p.is_copter && bve.motion.flat(p.speed).normalize_or_zero().dot(was.normalize_or_zero()) > 0.99 && p.pace() > was.length() - 1.0
+        for _ in 0..4u64 { p.step(Wish { way: north() }, land, t) }
+        p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+        p.step(Wish { way: north(), pound_now: true }, land, t)
+        p.step(Wish { way: north() }, land, t)
+        assert p.mode is .Pound && !p.is_charging
+        // The next one is the copter, as ever.
+        let q = skate(north(), 0.0, 20.0, 1.0, 6, land, t)
+        for is_last in [false, true] {
+            for _ in 0..6u64 { q.step(Wish { way: north() }, land, t) }
+            q.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            assert q.is_copter == is_last
+        }
     }
 }
 
@@ -40,7 +88,7 @@ test "what is not quite a skate is a pound, which a tuck makes good" {
         let land = g.world.land(e.terrain)
         // Too slow with the fingers, or too far from the edge.
         let late = skate(north(), 0.0, 20.0, 1.0, 34, land, t)
-        assert !late.slipped(.Skate) && late.mode is .Pound
+        assert !late.slipped(.Skate) && late.is_down
         let p = skate(north(), 0.0, 12.0, 9.0, 6, land, t)
         assert !p.slipped(.Skate)
         while !p.is_down { p.step(Wish { way: north() }, land, t) }
@@ -76,8 +124,8 @@ test "what a skate gave is kept by whoever goes on, and lost by whoever only run
         for is_running in [false, true] {
             let p = from.clone()
             p.at = v(0.5, 6.0, -13.0)
-            for i in 0..360u64 { p.step(Wish { way: north(), jump: !is_running && !p.is_down, jump_now: !is_running && p.is_down, surf_now: is_running && p.is_down && p.mode is .Surf }, land, t) }
-            assert if is_running { p.pace() < from.pace() - 10.0 } else { p.pace() > from.pace() - 2.5 }
+            for i in 0..360u64 { p.step(Wish { way: north(), jump: !is_running && !p.is_down, jump_now: !is_running && p.is_down, }, land, t) }
+            assert if is_running { p.pace() < from.pace() - 6.0 } else { p.pace() > from.pace() - 2.5 }
         }
     }
 }

@@ -463,6 +463,12 @@ impl bve.app.Game for Adventure {
                     g.shake = g.shake.max(0.3)
                 }
                 .Pushed { worth } => if worth > 0.7 { g.eye.punch(-2.5) },
+                .Charge => g.eye.punch(5.0),
+                .Glitch { which: .Skate } => {
+                    g.tear = 0.85
+                    g.eye.punch(-14.0)
+                    g.shake = g.shake.max(0.7)
+                }
                 .Glitch { .. } => {
                     g.tear = g.tear.max(0.6)
                     g.eye.punch(-8.0)
@@ -505,6 +511,8 @@ impl bve.app.Game for Adventure {
                 _ => (),
             }
         }
+        // The picture already knows what comes.
+        if g.panda.is_charging { g.tear = g.tear.max(0.35 * g.panda.time / g.panda.winds_up(t)) }
         stir_up(mut g.bits, g.panda, e.terrain, g.clock)
         g.make_waves(mut e.terrain)
         g.rustle(e.terrain)

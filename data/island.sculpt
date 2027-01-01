@@ -1817,7 +1817,7 @@ mark hint -146.5 17 70.5 name=rail
 // ---- Races ----
 // Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else, and what says `also=` is on
 // that and on the island. After any change to a course, its medals and its run in `data/laps` are out of date.
-stamp gong 12 1 50 0.5 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
+stamp gong 12 1 50 0.5 race=meadow title="Meadow dash" prize=band gold=16 silver=22 bronze=34
 mark ring 27 4.5 31 race=meadow
 mark ring 58 6.5 18 race=meadow
 mark ring 63 12 -21 race=meadow
@@ -1845,7 +1845,7 @@ mark ring 58 18.5 121.5 race=slide
 mark ring 92 23 124 race=slide
 mark bun -164.5 11 48.5 kind=bao race=slide
 
-stamp gong 122 5 14 race=grove title="Whirl of the grove" prize=medal gold=14 silver=20 bronze=32
+stamp gong 122 5 14 race=grove title="Whirl of the grove" prize=medal gold=13 silver=19 bronze=32
 mark ring 137 12 11 race=grove
 mark ring 161 15.5 9 race=grove
 mark ring 166 13 -6 race=grove
@@ -1857,7 +1857,7 @@ mark ring 118 19 92 race=grove
 mark ring 79 22 126 race=grove
 mark bun 132.5 11 22.5 kind=kite race=grove
 
-stamp gong -2 1 -80 race=sky title="Up and all the way down" prize=pinwheel gold=42 silver=58 bronze=90
+stamp gong -2 1 -80 race=sky title="Up and all the way down" prize=pinwheel gold=38 silver=54 bronze=90
 mark ring -4 10 -96 race=sky wide=3.6
 mark ring -4 24 -106 race=sky wide=3.6
 mark ring -4 38 -100 race=sky wide=3.6

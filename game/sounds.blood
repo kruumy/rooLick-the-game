@@ -266,6 +266,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("oof")
             }
             .Poise => m.play_once("whoosh", 0.6, 1.7),
+            .Charge => m.play_once("windup"),
             .Pound { power } | .Tumble { power } => {
                 m.play_once("boom", 0.4 + power * 0.5, 1.1 - power * 0.4)
                 m.play_once("land", 0.7 + power * 0.3, 0.8)

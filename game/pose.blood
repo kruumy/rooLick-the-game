@@ -282,10 +282,10 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
             stick_rate = 90.0
             eye = 1.2
         }
-        .Pound => if p.time < t.pound_wait {
-            // Once around itself, and on the way the stick comes down.
+        .Pound => if p.time < p.winds_up(t) {
+            // Once around itself, and on the way the stick comes down. For a skate it goes around ever faster.
             a.curl(mut to)
-            a.spin -= std.f32.TAU / t.pound_wait * DT
+            a.spin -= std.f32.TAU / t.pound_wait * DT * if p.is_charging { 0.5 + 2.0 * p.time / p.winds_up(t) } else { 1.0 }
             stick = Stick { a: mid.sub(right.scale(1.05)), b: mid.add(right.scale(1.05)) }
             grips = [0.62, 0.38]
             eye = 1.3
@@ -668,7 +668,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
         lean.z += (-a.shove.x * 0.010).clamp(-0.5, 0.5)
         lean.x += (-a.shove.z * 0.004).clamp(-0.3, 0.3)
     }
-    let is_ball = is_rolled_up || p.mode is .Roll || (p.mode is .Air && p.is_tucked && !(a.is_flicking() && a.flick is .Whip)) || (p.mode is .Pound && p.time < t.pound_wait)
+    let is_ball = is_rolled_up || p.mode is .Roll || (p.mode is .Air && p.is_tucked && !(a.is_flicking() && a.flick is .Whip)) || (p.mode is .Pound && p.time < p.winds_up(t))
     if !is_ball {
         // What is left of a turn comes to an end the way it went.
         if a.spin.abs() > std.f32.TAU { a.spin = a.spin % std.f32.TAU }
@@ -716,7 +716,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     a.grips = grips
     for k in 0..2u64 { a.arms[k].step(if grips[k] >= 0.0 { 1.0 } else { 0.0 }, 7.0, 0.8, DT) }
     let is_snapping = p.mode is .Vault && p.vault_part(t) >= t.snap_from && p.vault_part(t) <= t.snap_to
-    let glows = is_snapping || p.is_kipping(t) || p.is_ripe() || p.mode is .Fish && p.rod.glows
+    let glows = is_snapping || p.is_kipping(t) || p.is_ripe() || p.is_charging || p.mode is .Fish && p.rod.glows
     a.glow = bve.motion.ease(a.glow, if glows { 1.0 } else { 0.0 }, 30.0, DT)
 }
 
@@ -886,6 +886,11 @@ priv fn Pose.react(mut a: Pose, e: Event) {
             a.squash.speed += 5.0
         }
         .Glitch { which: .Whip } => a.begin_flick(.Whip),
+        .Glitch { which: .Skate } => {
+            // Out of the ball as long as it gets.
+            a.squash.speed += 14.0
+            a.lean.speed.x -= 12.0
+        }
         .Trick { is_linked, .. } => {
             // The pole flings it off, or it only jumps.
             a.squash.speed += if is_linked { 14.0 } else { 9.0 }

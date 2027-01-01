@@ -154,6 +154,7 @@ namespace rooLickthegame
     // What nobody is told of: see `glitch.blood`.
     pub skate: f32
     pub skate_keep: f32
+    pub skate_wait: f32
     pub lip_up: f32
     /// How fast anything makes it, but for tricks and glitches. What is faster already stays so.
     pub most: f32
