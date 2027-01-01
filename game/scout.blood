@@ -151,14 +151,19 @@ priv fn script_of(r: Race, way: [Held], long: u64, a: bve.input.Actions) -> str 
     out
 }
 
-/// The game with its island, and the panda in it.
-fn grounds() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } {
+/// The game with its models, and nothing around them yet.
+fn workshop() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } {
     let (g, e) = (Adventure.new(), bve.app.Engine.new(setup())?)
     g.tuning = .Some(std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?)
     for path in setup().models {
         e.models.take(path, std.sys.Fs.read(path)?)?
         if e.models.find(path) is .Some(m) { g.models.take(mut e.meshes, m)? }
     }
+    (move g, move e)
+}
+/// The same with its island, and the panda in it.
+fn grounds() -> (Adventure, bve.app.Engine) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad, bve.voxel.ModelError } {
+    let (g, e) = workshop()?
     let wrong = g.take(mut e, "data/island.sculpt", std.sys.Fs.read("data/island.sculpt")?)
     if !wrong.is_empty() { fail bve.app.Trouble { message: wrong } }
     g.skip_title()

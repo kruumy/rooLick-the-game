@@ -264,12 +264,18 @@ test "the same presses come to the same end on the slide" { provide { std.sys.Ho
 test "the same presses come to the same end in the grove" { provide { std.sys.Host } { assert is_fair("grove")? } }
 test "the same presses come to the same end in the sky" { provide { std.sys.Host } { assert is_fair("sky")? } }
 
-test "all that stands on the island fits, its gongs too, and a ring hangs free or stands in the ground with its foot" {
+test "all that stands on the island fits, each post of a gong too" {
     provide { std.sys.Host } {
-        let (g, e) = grounds()?
+        let (_, e) = workshop()?
         let (palette, text) = (bve.voxel.Palette.new(), std.sys.Fs.read_text("data/island.sculpt")?)
         let (_, trace) = bve.voxel.survey(text, mut palette, e.models.all)
         assert std.text.join(["${m.wrong.word()}: line ${trace.things[m.thing].line}" for m in trace.misfits(palette, e.models.all, text, Set.new())], "; ") == ""
+    }
+}
+
+test "a ring hangs free, or stands in the ground with its foot" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
         let stuck: Vec<str> = []
         for r in g.races.all { for i in 0..r.hoops.len() { for k in 0..24u64 {
             let (h, a) = (r.hoops[i], k.to_f32() / 24.0 * std.f32.TAU)
