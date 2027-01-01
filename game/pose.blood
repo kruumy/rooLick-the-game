@@ -74,6 +74,9 @@ pub struct Pose {
     priv flick: Flick = .Twirl
     priv flick_left: f32 = 0.0
     priv flick_at: math.Vec3 = math.Vec3.ZERO
+    /// How far a twirl turns it, to its left if that is more than 0, and which way it went before.
+    priv twirl: f32 = 0.0
+    priv twirl_from: f32 = 0.0
     /// How far the stick under its feet is turned to the right of where it goes, on poles and between them, and where that was.
     priv across: bve.motion.Spring = bve.motion.Spring {}
     priv heading: f32 = 0.0
@@ -95,6 +98,7 @@ priv fn Pose.begin_flick(mut a: Pose, f: Flick) {
     a.flick_left = 1.0
 }
 fn Pose.is_flicking(a: Pose) -> bool { a.flick_left > 0.2 }
+fn Pose.is_twirling(a: Pose) -> bool { a.flick is .Twirl && a.flick_left > 0.0 }
 
 /// Goes a step on, after the panda did.
 pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
@@ -619,17 +623,30 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     // Under the feet it is at once.
     if p.mode is .Surf { a.flick_left = 0.0 }
     if a.flick_left > 0.0 {
-        if a.flick_left == 1.0 { a.flick_at = p.at }
+        if a.flick_left == 1.0 {
+            a.flick_at = p.at
+            a.twirl_from = yaw
+        }
         a.flick_left = (a.flick_left - DT * if p.is_down { 9.0 } else { 3.6 }).max(0.0)
         stick_rate = 400.0
         match a.flick {
-            // Once around, held at its end.
+            // Held at its end, the stick goes once around more than the panda turns, and that hangs on to it from the inside of the bend.
             .Twirl => {
-                a.whirl += DT * 34.0
-                let round = right.scale(a.whirl.cos()).add(ahead.scale(a.whirl.sin()))
-                stick = Stick { a: mid.sub(round.scale(0.35)), b: mid.add(round.scale(1.95)), bend: bve.motion.right_of(round).scale(0.3) }
-                grips = [0.2, 0.2]
-                lean.y = a.flick_left * std.f32.TAU
+                let (side, u): (f32, f32) = (if a.twirl < 0.0 { -1.0 } else { 1.0 }, 1.0 - a.flick_left)
+                let (round, hard) = (swung(u), (u * std.f32.PI).sin() * (0.35 + a.twirl.abs() * 0.3).min(1.0))
+                let out = bve.motion.way_of(a.twirl_from + a.twirl * round + side * (round - 0.25) * std.f32.TAU)
+                // It sinks on its way around the outside, and bends after the paws.
+                let reach = out.add(v(0.0, 0.25 - 0.55 * hard, 0.0))
+                stick = Stick { a: mid.sub(reach.scale(0.35)), b: mid.add(reach.scale(2.1)), bend: bve.motion.right_of(out).scale(side * 0.75 * (1.0 - round)) }
+                grips = [0.2, 0.32]
+                stunt_turn.y = side * (round - 1.0) * std.f32.TAU
+                lean.z = side * 0.95 * hard
+                lean_pace = 7.0
+                to[HEAD] = v(0.15, side * 0.5 * hard, 0.0)
+                to[LEG_L] = v(-0.3, 0.0, -0.15 - 0.55 * hard)
+                to[LEG_R] = v(-0.3, 0.0, 0.15 + 0.55 * hard)
+                limb_pace = 8.0
+                squash = 1.0 + 0.16 * hard
             }
             // It stands where the panda turned around, and bends after it until that lets go.
             .Whip => {
@@ -881,8 +898,9 @@ priv fn Pose.react(mut a: Pose, e: Event) {
             a.spin = 0.0
             a.spin_way = -1.0
         }
-        .Twirl => {
+        .Twirl { turn } => {
             a.begin_flick(.Twirl)
+            a.twirl = turn
             a.squash.speed += 5.0
         }
         .Glitch { which: .Whip } => a.begin_flick(.Whip),

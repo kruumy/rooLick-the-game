@@ -118,7 +118,9 @@ priv fn Seeker.find(mut s: Seeker, f: Runway, tries: u64, most: u64, few: u64) -
             pace = now
         }
     }
-    (f.pace_of(best, 16.0), std.text.join([b.text() for b in best], " "))
+    // Which others come of it only later counts, too.
+    let (long, moves) = f.play(best, 16.0)
+    (if moves <= few { long } else { 0.0 }, std.text.join([b.text() for b in best], " "))
 }
 
 /// Blocks with an edge every few steps, which are as good for glitches as the world can be.

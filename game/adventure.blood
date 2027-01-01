@@ -464,6 +464,8 @@ impl bve.app.Game for Adventure {
                 }
                 .Pushed { worth } => if worth > 0.7 { g.eye.punch(-2.5) },
                 .Charge => g.eye.punch(5.0),
+                // It leans into the bend.
+                .Twirl { turn } => g.eye.tip(turn * -0.5),
                 .Glitch { which: .Skate } => {
                     g.tear = g.tear.max(0.85)
                     g.eye.punch(-14.0)
@@ -516,9 +518,9 @@ impl bve.app.Game for Adventure {
         stir_up(mut g.bits, g.panda, e.terrain, g.clock)
         g.make_waves(mut e.terrain)
         g.rustle(e.terrain)
-        if g.panda.mode is .Vault | .Sling || g.pose.is_flicking() { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
+        if g.pose.is_twirling() { g.bits.trace(g.pose.stick.b, 0.055, 0.26, STICK_LIGHT, 0.9) } else if g.panda.mode is .Vault | .Sling || g.pose.is_flicking() { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         if g.panda.is_over_pole() {
-            let color = if g.panda.stunt is .Some(s) && s.worth > 1.0 { LINK_LIGHT } else { bve.render.hex(0xA8F06A) }
+            let color = if g.panda.stunt is .Some(s) && s.worth > 1.0 { LINK_LIGHT } else { STICK_LIGHT }
             for (line, at) in g.pose.ends(g.panda) { g.bits.trace(at, 0.05, 0.22, color, 0.9, line) }
         }
         g.sounds.follow(mut e.sound, g.panda, e.terrain, g.emperor.winding(g.panda))

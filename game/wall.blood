@@ -45,6 +45,8 @@ fn Panda.kick(mut p: Panda, n: math.Vec3, w: Wish, t: Tuning) {
     p.since_jump = 9.0
     p.since_kick = 0.0
     p.since_wall = 9.0
+    // Nor does a twirl take it back there.
+    p.swing = .None
     if n.dot(p.last_wall) < 0.9 { p.climb = 1.0 }
     p.last_wall = n
     let (pace, along) = (p.brought.max(t.kick_least), w.way.sub(n.scale(w.way.dot(n))))

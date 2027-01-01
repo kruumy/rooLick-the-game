@@ -80,6 +80,8 @@ fn Panda.chase(mut p: Panda, land: Land, t: Tuning) -> bool {
 
 fn Panda.begin_pounce(mut p: Panda, q: Prey, t: Tuning) {
     p.pounce = .Some(Pounce { prey: q, pace: p.pace().max(t.roll_start), left: q.at.distance(p.at) / t.pounce + 0.35, far: q.far.max(0.1) })
+    // It bends to its prey from now on, and nowhere else.
+    p.swing = .None
     p.events.push(.Pounce)
 }
 

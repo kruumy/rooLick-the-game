@@ -3,7 +3,7 @@
 /// - A jump off its **tip**, while it glows, goes higher and faster.
 /// - A **dive** out of its throw turns all that height into speed, the way that is held. Back the way it came that is a whip: see `glitch.blood`.
 /// - Once the dive has come down, a jump in time shoves the stick into the ground, and **skips** on like a flat stone on water.
-/// - In the air, with nothing to take, it goes around the panda in a **twirl**, and all its speed goes the way that is held, whatever that is.
+/// - In the air, with nothing to take, it goes around the panda in a **twirl**, and all its speed swings around to the way that is held, whatever that is.
 ///
 /// None of these stops anything, so that they can go on and on: tip, dive, skip, twirl, and the stick again.
 namespace rooLickthegame
@@ -57,6 +57,16 @@ fn Panda.try_skip(mut p: Panda, t: Tuning) -> bool {
     true
 }
 
+/// A twirl that still swings around: to which way, around which side, how much it lifts in all, and which part of its time is over.
+@derive(Copy) pub struct Swing { pub to: math.Vec3, pub side: f32, pub up: f32, pub part: f32 = 0.0 }
+/// A turn by more than this is one straight back. It goes on around the side where it began, even if the other is a little nearer by then.
+priv const STRAIGHT_BACK: f32 = 2.8
+/// How much of it is done after this part of its time: it bites at once, and comes out of the bend softly.
+fn swung(u: f32) -> f32 {
+    let left = 1.0 - u.clamp(0.0, 1.0)
+    1.0 - left * left * left * (4.0 - 3.0 * left)
+}
+
 /// Once around with the stick, and all its speed goes where the player wants.
 fn Panda.try_twirl(mut p: Panda, w: Wish, t: Tuning) {
     if p.has_twirled { return }
@@ -64,12 +74,26 @@ fn Panda.try_twirl(mut p: Panda, w: Wish, t: Tuning) {
     p.has_twirled = true
     p.since_twirl = 0.0
     let is_top = p.speed.y.abs() < SLOW_TOP
-    if w.way.length() > 0.3 {
-        p.set_flat(p.ahead(w).scale(p.pace()))
-        p.yaw = bve.motion.yaw_of(p.speed)
-    }
     p.is_short = false
-    p.speed.y = p.speed.y.max(t.twirl_up)
-    p.events.push(.Twirl)
+    let to = p.ahead(w)
+    let turn = bve.motion.wrapped(bve.motion.yaw_of(to) - bve.motion.yaw_of(p.heading()))
+    p.swing = .Some(Swing { to, side: if turn < 0.0 { -1.0 } else { 1.0 }, up: (t.twirl_up - p.speed.y).max(0.0) })
+    p.events.push(.Twirl { turn })
     p.push(.Twirl, if is_top { 1.0 } else { UNTIMED }, t)
+}
+
+/// Goes on around the bend, no slower than it came in. Until it is out of that, the player can still say where to.
+fn Panda.swing_round(mut p: Panda, w: Wish, t: Tuning) {
+    let .Some(s) = p.swing else { return }
+    if w.way.length() > 0.3 { s.to = w.way.normalize_or_zero() }
+    // What comes next with the stick goes the new way, and waits for nothing.
+    let (was, now) = (s.part, if w.stick_now || w.pound_now { 1.0 } else { s.part + DT / t.twirl_time })
+    // It is lifted in half of that time.
+    if !p.is_down { p.speed.y += s.up * (swung(now * 2.0) - swung(was * 2.0)) }
+    let (pace, yaw) = (p.pace(), bve.motion.yaw_of(p.heading()))
+    let left = bve.motion.wrapped(bve.motion.yaw_of(s.to) - yaw)
+    if left * s.side < -STRAIGHT_BACK { left += s.side * std.f32.TAU }
+    p.yaw = yaw + left * (swung(now) - swung(was)) / (1.0 - swung(was))
+    p.set_flat(bve.motion.way_of(p.yaw).scale(pace))
+    p.swing = if now < 1.0 { .Some(Swing { side: if left < 0.0 { -1.0 } else { 1.0 }, part: now, ..s }) } else { .None }
 }

@@ -49,7 +49,7 @@ pub struct Sounds {
     leaves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 1.1 }
     pounces: bve.sound.Climb = bve.sound.Climb { most: 83.0, soon: 2.0 }
     /// So does the next move, for as long as the last one counts.
-    moves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 3.0 }
+    moves: bve.sound.Climb = bve.sound.Climb { most: 88.0, comes_round: true, soon: 3.0 }
     count: u64 = 0
     /// How long until somebody sings.
     song_left: f32 = 2.0
@@ -154,16 +154,16 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
             .Stride => s.ground(mut m, t, p.ground, 0.8, 0.9),
-            // Moves that go together climb up the chord of the song, and one that comes again too soon begins anew.
+            // Moves that go together go up the chord of the song, again and again, and one that comes again too soon begins anew.
             .Pushed { worth } => if worth > 0.35 {
                 s.moves.next(m)
-                m.play_once("stride", 0.35 + worth * 0.65, s.moves.rate())
+                m.play_once("deft", 0.35 + worth * 0.65, s.moves.rate())
             } else { s.moves.forget() },
             .Bowl => {
                 m.play_once("launch", 0.9, 0.75)
                 m.play_once("whoosh", 1.0, 0.9)
             }
-            .Twirl => m.play_once("whoosh", 0.9, 1.5),
+            .Twirl { turn } => m.play_once("sweep", 0.7 + turn.abs() * 0.1),
             .Tip => {
                 m.play_once("launch", 0.9, 1.3)
                 m.play_once("whee")
