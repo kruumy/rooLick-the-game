@@ -45,7 +45,8 @@ jobs:
       # `audio`, `math` and `noise` come from the repository of Blood.
       - run: blood pkg fetch
       - run: blood check
-      - run: blood test game
+      # The machines there can take several times as long as others for a test that goes over the whole island.
+      - run: blood test game --timeout 120
       - run: blood build rooLickthegame.main -o rooLickthegame${{ matrix.exe }}
       - run: blood build rooLickthegame.dev.main -o dev${{ matrix.exe }} --dev
       # Without a GPU, the CPU checks the shader. The Macs there have none that can be counted on.
