@@ -206,6 +206,7 @@ priv fn gap_color(gap: f32) -> math.Vec4 { if gap < 0.0 { GREEN } else { math.Ve
 fn Adventure.show_races(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
     if g.races.heat is .Some(x) { g.show_heat(mut ui, c, x, w, h, k) }
     if g.races.outcome is .Some(o) { g.show_outcome(mut ui, o, a, w, h, k) } else { g.show_plate(mut ui, a, w, h, k) }
+    g.show_lead(mut ui, c, w, h, k)
 }
 
 /// The clock, the rings that are done, and what can still be won.
@@ -260,6 +261,19 @@ priv fn show_medals(mut ui: bve.render.Ui, r: Race, won: Medal, x: f32, y: f32, 
         draw_coin(mut ui, at - 19.0 * k, y + 4.0 * k, 1.3 * k, m, is_won, k)
         ui.label(at - 9.0 * k, y, k, if is_won { m.color() } else { bve.render.fainter(WHITE, 0.75) }, clock_text(r.time_for(m)))
     }
+}
+
+/// For how long the coin over a gong also has its name, and how high up that is.
+priv const NAMED: f32 = 4.0
+priv const OVER_GONG: f32 = 7.5
+/// A small gong over the one that the panda is led to, or at the edge, where it is: in the color of the medal that was won there, or gray.
+priv fn Adventure.show_lead(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
+    let l = g.races.lead
+    if l.much < 0.02 || l.to >= g.races.all.len() { return }
+    let r = g.races.all[l.to]
+    let won = r.medal(r.best.time)
+    let p = bve.ui.Pointer { at: r.gong, over: OVER_GONG, rim: won.color(), half: math.Vec2 { x: 6.5, y: 6.5 }, much: l.much, told: ((NAMED - l.time) * 2.0).clamp(0.0, 1.0) }.draw(mut ui, c, w, h, k, g.clock, r.title)
+    draw_coin(mut ui, p.x, p.y, 1.2 * k * l.much, won, true, 0.0)
 }
 
 /// What is told of a race at its gong.
