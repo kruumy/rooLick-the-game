@@ -222,7 +222,8 @@ priv fn Things.clear_course(mut t: Things) {
 
 // ---- What goes on ----
 
-/// Has the panda stand on the line as if nothing had been before. All that is random or remembered ends here.
+/// Has the panda stand on the line as if nothing had been before. All that is random or remembered ends here, but for where the
+/// view looks, which is the player's.
 priv fn Adventure.stand_on_line(mut g: Adventure, e: bve.app.Engine, race: u64) {
     let r = g.races.all[race]
     g.panda = Panda { mode: .Run, is_down: true, chain_best: g.panda.chain_best, ..Panda.new(r.line, r.ahead()) }
@@ -233,8 +234,7 @@ priv fn Adventure.stand_on_line(mut g: Adventure, e: bve.app.Engine, race: u64) 
     g.quakes.clear()
     g.tempo = bve.input.Tempo.new()
     g.quarry = .None
-    g.eye.start_over(r.ahead())
-    g.look_on(e)
+    g.look_anew(e)
 }
 
 /// Puts the panda on the line of a race, and begins to count.
@@ -262,6 +262,8 @@ fn Adventure.line_up(mut g: Adventure, mut e: bve.app.Engine, race: u64) {
     if !r.best.film.is_empty() { ghosts.push(Ghost.new(r.best.film, false, g.outfit())) }
     if !(r.medal(r.best.time) is .Gold) && !r.master.film.is_empty() { ghosts.push(Ghost.new(r.master.film, true, Outfit {})) }
     g.races.heat = .Some(Heat { race, wait: count * 3.0, count, ghosts, island, hearts })
+    // Only now it is shown where the course goes: from here on nothing but the player turns the view.
+    g.eye.start_over(r.ahead())
     g.stand_on_line(e, race)
     g.count_down(mut e, 3)
 }
