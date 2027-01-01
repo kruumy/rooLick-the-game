@@ -329,13 +329,14 @@ fn Adventure.draw_ports(g: Adventure, mut s: bve.render.Scene) {
 /// Shows where the nearest gate is that still opens, for whoever is near the wall but not behind it.
 fn Adventure.point_at_gate(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
     let away = bve.motion.flat_length(g.panda.at)
-    if away < WALL - CALLS || away > WALL - 20.0 { return }
     let (i, far) = nearest_gate(g.panda.middle(), g.sealed)
-    if far < 24.0 { return }
-    let (p, off) = c.mark(gate_at(i), w, h, 30.0 * k)
-    let color = bve.render.hex(CODED).extend(1.0)
-    ui.caption(p.x, p.y + 9.0 * k, k, color, "goto end  ${far.to_u64()}", w)
-    for (more, ink) in [(k, INK), (0.0f32, color)] { ui.tail(p.x, p.y, off ?? math.Vec2 { x: 0.0, y: 0.0 }, 14.0 * k, 3.5 * k, ink, more) }
+    let much = ((away - WALL + CALLS) / 8.0).min((WALL - 20.0 - away) / 8.0).min((far - 24.0) / 8.0).clamp(0.0, 1.0)
+    if much < 0.05 { return }
+    let p = bve.ui.Pointer { at: gate_at(i), half: math.Vec2 { x: 6.0, y: 5.0 }, long: 19.0, edge: 30.0, rim: bve.render.hex(CODED).extend(1.0), much }.draw(mut ui, c, w, h, k, g.clock, "goto end  ${far.to_u64()}")
+    // A prompt with its cursor, which blinks.
+    let dot = k * much
+    for (x, y) in [(-4.0f32, -2.5f32), (-3.0, -1.5), (-2.0, -0.5), (-3.0, 0.5), (-4.0, 1.5)] { ui.rect(p.x + x * dot, p.y + y * dot, dot, dot, bve.render.hex(CODED).extend(1.0), 0.0) }
+    if g.clock % 1.0 < 0.5 { ui.rect(p.x, p.y + 1.5 * dot, 4.0 * dot, dot, bve.render.hex(CODED).extend(1.0), 0.0) }
 }
 /// The hall behind the gate in the north: frames of the same slate, each with a line in it that wakes when somebody comes.
 priv fn bve.render.Scene.draw_hall(mut s: bve.render.Scene, panda: math.Vec3, slate: bve.render.Paint) {

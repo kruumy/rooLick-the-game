@@ -25,7 +25,7 @@ priv const EASY: f32 = 0.985
 priv const SHARP: f32 = 0.894
 /// For how long nobody is told where the next ring is, as the camera still turns to it, and how far from the edge that is, which is below the clock.
 priv const TURNS_TO_IT: f32 = 0.6
-priv const BELOW_CLOCK: f32 = 82.0
+priv const BELOW_CLOCK: f32 = 58.0
 
 /// It went through a ring.
 @derive(Copy) struct Ring { hoop: bve.motion.Hoop, next: u64 }
@@ -242,7 +242,7 @@ priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, c: bve.render.C
     // Only whoever has lost it out of view is told where the next ring is.
     let ring = r.hoops[x.next]
     if !x.is_waiting() && x.since() > TURNS_TO_IT && !c.sees(ring.at, w / h, 0.0, ring.wide + ring.thick) {
-        let _ = bve.ui.Pointer { at: ring.at, edge: BELOW_CLOCK, half: math.Vec2 { x: 5.0, y: 5.0 }, rim: bve.render.hex(if x.next + 1 == n { END_BEAM } else { BEAM }).extend(1.0) }.draw(mut ui, c, w, h, k, g.clock, "${ring.at.distance(g.panda.at).to_u64()}")
+        let _ = bve.ui.Pointer { at: ring.at, edge: BELOW_CLOCK, half: math.Vec2 { x: 5.0, y: 5.0 }, long: 19.0, rim: bve.render.hex(if x.next + 1 == n { END_BEAM } else { BEAM }).extend(1.0) }.draw(mut ui, c, w, h, k, g.clock, "${ring.at.distance(g.panda.at).to_u64()}")
     }
 }
 
@@ -265,14 +265,14 @@ priv fn show_medals(mut ui: bve.render.Ui, r: Race, won: Medal, x: f32, y: f32, 
 
 /// For how long the coin over a gong also has its name, and how high up that is.
 priv const NAMED: f32 = 4.0
-priv const OVER_GONG: f32 = 7.5
+priv const OVER_GONG: f32 = 6.2
 /// A small gong over the one that the panda is led to, or at the edge, where it is: in the color of the medal that was won there, or gray.
 priv fn Adventure.show_lead(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, w: f32, h: f32, k: f32) {
     let l = g.races.lead
     if l.much < 0.02 || l.to >= g.races.all.len() { return }
     let r = g.races.all[l.to]
     let won = r.medal(r.best.time)
-    let p = bve.ui.Pointer { at: r.gong, over: OVER_GONG, rim: won.color(), half: math.Vec2 { x: 6.5, y: 6.5 }, much: l.much, told: ((NAMED - l.time) * 2.0).clamp(0.0, 1.0) }.draw(mut ui, c, w, h, k, g.clock, r.title)
+    let p = bve.ui.Pointer { at: r.gong, over: OVER_GONG, rim: won.color(), half: math.Vec2 { x: 6.5, y: 6.5 }, long: 21.0, much: l.much, told: ((NAMED - l.time) * 2.0).clamp(0.0, 1.0) }.draw(mut ui, c, w, h, k, g.clock, r.title)
     draw_coin(mut ui, p.x, p.y, 1.2 * k * l.much, won, true, 0.0)
 }
 
