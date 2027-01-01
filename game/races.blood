@@ -459,7 +459,7 @@ fn Adventure.heed_gongs(mut g: Adventure, mut e: bve.app.Engine) {
     let .Some(i) = near else { return }
     if g.races.all[i].gong.distance(g.panda.at) > STRIKES_FROM || !g.tempo.is_pressed(STICK) { return }
     g.races.all[i].swing.speed = 9.0
-    e.sound.play_at(g.races.all[i].gong, "gong", 1.0, 1.0)
+    e.sound.play_at(g.races.all[i].gong, "gong")
     g.line_up(mut e, i)
 }
 const NEAR_GONG: f32 = 8.0

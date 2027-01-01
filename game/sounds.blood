@@ -57,20 +57,14 @@ pub struct Sounds {
     beat: bve.sound.Beat = bve.sound.Beat { at: -2.0, tempo: TEMPO }
 }
 
-/// How far away something big is heard, which is hardly quieter from afar.
-const FROM_AFAR: f32 = 150.0
-
-/// The note that strides begin above, and the highest that they and the leaves get to: 72 is the C that they are made for.
-priv const FIRST_NOTE: f32 = 71.0
+/// The highest note that strides and leaves get to: 72 is the C that they are made for.
 priv const TOP_NOTE: f32 = 104.0
-/// The next note up that is in tune with the music.
-priv fn above(m: bve.sound.Mixer, note: f32) -> f32 { if note < TOP_NOTE { m.above(note) } else { note } }
 
 /// One of so many strides in a row: each is a note higher than the last.
-fn Sounds.stride(s: Sounds, mut m: bve.sound.Mixer, count: u32, gain: f32 = 1.0) {
-    let note = FIRST_NOTE
-    for _ in 0..std.num.min(count, 13) { note = above(m, note) }
-    m.play_once("stride", gain, bve.sound.half_tones(note - 72.0))
+fn play_stride(mut m: bve.sound.Mixer, count: u32, gain: f32 = 1.0) {
+    let c = bve.sound.Climb { most: TOP_NOTE }
+    for _ in 0..std.num.min(count, 13) { c.next(m) }
+    m.play_once("stride", gain, c.rate())
 }
 
 /// A fall and a stream, wherever they are nearest.
@@ -157,7 +151,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("plant")
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
-            .Stride => s.stride(mut m, p.chain + 1),
+            .Stride => play_stride(mut m, p.chain + 1),
             .Snap => m.play_once("snap"),
             .Launch { power } => {
                 m.play_once("launch", 0.55 + power * 0.45, 0.85 + power * 0.35)
@@ -202,7 +196,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 // Up the chord of the song, trick by trick.
                 m.play_once("slam", 0.6 + power * 0.4, 1.12 - power * 0.12)
                 m.play_once("rush", 0.5 + power * 0.5)
-                s.stride(mut m, p.tricks.len().to_u32(), 0.5 + power * 0.5)
+                play_stride(mut m, p.tricks.len().to_u32(), 0.5 + power * 0.5)
             }
             .Flourish { power, .. } => {
                 m.play_once("launch", 0.5 + power * 0.4, 1.0 + power * 0.2)

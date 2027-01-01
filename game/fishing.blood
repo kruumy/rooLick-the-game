@@ -650,7 +650,7 @@ priv fn Adventure.snap(mut g: Adventure, mut e: bve.app.Engine, i: u64) {
     e.terrain.splash(top, 1.0, 0.8 + f.half())
     g.drops(top, 18 + (f.half() * 14.0).to_u64(), 5.0 + f.half() * 1.5)
     g.bits.star(top.add(v(0.0, 0.4, 0.0)), 12, 15.0, bve.render.hex(if chain > 2 { 0xFFC94A } else { 0xEAF8FF }))
-    g.sounds.stride(mut e.sound, chain)
+    play_stride(mut e.sound, chain)
     e.sound.play_once("launch", 0.7, 1.0 + chain.to_f32() * 0.03)
     e.sound.play_once("splash", 0.55, 1.1)
     g.fishing.tumble = 0.0
