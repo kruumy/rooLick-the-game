@@ -45,6 +45,8 @@ fn Beast.new(breed: Breed, at: math.Vec3, seed: f32, size: f32 = 1.0) -> Beast {
 fn Breed.hearts(b: Breed, size: f32) -> u32 { match b { .Throne | .Eye => 1, .Stare => 2, .Seraph => 2, .Host => 3, .Ophan => 3 } + if size > 4.0 { 3 } else if size > 2.0 { 1 } else { 0 } }
 /// How far it reaches from its middle, wherever it hangs.
 fn Beast.wide(b: Beast) -> f32 { b.size * match b.breed { .Throne | .Stare => 2.0, .Host => 1.5, _ => 2.7 } + if b.breed is .Throne { 3.0 } else { 1.2 } }
+/// How far its middle goes from where it hangs, as long as nobody is there, and how far a `Seraph` lunges from there.
+fn Beast.strays(b: Beast) -> f32 { match b.breed { .Throne => 4.4, .Seraph => 3.6 + BAIT, .Host => 26.0, .Ophan => 1.2, .Stare | .Eye => 0.0 } }
 fn name_of(b: Breed) -> str { match b { .Throne => "throne", .Seraph => "seraph", .Host => "host", .Ophan => "ophan", .Stare => "stare", .Eye => "eye" } }
 priv fn Beast.turn_to(mut b: Beast, m: Mood) {
     b.mood = m

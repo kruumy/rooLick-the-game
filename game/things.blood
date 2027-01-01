@@ -36,6 +36,8 @@ pub struct Hint { pub at: math.Vec3, pub name: str }
 @derive(Copy) pub struct Lantern { pub at: math.Vec3, pub is_lit: bool = false, pub flare: f32 = 0.0, pub is_far: bool = false }
 
 @derive(Copy, Eq, Show) pub enum Kind { Bao, Gyoza, Soup, Spring, Kite }
+/// How far from a pole it lives, so that it is in nobody's way there, with all that it drifts, strolls, charges or hops. On the island the same is up to `apart`.
+fn Kind.room(k: Kind) -> f32 { if k is .Gyoza | .Spring { 14.0 } else { 7.0 } }
 @derive(Copy, Eq, Show) pub enum Mood { Idle, Flee, Aim, Charge, Dizzy, Tossed, Grip, Gone }
 /// A dumpling. It would rather not be eaten.
 @derive(Copy) pub struct Bun {

@@ -49,7 +49,7 @@ priv fn Dab.below(d: Dab) -> Dab { match d { .Cloud => .Puff, .Deep => .Haze, .S
 
 /// Something in the sky: `wide` is how far it reaches to the sides, and `next` who is the nearest one farther out.
 pub struct Site { pub isle: Isle, pub lobes: Vec<Lobe> = [], pub wide: i32 = 0, pub next: Option<u64> = .None }
-pub struct Sky { pub sites: Vec<Site> = [], pub page: Page = Page {} }
+pub struct Sky { pub sites: Vec<Site> = [], pub poles: Vec<Pole> = [], pub page: Page = Page {} }
 
 // ---- The places that are there only once ----
 
@@ -170,11 +170,11 @@ fn Sky.is_open(s: Sky, at: math.Vec3, room: f32) -> bool {
     }
     true
 }
-/// The nearest such place straight above one, if there is any.
-fn Sky.open_over(s: Sky, at: math.Vec3, room: f32) -> Option<math.Vec3> {
+/// The nearest such place straight above one, if there is any, that poles are so much farther away from as `strays` says.
+fn Sky.open_over(s: Sky, at: math.Vec3, room: f32, strays: f32 = 0.0) -> Option<math.Vec3> {
     for k in 0..12u32 {
         let p = at.add(v(0.0, k.to_f32() * 6.0, 0.0))
-        if s.is_open(p, room) { return .Some(p) }
+        if s.is_open(p, room) && !s.is_by_pole(p, room + strays) { return .Some(p) }
     }
     .None
 }

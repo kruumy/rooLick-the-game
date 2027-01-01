@@ -1,0 +1,91 @@
+// What stands at a gate when the year is new: three stalks out of the grove, cut and bound up with pine and plum. A pole lies in a groove across the tallest.
+// Its voxels are as large as those of a pole.
+color old    5FA64A made=bamboo
+color old2   6BB052 made=bamboo
+color node   D9C26A made=bamboo
+color inside F3EAC2 made=bamboo
+color straw  D9BE76 made=cloth
+color straw2 C6A85E made=cloth
+color red    C8452F made=cloth
+color white  F7F3E8 made=cloth
+color pine   2F7F46 made=leaf
+color plum   F2A7BE made=leaf
+color heart  F2BE4A made=leaf
+// The pole goes on along -z.
+mark rail 0 88 4
+
+// The cut of a stalk: it goes down to -z, and shows what is inside.
+define cut
+carve box -7 0 -7  14 40 1
+carve box -7 2 -6  14 40 1
+carve box -7 4 -5  14 40 1
+carve box -7 6 -4  14 40 1
+carve box -7 8 -3  14 40 1
+carve box -7 10 -2  14 40 1
+carve box -7 12 -1  14 40 1
+carve box -7 14 0  14 40 1
+carve box -7 16 1  14 40 1
+carve box -7 18 2  14 40 1
+carve box -7 20 3  14 40 1
+carve box -7 22 4  14 40 1
+carve box -7 24 5  14 40 1
+carve box -7 26 6  14 40 1
+end
+define ring
+cone 0 0 0  7 7 1.6 node
+end
+define ring2
+cone 0 0 0  6.2 6.2 1.6 node
+end
+
+cone 0 -10 0  6.6 6.2 97 old|old|old2
+stamp ring 0 34 0
+stamp ring 0 52 0
+stamp ring 0 69 0
+paint cone 0 82 0  4.9 4.9 9 inside
+carve line 0 88 -9  0 88 9  2
+carve cone 0 84 0  4 4 9
+cone -12 -10 -5  5.8 5.6 82 old|old2
+stamp ring2 -12 30 -5
+stamp ring2 -12 46 -5
+paint cone -12 50 -5  4.3 4.3 30 inside
+carve cone -12 54 -5  3.3 3.3 30
+stamp cut -12 50 -5
+cone 10 -10 -8  5.8 5.6 64 old|old2
+stamp ring2 10 29 -8
+paint cone 10 34 -8  4.3 4.3 30 inside
+carve cone 10 38 -8  3.3 3.3 30
+stamp cut 10 33 -8
+
+// A mat of straw around their feet, with ropes.
+cone -1 -3 -4  19 18 23 straw|straw2
+paint cone -1 4 -4  20 20 2 red
+paint cone -1 7 -4  20 20 1 white
+paint cone -1 14 -4  20 20 2 red
+paint cone -1 17 -4  20 20 1 white
+// Pine behind them, and plums in it.
+define twig
+line 0 0 0  0 7 -5  1.3 pine
+line 0 7 -5  -3 13 -8  1.2 pine
+line 0 7 -5  3 12 -9  1.2 pine
+line 0 7 -5  0 15 -7  1.2 pine
+end
+stamp twig -1 18 -18
+stamp twig 9 18 -16
+stamp twig -12 18 -17
+stamp twig 15 18 -6 1
+stamp twig 15 18 3 1
+stamp twig -17 18 -8 3
+stamp twig -17 18 1 3
+stamp twig -6 18 11 2
+stamp twig 6 18 10 2
+define plum1
+ball 0.5 0.5 0.5  2.4 2.4 1.4 plum
+box 0 0 -1  1 1 1 heart
+end
+stamp plum1 -6 24 -23
+stamp plum1 5 27 -24
+stamp plum1 13 22 -21
+stamp plum1 -15 28 -24
+stamp plum1 20 25 -3 1
+stamp plum1 -22 24 -5 3

@@ -102,20 +102,57 @@ test "whoever lands on a pole goes down with it as far as the pole does there, a
 test "each pole far away begins on a trestle, which stands on its island, and ends in the cloud after that" {
     provide { std.sys.Host } {
         let (_, e) = workshop()?
-        let (s, lies, n) = (Sky.new(), lies_in(e.models.all), 0u64)
-        for i in 0..s.sites.len() {
-            if !(s.link_of(i) is .Pole) { continue }
-            let .Some((r, fork)) = s.pole(i, lies) else { assert false }
-            let .Some((top, _)) = s.sites[i].isle.column(fork.at.x.floor().to_i32(), fork.at.z.floor().to_i32()) else { assert false }
+        let s = Sky.new()
+        s.raise_poles(lies_in(e.models.all))
+        for p in s.poles {
+            let (r, fork) = (p.way.clone(), p.fork)
+            let .Some((top, _)) = s.sites[p.from].isle.column(fork.at.x.floor().to_i32(), fork.at.z.floor().to_i32()) else { assert false }
             assert fork.at.y == top.to_f32() + 1.0 && (r.points[0].y - fork.at.y - 6.0).abs() < 0.01 && bve.motion.flat_length(r.points[0].sub(fork.at)) < 1.2
             // It has to be soft there, so that whoever rides into it can.
-            let (cloud, end) = (s.sites[s.sites[i].next ?? i].clone(), r.points[r.points.len() - 1])
+            let (cloud, end) = (s.sites[s.sites[p.from].next ?? p.from].clone(), r.points[r.points.len() - 1])
             assert cloud.is_near(end, 0.0)
             cloud.lobes = cloud.lobes.filter { l => l.dab is .Tooth | .Dark }
             assert !cloud.is_near(end, 0.0)
-            n += 1
         }
-        assert n > 10
+        assert s.poles.len() > 10 && s.poles.len() == [i for i in 0..s.sites.len() if s.link_of(i) is .Pole].len()
+    }
+}
+
+test "nobody lives in the way of a pole, at home or far away, and far away there are still many" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        for b in g.things.buns.items { for r in g.world.rails { assert r.nearest(b.home).1 >= b.kind.room() } }
+        let (s, all) = (Sky.new(), Things {})
+        s.raise_poles(lies_in(e.models.all))
+        for i in 0..s.sites.len() { let _ = all.settle(s, i) }
+        for b in all.buns.items { assert !s.is_by_pole(b.home, b.kind.room()) }
+        // The eyes of a cloud only look.
+        for b in all.beasts.items { assert b.breed is .Eye || !s.is_by_pole(b.home, b.wide() + b.strays()) }
+        assert all.buns.len() > 150 && all.beasts.len() > 150
+    }
+}
+
+test "nobody comes near whoever rides a pole of the home islands, nor near the pole itself, whenever that is" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        for (start, pace) in [(0.0f32, 12.0f32), (40.0, 20.0)] {
+            let (g, e) = grounds()?
+            let (land, clock) = (g.world.land(e.terrain), start)
+            for i in 0..g.world.rails.len() {
+                let (r, p) = (g.world.rails[i].clone(), Panda.new(g.world.rails[i].points[0], 0.0))
+                p.mount(i, 0.5, 1.0, pace, t)
+                while p.mode is .Rail && p.slide.far < r.length() - 1.0 {
+                    p.step(Wish {}, land, t)
+                    g.things.step(mut p, e.terrain, t, clock, mut [])
+                    clock += DT
+                    for b in g.things.buns.items {
+                        let middle = b.place.at.add(v(0.0, 1.0, 0.0))
+                        if b.mood is .Gone || middle.distance(p.at) > 40.0 { continue }
+                        assert middle.distance(p.middle()) > 4.0 && r.nearest(middle).1 > 4.0
+                    }
+                }
+            }
+        }
     }
 }
 
