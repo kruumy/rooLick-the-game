@@ -356,8 +356,9 @@ priv fn is_fair(name: str) -> bool needs { std.sys.Fs } fails { bve.app.Trouble,
         // What comes before that is for whoever plays it as a script.
         let lines = std.sys.Fs.read_text("$LAPS$name.track")?.lines()
         let track = bve.input.Track.parse(std.text.join(lines.slice(2, lines.len()), "\n"), e.actions)?
+        // What is held last can be held for long, and the script waits for as many steps.
         let (step, rings) = (0u64, 0u64)
-        while g.races.heat is .Some(h) && step < track.end + 60 {
+        while g.races.heat is .Some(h) && step < track.end + 600 {
             rings = h.next
             step += 1
             e.actions.step_to(track.play(step, 99999))
