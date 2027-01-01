@@ -29,8 +29,10 @@ jobs:
           - on: windows-2025
             sha256: 99ce754484151e748bb0a02d67c5e2889c25ba56f1b1a805a28bc4d96d3f3cbb
             exe: .exe
+            as: --release
           - on: macos-15
             sha256: d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028
+            as: --release
     env:
       BLOOD_SHA256: ${{ matrix.sha256 }}
     defaults:
@@ -45,7 +47,9 @@ jobs:
       # `audio`, `math` and `noise` come from the repository of Blood.
       - run: blood pkg fetch
       - run: blood check
-      - run: blood test game
+      # Both builds are to be tested: the one for developers, which checks more and tells more, and the one for players. That one is the faster by far, and so
+      # for the slower systems: the other takes more there than the 30 seconds that a test has.
+      - run: blood test game ${{ matrix.as }}
       - run: blood build rooLickthegame.main -o rooLickthegame${{ matrix.exe }}
       - run: blood build rooLickthegame.dev.main -o dev${{ matrix.exe }} --dev
       # Without a GPU, the CPU checks the shader. The Macs there have none that can be counted on.
