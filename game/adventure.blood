@@ -195,7 +195,8 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
         g.tailor.take(m)
         if m.name == "start" { g.start = m.at }
     }
-    g.things.lead(s.marks)
+    // Those of a race are hung up with it.
+    g.things.lead(s.marks.filter { m => m.word("race", "").is_empty() })
     g.races.lay()
     g.remember()
     if was_empty {

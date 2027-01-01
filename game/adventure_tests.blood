@@ -1486,14 +1486,15 @@ test "all that there is to find on the home islands is in the open, what was bur
     }
 }
 
-test "whoever runs or rolls along the stone path to the temple gets all of its leaves, up or down, and none of the clouds under it" {
+test "whoever runs up or down the stone path to the temple, or rolls down it, gets all of its leaves, and none of the clouds under it" {
     provide { std.sys.Host } {
         let (g, e) = grounds()?
         let t = g.tuning.get()?
+        let all = [l.home for l in g.things.leaves.items]
         g.things = Things {}
         g.things.lead(bve.voxel.sculpt(std.text.from_utf8_lossy(std.sys.Fs.read("data/island.sculpt")?), mut bve.voxel.Palette.new(), e.models.all)?.marks)
         let leaves = [l.home for l in g.things.leaves.items]
-        assert leaves.len() == 17
+        assert leaves.len() == 17 && leaves.all({ at => all.filter({ x => x == at }).len() == 1 })
         for (is_up, tuck) in [(false, false), (true, false), (false, true)] {
             let (way, left) = (leaves.clone(), leaves.clone())
             if is_up { way.reverse() }
