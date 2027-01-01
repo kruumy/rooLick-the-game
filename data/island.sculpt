@@ -242,6 +242,7 @@ model tent data/models/tent.sculpt 0.07 overgrown=0.8
 model campfire data/models/campfire.sculpt 0.07 overgrown=0.35
 model log data/models/log.sculpt 0.07 overgrown=0.8
 model chopsticks data/models/chopsticks.sculpt 0.1
+model carp data/models/carp.sculpt 0.1  // may jut
 model pack data/models/pack.sculpt 0.07 overgrown=0.6
 
 // A stalk to whirl around. It is thin, and its joints are darker.
@@ -256,6 +257,9 @@ box 0 17 0  1 1 2 sprig
 box -2 12 0  2 1 1 sprig
 box 0 11 1  1 1 2 sprig
 mark post 0.5 1 0.5 high=15
+end
+define cabbage
+ball 0.5 0.3 0.5  1.1 1 1.1 bright|lush
 end
 define short
 box 0 -4 0  1 14 1 bamboo
@@ -594,8 +598,8 @@ stamp pack 6 -1 131 1
 // The jetty stands on struts near the cliff, and farther out on a cloud.
 bridge 1 -2 141  4 -2 163  0 5 plank|wood rope wood
 box 1 -2 161  8 1 5 wood|plank
-line -1.5 -3 152  -1.5 -11 142  0.7 bark
-line 6.5 -3 152  5.5 -11 143  0.7 bark
+line 0.5 -2.6 152  0.5 -10 138  0.7 bark
+line 5.5 -2.6 152  4.5 -10 138  0.7 bark
 ball 4 -5.6 161  8 2.2 6 cloud|puff
 ball 9 -5 164  5 1.6 4 cloud
 box 9 -2 162  1 3 1 bark
@@ -1113,16 +1117,60 @@ stamp islet -90 3 0 3
 stamp islet -104 6 8
 stamp islet -118 9 14 2
 // To the ziggurat.
-island 68 5 -62  8 8 18  bright|grass  dirt  rock|pale
-island 84 10 -84  9 8 18  grass|lush  dirt  rock|pale
+// It broke in two, and its pine fell over the crack.
+island 63.5 5 -58  7 7 11  bright|grass  dirt  rock|pale
+island 74 5 -67  6.5 7 21  grass|bright  dirt  rock|pale
+carve line 58 5 -72  82 5 -55  1.3
+carve line 58 2 -72  82 2 -55  1.1
+ball 76.5 6.5 -64  1.4 2.6 2.6 dirt|loam
+line 76 6.8 -64  61 6.5 -63.5  1 bark
+ball 62 7 -64  1.4 3.4 3.4 leaf
+ball 59 7 -64  1.3 3.6 3.6 leaf|crown
+ball 56.5 7 -64  1.2 2 2 crown
+// Where the pandas went up with the wind: a deck over the edge, and a bench for those who only watched.
+island 83 10 -82  9.5 6.5 16  grass|lush  dirt  rock|pale
+island 90 10 -89  5.5 6 12  lush|grass  dirt  rock|pale
+island 77 9 -87  5 4 9  grass|bright  dirt  rock|pale
+box 82 10 -79  6 1 7 plank|wood
+box 82 9 -73  1 1 1 wood
+box 87 9 -73  1 1 1 wood
+line 82.5 9 -72.5  82.5 5 -76.5  0.5 wood
+line 87.5 9 -72.5  87.5 5 -76.5  0.5 wood
+stamp carp 89 11 -80 3
+box 84 11 -89  4 1 1 plank|wood
 bridge 55 1 -48  63 5 -57  0 5 plank|wood rope wood
 bridge 72 5 -68  79 10 -78  0 5 plank|wood rope wood
 bridge 90 10 -90  100.5 14 -108  0 5 plank|wood rope wood
-stamp pine 64 6 -67
-stamp cherry 78 11 -87
+stamp cherry 76 10 -88
 // To the temple, up; and from it, down.
-island -76 14 -62  8 8 18  bright|grass  dirt  rock|pale
-island -92 18 -80  9 8 18  grass|bright  dirt  rock|pale
+// Somebody's cabbages, on a step of their own below the way. One row has been eaten.
+island -76 14 -62  7 7.5 18  bright|grass  dirt  rock|pale
+island -84 12 -54  8 7 11  grass|lush  dirt  rock|pale
+paint box -89 12 -58  8 1 9 loam|dirt
+stamp cabbage -88 13 -57
+stamp cabbage -85 13 -57
+stamp cabbage -82 13 -57
+stamp cabbage -88 13 -54
+stamp cabbage -85 13 -51
+stamp cabbage -82 13 -51
+stamp cabbage -88 13 -51
+box -80 13 -50  1 2 1 wood
+box -90 13 -49  1 2 1 wood
+box -85 13 -49  1 2 1 wood
+line -89.5 14 -48.5  -79.5 14 -49.5  0.3 rope
+stamp crate -73 15 -66
+// A rock that they tied a rope around, so that it stays.
+island -92 18 -79  8 7.5 18  grass|bright  dirt  rock|pale
+island -98 18 -73  5.5 5.5 24  lush|grass  dirt  rock|slate
+cone -98.5 19 -73.5  3.9 3.2 4 rock|slate|pale
+ball -98.5 24 -74  3.5 4 3.1 slate|rock|pale
+ball -99.5 27 -74.5  2.6 3 2.4 rock|pale
+paint ball -100 30 -74.5  2.6 1.6 2.4 moss|lush
+paint box -104 23 -79  12 1 12 rope
+box -95 22 -73  1 1 1 tooth
+box -96 22 -71  1 1 1 tooth
+box -98 21 -71  1 2 1 tooth
+stamp carp -87 19 -82 1
 bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
 bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
 bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
@@ -1131,22 +1179,80 @@ fill ramp -124.5 26 -53.5  -98 21 -33.5  6 tile|worn|tile
 fill ramp -97.5 21 -33  -72 13 -30  6 tile|worn|tile
 fill ramp -72 13 -30  -50 5 -30  6 tile|worn|tile
 // Steps between the slide and the temple.
-island -134 20 -32  9 9 18  bright|grass  dirt  rock|pale
-stamp ruin -136 21 -33
+// Half of it went down a little, and took half of the house along.
+island -131 20 -31  8 8.5 18  bright|grass  dirt  rock|pale
+island -138 16 -35  6 6 13  grass|lush  dirt  rock|pale
+stamp ruin -133 21 -33
+carve box -142 16 -38  6 10 10
+island -140 16 -35  6.5 6 13  grass|lush  dirt  rock|pale
+box -143 17 -37  1 4 5 stone|worn
+box -143 17 -38  4 3 1 worn|moss
+box -141 17 -33  4 1 3 clay|old
+stamp bed -140 17 -37
+stamp carp -128 21 -28
 stamp rest -146 20 -62
 // East, high up.
-island 178 22 -58  10 10 18  grass|lush  dirt  rock|pale
-stamp oak 180 23 -63
+// It is laid for two, and has a gate for whoever comes, and a lantern, should it get late.
+island 180 22 -61  9 7.5 18  grass|lush  dirt  rock|pale
+island 172 22 -55  8 5 13  lush|grass  dirt  rock|pale
+island 184 22 -54  5 5 9  grass|lush  dirt  rock|pale
+stamp oak 182 23 -65
+trail 165 -55  176 -56  1 tile|worn
+trail 176 -56  179 -59  1 tile|worn
+box 165 23 -58  1 3 1 wood
+box 165 23 -53  1 3 1 wood
+box 165 26 -59  1 1 8 red|old
+stamp tea 180 23 -59
+stamp lantern 168 23 -52
+stamp carp 184 23 -52 3
 stamp rest 164 14 -30
 // To the crown.
-island 36 40 -146  10 9 18  grass|lush  dirt  rock|pale
-stamp pine 32 41 -150
-island -30 52 -166  10 9 18  grass|bright  dirt  rock|pale
-stamp broken -33 53 -168
-stamp bush -26 53 -163
+// A hen house, as high up as they could build it. Nobody has told the hens.
+island 37 40 -145  9.5 6.5 16  grass|lush  dirt  rock|pale
+island 31 40 -150  7 6.5 21  lush|grass  dirt  rock|slate
+box 27 41 -154  1 3 1 wood
+box 32 41 -154  1 3 1 wood
+box 27 41 -150  1 3 1 wood
+box 32 41 -150  1 3 1 wood
+box 27 44 -154  6 1 5 plank|wood
+box 27 45 -154  6 3 5 plank|cane
+carve box 28 45 -153  4 3 3
+carve box 29 45 -150  2 2 1
+box 26 48 -155  8 1 7 cane|ring
+box 26 49 -153  8 1 3 ring|cane
+ramp 30 44 -149  34 41 -145  2 plank
+ball 30.5 45.2 -152  1 0.8 1 tooth
+box 35 41 -153  2 1 2 cane
+ball 36 42 -152  0.7 0.9 0.7 tooth
+stamp carp 42 41 -143
+// What the crown was named for, which came down here. It was made for a larger head.
+island -29 52 -164  10 7.5 18  grass|bright  dirt  rock|pale
+island -35 52 -170  7.5 7 14  bright|grass  dirt  rock|pale
+cone -34.5 52 -169.5  5.4 5.4 3 gold
+define tine
+box 0 0 0  2 2 2 gold
+box 0 2 0  1 2 1 gold
+box 0 4 0  1 1 1 red
+end
+stamp tine -40 55 -171
+stamp tine -35 55 -175
+stamp tine -30 55 -170
+stamp tine -34 55 -165
+stamp tine -39 55 -174
+stamp tine -31 55 -174
+carve cone -34.5 52 -169.5  4.3 4.3 5
+cone -34.5 52 -169.5  4.4 4.4 1 grass|lush
+// It sank in on one side.
+ball -39 52.5 -167  4.4 3 4 grass|lush
+stamp bush -33 53 -170
+stamp carp -36 53 -161
 // South, over planks to both sides.
-island -46 4 142  9 8 15  bright|grass  dirt  rock|pale
-stamp cherry -48 5 137
+// Halfway to the idol, with something to dip the feet into.
+island -46 4 140  9 6 15  bright|grass  dirt  rock|pale
+island -47 4 146  7 6.5 12  grass|lush  dirt  rock|pale
+stream -47 147  -47 147  3 2 water sand|rock
+stamp willow -46 5 135
+stamp beam -46 5 143 1
 bridge -20 -2 130  -39 4 140  1 5 plank|wood rope wood
 bridge -53 4 143  -67 8 148  0 5 plank|wood rope wood
 bridge 18 -2 119  59.5 12 120.8  2 5 plank|wood rope wood

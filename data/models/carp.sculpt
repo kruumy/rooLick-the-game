@@ -1,0 +1,88 @@
+// Two carps of cloth on a pole. They swim wherever a wind blows up, so that whoever looks for a way up sees from afar where there is one.
+color cane   C9AC62 made=bamboo
+color ring   A3873F made=bamboo
+color gold   F2BE4A made=wood
+color stone  98948F made=stone
+color worn   A89F8D made=stone
+color rope   D2B57C made=cloth
+color red    D2492F made=cloth
+color red2   B93A2A made=cloth
+color blue   3F6F9A made=cloth
+color blue2  315A82 made=cloth
+color white  F4EEDF made=cloth
+color ink    2E2A33 made=cloth
+loop 48 12
+
+line 0 0 0  0 96 0  1.7 cane
+box -2 18 -2  5 1 5 ring
+box -2 40 -2  5 1 5 ring
+box -2 62 -2  5 1 5 ring
+ball 0.5 98 0.5  3 3 3 gold
+ball 0 1 0  6 4 5 stone|worn
+ball 5 0 3  3 2.4 3 worn
+ball -4 0 -4  3 2 3 stone
+
+// The large one. Each piece of it follows the one before a little later.
+part _one - 2 88 0
+line 3 0 0  14 0 0  5.4 blue|blue2
+carve line 0 0 0  5 0 0  4
+paint box 2 -7 -7  2 14 14 white
+ball 8 2 5  2 2 1.4 white
+ball 8 2 -5  2 2 1.4 white
+box 8 2 6  1 1 1 ink
+box 8 2 -7  1 1 1 ink
+paint box 11 -7 -7  1 14 14 white
+move 0 2 88 0  0 0 1 -14
+move 24 2 88 0  0 0 1 -4
+move 48 2 88 0  0 0 1 -14
+part _one2 _one 15 0 0
+line 0 0 0  12 0 0  4.8 blue2|blue
+paint box 3 -7 -7  1 14 14 white
+paint box 8 -7 -7  1 14 14 white
+box 2 5 0  6 3 1 blue
+move 0 15 0 0  0 1 0 10
+move 12 15 0 0  0 0 1 -9
+move 24 15 0 0  0 1 0 -10
+move 36 15 0 0  0 0 1 9
+move 48 15 0 0  0 1 0 10
+part _one3 _one2 13 0 0
+line 0 0 0  8 0 0  3.4 blue|blue2
+box 9 -2 -1  4 5 2 blue
+box 12 -6 -1  4 5 2 blue2
+box 12 2 -1  4 5 2 blue2
+move 0 13 0 0  0 0 1 -14
+move 12 13 0 0  0 1 0 16
+move 24 13 0 0  0 0 1 14
+move 36 13 0 0  0 1 0 -16
+move 48 13 0 0  0 0 1 -14
+
+part _two - 2 70 0
+line 3 0 0  10 0 0  4.2 red|red2
+carve line 0 0 0  4 0 0  3
+paint box 2 -6 -6  1 12 12 white
+ball 6 1.5 4  1.6 1.6 1.2 white
+ball 6 1.5 -4  1.6 1.6 1.2 white
+box 6 1 5  1 1 1 ink
+box 6 1 -5  1 1 1 ink
+move 0 2 70 0  0 0 1 -6
+move 24 2 70 0  0 0 1 -18
+move 48 2 70 0  0 0 1 -6
+part _two2 _two 11 0 0
+line 0 0 0  8 0 0  3.6 red2|red
+paint box 3 -6 -6  1 12 12 white
+box 1 4 0  4 2 1 red
+move 0 11 0 0  0 1 0 -12
+move 12 11 0 0  0 0 1 10
+move 24 11 0 0  0 1 0 12
+move 36 11 0 0  0 0 1 -10
+move 48 11 0 0  0 1 0 -12
+part _two3 _two2 9 0 0
+line 0 0 0  5 0 0  2.6 red|red2
+box 6 -2 -1  3 4 2 red
+box 8 -4 -1  3 3 2 red2
+box 8 1 -1  3 3 2 red2
+move 0 9 0 0  0 0 1 14
+move 12 9 0 0  0 1 0 -16
+move 24 9 0 0  0 0 1 -14
+move 36 9 0 0  0 1 0 16
+move 48 9 0 0  0 0 1 14
