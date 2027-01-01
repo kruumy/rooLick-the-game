@@ -94,18 +94,18 @@ priv fn Sign.strike(mut s: Sign) {
     s.due = [0.0; 7]
 }
 /// Somebody knocks at a place along the sign, which bounces at once, and the more the less it had forgotten.
-fn Sign.nudge(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, x: f32) {
+fn Sign.nudge(mut s: Sign, mut e: bve.app.Engine, x: f32) {
     if s.is_dared || s.off is .Some(_) || (s.whirl is .Some(t) && t < SITS) { return }
     s.temper += 1.0
     s.knock(x, 0.8 + s.temper * 0.12)
     s.strike()
     s.drop.speed = s.drop.speed.min(0.0) * 0.4 - 0.4
-    sounds.play(mut e.sound, "knock", 1.0, 0.9 + s.temper * 0.09)
+    e.sound.play_once("knock", 1.0, 0.9 + s.temper * 0.09)
     if s.drowse > 0.5 || s.temper > 2.0 { s.pose.start() }
     s.still = 0.0
     if s.has_panda && s.temper > TOO_MANY {
         s.is_dared = true
-        sounds.play(mut e.sound, "creak", 0.71, 1.5)
+        e.sound.play_once("creak", 0.71, 1.5)
     }
 }
 /// How far along the sign a place in the picture is, in voxels, if the sign or the panda is there. Places are as in `bve.ui`.
@@ -132,7 +132,7 @@ fn Sign.jump_off(mut s: Sign) {
 }
 
 /// `is_open` is whether there is a menu to hang over, and `is_title` whether it has all of the room.
-fn Sign.step(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_open: bool, is_title: bool) {
+fn Sign.step(mut s: Sign, mut e: bve.app.Engine, beat: bve.sound.Beat, is_open: bool, is_title: bool) {
     let is_down = is_open || s.is_left()
     if !is_down && s.is_away() {
         // Nobody sees it, so nothing goes on there.
@@ -151,16 +151,16 @@ fn Sign.step(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_open: bool, 
     let sway = (s.clock * 0.9).sin() * 0.007 + (s.clock * 0.53).sin() * 0.005 + if s.has_panda { 0.006 } else { 0.0 }
     s.roll.step(sway, 0.45, 0.12, DT)
     s.pitch.step((s.clock * 0.7).sin() * 0.02, 0.8, 0.12, DT)
-    s.fly(mut e, sounds, is_title && is_down)
-    s.mend(mut e, sounds, is_title && is_down)
-    s.bounce(sounds)
+    s.fly(mut e, beat, is_title && is_down)
+    s.mend(mut e, beat, is_title && is_down)
+    s.bounce(beat)
     if s.off is .Some(t) { s.off = .Some(t + DT) }
     if s.has_panda { s.sit() }
 }
 
 /// The letters bounce on the beat, if something of the sign's own knocked at it since the last.
-priv fn Sign.bounce(mut s: Sign, sounds: Sounds) {
-    if sounds.beat.hit() is .Some(_) { s.strike() }
+priv fn Sign.bounce(mut s: Sign, beat: bve.sound.Beat) {
+    if beat.hit() is .Some(_) { s.strike() }
     for x in mut s.letters {
         x.step(1.0, 3.3, 0.16, DT)
         x.at = x.at.clamp(0.6, 1.5)
@@ -168,81 +168,81 @@ priv fn Sign.bounce(mut s: Sign, sounds: Sounds) {
 }
 
 /// Once it was dared it trembles until the next beat, then swings out, and goes over the bar that it hangs from. The panda nearly comes off.
-priv fn Sign.fly(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_title: bool) {
+priv fn Sign.fly(mut s: Sign, mut e: bve.app.Engine, beat: bve.sound.Beat, is_title: bool) {
     s.temper = (s.temper - FORGOTTEN * DT).max(0.0)
-    let is_beat = sounds.beat.hit() is .Some(_)
+    let is_beat = beat.hit() is .Some(_)
     let .Some(_) = s.whirl else {
         if !s.is_dared { return }
         s.roll.speed += (s.clock * 80.0).sin() * 0.12
         if s.off is .Some(_) || !is_title { s.is_dared = false } else if is_beat {
             s.is_dared = false
             s.whirl = .Some(0.0)
-            s.flung = sounds.beat.at.floor()
+            s.flung = beat.at.floor()
             // Whatever hung loose is shaken into its place.
             s.broken = .None
             s.wait = HOLDS
-            sounds.play(mut e.sound, "whoosh", 1.0, 0.8)
+            e.sound.play_once("whoosh", 1.0, 0.8)
         }
         return
     }
-    let t = (sounds.beat.at - s.flung).to_f32()
+    let t = (beat.at - s.flung).to_f32()
     s.whirl = if t < SOBER { .Some(t) } else { .None }
     s.still = 0.0
     if !is_beat { return }
-    let beat = t.floor()
-    if beat == THROWN {
-        sounds.play(mut e.sound, "launch", 0.75)
-        sounds.play(mut e.sound, "whee")
-    } else if beat < LANDS { sounds.play(mut e.sound, "whoosh", 1.0, 0.8 + 0.1 * beat) } else if beat == LANDS {
+    let n = t.floor()
+    if n == THROWN {
+        e.sound.play_once("launch", 0.75)
+        e.sound.play_once("whee")
+    } else if n < LANDS { e.sound.play_once("whoosh", 1.0, 0.8 + 0.1 * n) } else if n == LANDS {
         // All that it had of speed goes into the ropes.
         s.roll.speed -= 0.3
         s.pitch.speed += 1.0
         s.drop.speed -= 0.6
         s.knock(0.0, 1.8)
-        sounds.play(mut e.sound, "board", 1.1, 0.7)
-        sounds.play(mut e.sound, "boom", 0.44, 1.3)
+        e.sound.play_once("board", 1.1, 0.7)
+        e.sound.play_once("boom", 0.44, 1.3)
     }
     if s.off is .Some(_) { return }
-    if beat == SLIPS {
+    if n == SLIPS {
         s.pose.start()
-        sounds.play(mut e.sound, "bleat", 0.8)
-    } else if beat == PULLS { sounds.play(mut e.sound, "hup") } else if beat == SITS {
+        e.sound.play_once("bleat", 0.8)
+    } else if n == PULLS { e.sound.play_once("hup") } else if n == SITS {
         s.pose.start()
         s.knock(SEAT.x, 0.6)
-        sounds.play(mut e.sound, "land", 0.6, 1.2)
+        e.sound.play_once("land", 0.6, 1.2)
     }
 }
 
 /// The nail gives way now and then, and the panda puts it back.
-priv fn Sign.mend(mut s: Sign, mut e: bve.app.Engine, sounds: Sounds, is_title: bool) {
+priv fn Sign.mend(mut s: Sign, mut e: bve.app.Engine, beat: bve.sound.Beat, is_title: bool) {
     let .Some(was) = s.broken else {
         s.plank.step(CROOKED, 3.0, 0.2, DT)
         if !(s.has_panda && is_title && s.off is .None && s.whirl is .None) { return }
         s.wait -= DT
-        if s.wait <= 0.0 && sounds.beat.hit() is .Some(n) {
+        if s.wait <= 0.0 && beat.hit() is .Some(n) {
             s.wait = HOLDS
             s.fell = n.to_f64()
             s.broken = .Some(0.0)
             if s.drowse > 0.5 { s.pose.start() }
             s.still = 0.0
             s.knock(-25.0, 0.5)
-            sounds.play(mut e.sound, "hook", 0.7, 0.8)
-            sounds.play(mut e.sound, "creak", 0.5, 1.3)
+            e.sound.play_once("hook", 0.7, 0.8)
+            e.sound.play_once("creak", 0.5, 1.3)
         }
         return
     }
-    let t = (sounds.beat.at - s.fell).to_f32() * BEAT
+    let t = (beat.at - s.fell).to_f32() * BEAT
     s.broken = .Some(t)
     if t < HOOKED { s.plank.step(FALLEN, 0.85, 0.16, DT) } else {
         let up = bve.motion.part_of(t, HOOKED, LIFTED)
         s.plank.step(FALLEN.lerp(CROOKED, up), 5.0, 0.9, DT)
     }
-    if was < HOOKED && t >= HOOKED { sounds.play(mut e.sound, "hook", 0.7, 0.8) }
+    if was < HOOKED && t >= HOOKED { e.sound.play_once("hook", 0.7, 0.8) }
     for i in 0..HITS.len() {
         if was < HITS[i] && t >= HITS[i] {
             s.knock(-25.0, 0.6 + i.to_f32() * 0.35)
             s.plank.speed -= 0.5
-            sounds.play(mut e.sound, "board", 1.0, 1.0 + i.to_f32() * 0.16)
+            e.sound.play_once("board", 1.0, 1.0 + i.to_f32() * 0.16)
         }
     }
     let last = HITS[2] + 0.35
