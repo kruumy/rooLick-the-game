@@ -184,19 +184,20 @@ fn Adventure.settle(mut g: Adventure, mut e: bve.app.Engine, text: str) fails { 
     g.fishing = Fishing {}
     g.tailor = Tailor {}
     if g.reel is .Foretold { g.reel = .None }
+    // Those of a race are made with it.
+    let loose: Vec<bve.voxel.Mark> = []
     for m in mut s.marks {
         // What stands on the ground need not be told how high that is.
         if m.name == "drum" || m.name == "vent" || m.name == "hint" || m.name == "gong" || m.name == "line" || m.name == "stash" || (m.name == "bun" && !(m.word("kind", "") == "soup" || m.word("kind", "") == "kite")) { m.at = e.terrain.stand(m.at) }
         if g.races.take(m) { continue }
-        g.things.make(m)
+        loose.push(m.clone())
         g.teller.take(m)
         g.pond.take(m)
         g.fishing.dock.take(m)
         g.tailor.take(m)
         if m.name == "start" { g.start = m.at }
     }
-    // Those of a race are hung up with it.
-    g.things.lead(s.marks.filter { m => m.word("race", "").is_empty() })
+    g.things.make_all(loose)
     g.races.lay()
     g.remember()
     if was_empty {

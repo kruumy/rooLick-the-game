@@ -235,8 +235,7 @@ priv fn Adventure.stand_on_line(mut g: Adventure, e: bve.app.Engine, race: u64) 
     g.panda = Panda { mode: .Run, is_down: true, chain_best: g.panda.chain_best, ..Panda.new(r.line, r.ahead()) }
     g.hearts_were = HEARTS
     g.things.clear_course()
-    for m in r.marks { g.things.make(m) }
-    g.things.lead(r.marks)
+    g.things.make_all(r.marks)
     g.things.slams.clear()
     g.quakes.clear()
     g.tempo = bve.input.Tempo.new()

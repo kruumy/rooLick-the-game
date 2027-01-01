@@ -1000,7 +1000,7 @@ bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
 bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
 bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
 // It was laid all at once, and some of its stones have come off since. Leaves lead along it, and clouds are under it: move those with it.
-ramp -137.5 30 -99  -133.5 29.2 -80  -130.5 27.5 -64  -119 25 -49.5  -103 21 -40.5  -85 15.6 -33  -67 9.6 -28  -46 6 -27  6.4 tile|worn|tile ragged=0.9 mark=lead
+ramp -137.5 30 -99  -133.5 29.2 -80  -130.5 27.5 -64  -119 25 -49.5  -103 21 -40.5  -85 15.6 -33  -67 9.6 -28  -46 6 -27  6.4 tile|worn|tile ragged=0.9 ends=open mark=lead
 fill ball -135.5 23.4 -63  1.4 1.2 1.2 tile|worn  // may float
 fill ball -138 21.6 -60.5  0.9 0.9 1 worn  // may float
 fill ball -105 15 -34.5  1.2 1 1.4 worn|tile  // may float
@@ -1170,7 +1170,7 @@ stamp diadem 24 13 -36 0.16 name=crown
 fill ball -148.5 13 74.5  7.4 2.8 6 cloud|puff
 fill ball -154 11.6 71  5 2.4 4.6 puff|cloud
 fill ball -143.5 12 78.5  4.4 2.2 4 cloud
-stamp mooring -149 16 74 1.43 name=home
+stamp mooring -149 17 75 1.43 name=home
 mark rail -132 16 88 name=home
 mark rail -108 13 100 name=home
 mark rail -66 13 112 name=home

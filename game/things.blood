@@ -100,8 +100,12 @@ fn Things.lead(mut t: Things, marks: [bve.voxel.Mark]) {
         for at in way.spread(LEADS) { t.leaves.set(t.all.spawn(), Leaf.new(at.add(v(0.0, LEADS_HIGH, 0.0)))) }
     }
 }
-/// Makes what a mark of the island stands for, if it stands for one of these.
-fn Things.make(mut t: Things, m: bve.voxel.Mark) {
+/// Makes what these marks stand for, those of them that stand for any of these.
+fn Things.make_all(mut t: Things, marks: [bve.voxel.Mark]) {
+    for m in marks { t.make(m) }
+    t.lead(marks)
+}
+priv fn Things.make(mut t: Things, m: bve.voxel.Mark) {
     match m.name {
         "leaves" => {
             let n = m.number("n", 1.0)
