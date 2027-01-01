@@ -235,7 +235,8 @@ test "each ring of the island hangs free, no farther than one can get, and each 
             assert r.gold < r.silver && r.silver < r.bronze && r.title.len() < 30 && g.models.garment(r.prize) is .Some(_) && !prizes.contains(r.prize)
             prizes.push(r.prize.clone())
             assert r.medal(r.master.time) is .Gold && r.master.splits.len() == r.hoops.len()
-            // Nobody touches two of them at once.
+            // Nobody touches the first from the line, nor two of them at once.
+            assert r.hoops[0].at.distance(r.line.add(v(0.0, 0.8, 0.0))) > r.hoops[0].wide + r.hoops[0].thick + REACHES
             for i in 1..r.hoops.len() { assert r.hoops[i].at.distance(r.hoops[i - 1].at) > r.hoops[i].wide + r.hoops[i].thick + r.hoops[i - 1].wide + r.hoops[i - 1].thick + REACHES * 2.0 }
             for h in r.hoops {
                 let (turn, in_the_way) = (h.turn(), 0u64)

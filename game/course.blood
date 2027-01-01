@@ -20,11 +20,12 @@ priv const END_BEAM: u32 = 0xFFC420
 /// How large a voxel of a chevron is for one of its ring, and how many of them it is from one to the next.
 priv const CHEVRON: f32 = 1.5
 priv const CHEVRONS_APART: f32 = 16.0
-/// How much of the way to a ring goes on behind it, where the course hardly turns there, and where it does not turn sharply.
-priv const EASY: f32 = 0.94
-priv const SHARP: f32 = 0.6
-/// For how long nobody is told where the next ring is, as the camera still turns to it.
+/// How much of the way through a ring is also the way to the next, where the course hardly turns there, and where it does not turn sharply.
+priv const EASY: f32 = 0.985
+priv const SHARP: f32 = 0.894
+/// For how long nobody is told where the next ring is, as the camera still turns to it, and how far from the edge that is, which is below the clock.
 priv const TURNS_TO_IT: f32 = 0.6
+priv const BELOW_CLOCK: f32 = 82.0
 
 /// It went through a ring.
 @derive(Copy) struct Ring { hoop: bve.motion.Hoop, next: u64 }
@@ -74,7 +75,7 @@ fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3,
     for x in g.races.passed {
         // It is thrown open, and fades.
         let u = x.ago / BURSTS
-        m.draw_ring(mut s, x.hoop, 0.8 * (1.0 - u), 1.0 + u * 0.45, u * 1.2)
+        m.draw_ring(mut s, x.hoop, 0.8 * (1.0 - u), 1.0 + u * 0.45, u * 1.2, x.is_last)
     }
     if g.races.outcome is .Some(o) && o.ago < RINGS_ON { g.draw_last(mut s, g.races.all[o.race].hoops[g.races.all[o.race].hoops.len() - 1], .Some(o.ago)) }
     let .Some(h) = g.races.heat else { return }
@@ -84,27 +85,26 @@ fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3,
         let (hoop, opacity) = (r.hoops[k], if k == h.next { LATER.lerp(1.0, bve.motion.smooth((h.since() * 5.0).clamp(0.0, 1.0))) } else { LATER })
         if k + 1 == r.hoops.len() { g.draw_last(mut s, hoop, .None, opacity) } else { m.draw_ring(mut s, hoop, opacity) }
     }
-    if h.next + 1 < r.hoops.len() { m.draw_way(mut s, r, h.next) }
+    if h.next + 1 < r.hoops.len() { m.draw_way(mut s, r.hoops[h.next], r.hoops[h.next + 1].at) }
     for x in h.ghosts { x.draw(mut s, m, panda, between) }
     g.draw_count(mut s, h, r)
 }
 /// What a race shows its course with is made of light.
 priv fn light_of(color: u32, much: f32, opacity: f32) -> bve.render.Paint { bve.render.Paint { is_hologram: true, tint: bve.render.hex(color).extend(much), opacity: opacity.max(0.0) } }
-/// Chevrons in a ring that show the way to the one after it, more of them the sharper the course turns there. Light runs along them, and they fade for
-/// whoever is about to go through.
-priv fn Models.draw_way(m: Models, mut s: bve.render.Scene, r: Race, i: u64) {
-    let h = r.hoops[i]
-    let opacity = bve.motion.part_of(h.at.distance(s.camera.eye), h.wide * 1.8, h.wide * 2.8)
-    if opacity < 0.02 { return }
-    let comes = h.at.sub(if i == 0 { r.line } else { r.hoops[i - 1].at }).normalize_or_zero()
-    let way = r.hoops[i + 1].at.sub(h.at).normalize_or_zero()
-    let ahead = comes.dot(way)
+/// Chevrons in a ring that show the way to the one after it, more of them the sharper the course turns there. Light runs along them, and they shrink
+/// away for whoever is about to go through: fading, they would cut holes into the rings behind them.
+priv fn Models.draw_way(m: Models, mut s: bve.render.Scene, h: bve.motion.Hoop, to: math.Vec3) {
+    let here = bve.motion.smooth(bve.motion.part_of(h.at.distance(s.camera.eye), h.wide * 1.8, h.wide * 2.8))
+    if here < 0.02 { return }
+    let way = to.sub(h.at).normalize_or_zero()
+    // It hangs halfway into the turn.
+    let ahead = h.way.dot(way)
     let many: u64 = if ahead > EASY { 1 } else if ahead > SHARP { 2 } else { 3 }
-    let at = s.camera.arrow(h.at, way, h.wide / RING_WIDE * CHEVRON)
+    let at = s.camera.arrow(h.at, way, h.wide / RING_WIDE * CHEVRON * here)
     for k in 0..many {
         let along = ((many - 1).to_f32() * 0.5 - k.to_f32()) * CHEVRONS_APART
         let lit = (1.0 - ((s.time * 2.2 - k.to_f32() * 0.22) % 1.0 * 4.0 - 1.0).abs()).max(0.0)
-        m.chevron.draw(mut s, math.Transform.mul(at, math.Transform.from_translation(v(0.0, 0.0, along))), bve.render.Paint { glow: 0.1 + 0.35 * lit, ..light_of(0, 0.0, opacity) })
+        m.chevron.draw(mut s, math.Transform.mul(at, math.Transform.from_translation(v(0.0, 0.0, along))), bve.render.Paint { glow: 0.1 + 0.35 * lit, ..light_of(0, 0.0, 1.0) })
     }
 }
 /// So large, and turned around its middle. The last one is of another color, and has a band of checks.
@@ -240,8 +240,8 @@ priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, c: bve.render.C
     }
     // Only whoever has lost it out of view is told where the next ring is.
     let ring = r.hoops[x.next]
-    if !x.is_waiting() && x.since() > TURNS_TO_IT && !c.sees(ring.at, w / h, 0.0, ring.wide) {
-        let _ = bve.ui.Pointer { at: ring.at, edge: 60.0, half: math.Vec2 { x: 5.0, y: 5.0 }, rim: bve.render.hex(if x.next + 1 == n { END_BEAM } else { BEAM }).extend(1.0) }.draw(mut ui, c, w, h, k, g.clock, "${ring.at.distance(g.panda.at).to_u64()}")
+    if !x.is_waiting() && x.since() > TURNS_TO_IT && !c.sees(ring.at, w / h, 0.0, ring.wide + ring.thick) {
+        let _ = bve.ui.Pointer { at: ring.at, edge: BELOW_CLOCK, half: math.Vec2 { x: 5.0, y: 5.0 }, rim: bve.render.hex(if x.next + 1 == n { END_BEAM } else { BEAM }).extend(1.0) }.draw(mut ui, c, w, h, k, g.clock, "${ring.at.distance(g.panda.at).to_u64()}")
     }
 }
 

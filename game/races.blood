@@ -119,8 +119,8 @@ pub struct Outcome { pub race: u64, pub time: f32, pub was: f32, pub medal: Meda
 const TELLS: f32 = 8.0
 const RINGS_ON: f32 = 3.2
 
-/// A ring that the panda just went through.
-@derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub ago: f32 = 0.0 }
+/// A ring that the panda just went through, and whether that was the end.
+@derive(Copy) pub struct Passed { pub hoop: bve.motion.Hoop, pub is_last: bool = false, pub ago: f32 = 0.0 }
 /// For how long it is seen to burst.
 const BURSTS: f32 = 0.28
 
@@ -312,7 +312,7 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     g.races.heat = .Some(h)
     g.go_along(e.terrain, t)
 }
-/// What goes along with the panda, also while all else holds its breath: it is written down where it is, the ghosts are where they were then.
+/// What goes along with the panda, also while all else holds its breath: it is written down where it is, and the ghosts are where they were then.
 priv fn Adventure.go_along(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     h.recorder.take(g.panda, h.has_moved)
@@ -351,7 +351,7 @@ fn Adventure.race(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     h.splits.push(time)
     h.next += 1
     if r.best.time > 0.0 { h.gap = .Some(time - r.best.splits[h.next - 1]) }
-    g.races.passed.push(Passed { hoop })
+    g.races.passed.push(Passed { hoop, is_last: h.next == r.hoops.len() })
     if h.next == r.hoops.len() {
         g.races.heat = .Some(h)
         g.finish(mut e, time)
