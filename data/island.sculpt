@@ -890,7 +890,7 @@ stamp cherry -160 31 -106
 island -162 10 30 30 34 44 grass|lush dirt|loam rock|slate|pale
 hill -168 11 22 24 24 26 bright|grass|lush dirt rock|slate
 box -170 34 18  5 2 5 stone|worn
-stamp lantern -167 36 19
+stamp lantern -171 37 23
 stamp tree -182 11 42
 stamp camp -166 11 54 3
 strew cherry 3 -140 18 6 8 65 grass|lush
@@ -1402,7 +1402,7 @@ mark hint -146.5 17 70.5 name=rail
 // ---- Races ----
 // Each begins at a gong, and goes through its rings in their order. What says `race=` is on that course and nowhere else. After any change to one, its
 // medals and its run in `data/laps` are out of date.
-stamp gong 12 1 48 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
+stamp gong 12 1 50 0.5 race=meadow title="Meadow dash" prize=band gold=17 silver=23 bronze=34
 mark ring 27 4.5 31 race=meadow
 mark ring 58 6.5 18 race=meadow
 mark ring 63 12 -21 race=meadow
@@ -1412,21 +1412,21 @@ mark ring -28 14 -38 race=meadow
 mark ring -30.5 13.5 -12.5 race=meadow
 mark ring -8 9 -2 race=meadow
 mark ring -2 6 30 race=meadow
-mark ring -1 7 53 race=meadow
+mark ring -1 8 53 race=meadow
 mark bun 36.5 3 22.5 kind=bao race=meadow
 mark bun 22.5 1 -33.5 kind=bao race=meadow
 mark bun -12.5 2 -37.5 kind=bao race=meadow
 
-stamp gong -169 37 21 race=slide title="Long slide" prize=happi gold=14 silver=19 bronze=30
+stamp gong -168 36 19 race=slide title="Long slide" prize=happi gold=14 silver=19 bronze=30
 mark ring -153 32.5 31 race=slide
 mark ring -146.5 25 44 race=slide
-mark ring -154 18.5 58 race=slide
+mark ring -154 19.5 58 race=slide
 mark ring -139 18 82.5 race=slide
 mark ring -108 15 100 race=slide
 mark ring -66 15 112 race=slide
 mark ring -1 9 127 race=slide
-mark ring 30 7 120.5 race=slide
-mark ring 58 17 121.5 race=slide
+mark ring 30 8 120.5 race=slide
+mark ring 58 18.5 121.5 race=slide
 mark ring 92 23 124 race=slide
 mark bun -164.5 11 48.5 kind=bao race=slide
 
@@ -1435,7 +1435,7 @@ mark ring 137 12 11 race=grove
 mark ring 161 15.5 9 race=grove
 mark ring 166 13 -6 race=grove
 mark ring 147 12 -11 race=grove
-mark ring 124 12 5 race=grove
+mark ring 124 13 5 race=grove
 mark ring 138 19 34 race=grove
 mark ring 136 19 66 race=grove
 mark ring 118 19 92 race=grove

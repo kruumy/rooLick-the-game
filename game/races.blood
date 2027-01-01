@@ -87,6 +87,8 @@ pub struct Heat {
     /// Whether the panda went a step since that was told.
     priv has_moved: bool = true
     @bve.inspect.Inspect(skip) ghosts: Vec<Ghost> = []
+    /// Which way the next ring is. Once the panda is through one, it swings over to the one after.
+    arrow: bve.motion.Spring3 = bve.motion.Spring3 {}
     /// How long ago the button to jump was pressed, and whether that has made it spring off the line.
     priv pressed: f32 = 9.0
     pub has_sprung: bool = false
@@ -104,6 +106,8 @@ const SPRINGS: f32 = 0.16
 priv const SPRUNG: f32 = 21.0
 
 fn Heat.is_waiting(h: Heat) -> bool { h.wait >= 0.0 }
+/// For how long the next ring has been that.
+fn Heat.since(h: Heat) -> f32 { if h.splits.is_empty() { h.time + 1.0 } else { h.time - h.splits[h.splits.len() - 1] } }
 /// How many strokes of the drum are still to come.
 fn Heat.strokes(h: Heat) -> u64 { (h.wait / h.count).max(0.0).ceil().to_u64() }
 /// Where the song is, if it began with the race.
@@ -167,7 +171,7 @@ fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
     match m.name {
         "gong" => {
             r.all[i].gong = m.at
-            r.all[i].yaw = -m.turns.to_f32() * std.f32.HALF_PI
+            r.all[i].yaw = -m.turns * std.f32.HALF_PI
             r.all[i].title = m.word("title", name)
             r.all[i].prize = m.word("prize", "")
             r.all[i].gold = m.number("gold", 20.0)
@@ -307,12 +311,13 @@ fn Adventure.time_races(mut g: Adventure, mut e: bve.app.Engine, t: Tuning) {
     g.races.heat = .Some(h)
     g.film_race(e.terrain, t)
 }
-/// Writes down where the panda is now, and has the ghosts be where they were then.
+/// Writes down where the panda is now, has the ghosts be where they were then, and points to the next ring.
 priv fn Adventure.film_race(mut g: Adventure, ground: bve.terrain.Terrain, t: Tuning) {
     let .Some(h) = std.mem.replace(mut g.races.heat, .None) else { return }
     h.recorder.take(g.panda, h.has_moved)
     h.has_moved = false
     for x in mut h.ghosts { x.follow(t, g.models, ground) }
+    h.arrow.step(g.races.all[h.race].hoops[h.next].at.sub(g.panda.middle()).normalize_or_zero(), 2.6, 0.55, DT)
     g.races.heat = .Some(h)
 }
 

@@ -5,7 +5,7 @@ pub fn setup() -> bve.app.Setup {
     bve.app.Setup {
         title: "rooLick, the game!", actions: actions(), shader: .Some("data/wrong.wgsl"),
         models: [
-            "data/models/panda.sculpt", "data/models/leaf.sculpt", "data/models/shard.sculpt", "data/models/ring.sculpt", "data/models/gong.sculpt", "data/models/count.sculpt",
+            "data/models/panda.sculpt", "data/models/leaf.sculpt", "data/models/shard.sculpt", "data/models/ring.sculpt", "data/models/gong.sculpt", "data/models/count.sculpt", "data/models/arrow.sculpt",
             "data/models/emperor.sculpt", "data/models/table.sculpt", "data/models/lantern.sculpt", "data/models/drum.sculpt", "data/models/roll.sculpt",
             "data/models/pebbles.sculpt", "data/models/tuft.sculpt", "data/models/flower.sculpt", "data/models/poppy.sculpt", "data/models/bao.sculpt", "data/models/gyoza.sculpt", "data/models/soup.sculpt", "data/models/sign.sculpt",
             "data/models/angel.sculpt", "data/models/stare.sculpt", "data/models/eye.sculpt",
