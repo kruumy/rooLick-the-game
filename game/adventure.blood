@@ -656,7 +656,7 @@ impl bve.app.Game for Adventure {
 
     fn wishes(g: Adventure) -> bve.app.Wishes {
         let shake = if g.menu.is_open() { 0.0 } else { g.shake }
-        bve.app.Wishes { mouse: !g.menu.is_open() && !g.tailor.goods.is_open && !g.tailor.own.is_open, is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), most_pictures: g.settings.most_pictures(), meter: g.settings.meter(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
+        bve.app.Wishes { mouse: !g.menu.is_open() && !g.tailor.goods.is_open && !g.tailor.own.is_open, is_full: g.settings.is_full, is_synced: g.settings.is_synced, quality: g.settings.quality(), most_pictures: g.settings.most_pictures(), most_behind: 30, meter: g.settings.meter(), is_over: g.is_over, shake_slow: shake * shake, shake_quick: shake * 0.6 + if g.panda.mode is .Rail && !g.menu.is_open() { 0.12 } else { 0.0 } }
     }
 }
 
