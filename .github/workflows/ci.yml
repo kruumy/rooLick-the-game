@@ -47,7 +47,8 @@ jobs:
       # `audio`, `math` and `noise` come from the repository of Blood.
       - run: blood pkg fetch
       - run: blood check
-      # One of them tests the build for developers, which checks more and tells more. The others are too slow for that in the 30 seconds that a test has.
+      # Both builds are to be tested: the one for developers, which checks more and tells more, and the one for players. That one is the faster by far, and so
+      # for the slower systems: the other takes more there than the 30 seconds that a test has.
       - run: blood test game ${{ matrix.as }}
       - run: blood build rooLickthegame.main -o rooLickthegame${{ matrix.exe }}
       - run: blood build rooLickthegame.dev.main -o dev${{ matrix.exe }} --dev
