@@ -1109,7 +1109,7 @@ stamp campfire -138 34 -117  // may clip, may sink
 ball -138.5 37.5 -120.5  5 3 5 ink
 carve box -144 39 -126  12 2 12
 carve ball -138.5 38.5 -120.5  4 2.4 4
-fill cone -138.5 37 -120.5  4 4 1 broth
+fill cone -138.5 36 -120.5  4 4 2 broth
 ball -140 37.6 -122  1.2 0.9 1.2 tooth
 ball -137 37.6 -118.6  1.2 0.9 1 tooth
 line -136.5 37 -121.5  -132.5 42 -124  0.5 plank
@@ -1285,7 +1285,7 @@ stamp rest -146 20 -62
 // It is laid for two, and has a gate for whoever comes, and a lantern, should it get late.
 island 180 22 -61  9 7.5 18  grass|lush  dirt  rock|pale
 island 172 22 -55  8 5 13  lush|grass  dirt  rock|pale
-island 184 22 -54  5 5 9  grass|lush  dirt  rock|pale
+island 182.5 22 -54  6.5 5 9  grass|lush  dirt  rock|pale
 stamp oak 182 23 -65
 trail 165 -55  176 -56  1 tile|worn
 trail 176 -56  179 -59  1 tile|worn
@@ -1745,7 +1745,7 @@ mark bun 136.5 21 -114.5 kind=gyoza
 mark bun 144.5 15 -126.5 kind=bao
 mark bun 102.5 18 -110.5 kind=bao
 mark bun -145.5 34 -115.5 kind=bao
-mark bun -130.5 34 -124.5 kind=bao
+mark bun -128.5 34 -124.5 kind=bao
 mark bun -124.5 32 -106.5 kind=gyoza
 mark bun -164.5 11 48.5 kind=bao
 mark bun -170.5 11 50.5 kind=bao

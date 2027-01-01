@@ -23,9 +23,11 @@ ball 0 15 0  3.4 1.6 3.4 bark2
 cone 0 7 0  3.6 3.6 4 rope|rope2
 
 part _swing - 0 0 0
-move 0 0 0 0  0 1 0 -26
-move 30 0 0 0  0 1 0 -33
-move 60 0 0 0  0 1 0 -26
+// From the middle on, because bodies stop at it where it is at the start.
+move 0 0 0 0  0 1 0 -29.5
+move 15 0 0 0  0 1 0 -26
+move 45 0 0 0  0 1 0 -33
+move 60 0 0 0  0 1 0 -29.5
 // It goes up and down with the bow that it is tied to.
 part _rope _swing 0 9 0
 line 0 0 -2  0 -6 -10  0.9 rope|rope2

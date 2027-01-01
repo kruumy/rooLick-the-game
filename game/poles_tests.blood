@@ -124,14 +124,13 @@ test "nothing stands in the way of whoever rides a pole of the home islands from
         let (g, e) = grounds()?
         let hit: Vec<str> = []
         for r in g.world.rails {
-            let far = 2.0f32
-            while far < r.length() - 2.0 {
-                let at = r.at(far).0.add(v(0.0, ON_POLE, 0.0))
-                // From the soles up to the ears, and as wide as a panda is.
-                for y in [0.1f32, 0.9, 1.7] { for (x, z) in [(0.0f32, 0.0f32), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)] {
-                    let p = at.add(v(x, y, z))
-                    if e.terrain.is_solid(p.x.floor().to_i32(), p.y.floor().to_i32(), p.z.floor().to_i32()) { hit.push("${p.x.floor()} ${p.y.floor()} ${p.z.floor()}") }
-                } }
+            let at = r.at(0.0).0.add(v(0.0, ON_POLE, 0.0))
+            let far = 0.5f32
+            while far < r.length() {
+                let next = r.at(far).0.add(v(0.0, ON_POLE, 0.0))
+                let touch = e.terrain.move_body(BODY, mut at, next.sub(at))
+                if touch.wall is .Some(_) || touch.is_ceiling { hit.push("${next.x.round()} ${next.y.round()} ${next.z.round()}") }
+                at = next
                 far += 0.5
             }
         }
