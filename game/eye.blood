@@ -9,6 +9,18 @@ fn Adventure.watch(mut g: Adventure, mut e: bve.app.Engine) {
 fn Adventure.look_on(mut g: Adventure, e: bve.app.Engine) {
     trail(mut g.eye, g.panda, g.quarry, e.actions.value(LOOK_X) * g.settings.look, e.actions.value(LOOK_Y) * g.settings.look, e.actions.is_down(CENTER), e.terrain)
 }
+/// Has the camera stand behind a panda that stands still, as if it had always been there. Only where the player looks, and for how long they have left
+/// that alone, stays as it was.
+fn Adventure.look_anew(mut g: Adventure, e: bve.app.Engine) {
+    let (yaw, pitch, since_look) = (g.eye.yaw, g.eye.pitch, g.eye.since_look)
+    g.eye.start_over(yaw)
+    g.eye.pitch = pitch
+    g.eye.since_look = since_look
+    g.eye.far = STANDS_OFF
+    g.eye.angle = SEES
+    // What the player asks of it now comes with the step itself.
+    trail(mut g.eye, g.panda, g.quarry, 0.0, 0.0, false, e.terrain)
+}
 /// Goes on through the flaps, and has all wait for that.
 fn Adventure.pass(mut g: Adventure, mut e: bve.app.Engine) {
     if g.eye.pass(DT) {
@@ -25,6 +37,10 @@ fn Adventure.show_flaps(g: Adventure, mut s: bve.render.Scene, whom: math.Vec3, 
     let at = if s.camera.project(whom, s.width, s.height) is .Some(p) { p.x.clamp(s.width * 0.25, s.width * 0.75) } else { s.width * 0.5 }
     s.ui.curtains(s.width, s.height, at, much, g.eye.cloth)
 }
+
+/// How far behind a panda that stands still it is, and how much it sees of it, in radians.
+priv const STANDS_OFF: f32 = 8.2
+priv const SEES: f32 = 0.98
 
 /// Stays behind the panda. `turn` and `tilt` are what the player asks of it, up to 1 each on a pad. The quarry is what the panda is after, or what is
 /// after the panda: the camera keeps it in view.
@@ -52,9 +68,9 @@ priv fn trail(mut e: bve.motion.Follow, p: Panda, quarry: Option<math.Vec3>, tur
     // Whoever hangs from an edge sees the wall, and what is over it.
     if p.mode is .Ledge && e.since_look > 0.7 && !does_center { e.yaw = bve.motion.ease_angle(e.yaw, bve.motion.yaw_of(p.hold.normal.neg()), 1.8, DT) }
     // On a pole it does not fall back, so that what the panda does there can be seen at any speed: it only sees more.
-    e.far = bve.motion.ease(e.far, 8.2 + if p.mode is .Rail { -pace * 0.04 } else { pace * 0.13 + p.flow * 0.8 } + if p.mode is .Cloud && !(p.cloud is .Small) { -3.0 * p.squeeze } else { 0.0 } + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
+    e.far = bve.motion.ease(e.far, STANDS_OFF + if p.mode is .Rail { -pace * 0.04 } else { pace * 0.13 + p.flow * 0.8 } + if p.mode is .Cloud && !(p.cloud is .Small) { -3.0 * p.squeeze } else { 0.0 } + if quarry is .Some(q) { 3.0 + ((q.y - p.at.y) * 0.4).clamp(0.0, 3.0) } else { 0.0 }, 2.5, DT)
     // A push of a pole opens the view at once, and it stays as wide as the speed is great.
-    e.angle = bve.motion.ease(e.angle, 0.98 + (pace - 9.0).max(0.0) * 0.013 + p.surge * 0.16, 4.0 + p.surge * 7.0, DT)
+    e.angle = bve.motion.ease(e.angle, SEES + (pace - 9.0).max(0.0) * 0.013 + p.surge * 0.16, 4.0 + p.surge * 7.0, DT)
     let lean = p.leaning(e, ground, quarry is .Some(_))
     // It never leans farther while the player looks around.
     e.lean = bve.motion.ease(e.lean, if e.since_look < 1.0 { lean.min(e.lean) } else { lean }, 3.5, DT)
