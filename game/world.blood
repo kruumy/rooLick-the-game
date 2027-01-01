@@ -98,19 +98,17 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
     w.winds.clear()
     w.forks.clear()
     w.posts = w.posts.filter { p => !p.is_far }
+    for p in w.sky.poles {
+        if !near.contains(p.from) { continue }
+        w.rails.push(p.way.clone())
+        w.forks.push(p.fork)
+    }
     for i in near {
         for (p, high) in w.sky.sites[i].isle.stalks() {
             let at = v(p[0].to_f32() + 0.5, p[1].to_f32(), p[2].to_f32() + 0.5)
             w.posts.push(Post { at, low: at.y, high: at.y + high.to_f32() - 2.0, is_far: true })
         }
-        match w.sky.link_of(i) {
-            .Pole => for p in w.sky.poles { if p.from == i {
-                w.rails.push(p.way.clone())
-                w.forks.push(p.fork)
-            } }
-            .Wind => if w.sky.wind(i) is .Some(r) { w.winds.push(r.clone()) }
-            .None => (),
-        }
+        if w.sky.link_of(i) is .Wind { if w.sky.wind(i) is .Some(r) { w.winds.push(r.clone()) } }
         if !w.cells.any({ c => c.site == i }) { w.cells.push(Cell { site: i, things: t.settle(w.sky, i) }) }
     }
 }
