@@ -56,6 +56,7 @@ color soot   211C2A mist
 color warm   FCF9F4 mist
 color cool   EEF4FA mist
 color tooth  F1E7CC made=stone
+color broth  E39A35 water
 color red    C8452F made=wood
 color ink    3A2F33 made=wood
 color gold   F2BE4A made=wood
@@ -240,6 +241,7 @@ model stall data/models/stall.sculpt 0.07 overgrown=0.3
 model tent data/models/tent.sculpt 0.07 overgrown=0.8
 model campfire data/models/campfire.sculpt 0.07 overgrown=0.35
 model log data/models/log.sculpt 0.07 overgrown=0.8
+model chopsticks data/models/chopsticks.sculpt 0.1
 model pack data/models/pack.sculpt 0.07 overgrown=0.6
 
 // A stalk to whirl around. It is thin, and its joints are darker.
@@ -960,8 +962,16 @@ stamp cherry 22 67 -214
 stamp watcher -14 67 -207 3
 strew bush 8 6 -206 24 22 44 bright|grass
 
-// ---- The temple of columns ----
+// ---- The temple of lunch ----
 
+// The pandas cooked here, under a hole in the roof that lets the smoke out, and called it praying. Later the front corner at the left came
+// down, and somebody held up what was left of the roof with the chopsticks.
+define steamers
+cone 0.5 0 0.5  1.5 1.5 1 cane
+cone 0.5 1 0.5  1.5 1.5 1 ring
+cone 0.5 2 0.5  1.5 1.5 1 cane
+cone 0.5 3 0.5  1.5 1.5 1 ring
+end
 island -138 30 -118 34 28 50 grass|lush|bright dirt|loam rock|slate|pale
 stream -113 -130  -113 -130  3.4 2 water sand|rock
 stream -113 -130  -108 -118  2.4 1 water sand|rock
@@ -973,7 +983,7 @@ stamp column -150 34 -128
 stamp column -143 34 -128
 stamp column -136 34 -128
 stamp column -129 34 -128
-stamp column -150 34 -114
+stamp broken -150 34 -114
 stamp column -143 34 -114
 stamp column -136 34 -114
 stamp column -129 34 -114
@@ -983,26 +993,65 @@ box -153 44 -131 30 1 22 stone|worn
 box -151 45 -129 26 1 18 worn|stone
 box -149 46 -127 22 1 14 stone|moss
 carve box -144 44 -124 12 3 8
-// The floor broke through, into a room that nobody had a door to. It has one to the outside, in the cliff.
+// What came down of it, and where it went.
+carve ball -152 45 -112  8 6 6.5
+carve ball -147 46 -109  5 5 4
+carve ball -153 45 -117  4 4 3
+carve ball -156 32 -106  6 2.4 4.5
+paint ball -152 33 -109  9 4 8 grass|moss|worn|lush
+line -149 32.5 -109  -153 31.5 -102  1.4 stone|worn
+line -155.5 31.5 -98.5  -157 31.5 -95.5  1.4 worn|stone
+box -161 30 -114  5 2 4 stone|worn
+box -160 32 -113  3 1 3 worn|moss
+box -147 32 -107  4 1 3 worn|stone
+box -158 31 -106  2 1 2 stone
+stamp chopsticks -153 31 -103  // may clip, may sink
+// The pot, on its fire. What is in it is still warm.
+box -142 34 -122  1 2 1 dark
+box -136 34 -122  1 2 1 dark
+box -142 34 -119  1 2 1 dark
+box -136 34 -119  1 2 1 dark
+stamp campfire -138 34 -117  // may clip, may sink
+ball -138.5 37.5 -120.5  5 3 5 ink
+carve box -144 39 -126  12 2 12
+carve ball -138.5 38.5 -120.5  4 2.4 4
+fill cone -138.5 37 -120.5  4 4 1 broth
+ball -140 37.6 -122  1.2 0.9 1.2 tooth
+ball -137 37.6 -118.6  1.2 0.9 1 tooth
+line -136.5 37 -121.5  -132.5 42 -124  0.5 plank
+// Wood for the fire, up which one gets to the rim.
+stamp beam -147 34 -121
+stamp beam -146 34 -122 2
+stamp beam -145 34 -121
+stamp beam -146 35 -121  // may clip
+stamp beam -145 35 -122 2  // may clip
+stamp steamers -132 34 -125
+box -133 34 -119  2 1 6 plank|wood
+stamp tea -133 35 -116
+stamp pack -149 34 -117 1
+// The altar was too heavy for the floor, and fell into a room that nobody had a door to. It has one to the outside, in the cliff.
 box -148 24 -129  19 7 15 worn|dark
 carve box -147 25 -128  17 5 13
 paint box -147 24 -128  17 1 13 tile|worn|dark
-carve box -141 29 -127  4 6 3
+carve box -141 29 -128  4 6 3
+carve box -142 29 -127  6 6 1
 carve box -178 25 -121  32 4 4
 box -174 24 -121  28 1 4 worn|dark
-box -141 25 -125  4 1 2 worn|stone
+box -141 25 -127  4 1 3 worn|stone
+box -140 26 -127  2 1 2 tile|worn
 box -134 25 -125  3 1 5 dark
 box -134 26 -125  3 1 5 pale
 box -130 26 -124  1 2 3 rune
 stamp lantern -145 25 -117
 stamp lantern -132 25 -117
+stamp sapling -133 47 -127
 stamp watcher -163 31 -119 3
 stamp torii -138 31 -96
 stamp lantern -144 31 -98
 stamp lantern -132 31 -98
 stamp tree -164 31 -108
 stamp tree -114 31 -104
-stamp oak -155 31 -98 1
+stamp oak -159 31 -140 1
 stamp cherry -160 31 -106
 
 // ---- The slide: a high hill, and a groove that winds down from its top ----
@@ -1478,8 +1527,8 @@ mark bun 108.5 18 -112.5 kind=bao
 mark bun 136.5 21 -114.5 kind=gyoza
 mark bun 144.5 15 -126.5 kind=bao
 mark bun 102.5 18 -110.5 kind=bao
-mark bun -140.5 34 -121.5 kind=bao
-mark bun -134.5 34 -121.5 kind=bao
+mark bun -145.5 34 -115.5 kind=bao
+mark bun -130.5 34 -124.5 kind=bao
 mark bun -124.5 32 -106.5 kind=gyoza
 mark bun -164.5 11 48.5 kind=bao
 mark bun -170.5 11 50.5 kind=bao
