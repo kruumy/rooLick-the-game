@@ -360,7 +360,7 @@ box -6 6 -2  13 1 4 clay|old
 box -6 7 -5  13 1 4 old
 ball -3.5 9 -3  1.6 1.8 1.2 ink
 ball 4.5 9 -3  1.6 1.8 1.2 ink
-stamp bed -3 0 -1
+stamp bed -3 0 -1 0.1
 box 1 0 -3  4 1 1 plank
 box 1 3 -3  4 1 1 plank
 box 1 4 -3  1 1 1 clay
@@ -371,8 +371,8 @@ box -10 3 -2  2 6 2 dark|worn
 paint box -10 8 -2  2 1 2 ink
 carve box -10 0 0  2 2 5
 stamp campfire -10 0 2
-stamp jars -5 0 7
-stamp jars 3 0 6 2
+stamp jars -5 0 7 0.3
+stamp jars 3 0 6 2.2
 end
 // The gardener's: two rooms of bamboo on top of each other, under straw. The door looks to +z, and what does not fit into the beds grows
 // out of the window.
@@ -438,7 +438,7 @@ ball -1.5 9.6 -4  4 1.8 3 crown|leaf
 ball -11 9 -3  3.4 2 3.4 leaf|crown
 ball -5.5 10.6 4  3 1.6 3 crown|leaf
 ball -6 12.4 -1.5  3 1.6 3 crown
-stamp cocoon 0 0 0
+stamp cocoon 0 0 0 0.15
 mark tailor -5.5 8.4 5.4
 end
 // Somebody was here not long ago.
@@ -473,7 +473,7 @@ end
 define well
 carve box -1 -1 -1  3 1 3
 box -1 -1 -1  3 1 3 water
-stamp wellhead 0 0 0
+stamp wellhead 0 0 0 0.12
 end
 
 // A panda of stone, as large as a house. Whoever made it had met one.
@@ -593,11 +593,11 @@ stamp cabbage 56 1 1
 stamp short 59 1 0
 stamp short 57 1 -4
 stamp atelier 57 1 13
-stamp lantern 31 1 3
-stamp lantern 31 1 13
+stamp lantern 31 1 3 0.2
+stamp lantern 31 1 13 3.85
 stamp cherry 36 2 -11
 // Whatever hung here to dry has found somebody who sells it, for leaves.
-stamp laundry 47 1 16
+stamp laundry 47 1 16 3.85
 
 // Where they practiced: logs to vault over, each higher than the last.
 trail -20 -4  -60 -8  4.4 sand|tile|sand
@@ -684,7 +684,7 @@ ball 2.5 8.6 8  0.9 2 2 ink
 carve box 4 5 8  2 3 3
 end
 stamp shelter -9 -1 127
-stamp tea -4 -1 133
+stamp tea -4 -1 133 0.4
 define crate
 box 0 0 0  2 2 2 plank
 box 0 0 0  1 2 1 wood
@@ -693,7 +693,7 @@ end
 stamp crate 6 -1 126
 stamp crate 8 -1 128 1
 stamp crate 7 1 127  // may jut
-stamp pack 6 -1 131 1
+stamp pack 6 -1 131 1.3
 // The jetty stands on struts near the cliff, and farther out on a cloud.
 bridge 1 -2 141  4 -2 163  0 5 plank|wood rope wood
 box 1 -2 161  8 1 5 wood|plank
@@ -701,9 +701,9 @@ line 0.5 -2.6 152  0.5 -10 138  0.7 bark
 line 5.5 -2.6 152  4.5 -10 138  0.7 bark
 ball 4 -4.2 161  8 2.4 6 cloud|puff
 ball 9 -5 164  5 1.6 4 cloud
-stamp lantern 5 -1 164
+stamp lantern 5 -1 164 0.3
 stamp ferry 8 -1 161  // may jut
-stamp lantern 9 -1 118
+stamp lantern 9 -1 118 0.2
 stamp cherry -17 -1 124
 stamp cherry -13 -1 138
 mark start 0.5 -1 132
@@ -1118,11 +1118,11 @@ stamp beam -147 34 -121
 stamp beam -146 34 -122 2
 stamp beam -145 34 -121
 stamp beam -146 35 -121  // may clip
-stamp beam -145 35 -122 2  // may clip
+stamp beam -145 35 -122 2.1  // may clip
 stamp steamers -132 34 -125
 box -133 34 -119  2 1 6 plank|wood
 stamp tea -133 35 -116
-stamp pack -149 34 -117 1
+stamp pack -149 34 -117 1.2
 // The altar was too heavy for the floor, and fell into a room that nobody had a door to. It has one to the outside, in the cliff.
 box -148 24 -129  19 7 15 worn|dark
 carve box -147 25 -128  17 5 13
@@ -1139,7 +1139,7 @@ box -130 26 -124  1 2 3 rune
 stamp lantern -145 25 -117
 stamp lantern -132 25 -117
 stamp sapling -133 47 -127
-stamp watcher -163 31 -119 3
+stamp watcher -163 31 -119 2.85
 stamp torii -138 31 -96
 stamp lantern -144 31 -98
 stamp lantern -132 31 -98
@@ -1226,7 +1226,7 @@ box 82 9 -73  1 1 1 wood
 box 87 9 -73  1 1 1 wood
 line 82.5 9 -72.5  82.5 5 -76.5  0.5 wood
 line 87.5 9 -72.5  87.5 5 -76.5  0.5 wood
-stamp carp 89 11 -80 3
+stamp carp 89 11 -80 0.1
 box 84 11 -89  4 1 1 plank|wood
 bridge 55 1 -48  63 5 -57  0 5 plank|wood rope wood
 bridge 72 5 -68  79 10 -78  0 5 plank|wood rope wood
@@ -1260,7 +1260,7 @@ paint box -104 23 -79  12 1 12 rope
 box -95 22 -73  1 1 1 tooth
 box -96 22 -71  1 1 1 tooth
 box -98 21 -71  1 2 1 tooth
-stamp carp -87 19 -82 1
+stamp carp -87 19 -82 3.8
 bridge -62 3 -44  -71 14 -56  0 5 plank|wood rope wood
 bridge -80.5 14 -68.5  -85.4 18 -73.4  0 5 plank|wood rope wood
 bridge -98 18 -86  -112.6 30 -100.6  0 5 plank|wood rope wood
@@ -1278,8 +1278,8 @@ island -140 16 -35  6.5 6 13  grass|lush  dirt  rock|pale
 box -143 17 -37  1 4 5 stone|worn
 box -143 17 -38  4 3 1 worn|moss
 box -141 17 -33  4 1 3 clay|old
-stamp bed -140 17 -37
-stamp carp -128 21 -28
+stamp bed -140 17 -37 0.25
+stamp carp -128 21 -28 0.2
 stamp rest -146 20 -62
 // East, high up.
 // It is laid for two, and has a gate for whoever comes, and a lantern, should it get late.
@@ -1292,9 +1292,9 @@ trail 176 -56  179 -59  1 tile|worn
 box 165 23 -58  1 3 1 wood
 box 165 23 -53  1 3 1 wood
 box 165 26 -59  1 1 8 red|old
-stamp tea 180 23 -59
-stamp lantern 168 23 -52
-stamp carp 184 23 -52 3
+stamp tea 180 23 -59 0.3
+stamp lantern 168 23 -52 0.2
+stamp carp 184 23 -52 3.9
 stamp rest 164 14 -30
 // To the crown.
 // A hen house, as high up as they could build it. Nobody has told the hens.
@@ -1314,7 +1314,7 @@ ramp 30 44 -149  34 41 -145  2 plank
 ball 30.5 45.2 -152  1 0.8 1 tooth
 box 35 41 -153  2 1 2 cane
 ball 36 42 -152  0.7 0.9 0.7 tooth
-stamp carp 42 41 -143
+stamp carp 42 41 -143 0.25
 // What the crown was named for, which came down here. It was made for a larger head.
 island -29 52 -164  10 7.5 18  grass|bright  dirt  rock|pale
 island -35 52 -170  7.5 7 14  bright|grass  dirt  rock|pale
@@ -1335,14 +1335,14 @@ cone -34.5 52 -169.5  4.4 4.4 1 grass|lush
 // It sank in on one side.
 ball -39 52.5 -167  4.4 3 4 grass|lush
 stamp bush -33 53 -170
-stamp carp -36 53 -161
+stamp carp -24 53 -161 3.85
 // South, over planks to both sides.
 // Halfway to the idol, with something to dip the feet into.
 island -46 4 140  9 6 15  bright|grass  dirt  rock|pale
 island -47 4 146  7 6.5 12  grass|lush  dirt  rock|pale
 stream -47 147  -47 147  3 2 water sand|rock
 stamp willow -46 5 135
-stamp beam -46 5 143 1
+stamp beam -46 5 143 1.15
 bridge -20 -2 130  -39 4 140  1 5 plank|wood rope wood
 bridge -53 4 143  -67 8 148  0 5 plank|wood rope wood
 bridge 18 -2 119  59.5 12 120.8  2 5 plank|wood rope wood
