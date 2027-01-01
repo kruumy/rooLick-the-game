@@ -1848,7 +1848,7 @@ test "the stick just before a landing is a stride, and not a hop" {
             has_pressed = has_pressed || now
             g.panda.step(Wish { stick: has_pressed, stick_now: now }, g.world.land(e.terrain), t)
         } }
-        assert has_pressed && g.panda.mode is .Vault && g.panda.vault.is_stride
+        assert has_pressed && g.panda.mode is .Vault && g.panda.events.any({ q => q is .Stride })
     }
 }
 test "speed holds the flow from hop to hop, and running alone does not" {

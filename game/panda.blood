@@ -85,7 +85,7 @@ fn Wish.lock(w: Wish, land: Land, t: Tuning, p: Panda, q: Prey, far: f32, is_las
 fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low, q.high - 0.1), q.at.z) }
 
 /// `fell` is how much of a fall is in the stick, in blocks.
-@derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub fell: f32 = 0.0, pub is_high: bool = false, pub is_stride: bool = false, pub has_glowed: bool = false }
+@derive(Copy) pub struct Vault { pub plant: math.Vec3 = math.Vec3.ZERO, pub speed: f32 = 0.0, pub from: f32 = 0.0, pub fell: f32 = 0.0, pub is_high: bool = false, pub has_glowed: bool = false }
 @derive(Copy) pub struct Hold {
     pub at: math.Vec3 = math.Vec3.ZERO
     pub normal: math.Vec3 = math.Vec3.ZERO
@@ -214,6 +214,8 @@ pub struct Panda {
     /// Whether the pound that it winds up for is a skate, and whether it has the jump left that one gives: see `glitch.blood`.
     pub is_charging: bool = false
     has_spare: bool = false
+    /// Whether it gets off the board as soon as it can.
+    priv wants_off: bool = false
     priv has_popped: bool = false
     priv idle: f32 = 0.0
     /// The last moves, each only once, and what just went wrong.
@@ -253,7 +255,7 @@ pub const BODY: bve.voxel.Body = bve.voxel.Body { radius: 0.4, height: 1.55 }
 /// Whether somebody large is between a place and this one, or around it. Whoever is as large as that cannot hide there.
 fn Land.is_hidden(l: Land, from: math.Vec3, q: Prey) -> bool { l.bodies.any { b => q.size < b.wide.min(b.high) && b.hides(from, q.at) } }
 
-pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, yaw } }
+pub fn Panda.new(at: math.Vec3, yaw: f32) -> Panda { Panda { at, before: at, safe: at, stood: at.y, yaw } }
 
 pub fn Panda.pace(p: Panda) -> f32 { bve.motion.flat_length(p.speed) }
 /// Which way it goes along the ground, or looks if it is no faster than this.
@@ -270,6 +272,7 @@ fn Panda.enter(mut p: Panda, m: Mode) {
     p.is_copter = false
     p.is_on_wall = false
     p.is_rising = false
+    p.wants_off = false
     p.is_charging = false
     p.is_skidding = false
     p.stunt = .None
@@ -564,7 +567,7 @@ priv fn Panda.run(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         if has_pounded {
             let _ = p.earn(.Rebound, 1.0)
             // What speed the pound had taken is still in the stick.
-            if w.way.length() > 0.3 { p.set_flat(p.ahead(w).scale(p.pound_pace)) }
+            if w.way.length() > 0.3 { p.set_flat(p.ahead(w).scale(p.pound_pace.max(p.pace()))) }
         } else if is_hop {
             // Feet hold back what is faster than they are. The stick, the ball and the board do not.
             let _ = p.earn(.Hop, UNTIMED)
@@ -614,7 +617,7 @@ priv fn Panda.plant(mut p: Panda, w: Wish, land: Land, t: Tuning, is_stride: boo
     let way = if pace <= 1.0 && w.way.length() > 0.1 { w.way.normalize_or_zero() } else { p.heading() }
     let to = p.at.add(way.scale(1.1 + pace * 0.05))
     let y = if land.terrain.ground(to, 1.2, 1.5) is .Some(g) { g.y } else { p.at.y }
-    p.vault = Vault { plant: math.Vec3.new(to.x, y, to.z), speed: pace, from: p.at.y, is_high: p.mode is .Roll, is_stride }
+    p.vault = Vault { plant: math.Vec3.new(to.x, y, to.z), speed: pace, from: p.at.y, is_high: p.mode is .Roll }
     p.set_flat(way.scale(pace))
     p.is_tucked = false
     p.leave_ground()
@@ -1072,8 +1075,10 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
     p.try_rail(w, land, t)
     if p.mode is .Rail || p.try_kick(w, land, t) { return }
+    if w.surf_now { p.wants_off = true }
     let is_hop = p.is_down && p.time < HOP_TIME
     if p.try_jump(t, t.ollie, .Ollie) {
+        p.wants_off = false
         p.push(.Ollie, if is_hop { 1.0 } else { UNTIMED }, t)
         return
     }
@@ -1086,7 +1091,7 @@ priv fn Panda.surf(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         }
         return
     }
-    if w.tuck_now || (w.surf_now && p.time > 0.15) || (p.is_down && p.pace() < 4.0) {
+    if w.tuck_now || (p.wants_off && p.time > 0.15) || (p.is_down && p.pace() < 4.0) {
         p.enter(if p.is_down { .Run } else { .Air })
         if w.tuck_now && p.is_down { p.tuck(t) }
     }
@@ -1156,10 +1161,17 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 pub fn Panda.knock(mut p: Panda, away: math.Vec3) {
     p.set_flat(bve.motion.flat(away).normalize_or_zero().scale(9.0))
     p.speed.y = 10.0
+    p.events.push(.Lost)
+    p.cut_short()
+}
+
+/// Whatever it was at is over, and so is what that would have led to. It is in the air.
+priv fn Panda.cut_short(mut p: Panda) {
+    p.since_launch = 9.0
+    p.since_leap = 9.0
     p.lose_flow()
     p.is_tucked = false
     p.leave_ground()
-    p.events.push(.Lost)
     p.enter(.Air)
 }
 
@@ -1186,11 +1198,6 @@ pub fn Panda.return_to(mut p: Panda, at: math.Vec3) {
     p.before = at
     p.speed = math.Vec3.ZERO
     p.grip = .None
-    p.since_launch = 9.0
-    p.since_leap = 9.0
     p.stood = at.y
-    p.lose_flow()
-    p.is_tucked = false
-    p.leave_ground()
-    p.enter(.Air)
+    p.cut_short()
 }

@@ -150,3 +150,31 @@ test "a ball that hits a wall just below its top goes over it as fast as it came
         } }
     }
 }
+
+test "a ghost winds up for a skate for as long as the panda did, also if that came a little late" {
+    provide { std.sys.Host } {
+        let (_, _, t) = block(5)?
+        let (r, p) = (Recorder {}, Panda.new(v(0.0, 20.0, 0.0), 0.0))
+        p.begin_pound()
+        // So long it was only a pound.
+        for _ in 0..16u64 { r.take(p, true) }
+        p.is_charging = true
+        for _ in 0..24u64 { r.take(p, true) }
+        let ghost = Ghost.new(r.film, false, Outfit {})
+        for _ in 0..21u64 { ghost.step(t) }
+        assert ghost.panda.is_charging && ghost.panda.time < DT * 6.0
+    }
+}
+
+test "a ghost is in the leaves where the panda was" {
+    provide { std.sys.Host } {
+        let (_, _, t) = block(5)?
+        let (r, p) = (Recorder {}, Panda.new(v(0.0, 20.0, 0.0), 0.0))
+        p.mode = .Leaves
+        p.is_rising = true
+        for _ in 0..12u64 { r.take(p, true) }
+        let ghost = Ghost.new(r.film, false, Outfit {})
+        for _ in 0..6u64 { ghost.step(t) }
+        assert ghost.panda.mode is .Leaves && ghost.panda.is_rising
+    }
+}

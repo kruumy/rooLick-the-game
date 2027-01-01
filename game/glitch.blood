@@ -55,7 +55,7 @@ fn Panda.try_spare(mut p: Panda, t: Tuning) -> bool {
     if !p.has_spare { return false }
     p.has_spare = false
     p.since_jump = 9.0
-    p.speed.y = t.jump
+    p.speed.y = p.speed.y.max(t.jump)
     p.is_short = true
     p.go_on()
     p.events.push(.Jump)

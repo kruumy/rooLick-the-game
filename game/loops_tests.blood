@@ -1,8 +1,8 @@
 /// Every move has a reason: no few of them, again and again, are as fast as many that are mixed. Somebody here looks for a loop that is, on a field that
 /// has no end and on one that is full of edges, and fails if there is one.
 ///
-/// A loop is written as what is held, by the letters in [[KEYS]], and until when: so many steps, or what happens. `T+6 J>top >down` is a long jump, again
-/// and again.
+/// A loop is written as what is held, by the letters in [[KEYS]], and until when: so many steps, or what happens. `T+6 J>top >down` is a tuck and a jump out
+/// of it, again and again.
 namespace rooLickthegame
 
 /// When somebody goes on to the next hold of a loop.

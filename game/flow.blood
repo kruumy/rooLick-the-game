@@ -23,9 +23,9 @@ const GOLDEN: f32 = 0.8
 priv const STALE: [f32; 4] = [0.1, 0.2, 0.4, 0.75]
 /// How much of what the flow lacks to what a move is worth that gives, and how much of what it has beyond that a stale one takes.
 priv const FILLS: f32 = 0.2
+priv const DRAINS: f32 = 0.1
 /// Moves that are closer to each other than this count less.
 priv const HASTY: f32 = 0.05
-priv const DRAINS: f32 = 0.1
 /// What a move counts that was only done, and not in time.
 const UNTIMED: f32 = 0.6
 

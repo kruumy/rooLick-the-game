@@ -107,3 +107,47 @@ test "vault, tip, dive, skip and twirl make one out of a run that is nearly as f
         assert pace > t.push_most - 4.0
     }
 }
+
+test "a whip never takes any speed, however often it was done" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let p = on_the_stick(0.6, land, t)
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.did("tip")
+        p.recent = [.Some(.Whip), .None, .None, .None]
+        let pace = p.pace()
+        p.step(Wish { way: math.Vec3.Z, tuck: true, tuck_now: true }, land, t)
+        // To lean back takes a little before the dive does.
+        assert p.did("whip") && p.pace() > pace - 0.5
+    }
+}
+
+test "whoever is hit has nothing left of a throw" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let p = on_the_stick(0.6, land, t)
+        for _ in 0..4u64 { p.step(Wish { way: north() }, land, t) }
+        p.knock(math.Vec3.Z)
+        p.events.clear()
+        p.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert !p.did("whip") && p.pace() < t.roll_start + 0.1
+    }
+}
+
+test "a twirl gets it out of a pounce, and turns only the speed that is its own" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let prey = [Prey { at: v(0.5, 20.0, -20.0), far: 20.0 }]
+        let land = Land { prey, ..g.world.land(e.terrain) }
+        let p = Panda.new(v(0.5, 20.0, 0.5), 0.0)
+        p.speed = v(0.0, 0.0, -14.0)
+        p.is_tucked = true
+        p.begin_pounce(prey[0], t)
+        for _ in 0..10u64 { p.step(Wish { way: north(), tuck: true }, land, t) }
+        assert p.pounce is .Some(_) && p.pace() > 20.0
+        p.step(Wish { way: math.Vec3.X, tuck: true, stick: true, stick_now: true }, land, t)
+        assert p.did("twirl") && p.pounce is .None && p.pace() < 20.0 && p.speed.x > 13.5
+    }
+}

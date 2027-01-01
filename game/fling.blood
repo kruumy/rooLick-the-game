@@ -33,10 +33,11 @@ fn Panda.try_tip(mut p: Panda, t: Tuning) {
 fn Panda.dive_off(mut p: Panda, w: Wish, t: Tuning) -> bool {
     if p.since_launch > t.fling_time || p.speed.y <= 0.0 { return false }
     p.since_launch = 9.0
-    let (way, from) = (p.ahead(w), bve.motion.flat_length(p.flung))
-    let is_back = way.dot(p.flung) < BACK * from
+    let (way, flung) = (p.ahead(w), bve.motion.flat_length(p.flung))
+    let is_back = way.dot(p.flung) < BACK * flung
     // Who leaned back for it has lost nothing by that.
-    p.set_flat(way.scale(p.pace().max(from)))
+    let from = p.pace().max(flung)
+    p.set_flat(way.scale(from))
     p.yaw = bve.motion.yaw_of(way)
     if is_back {
         let worth = p.earn(.Whip, 1.0)
@@ -59,6 +60,7 @@ fn Panda.try_skip(mut p: Panda, t: Tuning) -> bool {
 /// Once around with the stick, and all its speed goes where the player wants.
 fn Panda.try_twirl(mut p: Panda, w: Wish, t: Tuning) {
     if p.has_twirled { return }
+    p.end_pounce()
     p.has_twirled = true
     p.since_twirl = 0.0
     let is_top = p.speed.y.abs() < SLOW_TOP

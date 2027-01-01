@@ -94,15 +94,15 @@ pub fn stir_up(mut b: bve.motion.Bits, p: Panda, ground: bve.terrain.Terrain, cl
             .Lost => b.spray(18, p.middle(), v(0.0, 3.0, 0.0), 6.0, bve.motion.Bit { color: v(1.0, 1.0, 1.0), ..dust }),
         }
     }
+    if !bve.motion.beats(clock, 60.0, DT) { return }
     // What a skate winds up comes in from all around, in the same colors.
-    if p.is_charging && bve.motion.beats(clock, 60.0, DT) {
+    if p.is_charging {
         for (i, color) in [(0u32, 0xFF1FD0u32), (1, 0x18E8FF)] {
             let out = bve.motion.way_of(clock * 37.0 + i.to_f32() * 2.1).add(v(0.0, (clock * 91.0 + i.to_f32()).sin(), 0.0))
             b.spray(1, p.middle().add(out.scale(2.2)), p.speed.add(out.scale(-9.0)), 0.4, bve.motion.Bit { color: bve.render.hex(color), size: 0.13, left: 0.24, weight: 0.0, drag: 0.0, glow: 1.0 })
         }
     }
     // What it leaves behind while it slides.
-    if !bve.motion.beats(clock, 60.0, DT) { return }
     if p.is_down && p.pace() > 6.0 {
         if is_dry && p.mode is .Roll | .Surf { b.spray(2, feet, p.speed.scale(0.2).add(v(0.0, 2.0, 0.0)), 1.6, dust) }
     }

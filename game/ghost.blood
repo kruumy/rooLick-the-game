@@ -24,7 +24,7 @@ const SEEN: [f32; 18] = [
     1.0, 1.0,
 ]
 
-priv const MODES: [Mode; 17] = [.Run, .Air, .Vault, .Spear, .Sling, .Roll, .Surf, .Leap, .Rail, .Pound, .Ledge, .Heave, .Swim, .Cloud, .Splat, .Sleep, .Fish]
+priv const MODES: [Mode; 18] = [.Run, .Air, .Vault, .Spear, .Sling, .Roll, .Surf, .Leap, .Rail, .Pound, .Ledge, .Heave, .Swim, .Cloud, .Splat, .Sleep, .Fish, .Leaves]
 priv const TRICKS: [Trick; 4] = [.Whisk, .Dumpling, .Swing, .Noodle]
 
 /// What its body feels of what happens, as a number that also says how much of it there was. All else is 0.
@@ -50,7 +50,7 @@ priv fn event_of(code: f32) -> Option<Event> {
 /// What can be seen of it that is only so or not.
 priv fn Panda.looks(p: Panda) -> f32 {
     let out: f32 = 0.0
-    for (is_so, bit) in [(p.is_tucked, 1.0f32), (p.is_copter, 2.0), (p.is_on_wall, 4.0), (p.is_charging, 8.0), (p.is_down, 16.0)] { if is_so { out += bit } }
+    for (is_so, bit) in [(p.is_tucked, 1.0f32), (p.is_copter, 2.0), (p.is_on_wall, 4.0), (p.is_charging, 8.0), (p.is_down, 16.0), (p.is_rising, 32.0)] { if is_so { out += bit } }
     out
 }
 
@@ -119,8 +119,12 @@ fn Ghost.step(mut g: Ghost, t: Tuning) {
     g.panda.is_tucked = looks & 1 != 0
     g.panda.is_copter = looks & 2 != 0
     g.panda.is_on_wall = looks & 4 != 0
-    g.panda.is_charging = looks & 8 != 0
+    let is_charging = looks & 8 != 0
+    // It winds up anew for that.
+    if is_charging && !g.panda.is_charging { g.panda.time = 0.0 }
+    g.panda.is_charging = is_charging
     g.panda.is_down = looks & 16 != 0
+    g.panda.is_rising = looks & 32 != 0
     g.panda.flow = g.film.at(i, 6)
     g.panda.heave.top = g.film.at(i, 11)
     g.panda.shuffle = g.film.at(i, 12)
