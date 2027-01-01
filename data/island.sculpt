@@ -1430,7 +1430,7 @@ mark ring 58 18.5 121.5 race=slide
 mark ring 92 23 124 race=slide
 mark bun -164.5 11 48.5 kind=bao race=slide
 
-stamp gong 122 5 14 race=grove title="Whirl of the grove" prize=medal gold=15 silver=21 bronze=33
+stamp gong 122 5 14 race=grove title="Whirl of the grove" prize=medal gold=14 silver=20 bronze=32
 mark ring 137 12 11 race=grove
 mark ring 161 15.5 9 race=grove
 mark ring 166 13 -6 race=grove

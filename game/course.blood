@@ -14,29 +14,35 @@ priv const RING_WIDE: f32 = 50.0
 /// How many rings are seen at once, and how much of those that come after the next.
 priv const AHEAD_RINGS: u64 = 3
 priv const LATER: f32 = 0.33
-/// Where the arrow to the next ring is, and how large a voxel of it is, in heights of the picture.
-priv const ARROW_UP: f32 = 0.255
-priv const ARROW: f32 = 0.0045
-priv const OF_STRAW: u32 = 0xE8C878
-priv const SHIDE: u32 = 0xF7F3E8
+/// The light that rings are made of, and the last of a race.
+priv const BEAM: u32 = 0x00D8FF
+priv const END_BEAM: u32 = 0xFFC420
+/// How large a voxel of a chevron is for one of its ring, and how many of them it is from one to the next.
+priv const CHEVRON: f32 = 1.5
+priv const CHEVRONS_APART: f32 = 16.0
+/// How much of the way to a ring goes on behind it, where the course hardly turns there, and where it does not turn sharply.
+priv const EASY: f32 = 0.94
+priv const SHARP: f32 = 0.6
+/// For how long nobody is told where the next ring is, as the camera still turns to it.
+priv const TURNS_TO_IT: f32 = 0.6
 
 /// It went through a ring.
 @derive(Copy) struct Ring { hoop: bve.motion.Hoop, next: u64 }
 
-/// A ring bursts: straw, paper and light, all along it, and on with whoever went through.
-priv fn Adventure.burst_ring(mut g: Adventure, h: bve.motion.Hoop, many: u64) {
+/// A ring bursts into light, all along it, and on with whoever went through.
+priv fn Adventure.burst_ring(mut g: Adventure, h: bve.motion.Hoop, many: u64, light: u32) {
     let turn = h.turn()
     let on = g.panda.speed.scale(0.55)
     for i in 0..many {
         let a = i.to_f32() / many.to_f32() * std.f32.TAU
         let out = turn.mul_vec3(v(a.cos(), a.sin(), 0.0))
         let at = h.at.add(out.scale(h.wide))
-        g.bits.spray(1, at, out.scale(3.5).add(on), 2.5, bve.motion.Bit { color: bve.render.hex(if i % 3 == 0 { SHIDE } else { OF_STRAW }), size: if i % 3 == 0 { 0.2 } else { 0.13 }, left: 1.1, weight: 0.12, drag: 1.6, glow: 0.5 })
+        g.bits.spray(1, at, out.scale(3.5).add(on), 2.5, bve.motion.Bit { color: bve.render.hex(if i % 3 == 0 { 0xFFFFFF } else { light }), size: if i % 3 == 0 { 0.2 } else { 0.13 }, left: 1.1, weight: 0.12, drag: 1.6, glow: 0.5 })
     }
 }
 
 fn Adventure.cheer(mut g: Adventure, mut e: bve.app.Engine, x: Ring) {
-    g.burst_ring(x.hoop, 48)
+    g.burst_ring(x.hoop, 48, BEAM)
     g.sounds.play(mut e.sound, "gate", 1.0, 1.0 + x.next.to_f32() * 0.04)
     g.sounds.play(mut e.sound, "whoosh", 0.8, 1.25)
     g.eye.punch(-3.0)
@@ -45,7 +51,7 @@ fn Adventure.cheer(mut g: Adventure, mut e: bve.app.Engine, x: Ring) {
 /// The gong at the end was struck, by whoever flew into it.
 fn Adventure.arrive(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, is_best: bool) {
     let h = if g.races.passed.is_empty() { bve.motion.Hoop { at } } else { g.races.passed[g.races.passed.len() - 1].hoop }
-    g.burst_ring(h, 90)
+    g.burst_ring(h, 90, END_BEAM)
     g.bits.star(at, 40, 34.0, bve.render.hex(0xFFE27A))
     g.sounds.play(mut e.sound, "gong", 1.4, 0.75)
     g.sounds.play(mut e.sound, "gong", 0.8, 1.5)
@@ -78,35 +84,48 @@ fn Adventure.draw_races(g: Adventure, mut s: bve.render.Scene, panda: math.Vec3,
         let (hoop, opacity) = (r.hoops[k], if k == h.next { LATER.lerp(1.0, bve.motion.smooth((h.since() * 5.0).clamp(0.0, 1.0))) } else { LATER })
         if k + 1 == r.hoops.len() { g.draw_last(mut s, hoop, .None, opacity) } else { m.draw_ring(mut s, hoop, opacity) }
     }
-    // As all that is over the picture it makes room for the menu.
-    if !h.is_waiting() && !g.menu.is_open() {
-        let here = bve.motion.smooth((h.time * 4.0).clamp(0.0, 1.0))
-        let (at, outline) = (s.camera.arrow(h.arrow.at, 0.0, ARROW_UP, ARROW * here.max(0.01)), s.new_outline())
-        m.arrow.draw(mut s, at, bve.render.Paint { outline, glow: 0.25, casts: false })
-    }
+    if h.next + 1 < r.hoops.len() { m.draw_way(mut s, r, h.next) }
     for x in h.ghosts { x.draw(mut s, m, panda, between) }
     g.draw_count(mut s, h, r)
 }
-priv fn ring_paint(mut s: bve.render.Scene, opacity: f32) -> bve.render.Paint { bve.render.Paint { outline: s.new_outline(), glow: 0.12, opacity: opacity.max(0.0), casts: opacity >= 1.0 } }
-/// So large, and turned around its middle.
-priv fn Models.draw_ring(m: Models, mut s: bve.render.Scene, h: bve.motion.Hoop, opacity: f32, size: f32 = 1.0, turn: f32 = 0.0) {
-    let paint = ring_paint(mut s, opacity)
-    m.ring.draw(mut s, bve.motion.turned(h.at, h.turn().mul(math.Quat.from_rotation_z(turn)), h.wide / RING_WIDE * size), paint)
+/// What a race shows its course with is made of light.
+priv fn light_of(color: u32, much: f32, opacity: f32) -> bve.render.Paint { bve.render.Paint { is_hologram: true, tint: bve.render.hex(color).extend(much), opacity: opacity.max(0.0) } }
+/// Chevrons in a ring that show the way to the one after it, more of them the sharper the course turns there. Light runs along them, and they fade for
+/// whoever is about to go through.
+priv fn Models.draw_way(m: Models, mut s: bve.render.Scene, r: Race, i: u64) {
+    let h = r.hoops[i]
+    let opacity = bve.motion.part_of(h.at.distance(s.camera.eye), h.wide * 1.8, h.wide * 2.8)
+    if opacity < 0.02 { return }
+    let comes = h.at.sub(if i == 0 { r.line } else { r.hoops[i - 1].at }).normalize_or_zero()
+    let way = r.hoops[i + 1].at.sub(h.at).normalize_or_zero()
+    let ahead = comes.dot(way)
+    let many: u64 = if ahead > EASY { 1 } else if ahead > SHARP { 2 } else { 3 }
+    let at = s.camera.arrow(h.at, way, h.wide / RING_WIDE * CHEVRON)
+    for k in 0..many {
+        let along = ((many - 1).to_f32() * 0.5 - k.to_f32()) * CHEVRONS_APART
+        let lit = (1.0 - ((s.time * 2.2 - k.to_f32() * 0.22) % 1.0 * 4.0 - 1.0).abs()).max(0.0)
+        m.chevron.draw(mut s, math.Transform.mul(at, math.Transform.from_translation(v(0.0, 0.0, along))), bve.render.Paint { glow: 0.1 + 0.35 * lit, ..light_of(0, 0.0, opacity) })
+    }
+}
+/// So large, and turned around its middle. The last one is of another color, and has a band of checks.
+priv fn Models.draw_ring(m: Models, mut s: bve.render.Scene, h: bve.motion.Hoop, opacity: f32, size: f32 = 1.0, turn: f32 = 0.0, is_last: bool = false) {
+    let at = bve.motion.turned(h.at, h.turn().mul(math.Quat.from_rotation_z(turn)), h.wide / RING_WIDE * size)
+    m.ring.draw(mut s, at, light_of(if is_last { END_BEAM } else { BEAM }, 0.85, opacity))
+    if is_last { m.finish.draw(mut s, at, light_of(END_BEAM, 0.3, opacity)) }
 }
 /// The ring at the end, with the gong in it. Once it is struck it goes over the top, and comes to rest.
 priv fn Adventure.draw_last(g: Adventure, mut s: bve.render.Scene, h: bve.motion.Hoop, ago: Option<f32>, opacity: f32 = 1.0) {
     let swing = if ago is .Some(t) { 1.0 - bve.motion.settling(t * 0.25) } else { 0.0 }
     let gone = if ago is .Some(t) { 1.0 - bve.motion.part_of(t, RINGS_ON - 0.5, RINGS_ON) } else { 1.0 }
     if gone < 0.02 { return }
-    g.models.draw_ring(mut s, h, opacity, gone)
+    g.models.draw_ring(mut s, h, opacity, gone, 0.0, true)
     let hangs = h.at.add(h.turn().mul_vec3(v(0.0, h.wide * 0.92, 0.0)).scale(gone))
     let turn = h.turn().mul(math.Quat.from_rotation_x(swing * std.f32.TAU))
     // It never swings right through the camera.
     let middle = hangs.sub(turn.mul_vec3(v(0.0, h.wide * 0.8, 0.0)))
     if middle.distance(s.camera.eye) > h.wide {
-        let paint = ring_paint(mut s, opacity)
-        let bell = bve.render.Paint { glow: paint.glow + if ago is .Some(t) { 1.4 * (-t * 3.0).exp() } else { 0.0 }, ..paint }
-        g.models.gong.disc.draw(mut s, bve.motion.turned(hangs, turn, GONG * 2.1 * gone), bell)
+        let glow = if ago is .Some(t) { 1.4 * (-t * 3.0).exp() } else { 0.0 }
+        g.models.gong.disc.draw(mut s, bve.motion.turned(hangs, turn, GONG * 2.1 * gone), bve.render.Paint { glow, ..light_of(END_BEAM, 0.6, opacity) })
     }
     if ago is .Some(t) { s.light(bve.render.Light { at: h.at, color: v(1.0, 0.72, 0.3).scale(1.5 * (-t).exp()), reach: h.wide * 3.0 }) }
 }
@@ -184,13 +203,13 @@ priv fn draw_coin(mut ui: bve.render.Ui, x: f32, y: f32, dot: f32, m: Medal, is_
 priv fn gap_text(gap: f32) -> str { if gap < 0.0 { "-${clock_text(-gap)}" } else { "+${clock_text(gap)}" } }
 priv fn gap_color(gap: f32) -> math.Vec4 { if gap < 0.0 { GREEN } else { math.Vec4 { x: 1.0, y: 0.5, z: 0.4, w: 1.0 } } }
 
-fn Adventure.show_races(g: Adventure, mut ui: bve.render.Ui, a: bve.input.Actions, w: f32, h: f32, k: f32) {
-    if g.races.heat is .Some(x) { g.show_heat(mut ui, x, w, h, k) }
+fn Adventure.show_races(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, a: bve.input.Actions, w: f32, h: f32, k: f32) {
+    if g.races.heat is .Some(x) { g.show_heat(mut ui, c, x, w, h, k) }
     if g.races.outcome is .Some(o) { g.show_outcome(mut ui, o, a, w, h, k) } else { g.show_plate(mut ui, a, w, h, k) }
 }
 
 /// The clock, the rings that are done, and what can still be won.
-priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, x: Heat, w: f32, h: f32, k: f32) {
+priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, c: bve.render.Camera, x: Heat, w: f32, h: f32, k: f32) {
     let r = g.races.all[x.race]
     let (middle, top) = (w * 0.5, 9.0 * k)
     ui.centered(middle, top, k * 2.5, WHITE, clock_text(x.time))
@@ -218,6 +237,11 @@ priv fn Adventure.show_heat(g: Adventure, mut ui: bve.render.Ui, x: Heat, w: f32
     if x.gap is .Some(gap) && !x.splits.is_empty() {
         let since = x.time - x.splits[x.splits.len() - 1]
         if since < 1.8 { ui.label(middle + 44.0 * k, top + 4.0 * k, 1.5 * k * (1.0 + 0.35 * (-since * 9.0).exp()), bve.render.fainter(gap_color(gap), ((1.8 - since) * 4.0).min(1.0)), gap_text(gap)) }
+    }
+    // Only whoever has lost it out of view is told where the next ring is.
+    let ring = r.hoops[x.next]
+    if !x.is_waiting() && x.since() > TURNS_TO_IT && !c.sees(ring.at, w / h, 0.0, ring.wide) {
+        let _ = bve.ui.Pointer { at: ring.at, edge: 60.0, half: math.Vec2 { x: 5.0, y: 5.0 }, rim: bve.render.hex(if x.next + 1 == n { END_BEAM } else { BEAM }).extend(1.0) }.draw(mut ui, c, w, h, k, g.clock, "${ring.at.distance(g.panda.at).to_u64()}")
     }
 }
 
