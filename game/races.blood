@@ -44,7 +44,7 @@ pub struct Race {
     @bve.inspect.Inspect(skip) pub hoops: Vec<bve.motion.Hoop> = []
     /// Seconds for each medal.
     pub gold: f32 = 0.0, pub silver: f32 = 0.0, pub bronze: f32 = 0.0
-    /// What lives on its course and nowhere else.
+    /// What lives on its course.
     @bve.inspect.Inspect(skip) pub marks: Vec<bve.voxel.Mark> = []
     /// The best that was run, and the one to beat for gold.
     @bve.inspect.Inspect(skip) pub best: Lap = Lap {}
@@ -169,9 +169,10 @@ fn clock_text(t: f32) -> str {
     if c < 10 { "$s.0$c" } else { "$s.$c" }
 }
 
-/// Takes a mark in, if it is one of a race. What else says `race=` is on its course only, whatever it is.
+/// Takes a mark in, if it is one of a race, and answers whether it is of nothing else. What says `race=` is on its course only, and what says
+/// `also=` is on that course and on the island.
 fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
-    let name = m.word("race", "")
+    let (is_own, name) = (!m.word("race", "").is_empty(), m.word("race", m.word("also", "")))
     if name.is_empty() { return false }
     let i = r.find(name) ?? r.all.len()
     if i == r.all.len() { r.all.push(Race { name: name.clone() }) }
@@ -184,12 +185,16 @@ fn Races.take(mut r: Races, m: bve.voxel.Mark) -> bool {
             r.all[i].gold = m.number("gold", 20.0)
             r.all[i].silver = m.number("silver", 30.0)
             r.all[i].bronze = m.number("bronze", 45.0)
+            // They are in the order of their gongs, whatever of them came before these.
+            if (try r.all.remove(i)) is .Ok(x) { r.all.push(x) }
         }
         "line" => r.all[i].line = m.at,
         "ring" => r.all[i].places.push((m.at, m.number("wide", RING))),
-        _ => r.all[i].marks.push(m.clone()),
+        // Of these the island's own are set aside for a race: see `Loose`. Any other would stay there after it.
+        "leaves" | "lead" | "bun" | "stash" | "hint" => r.all[i].marks.push(m.clone()),
+        _ => (),
     }
-    true
+    is_own
 }
 /// Hangs up the rings, once all of them are there. What has no gong or no rings is no race.
 fn Races.lay(mut r: Races) {
