@@ -160,7 +160,7 @@ pub struct Panda {
     /// How much of it is in leaves, from 0 to 1, and which those are.
     pub leafy: f32 = 0.0
     pub leaf: u16 = 0
-    /// Whether it is on its way out of them, and where that goes straight up.
+    /// Whether it is on its way out of them, and where that, or the way out of a small cloud, goes straight up.
     pub is_rising: bool = false
     pub outlet: math.Vec3 = math.Vec3.ZERO
     pub nap: Nap = Nap {}
@@ -287,8 +287,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.spared = (p.spared - DT).max(0.0)
     // Whoever is carried goes where that goes, but not through walls.
     if p.grip is .Some(to) {
-        let d = to.sub(p.at)
-        p.speed = d.scale((1.0 / DT).min(45.0 / d.length().max(0.001)))
+        p.speed = bve.motion.speed_along(to.sub(p.at), 45.0, DT)
         p.leave_ground()
         p.fall_from = p.at.y
         let _ = p.go(land)
