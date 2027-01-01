@@ -1,0 +1,58 @@
+// What scares deer: a stalk that fills with what drips into it, tips over, and knocks on its stone as it swings back. The drops come from high up.
+color bamboo 8FCB52 made=bamboo
+color node   5E9A38 made=bamboo
+color old    A9B95A made=bamboo
+color inside D9E3A8 made=bamboo
+color rope   BFA262 made=cloth
+color stone  98948F made=stone
+color pale   B4AEA2 made=stone
+color moss   7C9248 made=stone
+color drop   8FD3F4
+loop 72 12
+
+// What it stands on, in the water, and the stone that it knocks on.
+ball 0 -7 5  13 9 12 stone|pale
+ball 0 -4 21  7 11 6 pale|stone
+paint ball 5 0 22  6 5 6 moss
+paint ball -8 0 4  6 4 8 moss
+line -6 -6 0  -6 15 0  1.5 old
+line 6 -6 0  6 15 0  1.5 old
+line -8 13 0  8 13 0  0.9 rope
+
+// Full, it tips over, and empty it falls back.
+part _stalk - 0 13 0
+move 0   0 13 0  1 0 0 16
+move 40  0 13 0  1 0 0 13
+move 46  0 13 0  1 0 0 -32
+move 54  0 13 0  1 0 0 -34
+move 58  0 13 0  1 0 0 17
+move 60  0 13 0  1 0 0 12
+move 62  0 13 0  1 0 0 16
+move 72  0 13 0  1 0 0 16
+line 0 0 -22  0 0 20  3 bamboo
+line 0 0 -3  0 0 -2  3.5 node
+line 0 0 13  0 0 14  3.5 node
+carve box -4 1 -28  8 6 9
+carve line 0 0 -28  0 0 -20  2
+paint box -2 -3 -27  4 5 8 inside
+
+// It drips from up there.
+part _drop1 - 0 0 -17
+move 0   0 57 -17
+move 14  0 14 -17
+box 0 0 0  1 2 1 drop
+frame 15
+frame 72
+part _drop2 - 0 0 -17
+move 18  0 57 -17
+move 32  0 14 -17
+frame 18
+box 0 0 0  1 2 1 drop
+frame 33
+part _spill - 0 0 -22
+move 46  0 2 -22
+move 54  0 -12 -25
+frame 46
+box -1 0 -1  3 4 2 drop
+box 0 4 0  1 3 1 drop
+frame 54

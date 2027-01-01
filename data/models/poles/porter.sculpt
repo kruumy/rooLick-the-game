@@ -1,0 +1,73 @@
+// A panda of stone that comes home with a pole on its shoulder and a light in its other paw. Somebody has given it a hat of straw, which has not worn off.
+color stone  BDB4A1 made=stone
+color pale   A9A49B made=stone
+color light  CFC7B6 made=stone
+color worn   A89F8D made=stone
+color dark   7D756B made=stone
+color ink    494246 made=stone
+color ink2   524A4C made=stone
+color moss   6F9A42 made=stone
+color moss2  7FA84B made=stone
+color red    C8452F made=cloth
+color red2   A93A28 made=cloth
+color straw  D9B766 made=cloth
+color straw2 C29E50 made=cloth
+color wood   7A5233 made=wood
+color paper  FFC46B glow made=cloth
+color rib    C98A3A made=cloth
+loop 48 12
+// The pole goes on along +z, behind it.
+mark rail 0 60 -9
+
+// It is in the middle of a step.
+box 1 0 -12  28 3 28 worn|pale
+box 3 3 -10  24 1 24 stone|worn
+ball 8 7 -6  5.6 4 7.6 ink|ink2
+line 8 8 -4  10 20 1  5.4 ink|ink2
+ball 21 7 6  5.6 4 7 ink|ink2
+line 21 8 7  19 20 3  5.4 ink|ink2
+ball 15 30 2  14 16 12.4 stone|stone|light
+paint ball 15 41 3  17 6.4 15 ink|ink2
+// The shoulder under the pole, with a cloth on it, and the paw that holds on.
+ball 3.5 48 2  6.6 6.6 6.4 ink|ink2
+line 2 46 -2  -5.4 50 -9  3.6 ink|ink2
+line -5.4 50 -9  -3 57 -14  3.2 ink|ink2
+ball -2 57 -15  3.2 2.8 3.2 ink|ink2
+box -4 54 -3  8 4 11 red|red2
+box -5 49 -2  2 6 9 red|red2
+// The other arm is held out.
+line 26 44 1  34 36 -4  3.8 ink|ink2
+line 34 36 -4  36 38 -12  3.4 ink|ink2
+line 36 39 -11  36 39 -21  0.9 wood
+
+// The head and the hat.
+ball 15 57 -2  12 10 10.6 stone|stone|light
+paint ball 10 57.6 -11.6  3.4 4.2 5 ink
+paint ball 20 57.6 -11.6  3.4 4.2 5 ink
+paint box 9 58 -16  2 2 6 light
+paint box 19 58 -16  2 2 6 light
+ball 15 53 -10.8  4.2 2.8 2.8 light
+box 14 54 -14  3 2 2 ink
+cone 15 63 -2  14.4 13 2 straw2
+cone 15 65 -2  13 3 7 straw|straw2
+cone 15 72 -2  3 1.4 2 straw2
+paint cone 15 45 0  12 12 3 red|red2
+
+paint ball 27 30 6  6 9 8 moss|moss2
+paint ball 6 24 10  6 7 7 moss|moss2
+paint ball 20 72 4  8 3.4 6 moss|moss2
+paint line 12 40 -14  17 22 -14  0.9 dark
+
+part _lamp - 36 39 -20
+move 0   36 39 -20  0 0 1 -7
+move 24  36 39 -20  0 0 1 7
+move 48  36 39 -20  0 0 1 -7
+box 0 -4 0  1 4 1 wood
+box -2 -6 -2  5 2 5 wood
+ball 0.5 -11 0.5  4.8 5.4 4.8 paper
+paint box -5 -9 -5  11 1 11 rib
+paint box -5 -12 -5  11 1 11 rib
+paint box -5 -15 -5  11 1 11 rib
+box -2 -18 -2  5 1 5 wood
+box 0 -22 0  1 4 1 red
+light 0 -11 0 paper reach=90 power=1.1 flicker=0.06 shadows=off

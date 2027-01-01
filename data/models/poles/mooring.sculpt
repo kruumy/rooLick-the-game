@@ -1,0 +1,25 @@
+// Where a pole begins at a landing of planks: two bollards, and rope around them and it.
+color bark   5F4029 made=wood
+color wood   7A5233 made=wood
+color plank  A9743F made=wood
+color rope   D9C07E made=cloth
+color rope2  BFA262 made=cloth
+color red    C8452F made=wood
+// The pole goes on along -z.
+mark rail 0 4 0
+
+mirror on
+cone 9 -6 0  2.6 2.4 17 bark|wood
+cone 9 11 0  3.2 3.2 2 wood
+paint cone 9 7 0  4 4 2 red
+line 2 4 -2.5  9 5 0  1.1 rope|rope2
+line 2 4 2.5  9 4 0  1.1 rope2
+cone 9 2 0  3.4 3.4 3 rope|rope2
+mirror off
+box -12 -2 -6  24 3 12 plank|wood
+line -2.6 4 -2.5  0 7 -2.5  1 rope
+line 0 7 -2.5  2.6 4 -2.5  1 rope
+line -2.6 4 0  0 7 0  1 rope2
+line 0 7 0  2.6 4 0  1 rope2
+line -2.6 4 2.5  0 7 2.5  1 rope
+line 0 7 2.5  2.6 4 2.5  1 rope

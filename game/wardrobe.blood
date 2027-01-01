@@ -45,8 +45,7 @@ pub struct Garment {
 }
 
 fn Garment.of(m: bve.voxel.Model, r: bve.motion.Rig) -> Garment fails { bve.voxel.ModelError } {
-    let .Some(i) = m.shape.marks.find_index({ x => x.name == "wear" }) else { fail bve.voxel.ModelError { message: "it has no mark `wear`" } }
-    let mark = m.shape.marks[i]
+    let .Some(mark) = m.shape.mark("wear") else { fail bve.voxel.ModelError { message: "it has no mark `wear`" } }
     let word = mark.word("slot", "")
     let slot: Slot = match word { "head" => .Head, "neck" => .Neck, "body" => .Body, "stick" => .Stick, _ => fail bve.voxel.ModelError { message: "nothing is worn as `slot=$word`" } }
     let is_stick = slot is .Stick
