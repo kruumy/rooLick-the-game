@@ -1,0 +1,75 @@
+/// What the stick is good for besides standing on it: whoever goes on right as it lets go gets all of it.
+///
+/// - A jump off its **tip**, while it glows, goes higher and faster.
+/// - A **dive** out of its throw turns all that height into speed, the way that is held. Back the way it came that is a whip: see `glitch.blood`.
+/// - Once the dive has come down, a jump in time shoves the stick into the ground, and **skips** on like a flat stone on water.
+/// - In the air, with nothing to take, it goes around the panda in a **twirl**, and all its speed goes the way that is held, whatever that is.
+///
+/// None of these stops anything, so that they can go on and on: tip, dive, skip, twirl, and the stick again.
+namespace rooLickthegame
+
+/// How late a jump still is one off the tip.
+priv const TIPS: f32 = 0.08
+/// How slowly it goes up or down at the top of a jump, where a twirl is in time.
+priv const SLOW_TOP: f32 = 6.0
+/// How long a twirl hits whoever is near.
+const TWIRLS: f32 = 0.33
+/// Which way is back, for a whip.
+priv const BACK: f32 = -0.4
+
+/// Off the tip of a stick that glowed as it let go, if the player jumps with it.
+fn Panda.try_tip(mut p: Panda, t: Tuning) {
+    if !p.has_snapped || p.since_launch > TIPS || p.since_jump > TIPS.max(t.buffer) { return }
+    p.has_snapped = false
+    p.since_jump = 9.0
+    p.speed.y += t.tip_up
+    // It is no more hasty than the vault that it belongs to.
+    p.since_move = 9.0
+    p.push(.Tip, 1.0, t)
+    p.events.push(.Tip)
+}
+
+/// Dives while the throw of the stick is still in it. Answers whether that is so.
+fn Panda.dive_off(mut p: Panda, w: Wish, t: Tuning) -> bool {
+    if p.since_launch > t.fling_time || p.speed.y <= 0.0 { return false }
+    p.since_launch = 9.0
+    let (way, flung) = (p.ahead(w), bve.motion.flat_length(p.flung))
+    let is_back = way.dot(p.flung) < BACK * flung
+    // Who leaned back for it has lost nothing by that.
+    let from = p.pace().max(flung)
+    p.set_flat(way.scale(from))
+    p.yaw = bve.motion.yaw_of(way)
+    if is_back {
+        let worth = p.earn(.Whip, 1.0)
+        p.set_flat(way.scale(t.pushed(from, worth, t.whip, t.whip_keep)))
+        p.events.push(.Glitch { which: .Whip })
+    } else { p.push(.Dive, 1.0, t) }
+    true
+}
+
+/// A jump right after a dive: the stick goes into the ground behind, and all goes on. Answers whether it was in time.
+fn Panda.try_skip(mut p: Panda, t: Tuning) -> bool {
+    if p.since_dive > t.skip_time || !p.try_jump(t, t.skip_up, .Skip) { return false }
+    p.since_dive = 9.0
+    p.is_tucked = false
+    p.enter(.Air)
+    p.push(.Skip, 1.0, t)
+    true
+}
+
+/// Once around with the stick, and all its speed goes where the player wants.
+fn Panda.try_twirl(mut p: Panda, w: Wish, t: Tuning) {
+    if p.has_twirled { return }
+    p.end_pounce()
+    p.has_twirled = true
+    p.since_twirl = 0.0
+    let is_top = p.speed.y.abs() < SLOW_TOP
+    if w.way.length() > 0.3 {
+        p.set_flat(p.ahead(w).scale(p.pace()))
+        p.yaw = bve.motion.yaw_of(p.speed)
+    }
+    p.is_short = false
+    p.speed.y = p.speed.y.max(t.twirl_up)
+    p.events.push(.Twirl)
+    p.push(.Twirl, if is_top { 1.0 } else { UNTIMED }, t)
+}

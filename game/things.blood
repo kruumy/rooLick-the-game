@@ -149,7 +149,7 @@ priv fn Things.make(mut t: Things, m: bve.voxel.Mark) {
 /// How hard the panda is to those it runs into.
 fn Panda.is_fierce(p: Panda) -> bool { p.is_striking() || p.pace() > 13.5 }
 /// Whether it does something that hits, and is not only fast.
-fn Panda.is_striking(p: Panda) -> bool { !(p.mode is .Run | .Air | .Ledge | .Heave | .Cloud | .Splat | .Sleep) || p.is_tucked || p.twirl > 0.0 }
+fn Panda.is_striking(p: Panda) -> bool { !(p.mode is .Run | .Air | .Ledge | .Heave | .Cloud | .Splat | .Sleep) || p.is_tucked || p.since_twirl < TWIRLS }
 
 fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: Tuning, clock: f32, mut out: Vec<Affair>) {
     let middle = p.middle()
@@ -199,7 +199,7 @@ fn Things.step(mut t: Things, mut p: Panda, ground: bve.terrain.Terrain, tune: T
             // It may have come to the ground in this very step.
             let is_pound = p.mode is .Pound || p.events.any({ e => e is .Pound })
             p.bounce(drum.up * if is_pound { 1.2 } else { 1.0 }, tune)
-            p.earn(.Air, 0.12)
+            let _ = p.earn(.Bounce, 1.0)
             out.push(.Boom(drum.at))
         }
     }
@@ -257,7 +257,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
     let reach = if p.mode is .Surf | .Roll | .Vault { 1.7 } else { TOUCH }
     if far < reach && (p.is_fierce() || is_under) {
         b.burst(b.place.at.add(v(0.0, 0.5, 0.0)), mut p, tune, mut out)
-        if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.speed = p.speed.scale(1.06) }
+        if b.kind is .Soup { p.bounce(19.0, tune) } else if is_under || (p.mode is .Air) { p.bounce(tune.jump * 0.95, tune) } else { p.set_flat(bve.motion.pushed(p.speed, p.speed.scale(0.06), tune.most)) }
         return
     }
     match b.kind {
@@ -371,7 +371,7 @@ priv fn Bun.live(mut b: Bun, mut p: Panda, ground: bve.terrain.Terrain, tune: Tu
 fn Bun.burst(mut b: Bun, at: math.Vec3, mut p: Panda, tune: Tuning, mut out: Vec<Affair>) {
     out.push(.Burst { at, kind: b.kind })
     p.land_blow()
-    p.earn(p.mode, 0.18)
+    let _ = p.earn(.Blow, 1.0)
     p.refresh(tune)
     b.turn_to(.Gone)
 }

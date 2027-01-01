@@ -1,0 +1,153 @@
+/// What goes on right as the stick lets go: each of these has to work for whoever is only nearly in time.
+namespace rooLickthegame
+
+priv const OPEN: str = "color grass 00FF00\nbox -60 0 -400 120 1 460 grass\nmark start 0 1 50"
+/// A panda that has run, and has the stick under it until that has come so far.
+priv fn on_the_stick(part: f32, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(v(0.5, 1.0, 50.0), 0.0)
+    for _ in 0..60u64 { p.step(Wish { way: north() }, land, t) }
+    p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+    while p.vault_part(t) < part { p.step(Wish { way: north(), stick: true }, land, t) }
+    p
+}
+priv fn Panda.did(p: Panda, n: str) -> bool { p.events.any({ e => match e { .Tip => n == "tip", .Skip => n == "skip", .Twirl => n == "twirl", .Glitch { which: .Whip } => n == "whip", _ => false } }) }
+
+test "a jump while the stick glows, or right before or after that, is one off its tip, which is higher and faster" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        for (at, lets_go, tips) in [(0.35f32, false, true), (0.5, false, true), (0.7, false, true), (0.6, true, true), (0.1, false, false)] {
+            let p = on_the_stick(at, land, t)
+            if lets_go { for _ in 0..5u64 { p.step(Wish { way: north() }, land, t) } }
+            let (has, high): (bool, f32) = (false, 0.0)
+            for k in 0..60u64 {
+                p.events.clear()
+                p.step(Wish { way: north(), stick: !lets_go, jump: true, jump_now: k == 0 }, land, t)
+                has = has || p.did("tip")
+                high = high.max(p.speed.y)
+            }
+            assert has == tips
+            if tips { assert high > t.vault_low.lerp(t.vault_high, t.snap_from) + t.tip_up && p.pace() > 20.0 }
+        }
+    }
+}
+
+test "a dive right off the stick turns its throw into speed any way, and a whip back is faster still" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let paces: [f32; 3] = [0.0; 3]
+        for (i, way) in [(0u64, north()), (1, math.Vec3.X), (2, math.Vec3.Z)] {
+            let p = on_the_stick(0.6, land, t)
+            // Who leans back first is as fast as who does not.
+            for _ in 0..8u64 { p.step(Wish { way }, land, t) }
+            p.events.clear()
+            p.step(Wish { way, tuck: true, tuck_now: true }, land, t)
+            paces[i] = p.pace()
+            assert p.speed.y < -5.0 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.99 && p.did("whip") == (i == 2)
+            // Much later it is only a dive.
+            let q = on_the_stick(0.6, land, t)
+            for _ in 0..70u64 { q.step(Wish { way: north() }, land, t) }
+            let was = q.pace()
+            q.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+            assert q.pace() < was + 0.5
+        }
+        assert paces[0] > 20.0 && (paces[1] - paces[0]).abs() < 1.0 && paces[2] > t.most
+    }
+}
+
+test "a jump soon after a dive has come down skips on, also of whoever let go of it before, and a late one is a jump" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        for holds in [true, false] { for (late, skips) in [(1u64, true), (12, true), (25, true), (45, false)] {
+            let p = on_the_stick(0.6, land, t)
+            p.step(Wish { way: north() }, land, t)
+            p.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+            while !p.is_down { p.step(Wish { way: north(), tuck: holds || p.at.y > 1.5 }, land, t) }
+            for _ in 0..late { p.step(Wish { way: north(), tuck: holds }, land, t) }
+            let pace = p.pace()
+            p.events.clear()
+            p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            assert p.did("skip") == skips && p.mode is .Air && (p.pace() > pace + 0.5) == skips
+        } }
+    }
+}
+
+test "a twirl turns all speed the way that is held, once from ground to ground" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        for way in [north(), math.Vec3.X, math.Vec3.Z] {
+            let p = Panda.new(v(0.5, 9.0, 0.5), 0.0)
+            p.speed = v(0.0, 8.0, -24.0)
+            p.step(Wish { way, stick: true, stick_now: true }, land, t)
+            assert p.did("twirl") && p.pace() > 23.5 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.99
+            p.events.clear()
+            for _ in 0..5u64 { p.step(Wish { way: north() }, land, t) }
+            p.events.clear()
+            p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+            assert !p.did("twirl")
+        }
+    }
+}
+
+test "vault, tip, dive, skip and twirl make one out of a run that is nearly as fast as anything, and stop nowhere" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let p = on_the_stick(0.5, land, t)
+        let pace = p.pace()
+        // As a player had it in their fingers.
+        for k in 0..110u64 {
+            p.step(Wish { way: north(), stick: k < 3 || k > 85, stick_now: k == 86, jump: k < 10 || k > 46 && k < 78, jump_now: k == 0 || k == 47, tuck: k > 9 && k < 44, tuck_now: k == 10 }, land, t)
+            assert p.pace() >= pace - 0.2
+            pace = p.pace()
+        }
+        assert pace > t.push_most - 4.0
+    }
+}
+
+test "a whip never takes any speed, however often it was done" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let p = on_the_stick(0.6, land, t)
+        p.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+        assert p.did("tip")
+        p.recent = [.Some(.Whip), .None, .None, .None]
+        let pace = p.pace()
+        p.step(Wish { way: math.Vec3.Z, tuck: true, tuck_now: true }, land, t)
+        // To lean back takes a little before the dive does.
+        assert p.did("whip") && p.pace() > pace - 0.5
+    }
+}
+
+test "whoever is hit has nothing left of a throw" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let land = g.world.land(e.terrain)
+        let p = on_the_stick(0.6, land, t)
+        for _ in 0..4u64 { p.step(Wish { way: north() }, land, t) }
+        p.knock(math.Vec3.Z)
+        p.events.clear()
+        p.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert !p.did("whip") && p.pace() < t.roll_start + 0.1
+    }
+}
+
+test "a twirl gets it out of a pounce, and turns only the speed that is its own" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place(OPEN)?
+        let prey = [Prey { at: v(0.5, 20.0, -20.0), far: 20.0 }]
+        let land = Land { prey, ..g.world.land(e.terrain) }
+        let p = Panda.new(v(0.5, 20.0, 0.5), 0.0)
+        p.speed = v(0.0, 0.0, -14.0)
+        p.is_tucked = true
+        p.begin_pounce(prey[0], t)
+        for _ in 0..10u64 { p.step(Wish { way: north(), tuck: true }, land, t) }
+        assert p.pounce is .Some(_) && p.pace() > 20.0
+        p.step(Wish { way: math.Vec3.X, tuck: true, stick: true, stick_now: true }, land, t)
+        assert p.did("twirl") && p.pounce is .None && p.pace() < 20.0 && p.speed.x > 13.5
+    }
+}

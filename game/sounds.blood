@@ -48,6 +48,8 @@ pub struct Sounds {
     /// The next leaf sounds higher, if it comes soon, and so does the next pounce, within one octave.
     leaves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 1.1 }
     pounces: bve.sound.Climb = bve.sound.Climb { most: 83.0, soon: 2.0 }
+    /// So does the next move, for as long as the last one counts.
+    moves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 3.0 }
     count: u64 = 0
     /// How long until somebody sings.
     song_left: f32 = 2.0
@@ -151,7 +153,22 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("plant")
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
-            .Stride => play_stride(mut m, p.chain + 1),
+            .Stride => s.ground(mut m, t, p.ground, 0.8, 0.9),
+            // Moves that go together climb up the chord of the song, and one that comes again too soon begins anew.
+            .Pushed { worth } => if worth > 0.35 {
+                s.moves.next(m)
+                m.play_once("stride", 0.35 + worth * 0.65, s.moves.rate())
+            } else { s.moves.forget() },
+            .Bowl => {
+                m.play_once("launch", 0.9, 0.75)
+                m.play_once("whoosh", 1.0, 0.9)
+            }
+            .Twirl => m.play_once("whoosh", 0.9, 1.5),
+            .Tip => {
+                m.play_once("launch", 0.9, 1.3)
+                m.play_once("whee")
+            }
+            .Glitch { .. } => m.play_once("glitch"),
             .Snap => m.play_once("snap"),
             .Launch { power } => {
                 m.play_once("launch", 0.55 + power * 0.45, 0.85 + power * 0.35)
@@ -187,8 +204,8 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("kick")
                 m.play_once("huff")
             }
-            .Long => {
-                m.play_once("jump", 1.1, 0.85)
+            .Skip => {
+                m.play_once("plant", 0.9, 1.25)
                 m.play_once("whoosh", 0.7, 1.1)
             }
             .Trick { is_linked, .. } => m.play_once(if is_linked { "thrown" } else { "whip" }),
@@ -202,7 +219,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("launch", 0.5 + power * 0.4, 1.0 + power * 0.2)
                 if power > 0.9 { m.play_once("whee") } else { m.play_once("hup") }
             }
-            .Twirl | .Copter => m.play_once("whoosh", 0.7, 1.5),
+            .Copter => m.play_once("whoosh", 0.7, 1.5),
             .Tuck => m.play_once("tuck"),
             .Dive => m.play_once("tuck", 1.1, 0.75),
             .Pounce => {
@@ -249,6 +266,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("oof")
             }
             .Poise => m.play_once("whoosh", 0.6, 1.7),
+            .Charge => m.play_once("windup"),
             .Pound { power } | .Tumble { power } => {
                 m.play_once("boom", 0.4 + power * 0.5, 1.1 - power * 0.4)
                 m.play_once("land", 0.7 + power * 0.3, 0.8)
@@ -294,6 +312,7 @@ pub fn Sounds.leaf(mut s: Sounds, mut m: bve.sound.Mixer) {
 pub fn Sounds.music(mut s: Sounds, mut m: bve.sound.Mixer, a: Air) {
     s.leaves.step(DT)
     s.pounces.step(DT)
+    s.moves.step(DT)
     s.wrong = a.wrong
     s.dread = a.dread
     for (name, x) in [("flow", a.flow), ("wrong", a.wrong), ("awe", a.awe), ("warmth", a.warmth), ("fate", if a.is_fated { 1.0 } else { 0.0 }), ("pull", a.pull), ("late", a.late)] { m.tell(name, x) }

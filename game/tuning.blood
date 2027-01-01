@@ -12,6 +12,8 @@ namespace rooLickthegame
     pub run_stop: f32
     /// How fast speed beyond running fades on foot.
     pub run_fade: f32
+    /// For so long after it landed it does not.
+    pub run_grace: f32
     /// Turns in radians a second, at a stand and at 20.
     pub turn_slow: f32
     pub turn_fast: f32
@@ -37,9 +39,26 @@ namespace rooLickthegame
     pub vault_least: f32
     pub snap_from: f32
     pub snap_to: f32
-    pub snap_speed: f32
     pub stride_time: f32
-    pub stride_speed: f32
+    /// How much of a fall the stick gives back.
+    pub spring_back: f32
+    /// How much of what is faster than the least of these a hop on its feet costs.
+    pub hop_cost: f32
+    // What moves give: this part of what the panda lacks to a pace that is from the least to the most, as the move is worth.
+    pub push: f32
+    pub push_least: f32
+    pub push_most: f32
+    // What comes out of a stick that has just let go: see `fling.blood`. How much higher its tip throws, for how long a dive gets all of it, how
+    // fast one is that whips around, and how much of what it lacks to that it gets.
+    pub tip_up: f32
+    pub fling_time: f32
+    pub whip: f32
+    pub whip_keep: f32
+    /// How long after a dive has come down a jump still skips off it, and how high.
+    pub skip_time: f32
+    pub skip_up: f32
+    /// How much a twirl lifts.
+    pub twirl_up: f32
     // The spear.
     pub spear_reach: f32
     pub spear_up: f32
@@ -57,7 +76,9 @@ namespace rooLickthegame
     pub roll_fade: f32
     pub roll_turn: f32
     pub dive: f32
-    pub dive_keep: f32
+    /// How much of what it came down by a tucked landing makes speed of, and how far one falls out of a mere hop.
+    pub drop_keep: f32
+    pub drop_from: f32
     // How far from the middle of the picture something may be to pounce on, hook or leap onto, to the sides and up or down, as parts
     // of the height of the picture. It is upright: what is ahead is above or below the middle, and what is passed is beside it.
     pub focus_wide: f32
@@ -72,6 +93,8 @@ namespace rooLickthegame
     pub pound_full: f32
     /// For so long after it a jump goes this high.
     pub pound_time: f32
+    /// How fast a tuck right after it is at least.
+    pub bowl: f32
     pub pound_jump: f32
     // Edges: from how far below one it is held, how far in front of the body, and how far under it the feet hang; how fast the panda goes
     // along it, and up over it.
@@ -91,12 +114,6 @@ namespace rooLickthegame
     pub kick_up: f32
     pub kick_least: f32
     pub kick_wait: f32
-    // The long jump: how soon after a tuck, how high, how much faster and up to which speed, and how much of its weight is left.
-    pub long_time: f32
-    pub long_up: f32
-    pub long_speed: f32
-    pub long_most: f32
-    pub long_weight: f32
     // The board.
     pub surf_start: f32
     pub surf_slope: f32
@@ -125,16 +142,21 @@ namespace rooLickthegame
     pub leap: f32
     pub leap_reach: f32
     // Tricks: how much of what the panda lacks to the most that they can do it gets when one lands, and when the pole flings it off for the next;
-    // how much faster than usual that most is, how long a push carries it uphill, and how fast all that is lost off the pole.
+    // how much faster than usual that most is, and how long a push carries it uphill.
     pub trick_land: f32
     pub trick_link: f32
     pub trick_most: f32
     pub trick_surge: f32
-    pub trick_fade: f32
     // The copter.
     pub copter_time: f32
     pub copter_fall: f32
     pub copter_pop: f32
+    // What nobody is told of: see `glitch.blood`.
+    pub skate: f32
+    pub skate_keep: f32
+    pub skate_wait: f32
+    pub lip_up: f32
+    /// How fast anything makes it, but for tricks and glitches. What is faster already stays so.
     pub most: f32
 }
 /// How fast a whirl gets at most, and how far a speed is on the way there, from 0 to 1.

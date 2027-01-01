@@ -1,0 +1,75 @@
+/// What nobody tells the player. None of these has a button: each is where a few rules of the moves meet, in a way that looks like a mistake and is none.
+/// They are the same on every block edge, and they get nobody through a wall. All that shows is that the picture tears a little, as it does where the
+/// world is wrong.
+///
+/// - **Skate**: a jump off an edge, a twirl, and a pound, all at once. The pound winds up for longer than any other, and then all that should have gone
+///   into the ground goes ahead, the way that is held by then. That is faster than anything else by far, and there is one more jump in it. Whoever is
+///   too slow, or has ground below, gets a pound, and a tuck or a jump makes good of that as of any.
+/// - **Whip**: a dive back the way it came, right as a stick lets go. The panda swings around that, and comes back faster than it went.
+/// - **Lip**: a ball has no paws to take hold of an edge. One that hits a wall just below its top is flung up over that, with all its speed.
+///
+/// A skate and a whip are the only ways to be faster than [[Tuning.most]] but for tricks on a pole. Each gives less the faster it is already, and the less
+/// the sooner it follows another, as all moves do. Nothing takes that speed again but what the panda runs into, or its own feet.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Glitch { Skate, Whip, Lip }
+
+/// How long the three presses of a skate may take, and how deep it has to go down below the edge: a step is none.
+priv const AT_ONCE: f32 = 0.45
+/// How far before the edge the pound may come.
+priv const AT_EDGE: f32 = 1.6
+priv const NO_STEP: f32 = 1.5
+/// How fast a ball has to be to get over a lip, and how far below the top it may hit that.
+priv const ROLLS_OVER: f32 = 11.0
+priv const LIP: bve.voxel.Arms = bve.voxel.Arms { low: STEPPED, high: 1.75, reach: 0.15, hang: 0.5 }
+
+/// Whether the pound that it winds up for is a skate: it ends a jump and a twirl, and the way ahead goes over an edge.
+fn Panda.is_skating(p: Panda, w: Wish, land: Land) -> bool {
+    if p.since_leap - p.time > AT_ONCE || p.since_twirl > p.since_leap { return false }
+    // It is over the edge, or nearly.
+    let way = p.ahead(w)
+    land.terrain.cast(p.middle(), way, AT_EDGE) is .None && land.terrain.ground(p.at.add(way.scale(AT_EDGE)), STEPPED, (p.at.y - p.stood).max(0.0) + NO_STEP) is .None
+}
+fn Panda.charge(mut p: Panda) {
+    p.is_charging = true
+    p.time = 0.0
+    p.since_leap = 9.0
+    p.events.push(.Charge)
+}
+/// All of it goes ahead, as high as out of a jump.
+fn Panda.skate(mut p: Panda, w: Wish, t: Tuning) {
+    let way = p.ahead(w)
+    // To be quick is all that it asks.
+    p.since_move = 9.0
+    p.set_flat(way.scale(t.pushed(p.pound_pace.max(t.surf_start), p.earn(.Skate, 1.0), t.skate, t.skate_keep)))
+    p.speed.y = t.jump
+    p.yaw = bve.motion.yaw_of(way)
+    p.fall_from = p.at.y
+    p.refresh(t)
+    p.has_spare = true
+    p.enter(.Air)
+    p.events.push(.Glitch { which: .Skate })
+}
+/// The jump that a skate leaves it: up, and on as before. Answers whether there was one.
+fn Panda.try_spare(mut p: Panda, t: Tuning) -> bool {
+    if !p.has_spare { return false }
+    p.has_spare = false
+    p.since_jump = 9.0
+    p.speed.y = p.speed.y.max(t.jump)
+    p.is_short = true
+    p.go_on()
+    p.events.push(.Jump)
+    true
+}
+
+/// A ball that came with this speed is flung over the edge that it hit, if it did.
+fn Panda.try_lip(mut p: Panda, n: math.Vec3, came: math.Vec3, w: Wish, land: Land, t: Tuning) -> bool {
+    let pace = bve.motion.flat_length(came)
+    if !p.is_tucked || pace < ROLLS_OVER || came.dot(n) > -0.5 * pace { return false }
+    let .Some(l) = land.terrain.ledge(BODY, LIP, p.at, n.neg()) else { return false }
+    let _ = p.earn(.Ledge, 1.0)
+    p.refresh(t)
+    p.events.push(.Glitch { which: .Lip })
+    p.heave_up(l, w, pace, t.lip_up + pace * 0.2, false)
+    true
+}

@@ -1,0 +1,180 @@
+/// What nobody is told of has to work all the same, every time, and harm nobody.
+namespace rooLickthegame
+
+/// A block so high, whose edges are at 0 on all four sides of a field, and how the panda moves there.
+priv fn block(high: i64) -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } { place("color grass 00FF00\nbox -60 0 -60 120 1 120 grass\nbox -12 1 -12 24 $high 24 grass\nmark start 0 1 50")? }
+/// Jumps so far before the edge that is this way, twirls and pounds, with so many steps between these.
+priv fn skate(way: math.Vec3, aside: f32, pace: f32, early: f32, apart: u64, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(way.scale(12.0 - early).add(bve.motion.right_of(way).scale(aside)).add(v(0.0, 6.0, 0.0)), 0.0)
+    for _ in 0..40u64 { p.step(Wish {}, land, t) }
+    p.speed = way.scale(pace)
+    p.step(Wish { way, jump: true, jump_now: true }, land, t)
+    for _ in 1..apart { p.step(Wish { way, jump: true }, land, t) }
+    p.step(Wish { way, stick: true, stick_now: true }, land, t)
+    for _ in 1..apart { p.step(Wish { way }, land, t) }
+    p.step(Wish { way, pound_now: true }, land, t)
+    let has = p.slipped(.Skate)
+    for _ in 0..60u64 { if !has && !p.is_down {
+        p.events.clear()
+        p.step(Wish { way }, land, t)
+        has = p.slipped(.Skate)
+    } }
+    p
+}
+priv fn Panda.slipped(p: Panda, g: Glitch) -> bool { p.events.any({ e => e is .Glitch { which } && which == g }) }
+
+test "a jump off any edge of a block, a twirl and a pound are a skate, at any speed" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        for way in [math.Vec3.X, math.Vec3.NEG_X, math.Vec3.Z, math.Vec3.NEG_Z] { for aside in [0.0f32, 3.3, -5.7] { for pace in [12.5f32, 20.0, 30.0, 60.0] { for apart in [3u64, 8, 16] {
+            let p = skate(way, aside, pace, 1.0, apart, land, t)
+            assert p.slipped(.Skate) && p.mode is .Air && p.pace() > pace.max(t.most * 1.5) && p.pace() < t.skate && p.speed.y == t.jump
+        } } } }
+    }
+}
+
+test "a skate needs no run, and winds up before it goes, the way that is held by then" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        for turns in [math.Vec3.ZERO, v(0.7, 0.0, -0.7)] {
+            let p = Panda.new(v(0.5, 6.0, -11.5), 0.0)
+            for _ in 0..30u64 { p.step(Wish {}, land, t) }
+            p.step(Wish { jump: true, jump_now: true }, land, t)
+            for _ in 0..8u64 { p.step(Wish { jump: true }, land, t) }
+            p.step(Wish { stick: true, stick_now: true }, land, t)
+            for _ in 0..8u64 { p.step(Wish {}, land, t) }
+            p.step(Wish { pound_now: true }, land, t)
+            let waited: f32 = 0.0
+            while p.mode is .Pound {
+                p.events.clear()
+                p.step(Wish { way: turns }, land, t)
+                waited += DT
+            }
+            let way = if turns.length() > 0.0 { turns.normalize_or_zero() } else { north() }
+            assert p.slipped(.Skate) && waited > t.skate_wait - 0.05 && waited < t.skate_wait + 0.05 && p.pace() > t.most * 1.5 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.99
+        }
+    }
+}
+
+test "a skate leaves one more jump in the air, which goes up and nowhere else, and no more skates without ground" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        let p = skate(north(), 0.0, 20.0, 1.0, 6, land, t)
+        for _ in 0..30u64 { p.step(Wish { way: north() }, land, t) }
+        let was = bve.motion.flat(p.speed)
+        p.step(Wish { way: math.Vec3.X, jump: true, jump_now: true }, land, t)
+        assert p.speed.y > t.jump - 1.0 && !p.is_copter && bve.motion.flat(p.speed).normalize_or_zero().dot(was.normalize_or_zero()) > 0.99 && p.pace() > was.length() - 1.0
+        for _ in 0..4u64 { p.step(Wish { way: north() }, land, t) }
+        p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+        p.step(Wish { way: north(), pound_now: true }, land, t)
+        p.step(Wish { way: north() }, land, t)
+        assert p.mode is .Pound && !p.is_charging
+        // The next one is the copter, as ever.
+        let q = skate(north(), 0.0, 20.0, 1.0, 6, land, t)
+        for is_last in [false, true] {
+            for _ in 0..6u64 { q.step(Wish { way: north() }, land, t) }
+            q.step(Wish { way: north(), jump: true, jump_now: true }, land, t)
+            assert q.is_copter == is_last
+        }
+    }
+}
+
+test "what is not quite a skate is a pound, which a tuck makes good" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        // Too slow with the fingers, or too far from the edge.
+        let late = skate(north(), 0.0, 20.0, 1.0, 34, land, t)
+        assert !late.slipped(.Skate) && late.is_down
+        let p = skate(north(), 0.0, 12.0, 9.0, 6, land, t)
+        assert !p.slipped(.Skate)
+        while !p.is_down { p.step(Wish { way: north() }, land, t) }
+        p.step(Wish { way: north(), tuck: true, tuck_now: true }, land, t)
+        assert p.mode is .Roll && p.pace() >= t.bowl
+        // A step is no edge.
+        let (g, e, t) = block(1)?
+        assert !skate(north(), 0.0, 15.0, 1.0, 4, g.world.land(e.terrain), t).slipped(.Skate)
+    }
+}
+
+test "nobody gets into a wall or through it, however fast they skate" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -260 0 -60 280 1 120 grass\nbox -12 1 -12 24 5 24 grass\nbox -260 1 -40 280 20 1 grass\nmark start 0 1 50")?
+        let land = g.world.land(e.terrain)
+        for turned in [0.0f32, 0.3, 1.0] { for pace in [20.0f32, 60.0, 90.0] {
+            let p = skate(north(), 0.0, pace, 1.0, 4, land, t)
+            p.set_flat(bve.motion.way_of(turned).scale(p.pace()))
+            for _ in 0..240u64 {
+                p.step(Wish { way: bve.motion.way_of(turned) }, land, t)
+                assert p.at.z > -39.0 + BODY.radius - 0.01 && p.at.y > 0.99
+            }
+        } }
+    }
+}
+
+test "what a skate gave is kept by whoever goes on, and lost by whoever only runs" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -8 0 -700 16 1 740 grass\nbox -8 1 -12 16 5 40 grass\nmark start 0 6 20")?
+        let land = g.world.land(e.terrain)
+        let from = skate(north(), 0.0, 30.0, 1.0, 4, land, t)
+        assert from.pace() > t.most + 2.0
+        for is_running in [false, true] {
+            let p = from.clone()
+            p.at = v(0.5, 6.0, -13.0)
+            for i in 0..360u64 { p.step(Wish { way: north(), jump: !is_running && !p.is_down, jump_now: !is_running && p.is_down, }, land, t) }
+            assert if is_running { p.pace() < from.pace() - 6.0 } else { p.pace() > from.pace() - 2.5 }
+        }
+    }
+}
+
+test "a ball that hits a wall just below its top goes over it as fast as it came, and never into it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 9 40 grass\nmark start 0 1 30")?
+        let land = g.world.land(e.terrain)
+        for (low, over) in [(0.9f32, true), (1.3, true), (4.0, false)] { for pace in [14.0f32, 30.0, 44.0] {
+            let p = Panda.new(v(0.5, 10.0 - low, 2.0), 0.0)
+            p.speed = v(0.0, 0.0, -pace)
+            p.is_tucked = true
+            let has: bool = false
+            for _ in 0..40u64 {
+                p.events.clear()
+                p.step(Wish { way: north(), tuck: true }, land, t)
+                has = has || p.slipped(.Lip)
+            }
+            assert has == over
+            // It flies, and does not only get there.
+            if over { assert p.at.y > 10.2 && p.at.z < -1.0 && p.pace() > pace - 0.5 }
+        } }
+    }
+}
+
+test "a ghost winds up for a skate for as long as the panda did, also if that came a little late" {
+    provide { std.sys.Host } {
+        let (_, _, t) = block(5)?
+        let (r, p) = (Recorder {}, Panda.new(v(0.0, 20.0, 0.0), 0.0))
+        p.begin_pound()
+        // So long it was only a pound.
+        for _ in 0..16u64 { r.take(p, true) }
+        p.is_charging = true
+        for _ in 0..24u64 { r.take(p, true) }
+        let ghost = Ghost.new(r.film, false, Outfit {})
+        for _ in 0..21u64 { ghost.step(t) }
+        assert ghost.panda.is_charging && ghost.panda.time < DT * 6.0
+    }
+}
+
+test "a ghost is in the leaves where the panda was" {
+    provide { std.sys.Host } {
+        let (_, _, t) = block(5)?
+        let (r, p) = (Recorder {}, Panda.new(v(0.0, 20.0, 0.0), 0.0))
+        p.mode = .Leaves
+        p.is_rising = true
+        for _ in 0..12u64 { r.take(p, true) }
+        let ghost = Ghost.new(r.film, false, Outfit {})
+        for _ in 0..6u64 { ghost.step(t) }
+        assert ghost.panda.mode is .Leaves && ghost.panda.is_rising
+    }
+}

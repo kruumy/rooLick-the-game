@@ -454,6 +454,25 @@ impl bve.app.Game for Adventure {
                     g.shake = g.shake.max(0.3)
                 }
                 .Leap => g.eye.punch(-4.0),
+                .Bowl => {
+                    g.eye.punch(-7.0)
+                    g.shake = g.shake.max(0.45)
+                }
+                .Tip => {
+                    g.eye.punch(-4.0)
+                    g.shake = g.shake.max(0.3)
+                }
+                .Pushed { worth } => if worth > 0.7 { g.eye.punch(-2.5) },
+                .Charge => g.eye.punch(5.0),
+                .Glitch { which: .Skate } => {
+                    g.tear = g.tear.max(0.85)
+                    g.eye.punch(-14.0)
+                    g.shake = g.shake.max(0.7)
+                }
+                .Glitch { .. } => {
+                    g.tear = g.tear.max(0.6)
+                    g.eye.punch(-8.0)
+                }
                 .Kip => {
                     g.eye.punch(-5.0)
                     g.shake = g.shake.max(0.35)
@@ -492,10 +511,12 @@ impl bve.app.Game for Adventure {
                 _ => (),
             }
         }
+        // The picture already knows what comes.
+        if g.panda.is_charging { g.tear = g.tear.max(0.35 * g.panda.time / g.panda.winds_up(t)) }
         stir_up(mut g.bits, g.panda, e.terrain, g.clock)
         g.make_waves(mut e.terrain)
         g.rustle(e.terrain)
-        if g.panda.mode is .Vault | .Sling || g.panda.twirl > 0.2 { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
+        if g.panda.mode is .Vault | .Sling || g.pose.is_flicking() { g.bits.trace(g.pose.stick.b, 0.022, 0.2, v(0.50, 0.78, 0.34)) }
         if g.panda.is_over_pole() {
             let color = if g.panda.stunt is .Some(s) && s.worth > 1.0 { LINK_LIGHT } else { bve.render.hex(0xA8F06A) }
             for (line, at) in g.pose.ends(g.panda) { g.bits.trace(at, 0.05, 0.22, color, 0.9, line) }
@@ -554,7 +575,7 @@ impl bve.app.Game for Adventure {
         g.dim(mut s.look)
         g.veil_look(mut s.look)
         s.sunlight = .SunOrMoon { full: 0.14 }
-        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25) + g.panda.surge * 0.35
+        s.look.rush = ((g.panda.pace() - 24.0) / 40.0).clamp(0.0, 0.25) + ((g.panda.pace() - 36.0) / 40.0).clamp(0.0, 0.45) + g.panda.surge * 0.35
         s.look.flash = g.flash
         s.look.own.y = g.tear * g.settings.shaking
         passage.look(mut s.look)

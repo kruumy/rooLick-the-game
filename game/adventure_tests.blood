@@ -1778,18 +1778,22 @@ test "the face falls asleep when nothing happens, and what hangs on springs come
 
 test "other moves are worth more than the same again, and it takes many to be golden" {
     let (same, mixed) = (Panda.new(math.Vec3.ZERO, 0.0), Panda.new(math.Vec3.ZERO, 0.0))
-    let moves: [Mode; 5] = [.Vault, .Sling, .Spear, .Rail, .Surf]
+    let moves: [Move; 5] = [.Vault, .Sling, .Spear, .Rail, .Board]
     let golden: u64 = 0
     for i in 0..40u64 {
-        same.earn(.Vault, 0.14)
-        mixed.earn(moves[i % 5], 0.14)
+        same.since_move = 1.0
+        mixed.since_move = 1.0
+        let _ = same.earn(.Vault, 1.0)
+        let _ = mixed.earn(moves[i % 5], 1.0)
         if golden == 0 && mixed.flow > GOLDEN { golden = i + 1 }
     }
     assert golden >= 7 && golden <= 10
     same.flow = 0.0
     mixed.flow = 0.0
-    same.earn(.Vault, 0.14)
-    mixed.earn(.Vault, 0.14)
+    same.since_move = 1.0
+    mixed.since_move = 1.0
+    let _ = same.earn(.Vault, 1.0)
+    let _ = mixed.earn(.Vault, 1.0)
     assert same.flow < mixed.flow * 0.5 && mixed.chain == 41
 }
 
@@ -1844,7 +1848,7 @@ test "the stick just before a landing is a stride, and not a hop" {
             has_pressed = has_pressed || now
             g.panda.step(Wish { stick: has_pressed, stick_now: now }, g.world.land(e.terrain), t)
         } }
-        assert has_pressed && g.panda.mode is .Vault && g.panda.vault.is_stride
+        assert has_pressed && g.panda.mode is .Vault && g.panda.events.any({ q => q is .Stride })
     }
 }
 test "speed holds the flow from hop to hop, and running alone does not" {
@@ -1863,7 +1867,8 @@ test "speed holds the flow from hop to hop, and running alone does not" {
                 g.panda.step(Wish { way: v(0.0, 0.0, -pace / 14.0), jump: hops, jump_now: now }, g.world.land(e.terrain), t)
             }
             assert g.panda.at.y > 0.9 && hops == (hop_count > 3)
-            if hops && pace > 12.0 { assert g.panda.flow > 0.79 } else { assert g.panda.flow < 0.4 }
+            // To do nothing but hop is not worth much either, but it takes far longer to lose it that way.
+            if hops && pace > 12.0 { assert g.panda.flow > 0.4 } else { assert g.panda.flow < 0.3 }
         }
     }
 }
@@ -2680,6 +2685,17 @@ test "a whirl is heard for as long as it lasts, and so are a ball and a board" {
             m.mix(9600)
             assert s.loops.gain(name) == 0.0 && m.voices() == 0
         }
+    }
+}
+
+test "a move counts for the sound of the next one only for a while" {
+    provide { std.sys.Host } {
+        let (m, s, t, p) = (mixer([EFFECTS]), Sounds {}, bve.terrain.Terrain.new(), Panda.new(math.Vec3.ZERO, 0.0))
+        p.events.push(.Pushed { worth: 1.0 })
+        s.follow(mut m, p, t, -1.0)
+        assert s.moves.left > 0.0
+        for _ in 0..(s.moves.soon / DT).to_u64() + 2 { s.music(mut m, Air {}) }
+        assert s.moves.left <= 0.0
     }
 }
 

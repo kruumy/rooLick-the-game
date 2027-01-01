@@ -93,7 +93,6 @@ priv fn Panda.quicken(mut p: Panda, much: f32, t: Tuning) {
     p.hold.speed += more
     // Also for whoever jumps off in the same step.
     p.speed = p.speed.add(p.speed.normalize_or_zero().scale(more))
-    p.rush = p.rush.max(p.hold.speed - t.most)
     p.surge = 1.0
 }
 
@@ -129,8 +128,7 @@ fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     let up = t.jump + p.speed.y.max(0.0) * 0.3
     let (more, higher): (f32, f32) = match s.trick { .Whisk => (1.0, 1.0), .Dumpling => (4.0, 0.0), .Swing => (0.0, 5.5), .Noodle => (0.0, 0.0) }
     let k = 0.6 + 0.6 * much
-    let pace = p.pace() + more * k
-    p.rush = p.rush.max((pace - t.most).min(t.trick_most))
+    let pace = p.pace().max((p.pace() + more * k).min(t.most + t.trick_most))
     p.set_flat(ahead.scale(pace))
     // What is still held for the trick is not meant for the way.
     p.unmeant = if s.trick is .Swing | .Noodle { s.way } else { math.Vec3.ZERO }
@@ -142,7 +140,7 @@ fn Panda.flourish(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
         p.speed.y -= 2.0
         p.copter_left *= k.max(1.0)
     }
-    p.earn(.Air, if is_ripe { 0.16 } else { 0.08 })
+    let _ = p.earn(.Trick, if is_ripe { 1.0 } else { UNTIMED })
     p.events.push(.Flourish { trick: s.trick, power: if is_ripe { 1.0 } else { 0.5 } })
     p.enter(if s.trick is .Whisk { .Surf } else { .Air })
     p.is_copter = s.trick is .Noodle && w.jump

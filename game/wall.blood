@@ -57,9 +57,9 @@ fn Panda.kick(mut p: Panda, n: math.Vec3, w: Wish, t: Tuning) {
     p.is_tucked = false
     p.refresh(t)
     p.events.push(.Kick)
-    p.earn(.Air, 0.1)
     // The board stays under its feet.
     if !(p.mode is .Surf) { p.enter(.Air) }
+    p.push(.Kick, 1.0, t)
     p.is_short = true
 }
 
