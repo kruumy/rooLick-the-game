@@ -48,6 +48,8 @@ pub struct Sounds {
     /// The next leaf sounds higher, if it comes soon, and so does the next pounce, within one octave.
     leaves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 1.1 }
     pounces: bve.sound.Climb = bve.sound.Climb { most: 83.0, soon: 2.0 }
+    /// So does the next move, for as long as the last one counts.
+    moves: bve.sound.Climb = bve.sound.Climb { most: TOP_NOTE, soon: 3.0 }
     count: u64 = 0
     /// How long until somebody sings.
     song_left: f32 = 2.0
@@ -151,7 +153,26 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("plant")
                 s.ground(mut m, t, if t.ground(p.vault.plant, 0.6, 0.6) is .Some(g) { g.voxel } else { p.ground }, 0.8, 0.8)
             }
-            .Stride => play_stride(mut m, p.chain + 1),
+            .Stride => s.ground(mut m, t, p.ground, 0.8, 0.9),
+            // Moves that go together climb up the chord of the song, and one that comes again too soon begins anew.
+            .Pushed { worth } => if worth > 0.35 {
+                s.moves.next(m)
+                m.play_once("stride", 0.35 + worth * 0.65, s.moves.rate())
+            } else { s.moves.forget() },
+            .Bowl => {
+                m.play_once("launch", 0.9, 0.75)
+                m.play_once("whoosh", 1.0, 0.9)
+            }
+            .Toss => m.play_once("whoosh", 0.9, 1.5),
+            .Dart => {
+                m.play_once("whoosh", 0.8, 1.2)
+                m.play_once("hup")
+            }
+            .Spin { power } => {
+                m.play_once("launch", 0.7 + power * 0.3, 1.25 - power * 0.2)
+                m.play_once("whee")
+            }
+            .Glitch { .. } => m.play_once("glitch"),
             .Snap => m.play_once("snap"),
             .Launch { power } => {
                 m.play_once("launch", 0.55 + power * 0.45, 0.85 + power * 0.35)
@@ -202,7 +223,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
                 m.play_once("launch", 0.5 + power * 0.4, 1.0 + power * 0.2)
                 if power > 0.9 { m.play_once("whee") } else { m.play_once("hup") }
             }
-            .Twirl | .Copter => m.play_once("whoosh", 0.7, 1.5),
+            .Copter => m.play_once("whoosh", 0.7, 1.5),
             .Tuck => m.play_once("tuck"),
             .Dive => m.play_once("tuck", 1.1, 0.75),
             .Pounce => {
@@ -270,7 +291,7 @@ pub fn Sounds.follow(mut s: Sounds, mut m: bve.sound.Mixer, p: Panda, t: bve.ter
     let over = if p.is_on_wall { t.voxel_at(p.middle().sub(p.wall.scale(BODY.radius * 2.0))) } else { p.ground }
     for (name, x) in [("pace", (pace / 24.0).min(1.0)), ("hard", hardness(t.palette.made_of(over))), ("swing", p.hold.fast), ("aim", p.hold.aim)] { m.tell(name, x) }
     for (name, how) in [
-        ("copter", bve.sound.How { gain: if p.is_copter { 1.0 } else { 0.0 }, rate: 1.0 + p.speed.y.max(0.0) * 0.02 }),
+        ("copter", if p.toss is .Some(x) { bve.sound.How { gain: 0.9, rate: 1.25, at: .Some(x.at) } } else { bve.sound.How { gain: if p.is_copter { 1.0 } else { 0.0 }, rate: 1.0 + p.speed.y.max(0.0) * 0.02 } }),
         ("rail", bve.sound.How { gain: if p.mode is .Rail { 1.0 } else { 0.0 }, rate: 0.7 + pace * 0.02 }),
         ("rolling", bve.sound.How { gain: if p.is_down && p.mode is .Roll { 1.0 } else { 0.0 } }),
         ("riding", bve.sound.How { gain: if p.is_down && p.mode is .Surf || p.is_on_wall { 1.0 } else { 0.0 } }),

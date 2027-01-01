@@ -7,11 +7,12 @@
 /// Whoever misses an edge by less than a step goes on over it, without a stop.
 namespace rooLickthegame
 
-/// Its way over an edge: how high that is, which way it goes on there and how fast. With `up` it does not stop on top, but flies on.
-@derive(Copy) pub struct Heave { pub top: f32 = 0.0, pub way: math.Vec3 = math.Vec3.ZERO, pub pace: f32 = 0.0, pub up: f32 = 0.0 }
+/// Its way over an edge: how high that is, which way it goes on there and how fast. With `up` it does not stop on top, but flies on,
+/// and how high may be up to how long the button is held.
+@derive(Copy) pub struct Heave { pub top: f32 = 0.0, pub way: math.Vec3 = math.Vec3.ZERO, pub pace: f32 = 0.0, pub up: f32 = 0.0, pub is_short: bool = true }
 
 /// From this far below an edge on the feet get there by themselves, and up to here they do with a scramble.
-priv const STEPPED: f32 = 0.72
+const STEPPED: f32 = 0.72
 priv const SCRAMBLED: f32 = 0.95
 /// So much air has to be under its feet, or it would rather stand.
 priv const DANGLES: f32 = 1.0
@@ -111,7 +112,7 @@ fn Panda.dangle(mut p: Panda, w: Wish, land: Land, t: Tuning) {
         p.kick(l.normal, w, t)
         p.ledge_wait = SPURNED
     } else if p.is_kipping(t) { p.kip(l, w, speed, t) } else {
-        p.earn(.Ledge, 0.05)
+        p.go_on()
         p.events.push(.Heave)
         p.heave_up(l, w, speed, 0.0)
     }
@@ -120,9 +121,9 @@ fn Panda.dangle(mut p: Panda, w: Wish, land: Land, t: Tuning) {
 /// Over the edge with all of the speed, and more.
 priv fn Panda.kip(mut p: Panda, l: bve.voxel.Ledge, w: Wish, speed: f32, t: Tuning) {
     p.since_jump = 9.0
-    p.earn(.Ledge, 0.16)
+    let _ = p.earn(.Ledge, 1.0)
     p.events.push(.Kip)
-    p.heave_up(l, w, speed.max(t.run) + t.snap_speed, t.kip_up)
+    p.heave_up(l, w, speed.max(t.run).max(speed + (t.pace_with(p.flow) - speed) * t.push), t.kip_up)
 }
 
 /// Which way along the edge the player wants, from -1 to 1. Around a corner it goes on for as long as they keep the stick as it was.
@@ -146,12 +147,12 @@ priv fn Panda.let_go(mut p: Panda) {
 }
 
 /// Goes over an edge: up along the wall first, and then ahead. If it does not fly on, it is on its feet there.
-priv fn Panda.heave_up(mut p: Panda, l: bve.voxel.Ledge, w: Wish, pace: f32, up: f32) {
+fn Panda.heave_up(mut p: Panda, l: bve.voxel.Ledge, w: Wish, pace: f32, up: f32, is_short: bool = true) {
     // Ahead is where the player wants to go, if that is over the edge at all.
     let into = l.normal.neg()
     let way = if w.way.dot(into) > 0.3 { w.way.normalize_or_zero() } else { into }
     // It does not stop on the edge if it is to go on.
-    p.heave = Heave { top: l.at.y, way, pace: pace.max(if w.way.length() > 0.3 { 9.0 } else { 4.0 }), up }
+    p.heave = Heave { top: l.at.y, way, pace: pace.max(if w.way.length() > 0.3 { 9.0 } else { 4.0 }), up, is_short }
     p.leave_ground()
     p.is_tucked = false
     p.enter(.Heave)
@@ -169,7 +170,7 @@ fn Panda.heave_over(mut p: Panda, land: Land, t: Tuning) {
         p.set_flat(h.way.scale(h.pace))
         if h.up > 0.0 {
             p.enter(.Air)
-            p.is_short = true
+            p.is_short = h.is_short
             return
         }
     }

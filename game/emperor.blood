@@ -210,7 +210,7 @@ priv fn Emperor.struck(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<
     e.squash.speed -= 9.0
     out.push(.Struck(p.middle()))
     p.land_blow(ROUND)
-    p.earn(p.mode, 0.3)
+    let _ = p.earn(.Blow, 1.0)
     p.bounce(16.0, tune)
     p.speed.x = away.x * 11.0
     p.speed.z = away.z * 11.0
@@ -482,7 +482,7 @@ priv fn Emperor.wrap(mut e: Emperor, mut p: Panda, tune: Tuning, mut out: Vec<Dr
         e.close = (e.close - 0.35).max(0.0)
         p.spared = p.spared.max(1.2)
         p.bounce(17.0, tune)
-        p.earn(.Sling, 0.3)
+        let _ = p.earn(.Blow, 1.0)
         out.push(.Pull(q.at))
         if e.left <= 1 {
             out.push(.Slump)

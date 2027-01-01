@@ -395,7 +395,8 @@ priv fn Panda.spring_through(mut p: Panda, h: bve.motion.Hoop, t: Tuning) {
     if pace > 1.0 { p.set_flat(bve.motion.flat(p.speed).scale((pace + RING_GIVES).min(pace.max(RING_MOST)) / pace)) }
     if p.mode is .Rail { p.hold.speed = p.hold.speed.max((p.hold.speed + RING_GIVES).min(RING_MOST)) }
     p.refresh(t)
-    p.earn(p.mode, 0.1)
+    p.gain(0.05)
+    p.go_on()
 }
 priv const RING_GIVES: f32 = 2.0
 priv const RING_MOST: f32 = 24.0

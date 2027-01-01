@@ -246,6 +246,8 @@ sound broken 1 takes=4 loud=-15db
   k = floor(t * (13 + luck * 6))
   where = hash(k * 7 + floor(luck * 40)) * 0.3
   out = (sent(read(gate, where + t % 0.05), 5, 6000) * 0.8 + sent(read(plate, where * 2 + t % 0.03), 4, 11000) * 0.3) * (hash(k + 3) > 0.24) * fade(2.6)
+// Something that should not work, and does: a stride that is played too fast, stuck for a moment, and then as it should be.
+sound glitch 0.9 takes=3 loud=-13db tuned=C5 = (sent(read(stride, t % 0.03), 4, 7000) * fade(9) * 0.9 + sent(read(stride, (t - 0.07) * 2 % 0.05), 5, 9000) * (t > 0.07) * (t < 0.2) * 0.8 + read(stride, t - 0.2) * 1.2 + read(gate, t - 0.2) * 0.5) * soft((0.9 - t) / 0.2)
 sound choir 1.6 loud=-15db = low(sent(read(hum, t * 0.84 % 0.5) + read(hum, t * 1.19 % 0.46) + read(hum, t * 0.422 % 0.55) * 1.2, 7, 14000), 2600) * soft(t / 0.3) * soft((1.6 - t) / 0.3) * 0.5
 // Who was here before hums in its sleep, far too slowly.
 sound moan 3.2 loud=-13db = low(read(bleat, 0.08 + t * 0.15) * 1.1 + read(hum, 0.1 + t * 0.13) * 0.8, 900) * swell(3.2) ^ 0.7 * 0.9 + wicker(5, 120) * swell(3.2) * 0.3

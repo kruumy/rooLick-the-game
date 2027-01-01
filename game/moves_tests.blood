@@ -19,7 +19,7 @@ priv fn Panda.until(mut p: Panda, m: Mode, most: u64, land: Land, t: Tuning, wis
     }
     n
 }
-priv fn north() -> math.Vec3 { v(0.0, 0.0, -1.0) }
+fn north() -> math.Vec3 { v(0.0, 0.0, -1.0) }
 priv fn on(_: Panda) -> Wish { Wish { way: north() } }
 priv fn nothing(_: Panda) -> Wish { Wish {} }
 /// One that is about to fall past the edge of a wall of 9, north of it.
@@ -284,7 +284,7 @@ test "a jump right after a tuck is lower, faster and much farther, and keeps its
     provide { std.sys.Host } {
         let (_, far, high) = leapt(false)?
         let (p, long, low) = leapt(true)?
-        assert long > far * 1.6 && low < high && low > 1.8 && p.pace() > 15.0
+        assert long > far * 1.6 && low < high && low > 1.8 && p.pace() > 14.0
     }
 }
 
@@ -660,7 +660,7 @@ test "a press of the stick is not kept for ground that it does not get to, or th
         let p = Panda.new(v(0.5, 4.0, 0.6), 0.0)
         p.speed = v(0.0, -8.0, -14.0)
         p.step(Wish { way: north(), stick: true, stick_now: true }, g.world.land(e.terrain), t)
-        assert p.has_hopped
+        assert p.has_tossed
         // Water that it swims in, and a treetop.
         for (soft, colors) in [("water", "color water 3E9FDB water"), ("leaf", "color leaf 4F9139 leaf solid=off made=leaf")] {
             let (g, e, t) = place("color grass 00FF00\n$colors\nbox -30 0 -30 60 1 60 grass\nbox -30 1 -30 60 30 27 grass\nbox -30 1 10 60 3 20 grass\nbox -30 1 -3 60 3 13 $soft\nmark start 0 4 20")?

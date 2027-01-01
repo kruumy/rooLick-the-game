@@ -145,7 +145,7 @@ priv fn Beast.meets(mut b: Beast, mut p: Panda, tune: Tuning, mut out: Vec<Affai
     let is_under = p.speed.y < -2.0 && p.middle().y > b.place.at.y + 0.7 * b.size
     if p.pounce is .Some(_) || p.is_fierce() || is_under {
         p.land_blow(b.size)
-        p.earn(p.mode, 0.24)
+        let _ = p.earn(.Blow, 1.0)
         p.bounce(19.0, tune)
         b.speed = b.place.at.sub(p.at).normalize_or_zero().scale(9.0)
         b.take_hit(mut out)
@@ -165,7 +165,7 @@ priv fn Beast.hang(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, mut out
     if flat < 1.6 * b.size && d.y > top * 0.5 && d.y < top + 0.8 && p.speed.y <= 0.0 {
         p.at.y = b.place.at.y + top + 0.1
         p.bounce(31.0 + if p.mode is .Pound { 7.0 } else { 0.0 }, tune)
-        p.earn(.Air, 0.2)
+        let _ = p.earn(.Bounce, 1.0)
         b.squash.speed -= 11.0
         out.push(.Grace(p.at))
     } else if flat < 1.0 * b.size && d.y < 0.2 && d.y > -4.6 * b.size && p.hurt(d) { out.push(.Zap(p.middle())) }
@@ -250,7 +250,7 @@ priv fn Beast.wind_on(mut b: Beast, mut p: Panda, tune: Tuning, clock: f32, is_s
         let off = p.at.sub(before)
         if bve.motion.flat_length(off) < 1.0 * b.size && off.y > 0.0 && off.y < 1.1 * b.size && p.speed.y < 0.0 && !(p.mode is .Cloud) {
             p.bounce(16.0, tune)
-            p.earn(.Air, 0.06)
+            p.go_on()
             out.push(.Boing(before))
         }
     }

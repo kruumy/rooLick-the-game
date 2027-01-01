@@ -149,7 +149,7 @@ priv fn Panda.toss(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     if p.pace() > 1.0 { p.yaw = bve.motion.yaw_of(p.speed) }
     p.is_shot = true
     p.events.push(.Shot { power: p.plunge })
-    p.earn(.Air, 0.06)
+    p.go_on()
 }
 
 /// How high the cloud goes over a place, from so low on, and with gaps that are no larger than that.
@@ -200,7 +200,7 @@ priv fn Panda.shoot(mut p: Panda, w: Wish, land: Land, t: Tuning, how: (f32, f32
     p.copter_left = p.copter_left.max(GLIDE * (1.0 - (1.0 - p.weight) * 0.8))
     p.is_shot = true
     p.events.push(.Shot { power })
-    p.earn(.Cloud, 0.05 + power * 0.13)
+    let _ = p.earn(.Cloud, UNTIMED.lerp(1.0, power))
     p.enter(.Air)
 }
 

@@ -1,0 +1,65 @@
+/// What nobody tells the player. None of these has a button: each is where two rules of the moves meet, in a way that looks like a mistake and is none.
+/// They are the same on every block edge, and they get nobody through a wall. All that shows is that the picture tears a little, as it does where the
+/// world is wrong.
+///
+/// - **Skate**: a pound that comes down on the edge of a block, while the way over it is held, slips off. All that should have gone into the ground goes
+///   ahead, with the stick under the feet. The stick is as patient as the feet are: right after the panda has gone over an edge it still meets that.
+/// - **Lip**: a ball has no paws to take hold of an edge. One that hits a wall just below its top is flung up over that, with all its speed.
+/// - **Tip**: a jump at the very moment that a stick lets go, while it glows, is a jump off its tip, on top of what the stick gives.
+///
+/// A skate is the only way to be faster than [[Tuning.most]] but for tricks on a pole. Each gives less the faster it is already, and nothing takes that
+/// speed again but what the panda runs into, or its own feet.
+namespace rooLickthegame
+
+@derive(Copy, Eq, Show) pub enum Glitch { Skate, Lip, Tip }
+
+/// How near the edge the stick has to come down, and how deep it has to go down behind that: a step is none.
+priv const AT_EDGE: f32 = 0.8
+priv const NO_STEP: f32 = 1.5
+/// How high a skate goes.
+priv const SKATES_UP: f32 = 5.5
+/// How near to each other the jump and the stick have to be.
+priv const AT_ONCE: f32 = 0.07
+/// How fast a ball has to be to get over a lip, and how far below the top it may hit that.
+priv const ROLLS_OVER: f32 = 11.0
+priv const LIP: bve.voxel.Arms = bve.voxel.Arms { low: STEPPED, high: 1.75, reach: 0.15, hang: 0.5 }
+
+/// Slips off an edge, if the player wants to go over the one that it is on, or that its feet have just gone over. Answers whether it did.
+fn Panda.try_skate(mut p: Panda, w: Wish, land: Land, pace: f32, t: Tuning) -> bool {
+    if w.way.length() < 0.5 || p.since_down > t.coyote { return false }
+    let way = w.way.normalize_or_zero()
+    if land.terrain.ground(if p.is_down { p.at.add(way.scale(AT_EDGE)) } else { p.at }, STEPPED, NO_STEP) is .Some(_) { return false }
+    p.set_flat(way.scale(pace.max(t.surf_start)))
+    p.leave_ground()
+    p.refresh(t)
+    p.enter(.Surf)
+    p.speed.y = SKATES_UP
+    p.yaw = bve.motion.yaw_of(way)
+    p.fall_from = p.at.y
+    p.push(.Skate, 1.0, t)
+    let now = p.pace()
+    p.set_flat(way.scale(now.max(now + (t.skate - now) * t.skate_keep)))
+    p.events.push(.Glitch { which: .Skate })
+    true
+}
+
+/// A ball that came with this speed is flung over the edge that it hit, if it did.
+fn Panda.try_lip(mut p: Panda, n: math.Vec3, came: math.Vec3, w: Wish, land: Land, t: Tuning) -> bool {
+    let pace = bve.motion.flat_length(came)
+    if !p.is_tucked || pace < ROLLS_OVER || came.dot(n) > -0.5 * pace { return false }
+    let .Some(l) = land.terrain.ledge(BODY, LIP, p.at, n.neg()) else { return false }
+    let _ = p.earn(.Ledge, 1.0)
+    p.refresh(t)
+    p.events.push(.Glitch { which: .Lip })
+    p.heave_up(l, w, pace, t.lip_up + pace * 0.2, false)
+    true
+}
+
+/// Off the tip of the stick that has glowed and lets go of it now.
+fn Panda.try_tip(mut p: Panda, t: Tuning) {
+    if p.since_launch > AT_ONCE || p.since_jump > AT_ONCE { return }
+    p.since_launch = 9.0
+    p.since_jump = 9.0
+    p.speed.y += t.tip_up
+    p.events.push(.Glitch { which: .Tip })
+}

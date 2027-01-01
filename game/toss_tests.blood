@@ -1,0 +1,83 @@
+/// The stick by itself: that it is there to be got to, and that it leads on.
+namespace rooLickthegame
+
+priv fn plain() -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } { place("color grass 00FF00\nbox -60 0 -60 120 1 120 grass\nmark start 0 1 50")? }
+/// In the air at this speed to the north, and the stick just thrown while `way` is held.
+priv fn has_thrown(way: math.Vec3, pace: f32, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(v(0.5, 5.0, 0.0), 0.0)
+    p.speed = v(0.0, 2.0, -pace)
+    p.step(Wish { way, stick: true, stick_now: true }, land, t)
+    p
+}
+
+test "a dive gets to the stick from wherever it was thrown, at any speed and however late, and off it the way that is held" {
+    provide { std.sys.Host } {
+        let (g, e, t) = plain()?
+        let land = g.world.land(e.terrain)
+        for way in [north(), math.Vec3.X, math.Vec3.Z, v(-0.7, 0.0, 0.7)] { for pace in [0.0f32, 10.0, 20.0, 30.0, 44.0] { for wait in [6u64, 18, 30] {
+            let p = has_thrown(way, pace, land, t)
+            assert p.toss is .Some(_)
+            for _ in 0..wait { p.step(Wish { way }, land, t) }
+            p.step(Wish { way, tuck: true, tuck_now: true }, land, t)
+            let has: bool = false
+            for _ in 0..90u64 { if !has {
+                p.events.clear()
+                p.step(Wish { way, tuck: true }, land, t)
+                has = p.events.any({ x => x is .Spin { .. } })
+            } }
+            assert has && p.toss is .None && p.speed.normalize_or_zero().dot(way) > 0.4 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.98
+            assert p.pace() >= pace - 0.5 && p.pace() >= t.vault_least - 0.01 && p.speed.y > 10.0
+        } } }
+    }
+}
+
+test "a pound onto the stick goes higher than a dive, and the stick goes out only once until the panda has stood or hooked" {
+    provide { std.sys.Host } {
+        let (g, e, t) = plain()?
+        let land = g.world.land(e.terrain)
+        let high: [f32; 2] = [0.0; 2]
+        for i in 0..2u64 {
+            let p = has_thrown(north(), 15.0, land, t)
+            for _ in 0..12u64 { p.step(Wish { way: north() }, land, t) }
+            p.step(Wish { way: north(), tuck_now: i == 0, tuck: i == 0, pound_now: i == 1 }, land, t)
+            for _ in 0..90u64 { p.step(Wish { way: north() }, land, t); high[i] = high[i].max(p.at.y) }
+            if p.mode is .Air && !p.is_down {
+                p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+                assert p.toss is .None
+            }
+        }
+        assert high[1] > high[0] + 2.5
+    }
+}
+
+test "whoever still holds the button when they land has the stick back for a vault, and else it comes back by itself" {
+    provide { std.sys.Host } {
+        let (g, e, t) = plain()?
+        let land = g.world.land(e.terrain)
+        for holds in [true, false] {
+            let p = has_thrown(north(), 12.0, land, t)
+            for _ in 0..120u64 { if p.mode is .Air { p.step(Wish { way: north(), stick: holds }, land, t) } }
+            assert p.toss is .None && (p.mode is .Vault) == holds && (p.mode is .Run) != holds
+        }
+        // High up there is time for it to come back, and to spin in the paws.
+        let p = has_thrown(north(), 12.0, land, t)
+        p.at.y = 40.0
+        for _ in 0..(t.toss_time / DT).to_u64() + 2 { p.step(Wish {}, land, t) }
+        assert p.toss is .None
+        let q = has_thrown(north(), 12.0, land, t)
+        for _ in 0..12u64 { q.step(Wish {}, land, t) }
+        q.step(Wish { jump: true, jump_now: true }, land, t)
+        assert q.is_copter && q.toss is .None
+    }
+}
+
+test "the stick stops before a wall, and is not thrown where there is no room" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -20 60 30 10 grass\nmark start 0 1 30")?
+        let land = g.world.land(e.terrain)
+        let p = Panda.new(v(0.5, 15.0, -5.0), 0.0)
+        p.speed = v(0.0, 2.0, -20.0)
+        p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+        assert p.toss is .Some(x) && x.to.z > -10.0 + 0.5 && x.to.z < -8.0
+    }
+}

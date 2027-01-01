@@ -1,0 +1,106 @@
+/// What nobody is told of has to work all the same, every time, and harm nobody.
+namespace rooLickthegame
+
+/// A block so high, whose edges are at 0 on all four sides of a field, and how the panda moves there.
+priv fn block(high: i64) -> (Adventure, bve.app.Engine, Tuning) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } { place("color grass 00FF00\nbox -60 0 -60 120 1 120 grass\nbox -12 1 -12 24 $high 24 grass\nmark start 0 1 50")? }
+/// Rolls over the edge that is this way, and pounds so many steps after that.
+priv fn skate(way: math.Vec3, aside: f32, pace: f32, late: u64, land: Land, t: Tuning) -> Panda {
+    let p = Panda.new(way.scale(6.0).add(bve.motion.right_of(way).scale(aside)).add(v(0.0, 6.0, 0.0)), 0.0)
+    p.speed = way.scale(pace)
+    p.enter(.Roll)
+    while p.is_down || p.time < 0.05 { p.step(Wish { way, tuck: true }, land, t) }
+    for _ in 0..late { p.step(Wish { way }, land, t) }
+    p.events.clear()
+    p.step(Wish { way, pound_now: true }, land, t)
+    p
+}
+priv fn Panda.slipped(p: Panda, g: Glitch) -> bool { p.events.any({ e => e is .Glitch { which } && which == g }) }
+
+test "a pound right past any edge of a block is a skate, at any speed, and a later one is a pound" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        for way in [math.Vec3.X, math.Vec3.NEG_X, math.Vec3.Z, math.Vec3.NEG_Z] { for aside in [0.0f32, 3.3, -5.7] { for pace in [12.5f32, 20.0, 30.0, 44.0] {
+            let p = skate(way, aside, pace, 2, land, t)
+            assert p.slipped(.Skate) && p.mode is .Surf && p.pace() > pace && p.pace() < t.skate
+            assert skate(way, aside, pace, 24, land, t).mode is .Pound
+        } } }
+    }
+}
+
+test "a pound onto an edge goes over it only if that is held, and one farther in never does" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(5)?
+        let land = g.world.land(e.terrain)
+        for (z, way, slips) in [(-11.6f32, north(), true), (-11.6, math.Vec3.ZERO, false), (-11.6, math.Vec3.Z, false), (-10.0, north(), false)] {
+            let p = Panda.new(v(0.5, 9.0, z), 0.0)
+            p.pound_from = 9.0
+            p.enter(.Pound)
+            let has: bool = false
+            for _ in 0..80u64 {
+                p.events.clear()
+                p.step(Wish { way }, land, t)
+                has = has || p.slipped(.Skate)
+            }
+            assert has == slips
+        }
+        // A step is no edge.
+        let (g, e, t) = block(1)?
+        assert !skate(north(), 0.0, 15.0, 2, g.world.land(e.terrain), t).slipped(.Skate)
+    }
+}
+
+test "what a skate gave is kept by whoever goes on, and lost by whoever only runs" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -8 0 -400 16 1 440 grass\nbox -8 1 -12 16 5 40 grass\nmark start 0 6 20")?
+        let land = g.world.land(e.terrain)
+        let from = skate(north(), 0.0, 30.0, 2, land, t)
+        assert from.pace() > t.most + 2.0
+        for is_running in [false, true] {
+            let p = from.clone()
+            p.at = v(0.5, 6.0, -13.0)
+            for i in 0..600u64 { p.step(Wish { way: north(), jump: !is_running && !p.is_down, jump_now: !is_running && p.is_down, surf_now: is_running && p.is_down && p.mode is .Surf }, land, t) }
+            assert if is_running { p.pace() < t.most - 8.0 } else { p.pace() > from.pace() - 2.5 }
+        }
+    }
+}
+
+test "a ball that hits a wall just below its top goes over it as fast as it came, and never into it" {
+    provide { std.sys.Host } {
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 9 40 grass\nmark start 0 1 30")?
+        let land = g.world.land(e.terrain)
+        for (low, over) in [(0.9f32, true), (1.3, true), (4.0, false)] { for pace in [14.0f32, 30.0, 44.0] {
+            let p = Panda.new(v(0.5, 10.0 - low, 2.0), 0.0)
+            p.speed = v(0.0, 0.0, -pace)
+            p.is_tucked = true
+            let has: bool = false
+            for _ in 0..40u64 {
+                p.events.clear()
+                p.step(Wish { way: north(), tuck: true }, land, t)
+                has = has || p.slipped(.Lip)
+            }
+            assert has == over
+            // It flies, and does not only get there.
+            if over { assert p.at.y > 10.2 && p.at.z < -1.0 && p.pace() > pace - 0.5 }
+        } }
+    }
+}
+
+test "a jump as the stick lets go goes higher than either, and only out of one that glows" {
+    provide { std.sys.Host } {
+        let (g, e, t) = block(1)?
+        let land = g.world.land(e.terrain)
+        let high: [f32; 3] = [0.0; 3]
+        for (i, glows, jumps) in [(0u64, true, false), (1, true, true), (2, false, true)] {
+            let p = Panda.new(v(0.5, 1.0, 50.0), 0.0)
+            for _ in 0..60u64 { p.step(Wish { way: north() }, land, t) }
+            p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
+            while p.vault_part(t) < if glows { 0.6 } else { 0.35 } { p.step(Wish { way: north(), stick: true }, land, t) }
+            for k in 0..120u64 {
+                p.step(Wish { way: north(), jump_now: jumps && k == 3 }, land, t)
+                high[i] = high[i].max(p.at.y)
+            }
+        }
+        assert high[1] > high[0] + 3.0 && high[2] < high[0]
+    }
+}

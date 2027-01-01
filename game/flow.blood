@@ -1,7 +1,8 @@
 /// The flow: how well the panda moves, from 0 to 1. It makes it faster, and the music fuller.
 ///
-/// - A move is worth the more the longer ago it was last done, and the less the more flow there already is. Good timing is worth
-///   more than the move itself.
+/// - It is how well the last moves went. One is worth the more the longer ago it was last done, and most when it was done in time. Each brings the
+///   flow nearer to its own worth, so that one or two again and again keep it low.
+/// - Most moves give speed, and how fast they can make the panda is up to the flow: see [[Panda.push]]. What speed it has they never take.
 /// - Speed holds it: whoever is fast and does not only run loses none, be it by hops, as a ball or on the board.
 /// - Else it fades, and the more there is the faster: slowly from move to move, fast without any, and at once on slow feet.
 /// - A slip takes a piece of it: to run into a wall, to land flat from high up, to turn around on the spot, or to be thrown off
@@ -15,10 +16,20 @@ namespace rooLickthegame
 /// From here on the bamboo is gold.
 const GOLDEN: f32 = 0.8
 
-/// How much of a move counts that was the last one, the one before that, and so on. Any other counts in full.
-priv const STALE: [f32; 3] = [0.4, 0.65, 0.85]
-/// How much of what moves are worth goes into the flow, and how much less that is once it is full.
-priv const GAIN: f32 = 1.0
+/// What counts as a move of its own. Everything that gives the panda speed or height is one.
+@derive(Copy, Eq, Show) pub enum Move { Vault, Long, Shot, Dive, Spin, Board, Ollie, Hop, Rebound, Kick, Spear, Sling, Ledge, Blow, Rail, Trick, Cloud, Bounce, Skate }
+
+/// How much a move counts that was the last one, the one before that, and so on. Any other counts in full.
+priv const STALE: [f32; 4] = [0.1, 0.2, 0.4, 0.75]
+/// How much of what the flow lacks to what a move is worth that gives, and how much of what it has beyond that a stale one takes.
+priv const FILLS: f32 = 0.2
+/// Moves that are closer to each other than this count less.
+priv const HASTY: f32 = 0.2
+priv const DRAINS: f32 = 0.1
+/// What a move counts that was only done, and not in time.
+const UNTIMED: f32 = 0.6
+
+/// How much less is added to it once it is full.
 priv const HARDER: f32 = 0.5
 
 /// What fades in a second: from move to move, after so long without one, and on slow feet.
@@ -28,7 +39,7 @@ priv const FADE_SLOW: f32 = 0.6
 priv const IDLE: f32 = 1.6
 /// How fast is fast enough to hold it, and how long the feet may be on the ground between two hops.
 priv const FAST_ENOUGH: f32 = 12.0
-priv const HOP_TIME: f32 = 0.3
+const HOP_TIME: f32 = 0.3
 
 /// How long a slip can be saved.
 priv const SAVED: f32 = 0.25
@@ -42,20 +53,36 @@ priv const HARD_WALL: f32 = 6.0
 priv const HARD_FALL: f32 = 5.0
 
 /// Adds flow, which is harder the more there is.
-fn Panda.gain(mut p: Panda, much: f32) { p.flow = (p.flow + much * GAIN * (1.0 - HARDER * p.flow)).min(1.0) }
+fn Panda.gain(mut p: Panda, much: f32) { p.flow = (p.flow + much * (1.0 - HARDER * p.flow)).min(1.0) }
 
-/// A move is done.
-pub fn Panda.earn(mut p: Panda, m: Mode, much: f32) {
+/// A move is done, this well: 1 is in time, and less is not. Answers how much it was worth, which is less the sooner it comes again.
+pub fn Panda.earn(mut p: Panda, m: Move, well: f32) -> f32 {
     let age: u64 = 0
-    while age < STALE.len() && p.recent[age] != m { age += 1 }
-    p.gain(much * if age < STALE.len() { STALE[age] } else { 1.0 })
+    while age < p.recent.len() && p.recent[age] != .Some(m) { age += 1 }
+    let fresh = if age < STALE.len() { STALE[age] } else { 1.0 }
     // It is the last one now, and those that came after it are each one older.
-    for i in 0..std.num.min(age, STALE.len() - 1) {
-        let k = std.num.min(age, STALE.len() - 1) - i
-        p.recent[k] = p.recent[k - 1]
-    }
-    p.recent[0] = m
+    let last = std.num.min(age, p.recent.len() - 1)
+    for i in 0..last { p.recent[last - i] = p.recent[last - i - 1] }
+    p.recent[0] = .Some(m)
+    // Whoever only presses all that there is at once does nothing well.
+    let worth = fresh * well * (p.since_move / HASTY).min(1.0)
+    let lacks = worth - p.flow
+    p.since_move = 0.0
+    p.flow += lacks * if lacks > 0.0 { FILLS } else { DRAINS * (1.0 - fresh) }
     p.add_to_chain()
+    worth
+}
+
+/// How fast moves can make it with so much flow.
+pub fn Tuning.pace_with(t: Tuning, flow: f32) -> f32 { t.push_least.lerp(t.push_most, flow) }
+
+/// A move is done that gives speed, along the ground and the way it goes: a part of what it lacks to what its flow is good for. None ever takes any.
+fn Panda.push(mut p: Panda, m: Move, well: f32, t: Tuning) {
+    let worth = p.earn(m, well)
+    let pace = p.pace()
+    let to = pace.max(pace + (t.pace_with(p.flow) - pace) * t.push)
+    p.set_flat((if pace > 0.1 { bve.motion.flat(p.speed).scale(1.0 / pace) } else { bve.motion.way_of(p.yaw) }).scale(to))
+    p.events.push(.Pushed { worth })
 }
 
 /// One more in a row.
