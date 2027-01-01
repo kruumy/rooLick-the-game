@@ -37,8 +37,8 @@ priv fn Adventure.burst_ring(mut g: Adventure, h: bve.motion.Hoop, many: u64) {
 
 fn Adventure.cheer(mut g: Adventure, mut e: bve.app.Engine, x: Ring) {
     g.burst_ring(x.hoop, 48)
-    g.sounds.play(mut e.sound, "gate", 1.0, 1.0 + x.next.to_f32() * 0.04)
-    g.sounds.play(mut e.sound, "whoosh", 0.8, 1.25)
+    e.sound.play_once("gate", 1.0, 1.0 + x.next.to_f32() * 0.04)
+    e.sound.play_once("whoosh", 0.8, 1.25)
     g.eye.punch(-3.0)
 }
 
@@ -47,10 +47,10 @@ fn Adventure.arrive(mut g: Adventure, mut e: bve.app.Engine, at: math.Vec3, is_b
     let h = if g.races.passed.is_empty() { bve.motion.Hoop { at } } else { g.races.passed[g.races.passed.len() - 1].hoop }
     g.burst_ring(h, 90)
     g.bits.star(at, 40, 34.0, bve.render.hex(0xFFE27A))
-    g.sounds.play(mut e.sound, "gong", 1.4, 0.75)
-    g.sounds.play(mut e.sound, "gong", 0.8, 1.5)
-    g.sounds.play(mut e.sound, "finish")
-    g.sounds.play(mut e.sound, "whee")
+    e.sound.play_once("gong", 1.4, 0.75)
+    e.sound.play_once("gong", 0.8, 1.5)
+    e.sound.play_once("finish")
+    e.sound.play_once("whee")
     if is_best { g.hud.awe = AWED }
     g.flash = if is_best { 0.55 } else { 0.3 }
     g.shake = 1.0

@@ -101,14 +101,14 @@ fn Adventure.slumber(mut g: Adventure, mut e: bve.app.Engine) {
         if g.tempo.is_pressed(SURF) && g.sleep.near is .Some(b) {
             g.panda.lie_down(b)
             g.sleep = Sleep { rest: .Lies, until: SKY.next(g.day, WAKES, SHORTEST), heart: g.day + SKY.days_of(HEART_GROWS), lids: g.sleep.lids }
-            g.sounds.play(mut e.sound, "jump", 0.8, 0.8)
-            g.sounds.play(mut e.sound, "mmm")
+            e.sound.play_once("jump", 0.8, 0.8)
+            e.sound.play_once("mmm")
         }
         return
     }
     let time = g.panda.time
     if bve.motion.comes_to(time, INTO_BED, DT) {
-        g.sounds.play(mut e.sound, "flap", 0.67, 1.2)
+        e.sound.play_once("flap", 0.67, 1.2)
         g.pose.start()
     }
     match g.sleep.rest {
@@ -131,7 +131,7 @@ fn Adventure.slumber(mut g: Adventure, mut e: bve.app.Engine) {
         _ => bve.motion.ease(g.sleep.haste, 1.0, 5.0, DT),
     }
     if g.sleep.rest.is_asleep() {
-        if bve.motion.beats(time, BREATH / std.f32.TAU, DT) { g.sounds.play(mut e.sound, "snore", 1.0, 0.95 + g.bits.dice() * 0.08) }
+        if bve.motion.beats(time, BREATH / std.f32.TAU, DT) { e.sound.play_once("snore", 1.0, 0.95 + g.bits.dice() * 0.08) }
         if g.day >= g.sleep.heart {
             g.sleep.heart += SKY.days_of(HEART_GROWS)
             g.panda.heal(1)
@@ -145,7 +145,7 @@ fn Adventure.slumber(mut g: Adventure, mut e: bve.app.Engine) {
         g.told = if night_at(g.day) > 0.5 { "Good evening." } else { "Good morning." }
         g.told_more = g.time_text()
         g.told_left = 3.5
-        g.sounds.play(mut e.sound, "gate", 0.83, 0.8)
+        e.sound.play_once("gate", 0.83, 0.8)
     }
     if !is_bored && !is_over { return }
     if g.sleep.rest is .Dreams {
@@ -160,7 +160,7 @@ fn Adventure.slumber(mut g: Adventure, mut e: bve.app.Engine) {
 priv fn Adventure.rise(mut g: Adventure, mut e: bve.app.Engine) {
     g.sleep.rest = .Rises
     g.panda.nap.up = .Some(g.panda.time)
-    g.sounds.play(mut e.sound, "yawn")
+    e.sound.play_once("yawn")
     e.save(g.save())
 }
 

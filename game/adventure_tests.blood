@@ -289,7 +289,7 @@ test "the panda puts the plank back that falls off the sign" {
     for _ in 0..(15.0 / DT).to_u64() {
         let was = g.sign.broken is .Some(_)
         g.sounds.beat.step(DT)
-        g.sign.step(mut e, g.sounds, true, true)
+        g.sign.step(mut e, g.sounds.beat, true, true)
         lowest = lowest.max(g.sign.plank.at)
         if was && g.sign.broken is .None { times += 1 }
     }
@@ -304,7 +304,7 @@ test "the letters of the sign are hit on the beat when the panda hammers, also a
         let (was, nailed) = (g.sign.letters[0], g.sign.nailed())
         g.sounds.beat.tempo = TEMPO * (1.0 - 0.24 * i.to_f32() * DT / 20.0)
         g.sounds.beat.step(DT)
-        g.sign.step(mut e, g.sounds, true, true)
+        g.sign.step(mut e, g.sounds.beat, true, true)
         // What it would have done by itself.
         was.step(1.0, 3.3, 0.16, DT)
         let is_hit = (was.speed - g.sign.letters[0].speed).abs() > 0.5
@@ -320,7 +320,7 @@ test "the letters of the sign are hit on the beat when the panda hammers, also a
 priv fn hang(mut g: Adventure, mut e: bve.app.Engine, seconds: f32) {
     for _ in 0..(seconds / DT).round().to_u64() {
         g.sounds.beat.step(DT)
-        g.sign.step(mut e, g.sounds, true, true)
+        g.sign.step(mut e, g.sounds.beat, true, true)
     }
 }
 
@@ -349,11 +349,11 @@ test "a sign that is knocked at too much goes over the bar from beat to beat, an
     g.open_title(e)
     // Slowly it may go on for as long as anybody likes.
     for _ in 0..12 {
-        g.sign.nudge(mut e, g.sounds, 0.0)
+        g.sign.nudge(mut e, 0.0)
         hang(mut g, mut e, 1.0)
     }
     assert !g.sign.is_dared && g.sign.whirl is .None
-    for _ in 0..8 { g.sign.nudge(mut e, g.sounds, 0.0) }
+    for _ in 0..8 { g.sign.nudge(mut e, 0.0) }
     assert g.sign.is_dared
     let (whirls, highest, lowest) = (0u64, 0.0f32, 0.0f32)
     for _ in 0..(14.0 / DT).to_u64() {
@@ -371,13 +371,13 @@ test "a sign that is knocked at too much goes over the bar from beat to beat, an
 }
 
 test "the sign goes up whenever the menu is closed, also while it still bounces" {
-    let e = bve.app.Engine.new(setup())?
+    let (e, beat) = (bve.app.Engine.new(setup())?, Sounds {}.beat)
     for open in 1..240u64 {
         let s = Sign {}
-        for _ in 0..open { s.step(mut e, Sounds {}, true, false) }
+        for _ in 0..open { s.step(mut e, beat, true, false) }
         let lowest = s.drop.at
         for _ in 0..(0.6 / DT).to_u64() {
-            s.step(mut e, Sounds {}, false, false)
+            s.step(mut e, beat, false, false)
             assert s.drop.at >= lowest
         }
         assert s.is_away()

@@ -123,7 +123,7 @@ fn Adventure.consult(mut g: Adventure, mut e: bve.app.Engine) {
             g.teller.begin(.Waits)
             g.teller.hop.speed = 7.0
             g.teller.remark.say(SCOLDS[(g.teller.hits - 1) % SCOLDS.len()], 3.0)
-            g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 1.0, 1.3)
+            e.sound.play_at(g.teller.at, "cluck", 1.0, 1.3)
         },
         .Talks => g.converse(mut e),
         .Pays => {
@@ -144,8 +144,8 @@ priv fn Adventure.attract(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
         g.teller.begin(.Hides)
         g.teller.hits += 1
         g.teller.remark.hush()
-        g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 1.1, 1.5)
-        g.sounds.play_at(mut e.sound, g.teller.at, "puff", 0.86, 1.4)
+        e.sound.play_at(g.teller.at, "cluck", 1.1, 1.5)
+        e.sound.play_at(g.teller.at, "puff", 0.86, 1.4)
         let chest = g.teller.at.add(v(0.0, 0.9, 0.0))
         for color in [0xF6EEDDu32, 0xD9C6A6, 0x6D49A3] { g.bits.spray(14, chest, v(0.0, 3.5, 0.0), 4.5, bve.motion.Bit { color: bve.render.hex(color), size: 0.15, left: 1.9, weight: 0.12, drag: 2.2 }) }
     } else if g.is_at_teller() {
@@ -153,7 +153,7 @@ priv fn Adventure.attract(mut g: Adventure, mut e: bve.app.Engine, far: f32) {
         g.address()
         g.teller.hop.speed = 3.0
         g.panda.speed = math.Vec3.ZERO
-        g.sounds.play_at(mut e.sound, g.teller.at, "cluck")
+        e.sound.play_at(g.teller.at, "cluck")
     } else if far < CALLS_FROM && !g.teller.is_known { g.teller.remark.call("Psst! Panda!") }
 }
 /// Begins to talk to her.
@@ -170,10 +170,10 @@ priv fn Adventure.converse(mut g: Adventure, mut e: bve.app.Engine) {
         // Not for each, or it would be a drum roll.
         .Letter => if g.teller.beak < 0.35 {
             g.teller.beak = 1.0
-            g.sounds.play_at(mut e.sound, g.teller.at, "cluck", 0.44, 1.0 + g.bits.dice() * 0.16)
+            e.sound.play_at(g.teller.at, "cluck", 0.44, 1.0 + g.bits.dice() * 0.16)
         },
-        .Turned => g.sounds.play(mut e.sound, "pick"),
-        .Moved => g.sounds.play(mut e.sound, "pick", 0.7, 1.2),
+        .Turned => e.sound.play_once("pick"),
+        .Moved => e.sound.play_once("pick", 0.7, 1.2),
         .Over => if g.missing() is .None { g.teller.told += 1 },
         .Chosen("pay") => if g.missing() is .Some(x) && g.leaves >= PRICE {
             g.leaves -= PRICE
@@ -187,7 +187,7 @@ priv fn Adventure.converse(mut g: Adventure, mut e: bve.app.Engine) {
 }
 priv fn Adventure.gaze(mut g: Adventure, mut e: bve.app.Engine) {
     g.teller.begin(.Gazes)
-    g.sounds.play(mut e.sound, "choir", 0.64, 1.5)
+    e.sound.play_once("choir", 0.64, 1.5)
     g.bits.star(g.teller.egg, 24, 9.0, bve.render.hex(0xC9A6FF))
 }
 /// Out of the egg, and away to the shard.
@@ -197,14 +197,14 @@ priv fn Adventure.show_foretold(mut g: Adventure, mut e: bve.app.Engine) {
     g.teller.visit = bve.motion.Visit.new(e.terrain, bve.render.Camera.looking_at(g.teller.egg.add(v(0.0, 16.0, 0.0)).add(g.teller.ahead().scale(9.0)), x.at), x.at)
     g.begin_reel(.Foretold)
     g.flash = 1.0
-    g.sounds.play(mut e.sound, "whoosh", 1.0, 0.6)
+    e.sound.play_once("whoosh", 1.0, 0.6)
 }
 
 /// Goes on with what the egg shows. Answers whether that is over.
 fn Adventure.behold(mut g: Adventure, mut e: bve.app.Engine, was: f32) -> bool {
     let (t, visit) = (g.reel_time, g.teller.visit.clone())
     if was < visit.arrives() && t >= visit.arrives() {
-        g.sounds.play(mut e.sound, "gate", 1.0, 0.8)
+        e.sound.play_once("gate", 1.0, 0.8)
         g.bits.star(visit.at, 26, 16.0, bve.render.hex(0xFFE27A))
     }
     let is_bored = t > 0.6 && [JUMP, bve.ui.CHOOSE, bve.ui.BACK].any({ x => e.actions.is_pressed(x) })

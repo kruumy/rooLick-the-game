@@ -330,7 +330,7 @@ impl bve.app.Game for Adventure {
             if g.sign.has_panda { g.sign = Sign {} }
         }
         g.sounds.music(mut e.sound, g.air())
-        g.sign.step(mut e, g.sounds, g.menu.is_open(), g.is_title_page())
+        g.sign.step(mut e, g.sounds.beat, g.menu.is_open(), g.is_title_page())
         if is_still && !g.is_title {
             g.sounds.loops.hush(mut e.sound)
             return
@@ -427,11 +427,11 @@ impl bve.app.Game for Adventure {
         g.mind(mut e)
         g.pose.step(g.panda, t)
         g.sway(e.terrain)
-        if g.wreath.step(g.panda.mark, g.panda.pounce is .Some(_), 0.75) { g.sounds.play(mut e.sound, "pick", 0.7, 1.3) }
+        if g.wreath.step(g.panda.mark, g.panda.pounce is .Some(_), 0.75) { e.sound.play_once("pick", 0.7, 1.3) }
         let (post, side): (Option<Prey>, f32) = if g.panda.hooked() is .Some((q, side)) { (.Some(q), side) } else { (.None, 1.0) }
-        if g.hoop.step(post, g.panda.mode is .Sling, t.sling_radius / HOOP, side) { g.sounds.play(mut e.sound, "pick", 0.5, 1.6) }
+        if g.hoop.step(post, g.panda.mode is .Sling, t.sling_radius / HOOP, side) { e.sound.play_once("pick", 0.5, 1.6) }
         let perch: Option<Prey> = if g.panda.perch is .Some(q) { .Some(Prey { at: q.at, size: 0.2 }) } else { .None }
-        if g.perch.step(perch, g.panda.mode is .Leap, 0.75) { g.sounds.play(mut e.sound, "pick", 0.5, 1.4) }
+        if g.perch.step(perch, g.panda.mode is .Leap, 0.75) { e.sound.play_once("pick", 0.5, 1.4) }
         for x in g.panda.events {
             match x {
                 .Land { power } => if power > 0.55 {
@@ -519,7 +519,7 @@ impl bve.app.Game for Adventure {
         if g.panda.at.y < ABYSS || again {
             // Falling out of the world hurts, too.
             if !again {
-                g.sounds.play(mut e.sound, "lost")
+                e.sound.play_once("lost")
                 g.panda.hearts -= std.num.min(g.panda.hearts, 1)
                 if g.wrong > TOLD_FROM { g.log.write("panda.at = panda.safe") }
             }
@@ -680,7 +680,7 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             g.tempo.slow = 0.3
             let (n, all) = (g.shards_found(), g.things.shards.len())
             g.hatch((n - 1, g.wardrobe.feasts))
-            g.sounds.play(mut e.sound, "shard")
+            e.sound.play_once("shard")
             g.bits.spray(70, at, v(0.0, 4.0, 0.0), 9.0, bve.motion.Bit { color: bve.render.hex(0xFFCB4A), size: 0.15, left: 1.2, weight: 0.5, glow: 1.0 })
             g.told = "shard $n of $all"
             g.told_more = if n < TO_WAKE { "${TO_WAKE - n} more to wake what is under the hill." } else { gift(n, all) }
@@ -693,15 +693,15 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             e.save(g.save())
         }
         .Boom(at) => {
-            g.sounds.play_at(mut e.sound, at, "boom")
+            e.sound.play_at(at, "boom")
             g.bits.steam(at.add(v(0.0, 0.8, 0.0)), 14, 7.0)
             g.eye.jolt(0.4)
             g.shake = 0.9
         }
         .Burst { at, kind } => {
             come_apart(mut g.bits, at, kind, g.panda.speed)
-            g.sounds.play_at(mut e.sound, at, "burst", 1.0, 0.9 + (g.panda.chain % 8).to_f32() * 0.05)
-            g.sounds.play(mut e.sound, "munch")
+            e.sound.play_at(at, "burst", 1.0, 0.9 + (g.panda.chain % 8).to_f32() * 0.05)
+            e.sound.play_once("munch")
             g.tempo.stop = 0.045
             g.eye.jolt(0.35)
             g.shake = 0.8
@@ -710,29 +710,29 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
             // Lunch heals.
             g.panda.heal(1)
         }
-        .Squeal(at) => g.sounds.play_at(mut e.sound, at, "squeal", 1.0, 0.9 + (at.x.abs() % 1.0) * 0.3),
+        .Squeal(at) => e.sound.play_at(at, "squeal", 1.0, 0.9 + (at.x.abs() % 1.0) * 0.3),
         .Stash(at) => {
             g.sounds.leaf(mut e.sound)
-            g.sounds.play(mut e.sound, "gate", 0.83, 1.3)
+            e.sound.play_once("gate", 0.83, 1.3)
             g.bits.spray(10, at, v(0.0, 7.0, 0.0), 2.5, bve.motion.Bit { color: bve.render.hex(0x7DE08A), size: 0.1, left: 0.8, weight: 0.4, glow: 0.8 })
         }
         .Puff(at) => {
-            g.sounds.play_at(mut e.sound, at, "puff")
+            e.sound.play_at(at, "puff")
             g.bits.steam(at.add(v(0.0, 0.6, 0.0)), 18, 6.0)
         }
         .Charge(at) => {
-            g.sounds.play_at(mut e.sound, at, "charge")
+            e.sound.play_at(at, "charge")
             g.bits.steam(at, 6, 3.0)
         }
         .Zap(at) => {
-            g.sounds.play(mut e.sound, "zap")
+            e.sound.play_once("zap")
             g.bits.star(at, 12, 14.0, bve.render.hex(0xFF9AC0))
         }
         .Fall { at, breed } => {
             g.log.write("${name_of(breed)}.turn_to(.Gone)")
             fall_apart(mut g.bits, at, g.panda.speed)
-            g.sounds.play_at(mut e.sound, at, "burst", 0.78, 0.6)
-            g.sounds.play_at(mut e.sound, at, "broken", 1.0, 0.9 + (g.panda.chain % 8).to_f32() * 0.04)
+            e.sound.play_at(at, "burst", 0.78, 0.6)
+            e.sound.play_at(at, "broken", 1.0, 0.9 + (g.panda.chain % 8).to_f32() * 0.04)
             g.tempo.stop = 0.07
             g.eye.jolt(0.45)
             g.shake = 0.9
@@ -742,8 +742,8 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
         }
         .Hit { at, breed, left } => {
             fall_apart(mut g.bits, at, g.panda.speed)
-            g.sounds.play_at(mut e.sound, at, "broken", 0.67, 1.5)
-            g.sounds.play_at(mut e.sound, at, "bite", 0.67, 0.7)
+            e.sound.play_at(at, "broken", 0.67, 1.5)
+            e.sound.play_at(at, "bite", 0.67, 0.7)
             g.tempo.stop = 0.05
             g.shake = 0.6
             g.tear = 0.55
@@ -752,50 +752,50 @@ fn Adventure.heed(mut g: Adventure, mut e: bve.app.Engine, x: Affair) {
         // Whoever was up there is lifted, and not only thrown.
         .Grace(at) => {
             g.halos = [(at, 0.0)]
-            g.sounds.play_at(mut e.sound, at, "choir", 1.0, 1.9)
-            g.sounds.play_at(mut e.sound, at, "launch", 0.62, 0.8)
+            e.sound.play_at(at, "choir", 1.0, 1.9)
+            e.sound.play_at(at, "launch", 0.62, 0.8)
             g.bits.star(at, 22, 20.0, bve.render.hex(0xFFD98A))
             g.eye.punch(-5.0)
         }
         .Grab(at) => {
-            g.sounds.play_at(mut e.sound, at, "bite", 1.0, 0.7)
-            g.sounds.play_at(mut e.sound, at, "moan", 0.78, 1.4)
+            e.sound.play_at(at, "bite", 1.0, 0.7)
+            e.sound.play_at(at, "moan", 0.78, 1.4)
             g.log.write("host.grip = .Some(panda)  // take it home")
             g.shake = 1.0
             g.hint = "grip"
             g.hint_left = GRIPS
         }
-        .Choir(at) => g.sounds.play_big(mut e.sound, at, "choir", 1.1),
+        .Choir(at) => e.sound.play_at(at, "choir", 1.1, 1.0, FROM_AFAR),
         .Smite(at) => {
-            g.sounds.play_big(mut e.sound, at, "zap", 1.1, 0.6)
+            e.sound.play_at(at, "zap", 1.1, 0.6, FROM_AFAR)
             g.eye.jolt(0.3)
         }
-        .Growl(at) => g.sounds.play_at(mut e.sound, at, "growl", 1.0, 0.8),
-        .Moan(at) => g.sounds.play_big(mut e.sound, at, "moan"),
-        .Whisper(at) => g.sounds.play_at(mut e.sound, at, "whisper"),
+        .Growl(at) => e.sound.play_at(at, "growl", 1.0, 0.8),
+        .Moan(at) => e.sound.play_at(at, "moan", 1.0, 1.0, FROM_AFAR),
+        .Whisper(at) => e.sound.play_at(at, "whisper"),
         .Hush(at) => {
-            g.sounds.play_at(mut e.sound, at, "creak", 1.0, 0.6)
+            e.sound.play_at(at, "creak", 1.0, 0.6)
             g.eye.jolt(0.25)
         }
-        .Boing(at) => g.sounds.play_at(mut e.sound, at, "drum"),
+        .Boing(at) => e.sound.play_at(at, "drum"),
         .Slam(at) => {
-            g.sounds.play_at(mut e.sound, at, "land", 1.0, 0.8)
-            g.sounds.play_at(mut e.sound, at, "boom", 0.56, 1.3)
+            e.sound.play_at(at, "land", 1.0, 0.8)
+            e.sound.play_at(at, "boom", 0.56, 1.3)
             g.bits.steam(at.add(v(0.0, 0.3, 0.0)), 10, 5.0)
             g.shake = g.shake.max(0.5 * (1.0 - at.distance(g.panda.at) / 16.0))
         }
         .Chip(at) => {
-            g.sounds.play(mut e.sound, "peel", 0.2, 1.9)
+            e.sound.play_once("peel", 0.2, 1.9)
             g.bits.spray(5, at, at.sub(g.panda.hold.at).scale(4.0).add(v(0.0, 2.5, 0.0)), 1.8, crumb)
         }
         .Peel { at, left } => {
             // Each band sounds higher than the last, and the last one like a prize.
-            g.sounds.play(mut e.sound, "peel", 1.0, 1.45 - left.to_f32() * 0.18)
+            e.sound.play_once("peel", 1.0, 1.45 - left.to_f32() * 0.18)
             g.bits.spray(if left == 0 { 30 } else { 18 }, at, v(0.0, 4.0, 0.0), 4.5, crumb)
             g.eye.jolt(0.2)
             g.shake = g.shake.max(0.4)
             if left == 0 {
-                g.sounds.play(mut e.sound, "snap", 1.0, 1.2)
+                e.sound.play_once("snap", 1.0, 1.2)
                 g.bits.star(at, 14, 16.0, bve.render.hex(0xFFE27A))
             }
         }

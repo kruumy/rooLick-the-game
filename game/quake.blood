@@ -30,7 +30,7 @@ fn Adventure.quake(mut g: Adventure, mut e: bve.app.Engine) {
             g.bits.spray(2, t.at.add(v(0.0, 0.5, 0.0)), bve.motion.flat(t.at.sub(q.at)).normalize_or_zero().scale(2.0).add(v(0.0, 3.6, 0.0)), 1.4, shed(if t.kind == 0 { 0x7CC24E } else { 0xFFC7DA }))
         } }
         let gaps = g.emperor.part_waves(q)
-        if !gaps.is_empty() { g.sounds.play_big(mut e.sound, gaps[0], "crack", 0.56, 0.8) }
+        if !gaps.is_empty() { e.sound.play_at(gaps[0], "crack", 0.56, 0.8, FROM_AFAR) }
         for at in gaps { g.bits.spray(3, at.add(v(0.0, 0.5, 0.0)), v(0.0, 2.5, 0.0), 3.0, bve.motion.Bit { color: bve.render.hex(0xD98A72), size: 0.45, left: 0.7, weight: 0.0, drag: 3.0 }) }
     }
     g.quakes = g.quakes.filter { q => !q.is_over() }
