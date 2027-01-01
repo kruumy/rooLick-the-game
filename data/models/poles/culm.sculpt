@@ -1,0 +1,74 @@
+// A pole that still grows: a stalk as old as the grove, which has bent over so far that it runs on as the pole. Its voxels are as large as those of that.
+color bamboo 8FCB52 made=bamboo
+color node   5E9A38 made=bamboo
+color leafy  4FB04A made=leaf
+color sheath C9B27A made=bamboo
+// The pole goes on from its tip, along -z.
+mark rail 0 117.6 -26
+
+line 0 -8 0  0 8.9 2.5  4.2 bamboo
+line 0 8.9 2.5  0 10.3 2.7  4.7 node
+line 0 8.9 2.5  0 24.8 4.3  3.9 bamboo
+line 0 24.8 4.3  0 26.2 4.5  4.4 node
+line 0 24.8 4.3  0 39.7 5.4  3.7 bamboo
+line 0 39.7 5.4  0 41.3 5.5  4.2 node
+line 0 39.7 5.4  0 53.8 5.8  3.4 bamboo
+line 0 53.8 5.8  0 55.4 5.8  3.9 node
+line 0 53.8 5.8  0 67.1 5.4  3.1 bamboo
+line 0 67.1 5.4  0 68.6 5.3  3.6 node
+line 0 67.1 5.4  0 79.5 4.2  2.9 bamboo
+line 0 79.5 4.2  0 80.9 4  3.4 node
+line 0 79.5 4.2  0 91 2  2.7 bamboo
+line 0 91 2  0 92.5 1.7  3.2 node
+line 0 91 2  0 101.5 -1.4  2.5 bamboo
+line 0 101.5 -1.4  0 102.8 -2.1  3 node
+line 0 101.5 -1.4  0 110.3 -6.7  2.3 bamboo
+line 0 110.3 -6.7  0 111.5 -7.7  2.8 node
+line 0 110.3 -6.7  0 116.4 -14.2  2.1 bamboo
+line 0 116.4 -14.2  0 116.9 -15.6  2.6 node
+line 0 116.4 -14.2  0 117.6 -26  1.9 bamboo
+// What it shed while it grew.
+cone 0 -2 0  6 4.6 5 sheath
+line 2 0 -4  4 8 -6  1.6 sheath
+
+// The younger ones around it lean with it.
+line 13 -6 6  15 30 6  2.2 bamboo
+line 15 30 6  16 31.4 6  2.7 node
+line 15 30 6  16 60 2  1.9 bamboo
+line 16 60 2  16 61.4 2  2.4 node
+line 16 60 2  14 84 -7  1.5 bamboo
+line -12 -6 9  -14 24 9  2 bamboo
+line -14 24 9  -14 25.4 9  2.5 node
+line -14 24 9  -14 52 5  1.6 bamboo
+cone -7 -3 -9  3 0.8 16 sheath
+cone 10 -3 -7  2.4 0.6 10 sheath
+
+// Leaves at the joints, and a plume of them where it bends.
+define spray
+box 0 0 0  1 1 4 leafy
+box 0 -1 3  1 1 4 leafy
+box 1 0 2  3 1 1 leafy
+box 3 -1 2  3 1 1 leafy
+box -3 0 2  3 1 1 leafy
+box -5 -1 2  3 1 1 leafy
+box 0 -2 6  1 1 2 leafy
+end
+stamp spray 2 54 8
+stamp spray 2 67 3 3
+stamp spray -3 79 3 1
+stamp spray 0 91 4
+stamp spray -2 91 1 1
+stamp spray 2 101 0 3
+stamp spray 0 103 1
+stamp spray -2 110 -7 1
+stamp spray 2 110 -6 3
+stamp spray 0 112 -4
+stamp spray 2 116 -15 3
+stamp spray -2 117 -15 1
+stamp spray 14 84 -6
+stamp spray 15 84 -8 3
+stamp spray 13 84 -8 1
+stamp spray 17 61 3 3
+stamp spray -14 52 6
+stamp spray -16 50 4 1
+stamp spray -12 51 4 3

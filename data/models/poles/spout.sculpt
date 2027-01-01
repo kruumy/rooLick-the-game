@@ -1,0 +1,63 @@
+// At the corner of an old roof, where others have a dragon that the rain runs out of: a panda of stone, far out over the edge, which hands a pole on. What the
+// roof has left of the last rain runs down its arms. The corner of the roof is under its origin.
+color stone  BDB4A1 made=stone
+color pale   A9A49B made=stone
+color light  CFC7B6 made=stone
+color worn   A89F8D made=stone
+color dark   7D756B made=stone
+color ink    494246 made=stone
+color ink2   524A4C made=stone
+color moss   6F9A42 made=stone
+color moss2  7FA84B made=stone
+color rune   6FF2D0 glow made=stone
+color drop   8FD3F4
+loop 48 16
+// The pole goes on along -z.
+mark rail 0 25 -50
+
+// What it lies on juts out of the wall, each piece farther than the one below.
+box -7 -8 -14  14 8 22 worn|stone
+box -6 -14 -8  12 6 14 stone|worn
+box -5 -19 -4  10 5 10 worn
+box -9 -1 -22  18 2 34 pale|worn
+// It lies on its belly.
+ball 0 9 -10  11.6 8.6 18 stone|stone|light
+mirror on
+line 6 6 2  10 4 16  4.4 ink|ink2
+ball 10 5 19  3.8 4.6 2.6 ink|ink2
+line 9 11 -22  12 13 -36  3.9 ink|ink2
+line 12 13 -36  4.6 22 -49  3.3 ink|ink2
+ball 3.8 23 -50  2.8 2.8 3.8 ink|ink2
+mirror off
+paint ball 0 13 -21  14 9 5 ink|ink2
+// The head, which looks up at whoever rides by.
+mirror on
+ball 9 22 -28  4 4 2.8 ink|ink2
+mirror off
+ball 0 14 -32  11.4 9.6 10 stone|stone|light
+mirror on
+paint ball 4.8 15 -41  3.2 4 5 ink
+paint box 4 15 -46  2 2 7 rune
+mirror off
+ball 0 10.4 -40.6  4 2.6 2.8 light
+box -1 11 -44  3 2 2 ink
+paint ball 7 6 -6  7 6 12 moss|moss2
+paint ball -7 20 -27  6 4 7 moss|moss2
+paint ball 0 -2 -20  8 5 9 moss|moss2
+fill box -4 -9 -21  1 8 1 moss
+fill box 3 -6 -22  1 5 1 moss2
+fill box 6 -11 -19  1 10 1 moss
+
+// Drops fall from its paws, one after the other.
+part _drop1 - 3 19 -50
+move 0   3 19 -50
+move 6   3 17 -50
+move 30  3 -138 -50
+box 0 0 0  1 2 1 drop
+frame 30
+part _drop2 - -3 19 -51
+move 18  -3 19 -51
+move 24  -3 17 -51
+move 48  -3 -138 -51
+frame 18
+box 0 0 0  1 2 1 drop

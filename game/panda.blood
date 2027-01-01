@@ -93,7 +93,8 @@ fn Post.grip(q: Post, y: f32) -> math.Vec3 { math.Vec3.new(q.at.x, y.clamp(q.low
     pub aim: f32 = 0.0
     pub who: bve.ecs.Entity = bve.ecs.Entity.NONE
 }
-@derive(Copy) pub struct Slide { pub rail: u64 = 0, pub far: f32 = 0.0, pub side: f32 = 1.0 }
+/// Where it is on a pole and which way it goes, and how much that gives way there: [[bve.motion.Path.slack]].
+@derive(Copy) pub struct Slide { pub rail: u64 = 0, pub far: f32 = 0.0, pub side: f32 = 1.0, pub slack: f32 = 0.0 }
 
 pub struct Panda {
     pub at: math.Vec3
@@ -1001,6 +1002,7 @@ priv fn Panda.grind(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.hold.speed = (p.hold.speed + (pull - 0.2) * DT).clamp(t.rail_least * 0.8, t.most + p.rush)
     let far = s.far + s.side * p.hold.speed * DT
     p.slide.far = far
+    p.slide.slack = land.rails[s.rail].slack(far, GIVES)
     let (at, along) = land.rails[s.rail].at(far)
     p.at = at.add(math.Vec3.new(0.0, ON_POLE, 0.0))
     p.speed = along.scale(s.side * p.hold.speed)

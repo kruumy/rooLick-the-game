@@ -1,0 +1,65 @@
+// Two sticks for a drum that nobody is large enough for, crossed and tied, with the pole in their fork. The drum is there too.
+color wood   E2BE86 made=wood
+color wood2  CFA76C made=wood
+color tip    F0D6A8 made=wood
+color red    C8452F made=wood
+color red2   B63B28 made=wood
+color deep   8E2F22 made=wood
+color ink    3A2F33 made=wood
+color gold   F2BE4A made=wood
+color hide   EAD9B8 made=wood
+color leafy  5FC25A made=wood
+color cord   C8452F made=cloth
+color cord2  A93A28 made=cloth
+color white  F7F3E8 made=cloth
+loop 48 12
+// The pole goes on along -z.
+mark rail 0 50 0
+
+define stick
+line -27 -6 0  9 62 0  3 wood|wood|wood2
+line -27 -6 0  -15 17 0  3.5 cord|cord2
+ball 10.4 64.6 0  4.2 4.2 4.2 tip
+end
+stamp stick 0 0 2
+stamp stick 0 0 -3 0 flip
+// The cord around them.
+ball 0 43 0  5 4.4 6 cord|cord2
+line -6 47 0  6 39 0  1.4 cord2
+line 6 47 0  -6 39 0  1.4 cord2
+line -4.8 47.4 0  4.8 47.4 0  1.4 cord
+
+// The drum lies on its side in a cradle, under them.
+define drum
+line 0 16 -12  0 16 12  12.4 red|red|red2
+carve box -14 2 -28  28 28 16
+carve box -14 2 12  28 28 16
+paint box -14 2 -12  28 28 2 gold
+paint box -14 2 10  28 28 2 gold
+paint line 0 16 -24  0 16 24  10.4 hide
+end
+stamp drum 0 0 0
+// A leaf of bamboo is painted on both skins.
+paint box -1 9 -14  2 15 28 leafy
+paint box -3 12 -14  6 8 28 leafy
+paint box -14 2 -10  28 28 20 red|red|red2
+mirror on
+box 7 0 -10  3 6 20 ink
+mirror off
+box -12 0 -8  24 3 3 ink
+box -12 0 6  24 3 3 ink
+
+part _tassel1 - 4 41 -6
+move 0   4 41 -6  0 0 1 8
+move 24  4 41 -6  0 0 1 -10
+move 48  4 41 -6  0 0 1 8
+box 0 -10 0  1 10 1 cord
+box -1 -13 -1  3 3 3 cord2
+box -1 -17 -1  3 4 3 cord
+part _tassel2 - -4 41 -6
+move 0   -4 41 -6  0 0 1 8
+move 24  -4 41 -6  0 0 1 -10
+move 48  -4 41 -6  0 0 1 8
+box 0 -7 0  1 7 1 cord
+box -1 -10 -1  3 3 3 cord2
+box -1 -14 -1  3 4 3 cord
