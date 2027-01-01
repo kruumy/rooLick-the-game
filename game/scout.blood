@@ -7,9 +7,9 @@
 namespace rooLickthegame
 
 /// What is held for a while.
-@derive(Copy, Eq) pub struct Held { pub x: f32 = 0.0, pub y: f32 = 0.0, pub jump: bool = false, pub stick: bool = false, pub tuck: bool = false, pub surf: bool = false }
+@derive(Copy, Eq) pub struct Held { pub x: f32 = 0.0, pub y: f32 = 0.0, pub jump: bool = false, pub stick: bool = false, pub tuck: bool = false, pub pound: bool = false, pub surf: bool = false }
 priv fn Held.values(h: Held, a: bve.input.Actions) -> Vec<f32> {
-    [match n { "move.x" => h.x, "move.y" => h.y, "jump" => if h.jump { 1.0 } else { 0.0 }, "stick" => if h.stick { 1.0 } else { 0.0 }, "tuck" => if h.tuck { 1.0 } else { 0.0 }, "surf" => if h.surf { 1.0 } else { 0.0 }, _ => 0.0 } for n in a.names]
+    [match n { "move.x" => h.x, "move.y" => h.y, "jump" => if h.jump { 1.0 } else { 0.0 }, "stick" => if h.stick { 1.0 } else { 0.0 }, "tuck" => if h.tuck { 1.0 } else { 0.0 }, "pound" => if h.pound { 1.0 } else { 0.0 }, "surf" => if h.surf { 1.0 } else { 0.0 }, _ => 0.0 } for n in a.names]
 }
 
 /// All of the game that can change what comes of a race. If it needed more than this, no race would be fair.
@@ -71,7 +71,7 @@ priv fn Scout.choose(mut s: Scout, g: Adventure, h: Heat, was: Held) -> Held {
     let (way, ahead) = (bve.motion.way_of(bve.motion.yaw_of(bve.motion.flat(aim.sub(g.panda.at))) + off), bve.motion.way_of(g.eye.yaw))
     let out = Held { x: tidy(way.dot(bve.motion.right_of(ahead))), y: tidy(way.dot(ahead)), ..was }
     let one = s.roll()
-    if one < 0.22 { out.jump = !out.jump } else if one < 0.40 { out.stick = !out.stick } else if one < 0.50 { out.tuck = !out.tuck } else if one < 0.62 { out.surf = !out.surf } else if one < 0.72 { out = Held { x: out.x, y: out.y } }
+    if one < 0.22 { out.jump = !out.jump } else if one < 0.40 { out.stick = !out.stick } else if one < 0.52 { out.tuck = !out.tuck } else if one < 0.58 { out.pound = !out.pound } else if one < 0.66 { out.surf = !out.surf } else if one < 0.74 { out = Held { x: out.x, y: out.y } }
     out
 }
 priv fn tidy(x: f32) -> f32 { (x * 100.0).round() / 100.0 }
