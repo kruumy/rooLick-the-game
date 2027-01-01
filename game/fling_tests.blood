@@ -10,7 +10,7 @@ priv fn on_the_stick(part: f32, land: Land, t: Tuning) -> Panda {
     while p.vault_part(t) < part { p.step(Wish { way: north(), stick: true }, land, t) }
     p
 }
-priv fn Panda.did(p: Panda, n: str) -> bool { p.events.any({ e => match e { .Tip => n == "tip", .Skip => n == "skip", .Twirl => n == "twirl", .Glitch { which: .Whip } => n == "whip", _ => false } }) }
+priv fn Panda.did(p: Panda, n: str) -> bool { p.events.any({ e => match e { .Tip => n == "tip", .Skip => n == "skip", .Twirl { .. } => n == "twirl", .Glitch { which: .Whip } => n == "whip", _ => false } }) }
 
 test "a jump while the stick glows, or right before or after that, is one off its tip, which is higher and faster" {
     provide { std.sys.Host } {
@@ -82,9 +82,17 @@ test "a twirl turns all speed the way that is held, once from ground to ground" 
             let p = Panda.new(v(0.5, 9.0, 0.5), 0.0)
             p.speed = v(0.0, 8.0, -24.0)
             p.step(Wish { way, stick: true, stick_now: true }, land, t)
-            assert p.did("twirl") && p.pace() > 23.5 && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.99
-            p.events.clear()
-            for _ in 0..5u64 { p.step(Wish { way: north() }, land, t) }
+            assert p.did("twirl") && p.pace() > 23.5
+            // It bites at once, in one bend without a corner.
+            let most: f32 = 0.0
+            for k in 0..28u64 {
+                let was = bve.motion.yaw_of(p.speed)
+                p.step(Wish { way, stick: true }, land, t)
+                most = most.max(bve.motion.wrapped(bve.motion.yaw_of(p.speed) - was).abs())
+                assert p.pace() > 23.5
+                if k == 12 { assert bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.3 }
+            }
+            assert most < 0.3 && p.swing is .None && bve.motion.flat(p.speed).normalize_or_zero().dot(way) > 0.999
             p.events.clear()
             p.step(Wish { way: north(), stick: true, stick_now: true }, land, t)
             assert !p.did("twirl")
@@ -148,6 +156,8 @@ test "a twirl gets it out of a pounce, and turns only the speed that is its own"
         for _ in 0..10u64 { p.step(Wish { way: north(), tuck: true }, land, t) }
         assert p.pounce is .Some(_) && p.pace() > 20.0
         p.step(Wish { way: math.Vec3.X, tuck: true, stick: true, stick_now: true }, land, t)
-        assert p.did("twirl") && p.pounce is .None && p.pace() < 20.0 && p.speed.x > 13.5
+        assert p.did("twirl") && p.pounce is .None && p.pace() < 20.0
+        for _ in 0..28u64 { p.step(Wish { way: math.Vec3.X, tuck: true, stick: true }, land, t) }
+        assert p.speed.x > 13.5 && p.speed.x < 20.0
     }
 }

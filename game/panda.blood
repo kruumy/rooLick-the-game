@@ -17,7 +17,7 @@
 /// - A long fall flattens it and costs hearts, unless it lands tucked, pounds, or lands in something soft.
 /// - On a pole it does tricks, which make it faster there, and out of which it can jump: see `tricks.blood`.
 /// - Jumping again in the air spins the stick, to float.
-/// - With nothing to hook, it twirls around the panda once, and turns all its speed the way that the player wants. Right as it lets go of a vault a
+/// - With nothing to hook, it twirls around the panda once, and swings all its speed around to the way that the player wants. Right as it lets go of a vault a
 ///   jump or a dive gets all that is in it, and a jump off that dive goes on: see `fling.blood`.
 /// - A tuck right after a pound sends all of it along the ground.
 /// - It takes hold of an edge that it falls past, and a jump gets it over that, at the right moment with all of its speed: see `ledge.blood`.
@@ -33,7 +33,7 @@ const DT: f32 = bve.app.DT
 
 /// What just happened, for those who make sound, dust and shakes of it.
 @derive(Copy) pub enum Event {
-    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Fling, Spear, Release, Twirl, Tip, Skip, Bowl, Tuck, Dive, Pounce, Blow { power: f32 }, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Charge, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Pushed { worth: f32 }, Glitch { which: Glitch }, Trick { trick: Trick, is_linked: bool }, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
+    Step, Jump, Skid, Plant, Snap, Launch { power: f32 }, Land { power: f32 }, Hook, Fling, Spear, Release, Twirl { turn: f32 }, Tip, Skip, Bowl, Tuck, Dive, Pounce, Blow { power: f32 }, Board, Ollie, Copter, Leap, Rail, Stride, Splash { power: f32 }, Lost, Poise, Charge, Pound { power: f32 }, Tumble { power: f32 }, Rebound, Stumble { power: f32 }, Catch { power: f32 }, Shuffle, Heave, Kip, Kick, Pushed { worth: f32 }, Glitch { which: Glitch }, Trick { trick: Trick, is_linked: bool }, Landed { power: f32 }, Flourish { trick: Trick, power: f32 }, Sink { power: f32 }, Shot { power: f32 }, Rustle { power: f32 },
 }
 
 /// What the player wants, in the world and not on the screen.
@@ -211,6 +211,7 @@ pub struct Panda {
     /// How long ago the last move was done that counts.
     since_move: f32 = 9.0
     has_twirled: bool = false
+    swing: Option<Swing> = .None
     /// Whether the pound that it winds up for is a skate, and whether it has the jump left that one gives: see `glitch.blood`.
     pub is_charging: bool = false
     has_spare: bool = false
@@ -334,6 +335,7 @@ pub fn Panda.step(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     p.get_wet(land, t)
     p.sink_in(land)
     p.feel_leaves(land, t)
+    p.swing_round(w, t)
     p.look_for_perch(w, land, t)
     p.look_for_prey(w, land, t)
     p.post = if p.mode is .Air | .Pound | .Ledge | .Swim | .Leaves || p.mode is .Surf && !p.is_down { p.find_post(w, land, t) } else { .None }
@@ -711,7 +713,7 @@ priv fn Panda.fly(mut p: Panda, w: Wish, land: Land, t: Tuning) {
     }
     // Steering: up to running speed it is free, and beyond that only the way changes.
     let pace = p.pace()
-    let much = p.steering(w, t)
+    let much = if p.swing is .Some(_) { 0.0 } else { p.steering(w, t) }
     if want > 0.05 && much > 0.0 {
         p.set_flat(bve.motion.pushed(p.speed, w.way.scale(t.air_push * much * DT), t.run))
         if !p.is_tucked && !(p.is_copter) { p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(if pace > 6.0 { p.speed } else { w.way }), 9.0 * DT) }
@@ -1169,6 +1171,7 @@ pub fn Panda.knock(mut p: Panda, away: math.Vec3) {
 priv fn Panda.cut_short(mut p: Panda) {
     p.since_launch = 9.0
     p.since_leap = 9.0
+    p.swing = .None
     p.lose_flow()
     p.is_tucked = false
     p.leave_ground()

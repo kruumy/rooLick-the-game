@@ -57,8 +57,9 @@ namespace rooLickthegame
     /// How long after a dive has come down a jump still skips off it, and how high.
     pub skip_time: f32
     pub skip_up: f32
-    /// How much a twirl lifts.
+    /// How much a twirl lifts, and how long it takes to be around.
     pub twirl_up: f32
+    pub twirl_time: f32
     // The spear.
     pub spear_reach: f32
     pub spear_up: f32

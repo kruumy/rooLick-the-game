@@ -34,7 +34,7 @@ priv fn Event.code(e: Event) -> f32 {
         .Launch { power } => (7.0, power), .Release => (8.0, 0.0), .Catch { power } => (9.0, power), .Heave => (10.0, 0.0), .Kip => (11.0, 0.0), .Kick => (12.0, 0.0),
         .Skip => (13.0, 0.0), .Trick { is_linked, .. } => (14.0, if is_linked { 1.0 } else { 0.0 }), .Landed { power } => (15.0, power), .Flourish { trick: .Dumpling, power } => (16.0, power), .Flourish { power, .. } => (17.0, power),
         .Leap => (18.0, 0.0), .Hook | .Spear => (19.0, 0.0), .Tuck | .Dive | .Bowl => (20.0, 0.0), .Pounce => (21.0, 0.0), .Ollie => (22.0, 0.0), .Skid => (23.0, 0.0), .Stumble { power } => (24.0, power),
-        .Lost => (25.0, 0.0), .Twirl => (26.0, 0.0), .Fling => (27.0, 0.0), .Tip => (28.0, 0.0), .Glitch { which: .Whip } => (29.0, 0.0), .Glitch { which: .Skate } => (30.0, 0.0), _ => return 0.0,
+        .Lost => (25.0, 0.0), .Twirl { turn } => (26.0, 0.5 + turn / std.f32.TAU), .Fling => (27.0, 0.0), .Tip => (28.0, 0.0), .Glitch { which: .Whip } => (29.0, 0.0), .Glitch { which: .Skate } => (30.0, 0.0), _ => return 0.0,
     }
     kind * 8.0 + (power.clamp(0.0, 1.0) * 7.0).round()
 }
@@ -43,7 +43,7 @@ priv fn event_of(code: f32) -> Option<Event> {
     .Some(match kind {
         1 => .Jump, 2 => .Land { power }, 3 => .Tumble { power }, 4 => .Pound { power }, 5 => .Rebound, 6 => .Plant, 7 => .Launch { power }, 8 => .Release, 9 => .Catch { power }, 10 => .Heave,
         11 => .Kip, 12 => .Kick, 13 => .Skip, 14 => .Trick { trick: .Whisk, is_linked: power > 0.0 }, 15 => .Landed { power }, 16 => .Flourish { trick: .Dumpling, power }, 17 => .Flourish { trick: .Whisk, power },
-        18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl, 27 => .Fling, 28 => .Tip, 29 => .Glitch { which: .Whip }, 30 => .Glitch { which: .Skate }, _ => return .None,
+        18 => .Leap, 19 => .Hook, 20 => .Tuck, 21 => .Pounce, 22 => .Ollie, 23 => .Skid, 24 => .Stumble { power }, 25 => .Lost, 26 => .Twirl { turn: (power - 0.5) * std.f32.TAU }, 27 => .Fling, 28 => .Tip, 29 => .Glitch { which: .Whip }, 30 => .Glitch { which: .Skate }, _ => return .None,
     })
 }
 
