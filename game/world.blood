@@ -35,6 +35,9 @@ pub struct World {
     /// What there is beyond home, once there is a home.
     sky: Sky = Sky {}
     priv home_rails: u64 = 0
+    /// What holds the poles far away where they begin, and where a pole lies in one of them. At home the island has what holds them.
+    priv forks: Vec<Fork> = []
+    priv fork: math.Vec3 = math.Vec3.ZERO
     priv cells: Vec<Cell> = []
     priv cell: Option<(i32, i32)> = .None
 }
@@ -51,27 +54,19 @@ pub fn World.settle(mut w: World, mut terrain: bve.terrain.Terrain, s: bve.voxel
     w.stuff = .Some(Stuff.of(p))
     terrain.set_ground(s.grid.clone(), move p, s.props.clone(), models)
     w.clouds = clouds_of(terrain.palette)
-    w.rails.clear()
     w.rooms = bve.motion.Room.all(s.marks)
     w.beds = Bed.all(s.marks)
-    let rails: Map<str, u64> = Map.new()
     for m in s.marks {
         match m.name {
             "post" => w.posts.push(Post { at: m.at, low: m.at.y, high: m.at.y + m.number("high", 6.0), wide: m.number("wide", 1.0) }),
-            "rail" => {
-                let name = m.word("name", "-")
-                if rails.lookup(name) is .Some(i) { w.rails[i].points.push(m.at) } else {
-                    rails.insert(name, w.rails.len())
-                    w.rails.push(bve.motion.Path { points: [m.at] })
-                }
-            }
             "tuft" => w.tufts.push(Tuft { at: m.at, kind: 0, turn: m.at.x * 1.7 + m.at.z, tint: soil_at(terrain, m.at) }),
             "flower" => w.tufts.push(Tuft { at: m.at, kind: 1 + (m.at.x.abs() * 3.1 + m.at.z.abs() * 1.3).to_u64() % 2, turn: m.at.x * 2.3 + m.at.z }),
             _ => (),
         }
     }
-    for r in mut w.rails { r = bve.motion.Path.through(r.points) }
+    w.rails = bve.motion.Path.all(s.marks, "rail")
     w.home_rails = w.rails.len()
+    w.fork = lies_in(models)
 }
 
 /// The color that the grass at a place takes on from the ground.
@@ -100,21 +95,34 @@ priv fn World.people(mut w: World, mut t: Things, cell: (i32, i32)) {
     w.cells = move kept
     w.rails.truncate(w.home_rails)
     w.winds.clear()
+    w.forks.clear()
     w.posts = w.posts.filter { p => !p.is_far }
     for i in near {
         for (p, high) in w.sky.sites[i].isle.stalks() {
             let at = v(p[0].to_f32() + 0.5, p[1].to_f32(), p[2].to_f32() + 0.5)
             w.posts.push(Post { at, low: at.y, high: at.y + high.to_f32() - 2.0, is_far: true })
         }
-        if w.sky.path(i) is .Some(r) { match w.sky.link_of(i) { .Pole => w.rails.push(r.clone()), .Wind => w.winds.push(r.clone()), .None => () } }
+        match w.sky.link_of(i) {
+            .Pole => if w.sky.pole(i, w.fork) is .Some((r, f)) {
+                w.rails.push(r.clone())
+                w.forks.push(f)
+            }
+            .Wind => if w.sky.wind(i) is .Some(r) { w.winds.push(r.clone()) }
+            .None => (),
+        }
         if !w.cells.any({ c => c.site == i }) { w.cells.push(Cell { site: i, things: t.settle(w.sky, i) }) }
     }
 }
 
-/// How far to both sides of the panda a pole gives way under it.
-priv const GIVES: f32 = 6.0
-/// The poles. The one that the panda rides, or did, gives way there by `give`, and what runs along it shakes it.
+/// How far to both sides of the panda a pole gives way under it, and from what holds its ends it does so wholly.
+const GIVES: f32 = 6.0
+/// The poles, and what holds those far away. The one that the panda rides, or did, gives way there by `give`, and what runs along it shakes it.
 fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give: f32, b: bve.motion.Bits) {
+    for f in w.forks {
+        if f.at.distance_sq(s.camera.eye) > IN_VIEW { continue }
+        let line = s.new_outline()
+        m.trestle.draw_still(mut s, f.place(), bve.render.Paint { outline: line })
+    }
     for k in 0..w.rails.len() {
         // It still swings once the panda is off it.
         let gives = p.slide.rail == k && give.abs() > 0.001
@@ -123,7 +131,7 @@ fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give
         for i in 1..w.rails[k].points.len() {
             let (from, to, start) = (w.rails[k].points[i - 1], w.rails[k].points[i], along)
             along += from.distance(to)
-            if to.distance_sq(s.camera.eye) > 62500.0 { continue }
+            if to.distance_sq(s.camera.eye) > IN_VIEW { continue }
             if is_still {
                 draw_stick(m.bamboo, mut s, Stick { a: from, b: to }, bve.render.Paint {}, POLE)
                 continue
@@ -134,7 +142,7 @@ fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give
                 let far = start.lerp(along, u)
                 let (up, paint) = b.shiver_at(k, far)
                 let down = if gives { give * bve.motion.smooth(1.0 - (far - p.slide.far).abs() / GIVES) } else { 0.0 }
-                points.push(from.lerp(to, u).add(v(0.0, up - down, 0.0)))
+                points.push(from.lerp(to, u).add(v(0.0, (up - down) * w.rails[k].slack(far, GIVES), 0.0)))
                 paints.push(paint)
             }
             let places = strung(points, POLE)
@@ -142,8 +150,9 @@ fn World.draw_poles(w: World, mut s: bve.render.Scene, m: Models, p: Panda, give
         }
     }
 }
-/// How wide a voxel of a pole is.
+/// How wide a voxel of a pole is, and how far away one is seen, squared.
 priv const POLE: f32 = 0.17
+priv const IN_VIEW: f32 = 62500.0
 
 /// The posts near a place, all that serve as posts, and all that can be dived onto.
 pub fn World.gather(mut w: World, t: Things, at: math.Vec3) {

@@ -155,6 +155,8 @@ fn Isle.gap(a: Isle, b: Isle) -> f32 { bve.motion.flat_length(a.middle().sub(b.m
 /// Whether it would hang before a door in the wall, where one comes from and whoever guards it is.
 priv fn Isle.shuts(e: Isle, door: Isle) -> bool { door.shape is .Port && bve.motion.flat_length(e.middle().sub(door.place(0.0, 0.0, 12.0))) < 26.0 + e.radius * 1.5 }
 
+/// Whether some of its cloud is so near to a place.
+fn Site.is_near(t: Site, at: math.Vec3, room: f32) -> bool { t.lobes.any({ l => !(l.dab is .Air) && t.isle.ball(l).is_near(at, room) }) }
 /// Whether there is only air so far around a place.
 fn Sky.is_open(s: Sky, at: math.Vec3, room: f32) -> bool {
     for t in s.sites {
@@ -164,7 +166,7 @@ fn Sky.is_open(s: Sky, at: math.Vec3, room: f32) -> bool {
             if d.y.abs() < e.radius + room { return false }
             continue
         }
-        if t.lobes.any({ l => !(l.dab is .Air) && e.ball(l).is_near(at, room) }) { return false }
+        if t.is_near(at, room) { return false }
     }
     true
 }

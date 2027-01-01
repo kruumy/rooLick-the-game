@@ -1,0 +1,92 @@
+/// How poles are held: at home by what stands on the island, and far away by a trestle and a cloud.
+namespace rooLickthegame
+
+/// Each end of a pole of the home islands: which pole, how far along, and which way it goes off there.
+priv fn World.ends(w: World) -> Vec<(u64, f32, f32)> {
+    let out: Vec<(u64, f32, f32)> = []
+    for i in 0..w.rails.len() {
+        out.push((i, 0.0, -1.0))
+        out.push((i, w.rails[i].length(), 1.0))
+    }
+    out
+}
+
+test "something holds each end of each pole of the home islands, and no two are held by the same" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        let held_by: Vec<str> = []
+        for (i, far, _) in g.world.ends() {
+            let end = g.world.rails[i].at(far).0
+            for p in e.terrain.props {
+                let .Some(m) = e.models.find(p.model) else { continue }
+                let on = bve.motion.placed(p.at, -p.turns * std.f32.HALF_PI, p.scale)
+                if m.shape.marks.any({ x => x.name == "rail" && on.transform_point3(x.at).distance(end) < 0.01 }) { held_by.push(p.model.clone()) }
+            }
+        }
+        assert g.world.rails.len() == 6 && held_by.len() == 12
+        for i in 0..12u64 { for k in 0..i { assert held_by[i] != held_by[k] } }
+    }
+}
+
+test "what holds a pole is in nobody's way: one gets onto its ends from nearly everywhere, and off them at any speed" {
+    provide { std.sys.Host } {
+        let (g, e) = grounds()?
+        let t = g.tuning.get()?
+        let land = g.world.land(e.terrain)
+        for (i, far, side) in g.world.ends() {
+            let r = g.world.rails[i].clone()
+            let end = r.at(far).0
+            let perch = Perch { rail: i, far: far - side * 2.0, side: -side, at: r.at(far - side * 2.0).0.add(v(0.0, ON_POLE, 0.0)) }
+            let (tried, got) = (0u64, 0u64)
+            for k in 0..48u64 {
+                let from = end.add(bve.motion.way_of(k.to_f32() * 0.3927).scale(4.0 + (k % 3).to_f32() * 2.5)).add(v(0.0, (k / 16).to_f32() * 3.0 - 3.0, 0.0))
+                if [0.0f32, 1.0, 2.0].any({ y => e.terrain.voxel_at(from.add(v(0.0, y, 0.0))) != bve.voxel.AIR }) { continue }
+                let p = Panda.new(from, 0.0)
+                p.leap = Leap { perch, pace: 15.0, left: (perch.at.distance(from) / t.leap).clamp(0.25, 0.6) }
+                p.mode = .Leap
+                for _ in 0..90u64 { if p.mode is .Leap { p.step(Wish {}, land, t) } }
+                tried += 1
+                if p.mode is .Rail { got += 1 }
+            }
+            assert tried > 25 && got * 100 >= tried * 90
+            for pace in [16.0f32, 24.0, 34.0] {
+                let p = Panda.new(end, 0.0)
+                p.mount(i, far - side * 8.0, side, pace, t)
+                for _ in 0..240u64 { if p.mode is .Rail { p.step(Wish {}, land, t) } }
+                let was = p.pace()
+                for _ in 0..40u64 { if p.mode is .Air { p.step(Wish {}, land, t) } }
+                assert p.pace() > was * 0.7
+            }
+        }
+    }
+}
+
+test "a pole gives way under whoever rides it, and not where something holds it" {
+    provide { std.sys.Host } {
+        let t = std.json.decode<Tuning>(std.sys.Fs.read_text("data/tuning.json")?)?
+        let terrain = bve.terrain.Terrain.new()
+        let rails = [bve.motion.Path { points: [v(0.0, 9.0, 0.0), v(60.0, 9.0, 0.0)] }]
+        let p = Panda.new(v(1.0, 9.0, 0.0), 0.0)
+        p.mount(0, 1.0, 1.0, 15.0, t)
+        p.step(Wish {}, Land { terrain, posts: [], prey: [], rails }, t)
+        assert p.slide.slack < 0.2
+        for _ in 0..90u64 { p.step(Wish {}, Land { terrain, posts: [], prey: [], rails }, t) }
+        assert p.mode is .Rail && p.slide.slack == 1.0
+    }
+}
+
+test "each pole far away begins on a trestle, which stands on its island, and ends in the cloud after that" {
+    provide { std.sys.Host } {
+        let (_, e) = workshop()?
+        let (s, lies, n) = (Sky.new(), lies_in(e.models.all), 0u64)
+        for i in 0..s.sites.len() {
+            if !(s.link_of(i) is .Pole) { continue }
+            let .Some((r, fork)) = s.pole(i, lies) else { assert false }
+            let .Some((top, _)) = s.sites[i].isle.column(fork.at.x.floor().to_i32(), fork.at.z.floor().to_i32()) else { assert false }
+            assert fork.at.y == top.to_f32() + 1.0 && (r.points[0].y - fork.at.y - 6.0).abs() < 0.01 && bve.motion.flat_length(r.points[0].sub(fork.at)) < 1.2
+            assert s.sites[s.sites[i].next ?? i].is_near(r.points[r.points.len() - 1], 0.0)
+            n += 1
+        }
+        assert n > 10
+    }
+}

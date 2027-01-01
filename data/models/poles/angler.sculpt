@@ -1,13 +1,8 @@
-// A stalk that has caught a pole: it bends over it like the rod of an angler, with the pole in a noose of rope.
+// A stalk that has caught a pole: it bends over it like the rod of an angler, with the pole in a noose: see `noose.sculpt`.
 color bamboo 8FCB52 made=bamboo
 color node   5E9A38 made=bamboo
 color leafy  4FB04A made=leaf
 color sheath C9B27A made=bamboo
-color rope   D9C07E made=cloth
-color rope2  BFA262 made=cloth
-color red    C8452F made=cloth
-// The pole goes on along -z.
-mark rail 0 88 0
 
 line -24 -8 0  -25.4 8.1 0  3.7 bamboo
 line -25.4 8.1 0  -25.5 9.4 0  4.2 node
@@ -43,19 +38,6 @@ line -30 96 3  -30 97.4 3  2.1 node
 line -30 96 3  -23 112 1  1.3 bamboo
 cone -17 -3 -6  2.6 0.7 13 sheath
 
-// The rope: around the tip, down, and apart into two loops under the pole.
-line -2 122.5 0  2 120.5 0  2.6 rope|rope2
-line 1 120 0  0 102 0  1 rope|rope2
-ball 0 101 0  2.4 2.4 2.4 rope|rope2
-line 0 100 0  3 89 -6  0.9 rope
-line 0 100 0  -3 89 -6  0.9 rope
-line 0 100 0  3 89 6  0.9 rope
-line 0 100 0  -3 89 6  0.9 rope
-line -3 89 -6  0 85.6 -6  1 rope2
-line 3 89 -6  0 85.6 -6  1 rope2
-line -3 89 6  0 85.6 6  1 rope2
-line 3 89 6  0 85.6 6  1 rope2
-
 define spray
 box 0 0 0  1 1 4 leafy
 box 0 -1 3  1 1 4 leafy
@@ -79,12 +61,3 @@ stamp spray -35 67 8
 stamp spray -37 66 6 1
 stamp spray -30 97 1 2
 stamp spray -32 96 3 1
-
-// A bit of red cloth on the knot, for luck.
-part _cloth - 0 100 0
-move 0   0 100 0  0 0 1 -14
-move 24  0 100 0  0 0 1 12
-move 48  0 100 0  0 0 1 -14
-loop 48 12
-box -2 -9 0  2 8 1 red
-box 1 -12 0  2 11 1 red

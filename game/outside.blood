@@ -7,18 +7,22 @@ priv fn Isle.spot(e: Isle, u: f32, a: f32) -> Option<math.Vec3> {
     if e.column(x, z) is .Some((top, _)) { .Some(v(x.to_f32() + 0.5, top.to_f32() + 1.0, z.to_f32() + 0.5)) } else { .None }
 }
 
-/// The way from the edge of one to that of the next, bent to the side and up as far as is asked for.
-priv fn between(a: Isle, b: Isle, side: f32, up: f32) -> bve.motion.Path {
-    let (p, q) = (a.middle().add(v(0.0, if a.shape is .Grown { 3.5 } else { a.radius * 0.35 }, 0.0)), b.middle().add(v(0.0, if b.shape is .Grown { 3.5 } else { b.radius * 0.55 }, 0.0)))
-    let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
-    let (from, to) = (p.add(way.scale(a.radius * 0.85)), q.sub(way.scale(b.radius * 0.8)))
+/// A way from one place to another, bent to the side and up as far as is asked for.
+priv fn bowed(from: math.Vec3, to: math.Vec3, side: f32, up: f32) -> bve.motion.Path {
+    let way = bve.motion.flat(to.sub(from)).normalize_or_zero()
     let points: Vec<math.Vec3> = []
     for i in 0..13u64 {
         let u = i.to_f32() / 12.0
         let bow = 4.0 * u * (1.0 - u)
-        points.push(from.lerp(to, u).add(v(-way.z, 0.0, way.x).scale(side * bow)).add(v(0.0, up * bow, 0.0)))
+        points.push(from.lerp(to, u).add(bve.motion.right_of(way).scale(side * bow)).add(v(0.0, up * bow, 0.0)))
     }
     bve.motion.Path { points: move points }
+}
+/// The same from the edge of an island or a cloud to that of the next.
+priv fn between(a: Isle, b: Isle, side: f32, up: f32) -> bve.motion.Path {
+    let (p, q) = (a.middle().add(v(0.0, if a.shape is .Grown { 3.5 } else { a.radius * 0.35 }, 0.0)), b.middle().add(v(0.0, if b.shape is .Grown { 3.5 } else { b.radius * 0.55 }, 0.0)))
+    let way = bve.motion.flat(q.sub(p)).normalize_or_zero()
+    bowed(p.add(way.scale(a.radius * 0.85)), q.sub(way.scale(b.radius * 0.8)), side, up)
 }
 /// What leads from one to the next: a pole, a wind, or nothing.
 @derive(Copy, Eq, Show) pub enum Link { None, Pole, Wind }
@@ -30,10 +34,39 @@ fn Sky.link_of(s: Sky, i: u64) -> Link {
     if e.shape is .Grown { return if dice < 0.35 { .Pole } else if dice < 0.75 { .Wind } else { .None } }
     if dice < 0.2 { .Wind } else { .None }
 }
-fn Sky.path(s: Sky, i: u64) -> Option<bve.motion.Path> {
+fn Sky.wind(s: Sky, i: u64) -> Option<bve.motion.Path> {
     let .Some(k) = s.sites[i].next else { return .None }
     let e = s.sites[i].isle
-    .Some(between(e, s.sites[k].isle, (bve.voxel.chance(e.hash, 61) - 0.5) * if s.link_of(i) is .Pole { 22.0 } else { 44.0 }, if s.link_of(i) is .Pole { -2.5 } else { 9.0 }))
+    .Some(between(e, s.sites[k].isle, (bve.voxel.chance(e.hash, 61) - 0.5) * 44.0, 9.0))
+}
+
+/// What holds a pole where it begins, far away: `data/models/poles/trestle.sculpt`, at a place and turned along that.
+@derive(Copy) pub struct Fork { pub at: math.Vec3, pub yaw: f32 }
+priv const TRESTLE: str = "data/models/poles/trestle.sculpt"
+fn Fork.place(f: Fork) -> math.Transform { bve.motion.placed(f.at, f.yaw, 0.1) }
+/// Where in it the pole begins, as the model says.
+fn lies_in(models: [bve.voxel.Model]) -> math.Vec3 {
+    for m in models { if m.file == TRESTLE { for x in m.shape.marks { if x.name == "rail" { return x.at } } } }
+    math.Vec3.ZERO
+}
+/// How far a pole goes into the cloud that holds its end.
+priv const SUNK: f32 = 3.0
+/// A pole stands on the edge of its island, and ends in the great cloud that is next, which has whoever rides into it. `lies` is from [[lies_in]].
+fn Sky.pole(s: Sky, i: u64, lies: math.Vec3) -> Option<(bve.motion.Path, Fork)> {
+    let .Some(k) = s.sites[i].next else { return .None }
+    let (e, cloud) = (s.sites[i].isle, s.sites[k].isle)
+    let aim = cloud.middle()
+    let way = bve.motion.flat(aim.sub(e.middle())).normalize_or_zero()
+    for n in 0..6u32 {
+        // Where its edge is ragged, a bit farther in.
+        let .Some(at) = e.spot(0.85 - n.to_f32() * 0.1, std.f32.atan2(way.z, way.x)) else { continue }
+        let fork = Fork { at, yaw: bve.motion.yaw_of(aim.sub(at)) }
+        let from = fork.place().transform_point3(lies)
+        let (ahead, far) = (aim.sub(from).normalize_or_zero(), 0.0f32)
+        while far < aim.distance(from) && !s.sites[k].is_near(from.add(ahead.scale(far)), 0.0) { far += 1.0 }
+        return .Some((bowed(from, from.add(ahead.scale(far + SUNK)), (bve.voxel.chance(e.hash, 61) - 0.5) * 22.0, -2.5), fork))
+    }
+    .None
 }
 
 /// Fills a place with things, and tells which.
@@ -127,7 +160,7 @@ priv fn Things.fill_gap(mut t: Things, sky: Sky, i: u64, mut out: Vec<bve.ecs.En
     let dice = bve.voxel.chance(a.hash, 66)
     // The way north is always shown.
     if is_wind || a.is_way || dice < 0.42 {
-        let path = if is_wind { sky.path(i) ?? return } else { between(a, b, 0.0, 9.0) }
+        let path = if is_wind { sky.wind(i) ?? return } else { between(a, b, 0.0, 9.0) }
         for n in 0..6u64 { t.put_leaf(path.points[2 + n + n / 2], mut out) }
         return
     }

@@ -37,22 +37,24 @@ stamp loop1 0 0 3
 
 // One lamp, with its open end down.
 define large
-cone 0 0 0  7.4 7.8 2 hem
-cone 0 2 0  7.8 11.4 13 paper|paper|paper2
-cone 0 15 0  11.4 10 4 paper
-cone 0 19 0  10 5 3 paper2
-carve cone 0 0 0  6 6 2
-ball 0 1.4 0  2 2 2 fire
-paint cone 0 9 0  14 14 1 hem
-paint cone 0 15 0  14 14 1 hem
+cone 0 0 0  8.4 9 2 hem
+cone 0 2 0  9 15 18 paper|paper|paper2
+cone 0 20 0  15 13.4 5 paper
+cone 0 25 0  13.4 7 4 paper2
+carve cone 0 0 0  7 7 2
+ball 0 1.4 0  2.4 2.4 2.4 fire
+paint cone 0 7 0  17 17 1 hem
+paint cone 0 14 0  17 17 1 hem
+paint cone 0 20 0  17 17 1 hem
 end
 define small
-cone 0 0 0  5 5.4 1 hem
-cone 0 1 0  5.4 8 9 paper|paper2
-cone 0 10 0  8 7 3 paper
-cone 0 13 0  7 3.4 2 paper2
-carve cone 0 0 0  4 4 1
-paint cone 0 6 0  12 12 1 hem
+cone 0 0 0  6 6.4 1 hem
+cone 0 1 0  6.4 10 12 paper|paper2
+cone 0 13 0  10 9 3 paper
+cone 0 16 0  9 4.4 3 paper2
+carve cone 0 0 0  5 5 1
+paint cone 0 5 0  12 12 1 hem
+paint cone 0 11 0  12 12 1 hem
 end
 
 // Each sways with its rope, around the end of the pole.
@@ -60,36 +62,36 @@ part _lamp1 - 0 73 0
 move 0   0 73 0  0 0 1 -3
 move 48  0 73 0  0 0 1 3
 move 96  0 73 0  0 0 1 -3
-line 0 0 0  3 58 -4  0.7 rope|rope2
-stamp large 3 58 -4
-light 3 66 -4 paper reach=130 power=1.3 flicker=0.05 shadows=off
+line 0 0 0  3 62 -4  0.7 rope|rope2
+stamp large 3 62 -4
+light 3 74 -4 paper reach=150 power=1.4 flicker=0.05 shadows=off
 part _lamp2 - 0 73 0
 move 0   0 73 0  1 0 0 3
 move 48  0 73 0  1 0 0 -3
 move 96  0 73 0  1 0 0 3
-line 0 0 5  -19 42 9  0.7 rope
-stamp large -19 42 9
+line 0 0 5  -24 42 9  0.7 rope
+stamp large -24 42 9
 part _lamp3 - 0 73 0
 move 0   0 73 0  1 0 1 -3
 move 48  0 73 0  1 0 1 4
 move 96  0 73 0  1 0 1 -3
-line 0 0 5  20 47 12  0.7 rope2
-stamp large 20 47 12
+line 0 0 5  26 48 12  0.7 rope2
+stamp large 26 48 12
 part _lamp4 - 0 73 0
 move 0   0 73 0  1 0 -1 4
 move 48  0 73 0  1 0 -1 -2
 move 96  0 73 0  1 0 -1 4
-line 0 0 -5  -15 66 -14  0.7 rope2
-stamp small -15 66 -14
+line 0 0 -5  -20 74 -16  0.7 rope2
+stamp small -20 74 -16
 part _lamp5 - 0 73 0
 move 0   0 73 0  0 0 1 4
 move 48  0 73 0  0 0 1 -3
 move 96  0 73 0  0 0 1 4
-line 0 0 -5  19 73 -11  0.7 rope
-stamp small 19 73 -11
+line 0 0 -5  26 82 -13  0.7 rope
+stamp small 26 82 -13
 part _lamp6 - 0 73 0
 move 0   0 73 0  1 0 0 -2
 move 48  0 73 0  1 0 0 4
 move 96  0 73 0  1 0 0 -2
-line 0 0 5  -3 86 15  0.7 rope
-stamp small -3 86 15
+line 0 0 5  -4 97 17  0.7 rope
+stamp small -4 97 17

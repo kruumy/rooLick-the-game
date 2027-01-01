@@ -117,7 +117,7 @@ pub fn Pose.step(mut a: Pose, p: Panda, t: Tuning) {
     let drowse: f32 = 0.0
     let (lean_pace, legs): (f32, f32) = (4.2, 1.0)
     let (stunt_turn, is_rolled_up) = (math.Vec3.ZERO, false)
-    a.give.step(if p.mode is .Rail && !p.is_over_pole() { 0.08 + 0.10 * p.surge } else { 0.0 }, 4.0, 0.17, DT)
+    a.give.step(if p.mode is .Rail && !p.is_over_pole() { (0.08 + 0.10 * p.surge) * p.slide.slack } else { 0.0 }, 4.0, 0.17, DT)
     let mid = body.add(v(0.0, 0.75, 0.0))
 
     a.kick(p)
