@@ -20,9 +20,12 @@ fn Panda.forget_wall(mut p: Panda) {
     p.brought = bve.motion.ease(p.brought, 0.0, FORGETS, DT)
 }
 
+/// Whether it slides down a wall that it met in this step or in the last one.
+fn Panda.is_sliding(p: Panda, w: Wish) -> bool { p.since_wall < DT * 1.5 && p.speed.y < 0.0 && !p.is_tucked && !p.is_copter && w.way.dot(p.wall) < -0.4 }
+
 /// Slides down the wall that it leans on, if it does.
 fn Panda.slide_down(mut p: Panda, w: Wish, t: Tuning) {
-    p.is_on_wall = p.since_wall < DT * 0.5 && p.speed.y < 0.0 && !p.is_tucked && !p.is_copter && w.way.dot(p.wall) < -0.4
+    p.is_on_wall = p.since_wall < DT * 0.5 && p.is_sliding(w)
     if !p.is_on_wall { return }
     p.speed.y = p.speed.y.max(bve.motion.toward(p.speed.y, -t.wall_fall, t.wall_grip * DT))
     p.yaw = bve.motion.turn_toward(p.yaw, bve.motion.yaw_of(p.wall.neg()), 16.0 * DT)
@@ -31,7 +34,7 @@ fn Panda.slide_down(mut p: Panda, w: Wish, t: Tuning) {
 /// A jump off a wall, if one is wanted and there is one. Right before it lands the jump is for the ground.
 fn Panda.try_kick(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     if p.since_jump >= t.buffer || p.since_wall > t.wall_time || p.since_down <= t.coyote { return false }
-    if p.is_landing(land, t, t.buffer) { return false }
+    if p.landing(w, land, t, t.buffer - p.since_jump) is .Some(_) { return false }
     if land.terrain.cast(p.middle(), p.wall.neg(), 1.2) is .Some(h) { p.ground = h.voxel }
     p.kick(p.wall, w, t)
     true
