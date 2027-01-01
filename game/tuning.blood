@@ -28,6 +28,8 @@ namespace rooLickthegame
     pub air_push: f32
     pub buffer: f32
     pub coyote: f32
+    /// How long a press of the stick in the air waits for the ground, or for a wall.
+    pub stick_time: f32
     // The vault.
     pub vault_time: f32
     pub vault_low: f32

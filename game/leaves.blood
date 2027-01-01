@@ -154,10 +154,10 @@ fn Panda.ride(mut p: Panda, land: Land) -> bool {
 
 // ---- Around leaves ----
 
-/// Whether there is ground, or leaves that hold it, no farther than `down` under somebody.
-fn Land.has_hold(l: Land, at: math.Vec3, down: f32) -> bool {
-    if l.terrain.ground(at, 0.3, down) is .Some(_) { return true }
-    l.terrain.surface(at, 0.3, down) is .Some(g) && are_thick(l.terrain, v(at.x, g.y, at.z))
+/// How high the ground is, or the leaves that hold it, no farther than `down` under somebody.
+fn Land.hold(l: Land, at: math.Vec3, down: f32) -> Option<f32> {
+    if l.terrain.ground(at, 0.3, down) is .Some(g) { return .Some(g.y) }
+    if l.terrain.surface(at, 0.3, down) is .Some(g) && are_thick(l.terrain, v(at.x, g.y, at.z)) { .Some(g.y) } else { .None }
 }
 /// Whether leaves whose top is there hold whoever comes down on them.
 fn are_thick(t: bve.terrain.Terrain, top: math.Vec3) -> bool { t.buried(ROOMY, top.sub(v(0.0, 1.0, 0.0))) >= IN_LEAVES }

@@ -31,7 +31,7 @@ fn Panda.slide_down(mut p: Panda, w: Wish, t: Tuning) {
 /// A jump off a wall, if one is wanted and there is one. Right before it lands the jump is for the ground.
 fn Panda.try_kick(mut p: Panda, w: Wish, land: Land, t: Tuning) -> bool {
     if p.since_jump >= t.buffer || p.since_wall > t.wall_time || p.since_down <= t.coyote { return false }
-    if p.speed.y <= 0.0 && land.has_hold(p.at, (-p.speed.y * t.buffer).max(0.5)) { return false }
+    if p.is_landing(land, t, t.buffer) { return false }
     if land.terrain.cast(p.middle(), p.wall.neg(), 1.2) is .Some(h) { p.ground = h.voxel }
     p.kick(p.wall, w, t)
     true

@@ -562,3 +562,87 @@ test "a trick lands on the beat or between two, at any tempo, and none takes lon
         } }
     }
 }
+
+/// A field with a wall of this height across it, from z = -3 to the north, and somebody who falls toward it, so high up and as fast as out of a
+/// vault.
+priv fn before_wall(high: i64, up: f32) -> (Adventure, bve.app.Engine, Tuning, Panda) needs { std.sys.Fs } fails { bve.app.Trouble, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 $high 37 grass\nmark start 0 1 30")?
+    let p = Panda.new(v(0.5, 1.0 + up, 0.5), 0.0)
+    p.speed = v(0.0, -12.0, -4.0)
+    (move g, move e, t, move p)
+}
+/// Presses the stick and holds it, and goes on until something comes of it.
+priv fn Panda.press(mut p: Panda, land: Land, t: Tuning) -> Mode {
+    for i in 0..60u64 {
+        p.step(Wish { way: north(), stick: true, stick_now: i == 0 }, land, t)
+        if !(p.mode is .Air) { break }
+    }
+    p.mode
+}
+
+test "a press of the stick before it lands is for the ground, be there a step, a wall or nothing" {
+    provide { std.sys.Host } {
+        for high in [1i64, 2, 3, 9] { for up in [0.5f32, 1.5, 3.0] {
+            let (g, e, t, p) = before_wall(high, up)?
+            assert p.press(g.world.land(e.terrain), t) is .Vault && p.vault.is_stride
+        } }
+        // Also when it is let go again before that, and out of a ball.
+        let (g, e, t, p) = before_wall(9, 3.0)?
+        for i in 0..40u64 { if !(p.mode is .Vault) { p.step(Wish { way: north(), stick: i < 5, stick_now: i == 0 }, g.world.land(e.terrain), t) } }
+        assert p.mode is .Vault
+        let (g, e, t, p) = before_wall(9, 3.0)?
+        p.is_tucked = true
+        for i in 0..40u64 { if !(p.mode is .Vault) { p.step(Wish { way: north(), tuck: true, stick: true, stick_now: i == 0 }, g.world.land(e.terrain), t) } }
+        assert p.mode is .Vault && p.vault.is_high
+    }
+}
+
+test "the stick takes walls, and not the steps that a jump gets over" {
+    provide { std.sys.Host } {
+        for high in [1i64, 2, 3, 4, 9] {
+            // On the way up before it, as high as it still is in the way.
+            let (g, e, t, p) = before_wall(high, 0.1)?
+            p.speed = v(0.0, 8.0, -4.0)
+            assert (p.press(g.world.land(e.terrain), t) is .Spear) == (high > 3)
+        }
+        // High over the ground also a low one, which is then the end of a high one.
+        let (g, e, t) = place("color grass 00FF00\nbox -30 0 0 60 1 30 grass\nbox -30 20 -40 60 2 37 grass\nmark start 0 1 20")?
+        let p = Panda.new(v(0.5, 20.5, 0.0), 0.0)
+        assert p.press(g.world.land(e.terrain), t) is .Spear
+    }
+}
+
+test "walls are climbed from the ground up, also from one to the other, and save whoever would be hurt" {
+    provide { std.sys.Host } {
+        // One alone, and then one with another 6 behind the panda.
+        for is_between in [false, true] {
+            let (g, e, t) = place("color grass 00FF00\nbox -30 0 -40 60 1 80 grass\nbox -30 1 -40 60 40 37 grass\n${if is_between { "box -30 1 3 60 40 9 grass\n" } else { "" }}mark start 0 1 30")?
+            let (p, land) = (Panda.new(v(0.5, 1.0, 0.0), 0.0), g.world.land(e.terrain))
+            let heights: Vec<f32> = [0.0]
+            let way = north()
+            for i in 0..500u64 {
+                let is_up = p.mode is .Air && p.speed.y < 4.0 && p.speed.y > 0.0
+                let was = p.mode
+                p.step(Wish { way, jump: i < 20, jump_now: i == 0, stick: is_up || p.mode is .Spear && p.time < 0.15, stick_now: is_up && p.since_stick > 0.3 }, land, t)
+                if !(p.mode is .Spear) || was is .Spear { continue }
+                if heights.len() < 4 { assert p.at.y > heights[heights.len() - 1] }
+                heights.push(p.at.y)
+                // Off to the other one.
+                if is_between { way = p.hold.normal }
+            }
+            assert heights.len() > 3 && heights[1] < 5.0
+        }
+        // Who falls too far is not about to land on its feet.
+        let (g, e, t, q) = before_wall(40, 30.0)?
+        q.speed = math.Vec3.ZERO
+        let land = g.world.land(e.terrain)
+        while q.at.y > 5.0 { q.step(Wish { way: north().scale(0.1) }, land, t) }
+        assert q.press(land, t) is .Spear
+        // A fall that is nearly as long is for the ground.
+        let (g, e, t, q) = before_wall(40, 18.0)?
+        q.speed = math.Vec3.ZERO
+        let land = g.world.land(e.terrain)
+        while q.at.y > 5.0 { q.step(Wish { way: north().scale(0.1) }, land, t) }
+        assert q.press(land, t) is .Vault
+    }
+}
