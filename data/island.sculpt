@@ -1335,7 +1335,7 @@ cone -34.5 52 -169.5  4.4 4.4 1 grass|lush
 // It sank in on one side.
 ball -39 52.5 -167  4.4 3 4 grass|lush
 stamp bush -33 53 -170
-stamp carp -24 53 -161 3.85
+stamp carp -21 53 -164 3.85
 // South, over planks to both sides.
 // Halfway to the idol, with something to dip the feet into.
 island -46 4 140  9 6 15  bright|grass  dirt  rock|pale
