@@ -202,6 +202,37 @@ test "the Emperor ends a race, and nothing of its course is left, whatever came 
     }
 }
 
+test "whoever is in the area of a gong and has time is led there, until they are at it or away" {
+    provide { std.sys.Host } {
+        let (g, e) = runway()?
+        let gong = g.races.all[0].gong
+        // Another one, whose area begins where that of the first has not ended.
+        g.races.all.push(Race { gong: gong.add(v(0.0, 0.0, 96.0)), ..g.races.all[0].clone() })
+        for (far, to) in [(50.5f32, Option<u64>.None), (44.0, .Some(0)), (52.0, .Some(0)), (54.0, .Some(1)), (90.0, .None), (60.0, .Some(1)), (44.0, .Some(1)), (20.0, .Some(0)), (6.0, .None), (20.0, .Some(0))] {
+            g.panda.at = gong.add(v(0.0, 0.0, far))
+            for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+            let l = g.races.lead
+            assert if to is .Some(i) { l.much > 0.95 && l.to == i } else { l.much < 0.05 }
+        }
+        // Not while it is told how a race went, nor in bed.
+        g.races.outcome = .Some(Outcome { race: 0, time: 4.5, was: 0.0, medal: .Silver })
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much < 0.05
+        g.races.outcome = .None
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much > 0.95 && g.races.lead.time < 2.1
+        let mode = g.panda.mode
+        g.panda.mode = .Sleep
+        for _ in 0..steps(2.0) { g.heed_gongs(mut e) }
+        assert g.races.lead.much < 0.05
+        g.panda.mode = mode
+        // Not in a race.
+        g.line_up(mut e, 0)
+        for _ in 0..steps(1.0) { step_with(mut g, mut e, []) }
+        assert g.races.lead.much < 0.05
+    }
+}
+
 test "what has no gong or no rings is no race" {
     provide { std.sys.Host } {
         let (g, e) = runway()?
