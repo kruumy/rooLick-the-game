@@ -98,6 +98,18 @@ ball 1 8 1  4.4 2.4 4.4 blossom|petal
 ball 5 8.4 2.5  2.8 1.8 2.8 petal|blossom
 ball -3 7.4 0  2.8 1.8 2.8 blossom|petal
 end
+// It has grown to one side, as if it was to hold something.
+define elder
+box 0 -3 0  3 4 3 bark
+line 1.5 0 1.5  0 5 2  1.6 bark
+line 0 5 2  1 8 3.5  1.4 bark
+line 1 8 3.5  4 9 7  1.2 bark
+line 4 9 7  6 9.5 10  0.8 bark
+line 0 5 2  -4 9 -1  1 bark
+ball 4.5 10.8 7.5  5.4 2.2 5 blossom|petal
+ball -4.5 10.6 -1  5 2.6 5 petal|blossom
+ball 0 12 2.5  4.8 2.4 4.8 blossom|petal
+end
 define bush
 ball 0.5 0.6 0.5  1.8 1.2 1.6 leaf|crown
 end
@@ -223,6 +235,20 @@ model gong data/models/gong.sculpt 0.1 solid=off
 model torii data/models/torii.sculpt 0.125 overgrown=1.4
 // It looks to -z, at something.
 model watcher data/models/watcher.sculpt 0.1 overgrown=0.95
+// What the poles are held by. Those of bamboo have voxels as large as those of the poles.
+model bearers data/models/poles/bearers.sculpt 0.1
+model acrobats data/models/poles/acrobats.sculpt 0.1
+model lamps data/models/poles/lamps.sculpt 0.1
+model culm data/models/poles/culm.sculpt 0.17
+model spout data/models/poles/spout.sculpt 0.1  // may jut
+model trestle data/models/poles/trestle.sculpt 0.1
+model scarer data/models/poles/scarer.sculpt 0.1
+model swing data/models/poles/swing.sculpt 0.1 solid=off  // may float
+model diadem data/models/poles/diadem.sculpt 0.1
+model mooring data/models/poles/mooring.sculpt 0.1
+model porter data/models/poles/porter.sculpt 0.1 overgrown=0.3
+model angler data/models/poles/angler.sculpt 0.17
+model drumsticks data/models/poles/drumsticks.sculpt 0.1
 // What is in the village, and on its pond.
 model wellhead data/models/well.sculpt 0.07 overgrown=0.8
 model bed data/models/bed.sculpt 0.07
@@ -262,6 +288,13 @@ box 1 8 0  2 1 1 sprig
 mark post 0.5 1 0.5 high=9
 end
 
+// A broader one, for what is heavy.
+define pillar
+box -2 -1 -2  5 2 5 worn|stone
+box -1 1 -1  3 8 3 stone|worn
+box -2 9 -2  5 1 5 stone
+mark post 0.5 1 0.5 high=8 wide=3
+end
 define column
 box -1 0 -1  4 1 4 worn|stone
 box 0 1 0  2 8 2 stone|worn
@@ -799,11 +832,6 @@ mark leaves -22 43.5 -96 dx=-25 dy=2.2 dz=-5.5 n=6
 mark bun -56.5 46 -109.5 kind=bao
 mark bun -70.5 53 -124.5 kind=soup
 mark vent -65.5 46 -106.5 high=24 up=14
-mark rail 9 49 -97 name=roof
-mark rail 34 47 -98 name=roof
-mark rail 66 38 -106 name=roof
-mark rail 92 35 -116 name=roof
-mark rail 104 31 -122 name=roof
 // What fell off it.
 ball -25 1 -88  3 2 2.4 stone|worn
 ball 21 1 -84  2.6 2.4 3 worn|stone
@@ -835,7 +863,6 @@ box 4 72 -215  4 3 1 gold
 box 3 75 -215  2 2 1 ink
 box 7 75 -215  2 2 1 ink
 stamp torii 5 67 -190
-stamp cherry -9 67 -194
 stamp cherry 21 67 -196
 stamp cherry 22 67 -214
 stamp watcher -14 67 -207 3
@@ -1023,7 +1050,7 @@ trail 84 102  84 118  2.6 tile|worn
 stamp torii 84 13 105
 stamp broken 74 13 106
 stamp broken 93 13 106
-stamp cherry 99 13 113
+stamp cherry 101 13 118
 stamp lantern 78 13 116
 stamp lantern 90 13 116
 stamp drum 84 14 122 up=36
@@ -1083,37 +1110,57 @@ stamp crumbs -196 -4 52 3
 stamp crumb -124 0 156
 stamp crumbs 112 2 136
 
-// ---- Poles to ride ----
+// ---- Poles to ride, and what holds them ----
+//
+// Each goes from what holds its one end through its bends to what holds the other. Those say themselves where in them it lies, and what belongs to a place
+// holds it there: the fired clay of a roof, the trees of the grove, the sticks of a drum.
 
-mark rail 117 46 -124 name=gold
+// From the roof of the gate, where the figures of its ridge have got up and carry it over the edge.
+stamp bearers 9 48 -97 1 name=roof
+mark rail 34 47 -98 name=roof
+mark rail 66 38 -106 name=roof
+mark rail 92 35 -116 name=roof
+stamp acrobats 104 18 -122 2.7 name=roof
+// From the top of the ziggurat, where lamps were let go of, to the grove, out of which it grows.
+stamp lamps 117 39 -124 2.4 name=gold
 mark rail 104 41 -106 name=gold
 mark rail 94 32 -80 name=gold
 mark rail 100 24 -50 name=gold
 mark rail 120 22 -22 name=gold
-mark rail 144 27 4 name=gold
-mark rail -120 47 -112 name=creek
+stamp culm 144 7 3 3.5 name=gold
+// It takes the rain from the roof of the temple down to the creek, and what is left of that still drips.
+stamp spout -124 45 -110 1.67 name=creek
 mark rail -104 42 -84 name=creek
 mark rail -84 33 -56 name=creek
 mark rail -60 23 -30 name=creek
 mark rail -30 12 -12 name=creek
-mark rail 0 7 0 name=creek
-mark rail -6 70 -186 name=crown
+stamp trestle -1 1 0 3.24 name=creek
+stamp scarer 3 1 1 3.24
+// From the crown down to where the old road has its pillars.
+stamp elder -9 67 -192
+stamp swing -6 70 -186 2.33 name=crown
 mark rail -10 66 -179 name=crown
 mark rail -14 60 -172 name=crown
 mark rail -8 51 -146 name=crown
 mark rail 26 45 -114 name=crown
 mark rail 34 30 -74 name=crown
-mark rail 24 14 -34 name=crown
-mark rail -148 16.5 75 name=home
+stamp pillar 24 3 -34
+stamp diadem 24 13 -34 0.16 name=crown
+// From the end of the slide, which a cloud keeps up, home.
+fill ball -148.5 13 74.5  7.4 2.8 6 cloud|puff
+fill ball -154 11.6 71  5 2.4 4.6 puff|cloud
+fill ball -143.5 12 78.5  4.4 2.2 4 cloud
+stamp mooring -149 17 75 1.43 name=home
 mark rail -132 16 88 name=home
 mark rail -108 13 100 name=home
 mark rail -66 13 112 name=home
 mark rail -30 9 113 name=home
-mark rail -10 5 118 name=home
-mark rail 142 20 36 name=drums
+stamp porter -11 -1 118 1.16 name=home
+// From the grove, where a stalk has caught it, to the drums.
+stamp angler 142 5 36 2.12 name=drums
 mark rail 136 17 66 name=drums
 mark rail 118 17 92 name=drums
-mark rail 97 18 112 name=drums
+stamp drumsticks 95 13 114 0.52 name=drums
 
 // ---- Clouds, which are soft ----
 //
