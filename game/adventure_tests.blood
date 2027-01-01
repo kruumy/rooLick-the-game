@@ -1486,25 +1486,26 @@ test "all that there is to find on the home islands is in the open, what was bur
     }
 }
 
-test "whoever runs along the stone path to the temple gets all of its leaves, up or down, and none of the clouds under it" {
+test "whoever runs or rolls along the stone path to the temple gets all of its leaves, up or down, and none of the clouds under it" {
     provide { std.sys.Host } {
         let (g, e) = grounds()?
         let t = g.tuning.get()?
-        let bends: Vec<math.Vec3> = [v(-137.0, 30.0, -94.5), v(-124.0, 27.0, -52.5), v(-98.0, 22.0, -33.5), v(-72.0, 14.0, -30.0)]
-        let leaves = [l.home for l in g.things.leaves.items if l.home.x > -138.0 && l.home.x < -71.0 && l.home.z > -95.0 && l.home.z < -29.0 && l.home.y < 33.0]
+        g.things = Things {}
+        g.things.lead(bve.voxel.sculpt(std.text.from_utf8_lossy(std.sys.Fs.read("data/island.sculpt")?), mut bve.voxel.Palette.new(), e.models.all)?.marks)
+        let leaves = [l.home for l in g.things.leaves.items]
         assert leaves.len() == 17
-        for is_up in [false, true] {
-            let (way, left) = (bends.clone(), leaves.clone())
+        for (is_up, tuck) in [(false, false), (true, false), (false, true)] {
+            let (way, left) = (leaves.clone(), leaves.clone())
             if is_up { way.reverse() }
-            g.panda = Panda.new(way[0], 0.0)
-            for to in way { for _ in 0..1200u64 {
+            g.panda = Panda.new(e.terrain.stand(way[0]), 0.0)
+            for to in way { for _ in 0..600u64 {
                 let on = bve.motion.flat(to.sub(g.panda.at))
-                if on.length() < 1.0 { break }
-                g.panda.step(Wish { way: on.normalize_or_zero(), jump: true, jump_now: is_up && g.panda.pace() < 1.0 }, g.world.land(e.terrain), t)
+                if on.length() < 1.5 { break }
+                g.panda.step(Wish { way: on.normalize_or_zero(), tuck }, g.world.land(e.terrain), t)
                 left = left.filter { l => l.distance(g.panda.middle()) >= LEAF_REACH }
                 assert !(g.panda.mode is .Cloud) && g.panda.hearts == HEARTS
             } }
-            assert left.is_empty() && bve.motion.flat_length(g.panda.at.sub(way[3])) < 1.0
+            assert left.is_empty() && bve.motion.flat_length(g.panda.at.sub(way[16])) < 1.5
         }
     }
 }

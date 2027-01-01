@@ -19,6 +19,8 @@ fn Place.new(at: math.Vec3) -> Place { Place { at, before: at } }
 fn Leaf.new(at: math.Vec3) -> Leaf { Leaf { place: Place.new(at), home: at } }
 /// How near the panda has to come for a leaf to fly to it, how fast that begins, and how many times e faster it is after each second.
 priv const LEAF_REACH: f32 = 3.4
+/// How high over its mark one hangs.
+priv const LEAF_HIGH: f32 = 0.9
 priv const LEAF_PULL: f32 = 16.0
 priv const LEAF_HASTE: f32 = 3.0
 @derive(Copy) pub struct Shard { pub at: math.Vec3, pub number: u64, pub is_taken: bool = false }
@@ -89,6 +91,15 @@ fn Things.halt(mut t: Things) {
     for b in mut t.beasts.items { b.place.before = b.place.at }
 }
 
+/// How far apart leaves are that lead along a way.
+priv const LEADS: f32 = 6.8
+/// Hangs leaves along each way that is marked for that, evenly and over its ground, from its first place to its last.
+fn Things.lead(mut t: Things, marks: [bve.voxel.Mark]) {
+    for way in bve.motion.Path.all(marks, "lead") {
+        let (long, n) = (way.length(), (way.length() / LEADS).round().to_u64())
+        for i in 0..n + 1 { t.leaves.set(t.all.spawn(), Leaf.new(way.at(long * i.to_f32() / n.to_f32()).0.add(v(0.0, LEAF_HIGH, 0.0)))) }
+    }
+}
 /// Makes what a mark of the island stands for, if it stands for one of these.
 fn Things.make(mut t: Things, m: bve.voxel.Mark) {
     match m.name {
@@ -97,7 +108,7 @@ fn Things.make(mut t: Things, m: bve.voxel.Mark) {
             let by = math.Vec3.new(m.number("dx", 0.0), m.number("dy", 0.0), m.number("dz", 0.0))
             for i in 0..n.to_u64() {
                 let u = if n > 1.0 { i.to_f32() / (n - 1.0) } else { 0.0 }
-                let at = m.at.add(by.scale(u)).add(v(0.0, 0.9 + m.number("arc", 0.0) * 4.0 * u * (1.0 - u), 0.0))
+                let at = m.at.add(by.scale(u)).add(v(0.0, LEAF_HIGH + m.number("arc", 0.0) * 4.0 * u * (1.0 - u), 0.0))
                 t.leaves.set(t.all.spawn(), Leaf.new(at))
             }
         }
