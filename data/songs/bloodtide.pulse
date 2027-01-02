@@ -1,0 +1,210 @@
+// Bloodtide: a surreal, warm, haunting soundtrack for a blood-filled hell world.
+// Built in D minor with subtle Phrygian color: velvety mist pads, warm bowed cello,
+// haunted felt piano, soft plucked dark harp, pure glass chimes, soft heartbeat,
+// muted frame drum, hollow woody rim, and an airy distant flute-lead tucked gently inside the mix.
+// The game drives `dread` (0..1) and `submersion` (0..1, wading beneath the blood surface).
+
+input dread 0.2 2.5
+input submersion 0.05 1.8
+
+enter bar 2.5
+leave bar 3.5
+live
+
+// Gentle dreamy tape drift (4–9 cents): surreal and hypnotic without sounding out of tune.
+tempo 76 + sine(0.045) * 1.2 + clamp(dread, 0, 1) * 8
+tune sine(0.05) * (0.04 + clamp(dread, 0, 1) * 0.05)
+
+// Lush, open D minor / Phrygian harmony: clean subwoofer roots (49–78 Hz), warm upper voicings.
+chord Dm9    D2 / A3 C4 E4 F4
+chord BbM9   Bb1 / A3 C4 D4 F4
+chord Gm7    G1 / Bb3 D4 F4
+chord Am7    A1 / G3 C4 E4
+chord EbM7   Eb2 / G3 Bb3 D4
+chord A7sus4 A1 / G3 C4 D4 E4
+
+// Memorable, tender, slightly eerie motifs locked cleanly to the chords.
+phrase piano_a step=1/2: A4:1.5 F4:1 E4:1 D4:0.5 | D4:1.5 F4:1 A4:1 C4:0.5 | F4:1.5 D4:1 C4:1 Bb3:0.5 | E4:2.5 .:1.5
+phrase piano_b step=1/2: C5:1.5 A4:1 F4:1 E4:0.5 | D4:1.5 A4:1 F4:1 D4:0.5 | G4:1.5 F4:1 D4:1 C4:0.5 | A4:2 E4:1.5 .:0.5
+phrase waltz_p step=1/2: A4:1.5 F4:1 E4:0.5 | F4:1.5 D4:1 A4:0.5 | G4:1.5 Bb4:1 D5:0.5 | G4:2 F4:1 | E4:1.5 C4:1 A3:0.5 | D4:2.5 .:0.5 | Eb4:1.5 G4:1 Bb4:0.5 | A4:2.5 .:0.5
+phrase flute_a step=1: .:2 A4:2 | F4:3 .:1 | .:1 G4:2 Bb4:1 | A4:2.5 .:1.5
+phrase flute_b step=1: C5:2 ~A4:2 | ~D5:2.5 .:1.5 | Bb4:2 ~G4:1 ~F4:1 | ~E4:3 .:1
+phrase waltz_f step=1: .:3 | F5:2 E5:1 | D5:2 .:1 | .:3 | C5:2 A4:1 | D5:2 .:1 | G5:2 ~F5:1 | ~E5:2 .:1
+
+// --- Instruments (Warm, Clean, Full — Zero Harsh Hiss or Iron Clang) ---
+
+// Warm crimson mist pad: softly detuned supersaw filtered low for rich stereo depth.
+voice pad most=10 loose=0.04
+  open = 580 + 460 * swell(max(long, 2)) + clamp(dread, 0, 1) * 380
+  out = high(low(supersaw(hz, 0.1), open), 160) * adsr(1.8, 0.5, 0.88, 3.0) * vel
+
+// Warm bowed cello: fills the rich 140–550 Hz body between sub and pad so nothing feels empty.
+voice cello most=4 slide=0.22 loose=0.03
+  vib = half(sine(4.7, luck) * 0.08 * soft(t * 1.6 - 0.3))
+  bow = supersaw(hz * vib, 0.08) + tri(hz * vib) * 0.25
+  out = high(low(bow, 680 + clamp(dread, 0, 1) * 340), 120) * adsr(0.85, 0.4, 0.86, 1.8) * vel
+
+// Smooth, round subwoofer foundation strictly mono.
+voice sub most=1 slide=0.14
+  out = low(sine(hz) * 0.86 + tri(hz) * 0.2, 185) * adsr(0.08, 0.2, 0.92, 0.32) * vel
+
+// Soft, warm muffled heartbeat kick with optional secondary lub-dub (`dub=1`).
+voice heart most=2 dub=0
+  thump = sine(48 + 76 * fade(26)) * fade(8.5)
+  second = if(t >= 0.26, sine(54 + 62 * fade(30, 0.26)) * fade(13, 0.26) * 0.42, 0)
+  out = low(thump + second * dub, 240) * adsr(3ms, 1, 1, 0.18) * vel
+
+// Warm muffled ritual frame drum / soft tom (replaces shaker with deep tactile groove).
+voice drum most=3 loose=0.014
+  skin = sine(hz * (1 + 0.52 * fade(24))) * fade(9.5) * 0.82
+  hand = low(noise(luck * 3), 560) * fade(46) * 0.16
+  out = high(low(skin + hand, 760), 80) * adsr(3ms, 1, 1, 0.24) * vel
+
+// Haunted felt piano: warm, intimate, pleasant — soft low-passed FM keys.
+voice keys most=12 loose=0.016
+  drift = half(sine(2.8, luck) * 0.03)
+  bright = clamp(1.1 - (note - 52) / 48, 0.2, 0.9) * (0.45 + 0.55 * vel)
+  body = fm(hz * drift, 1, 0.16 * bright * fade(2.8)) * fade(0.95)
+  warmth = sine(hz * drift * 2) * fade(3.2) * 0.11 * bright
+  out = high(low(body + warmth, 3.0k), 180) * adsr(6ms, 0.6, 0.55, 0.55) * vel
+
+// Plucked dark blood-silk harp: continuous warm arpeggiated motion that binds every section together.
+voice harp most=12 loose=0.016
+  pluck = low(noise(luck * 7), 1.9k) * fade(165) * 0.85
+  out = high(low(string(pluck, hz, 3.6, 0.54), 3.4k), 190) * adsr(3ms, 1, 1, 0.48) * vel
+
+// Distant airy glass-flute lead: pure sine + whisper breath, gently balanced behind felt piano.
+voice lead most=1 slide=0.14 loose=0.02
+  vib = half(sine(4.4, luck) * 0.08 * soft(t * 2.0 - 0.5))
+  tone = sine(hz * vib) * 0.85 + sine(hz * vib * 2) * 0.12
+  air = band(noise(luck * 5), hz * 2, 3.0) * 0.06
+  out = high(low(tone + air, 3.0k), 280) * adsr(0.26, 0.4, 0.82, 0.85) * vel
+
+// Pure harmonic glass chime (zero clashing inharmonic partials).
+voice chime most=6 loose=0.03
+  ring_t = sine(hz) * fade(0.82) * 0.75 + sine(hz * 2.002) * fade(2.0) * 0.18 + sine(hz * 3.0) * fade(3.6) * 0.06
+  out = high(low(ring_t, 4.4k), 340) * adsr(10ms, 1, 1, 2.4) * vel
+
+// Soft, hollow wooden/bone rim knock (warm, zero harsh crack).
+voice rim most=2 loose=0.012
+  wood = sine(215 + 55 * fade(40)) * fade(18) * 0.72
+  tap_n = band(noise(3), 900, 1.4) * fade(38) * 0.24
+  out = high(low(wood + tap_n, 2.2k), 140) * adsr(2ms, 1, 1, 0.16) * vel
+
+// --- Measured, Balanced Mix (No Harsh Lead, Lush Midrange, Zero Empty Gaps) ---
+mix
+  level pad 0.27 pan=0
+  level cello 0.36 pan=-0.22
+  level sub 0.25 pan=0
+  level heart 0.62 pan=0
+  level drum 0.38 pan=0.22
+  level keys 0.38 pan=-0.14
+  level harp 0.44 pan=0.26
+  level lead 0.22 pan=0.12
+  level chime 0.34 pan=-0.32
+  level rim 0.5 pan=-0.24
+
+  // Gentle stereo spread on atmosphere & slow drifting chime.
+  warm_pad = width(chorus(pad, 0.28, 2.4ms, 0.32), 1.35)
+  warm_cello = chorus(cello, 0.22, 1.9ms, 0.26)
+  drift_chime = pan(chime, 0.5 * sine(0.07))
+
+  // Two clean sends: a warm dotted-eighth echo and a silky Abbey-Road-EQ'd hall.
+  echo_src = high(low(keys * 0.32 + harp * 0.42 + lead * 0.36 + drift_chime * 0.55, 3.4k), 280)
+  space_echo = echo(echo_src, 60 / tempo * 0.75, 0.38, 0.42)
+
+  hall_in = high(low(warm_pad * 0.42 + warm_cello * 0.34 + keys * 0.3 + harp * 0.36 + lead * 0.46 + drift_chime * 0.55 + rim * 0.24 + drum * 0.18, 3.8k), 240)
+  hall = reverb(hall_in, 5.0 + clamp(submersion, 0, 1) * 2.6, 1.9, 0.42 + clamp(submersion, 0, 1) * 0.2)
+
+  // Clean mono low-end with gentle heartbeat breathing.
+  low_bus = heart * (0.8 + clamp(dread, 0, 1) * 0.2) + duck(sub, heart, 0.38)
+  perc_bus = drum * (0.72 + clamp(dread, 0, 1) * 0.28) + rim * 0.85
+
+  // Full, warm musical bed where every voice supports the others without clashing.
+  music_dry = warm_pad * 0.78 + warm_cello * 0.82 + keys * 0.92 + harp * 0.85 + lead * 0.8 + drift_chime * 0.78
+  bed = duck(music_dry + space_echo * 0.38 + hall * (0.54 + clamp(submersion, 0, 1) * 0.16), heart, 0.12)
+
+  // Warm gentle master: light bus glue, underwater submersion sweep, safe headroom ceiling.
+  raw_mix = low_bus + perc_bus + bed
+  warmed = low(raw_mix, max(12.5k - 11.9k * clamp(submersion, 0, 1), 520), 0.7)
+  out = limit(squash(warmed, -15db, 2.0, 18ms, 180ms) * 0.9, -2db)
+
+// --- Lush, Flowing 5-Section Arrangement ---
+
+// Opening mist: full warm pad + cello + flowing harp from beat 1, felt chords bar 5, pure chimes.
+section intro 8
+  meter 4
+  tempo 74 + sine(0.04) * 1.1 + clamp(dread, 0, 1) * 6
+  chords Dm9:8 BbM9:8 Gm7:8 Am7:8
+  play pad hold=1.08 vel=0.56..0.72: ($1 $2 $3):8
+  play cello hold=1.08 vel=0.54..0.68: ($0+12 $1):8
+  play sub bars=3..8 hold=1.06 vel=0.56: $0:8
+  play heart bars=5..8 dub=0 vel=0.48 vary=0.1: x . . .
+  play harp arp=up step=1/2 vel=0.52..0.64 vary=0.14: ($1 $2 $3+12):4
+  play keys bars=5..8 hold=1.08 vel=0.54: ($1 $2 $3)^0.05:4
+  play chime once vel=0.56 vary=0.15: A5:4 .:4 | F5:4 .:4 | D5:4 .:4 | E5:4 .:4
+  then ritual if dread > 0.78
+
+// Main theme: tender haunted felt piano over warm cello, velvet pad, flowing harp & soft groove.
+section theme 8
+  meter 4
+  tempo 76 + sine(0.045) * 1.2 + clamp(dread, 0, 1) * 8
+  chords Dm9 BbM9 Gm7 A7sus4
+  play pad hold=1.06 vel=0.58: ($1 $2 $3):4
+  play cello hold=1.06 vel=0.58: $0+12:4
+  play sub hold=0.98 vel=0.66: $0:4
+  play heart dub=0 vel=0.64 vary=0.1: x . . . | x . . x?0.5!0.38
+  play drum bars=5..8 step=1/2 swing=0.54 vel=0.52 vary=0.18: . . $0+12!0.55 . . $0+19!0.42 . $0+12!0.48
+  play rim bars=5..8 vel=0.48 vary=0.16: . . x!0.62 .
+  play harp arp=both step=1/2 vel=0.54 vary=0.14: ($1 $2 $3):4
+  play keys once vel=0.78 vary=0.12: piano_a | piano_b
+  play chime vel=0.46 vary=0.18: .:2 A5:2 | .:2 F5:2 | .:2 D5:2 | .:2 E5:2
+  then ritual if dread > 0.72
+
+// Surreal 3/4 floating waltz: rich flowing harp, warm cello, felt piano & gentle distant flute.
+section drift 8
+  meter 3
+  tempo 68 + sine(0.04) * 1.2 + clamp(dread, 0, 1) * 6
+  chords Dm9 Dm9 BbM9 Gm7 Am7 Dm9 EbM7 A7sus4
+  play pad hold=1.08 vel=0.56: ($1 $2 $3):3
+  play cello hold=1.08 vel=0.54: $0+12:3
+  play sub hold=1.04 vel=0.58: $0:3
+  play heart bars=1..6 dub=0 vel=0.46 vary=0.1: x . .
+  play harp arp=up step=1/2 vel=0.52 vary=0.14: ($1 $2 $3):3
+  play keys once vel=0.74 vary=0.12: waltz_p
+  play lead once vel=0.54 vary=0.1: waltz_f
+  play chime vel=0.44 vary=0.2: A5:3 .:3 | .:3 E5:3
+  then ritual if dread > 0.78
+
+// Deeper hypnotic pulse: muted frame drum, hollow rim, lub-dub heartbeat, flowing harp & soft flute.
+section ritual 8
+  meter 4
+  tempo 80 + sine(0.05) * 1.2 + clamp(dread, 0, 1) * 8
+  chords Dm9 BbM9 Gm7 A7sus4 Dm9 EbM7 Gm7 A7sus4
+  play pad hold=1.05 vel=0.62: ($1 $2 $3):4
+  play cello hold=1.05 vel=0.62: ($0+12 $1):4
+  play sub hold=0.96 vel=0.7: $0:3.5 $0!0.48:0.5
+  play heart dub=1 vel=0.72 vary=0.08: x . x!0.44 . | x . . x!0.5
+  play drum step=1/2 swing=0.54 vel=0.64 vary=0.18: . $0+19!0.42 $0+12!0.68 . $0+19!0.38 . $0+12!0.62 $0+19!0.45
+  play rim vel=0.6 vary=0.16: . . x!0.72 . | . . x!0.76 x?0.45!0.36
+  play harp arp=up step=1/2 vel=0.56 vary=0.14: ($1 $2 $3):4
+  play keys hold=1.02 vel=0.5: ($1 $2 $3)^0.03:2 .:2
+  play lead once vel=0.56 vary=0.1: flute_a | flute_b
+  play chime vel=0.48 vary=0.2: .:2 A5:2 | .:4 | .:2 F5:2 | .:4
+  then fade if dread < 0.35
+
+// Warm exhale: dissolving velvet mist, cello, slowing harp notes & lingering Dm9 felt piano.
+section fade 4
+  meter 4
+  tempo 70 + sine(0.035) * 1.0 + clamp(dread, 0, 1) * 5
+  chords Dm9:16
+  play pad bars=1..3 hold=1.18 vel=0.54: ($1 $2 $3):12
+  play cello bars=1..3 hold=1.18 vel=0.5: $0+12:12
+  play sub bars=1..3 hold=1.12 vel=0.48: $0:12
+  play heart bars=1..2 dub=0 vel=0.48..0.26: x . . .
+  play harp bars=1..3 arp=down step=1/2 vel=0.48..0.22: ($1 $2 $3+12):4
+  play keys once vel=0.66: (D4 F4 A4 C5)^0.06:16
+  play chime once vel=0.52: .:4 A5:4 .:4 E5:4
+  then ritual if dread > 0.78
+
+form intro loop theme drift ritual fade
